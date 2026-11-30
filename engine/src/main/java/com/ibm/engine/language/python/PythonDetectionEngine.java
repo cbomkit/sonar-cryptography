@@ -36,7 +36,9 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
+import org.sonar.plugins.python.api.symbols.FunctionSymbol;
 import org.sonar.plugins.python.api.symbols.Symbol;
+import org.sonar.plugins.python.api.symbols.Usage;
 import org.sonar.plugins.python.api.tree.*;
 
 public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
@@ -489,6 +491,21 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             @Nonnull CallExpression expressionTree) {
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<Tree> detectableParameter = (DetectableParameter<Tree>) parameter;
+            if (detectableParameter.getiValueFactory().isPresenceBased()) {
+                // The argument states something by being there (e.g. pynetdicom's ssl_context),
+                // so the factory is called once for the bound expression, but only when that
+                // expression certainly holds an object: None is precisely the argument that
+                // means the opposite. The value is located at the argument, not at the call, so
+                // that the translation can read the configuration it refers to.
+                if (isCreatedObject(expression)) {
+                    final ResolvedValue<Object, Tree> presence =
+                            new ResolvedValue<>(expression, expression);
+                    detectionStore.onReceivingNewDetection(
+                            new ValueDetection<>(
+                                    presence, detectableParameter, expressionTree, expression));
+                }
+                return;
+            }
             // try to resolve value in inner scope
             List<ResolvedValue<Object, Tree>> resolvedValues =
                     resolveValuesInInnerScope(
@@ -518,6 +535,81 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             detectionStore.onDetectedDependingParameter(
                     parameter, expression, DetectionStore.Scope.EXPRESSION);
         }
+    }
+
+    /**
+     * Whether an argument certainly holds an object, which is what a presence-based parameter (see
+     * {@link IValueFactory#isPresenceBased}) needs before it may report anything: a creation (see
+     * {@link #isCreationExpression}), or a local name bound exactly once, to one. {@code None}, a
+     * parameter, an attribute, a name that is rebound or that holds anything else may be None and
+     * say nothing.
+     */
+    private static boolean isCreatedObject(@Nonnull Tree expression) {
+        if (expression instanceof ParenthesizedExpression parenthesized) {
+            return isCreatedObject(parenthesized.expression());
+        }
+        if (isCreationExpression(expression)) {
+            return true;
+        }
+        if (!(expression instanceof Name name) || name.symbol() == null) {
+            return false;
+        }
+        final List<Usage> bindings =
+                Objects.requireNonNull(name.symbol()).usages().stream()
+                        .filter(Usage::isBindingUsage)
+                        .toList();
+        if (bindings.size() != 1 || bindings.get(0).kind() != Usage.Kind.ASSIGNMENT_LHS) {
+            return false;
+        }
+        Tree parent = bindings.get(0).tree().parent();
+        if (parent != null && parent.is(Tree.Kind.EXPRESSION_LIST)) {
+            parent = parent.parent();
+        }
+        return parent instanceof AssignmentStatement assignment
+                && assignment.lhsExpressions().size() == 1
+                && assignment.lhsExpressions().get(0).expressions().size() == 1
+                && isCreationExpression(assignment.assignedValue());
+    }
+
+    /**
+     * An expression that cannot evaluate to {@code None} (nor to an empty, falsy container):
+     *
+     * <ul>
+     *   <li>a non-empty tuple or list literal;
+     *   <li>the instantiation of a class, e.g. {@code ssl.SSLContext(...)};
+     *   <li>a call to a stub (typeshed) function whose declared return type is a single class, e.g.
+     *       {@code ssl.create_default_context()}, which is declared to return {@code
+     *       ssl.SSLContext}.
+     * </ul>
+     *
+     * <p>Any other call is not a creation: a helper written in the project, or one of a library
+     * without stubs, may return {@code None}, and its name says nothing about whether it does.
+     */
+    private static boolean isCreationExpression(@Nonnull Tree expression) {
+        if (expression instanceof Tuple tuple) {
+            return !tuple.elements().isEmpty();
+        }
+        if (expression instanceof ListLiteral list) {
+            return !list.elements().expressions().isEmpty();
+        }
+        if (!(expression instanceof CallExpression call)) {
+            return false;
+        }
+        final Symbol callee = call.calleeSymbol();
+        if (callee == null) {
+            return false;
+        }
+        if (callee.is(Symbol.Kind.CLASS)) {
+            return true;
+        }
+        if (callee instanceof FunctionSymbol function && function.isStub()) {
+            final String returnType = function.annotatedReturnTypeName();
+            return returnType != null
+                    && !returnType.isEmpty()
+                    && !"NoneType".equals(returnType)
+                    && !"None".equals(returnType);
+        }
+        return false;
     }
 
     private boolean checkCurrentIndexState(
