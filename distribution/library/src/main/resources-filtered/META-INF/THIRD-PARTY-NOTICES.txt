@@ -90,8 +90,8 @@ version, its source code and the terms under which it is distributed.
 
 Licence texts
 
-  LGPL-3.0: META-INF/third-party/LGPL-3.0.txt
-  GPL-3.0:  META-INF/third-party/GPL-3.0.txt (LGPL-3.0 adds permissions to it)
+  LGPL-3.0: META-INF/third-party/LGPL-3.0.txt (followed by the GPL-3.0 text
+            it adds permissions to, as LGPL-3.0 section 4(b) requires)
   EPL-2.0:  META-INF/third-party/EPL-2.0.txt
 
 The original legal files of each component (licences, notices and the

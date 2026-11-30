@@ -11,7 +11,7 @@ The checks follow the variants plan
 * plugin-with-go: as plugin, plus a relocated sonar-go with its SSALv1 text,
   legal files and links to its sources JAR and complete release source; the
   LGPL-3.0 analyzer-commons modules sonar-go embeds are named with their
-  sources links and the LGPL-3.0 and GPL-3.0 texts.
+  sources links and the LGPL-3.0 text (with the GPL-3.0 text appended).
 * library: the LGPL-3.0 sonar-java and sonar-python (and the EPL-2.0
   jdt-package) are bundled whole with their legal files and links to their
   sources JARs; no Go and no SSAL text. It is a plain JAR: no plugin manifest
@@ -52,7 +52,7 @@ PERMISSIVE = re.compile(
 )
 # Licence family -> the texts that must be in META-INF/third-party/.
 LICENCE_TEXTS = {
-    "LGPL": ("LGPL-3.0.txt", "GPL-3.0.txt"),
+    "LGPL": ("LGPL-3.0.txt",),
     "EPL": ("EPL-2.0.txt",),
     "SSAL": ("SSALv1.txt",),
 }
@@ -388,6 +388,15 @@ class Checker:
                 assert_no_forbidden_text(name, self.zip.read(name))
         self.ok("no SSAL text, also in nested archives")
 
+    def check_lgpl_text(self):
+        # LGPL-3.0 section 4(b) requires a copy of the GPL: it is appended to LGPL-3.0.txt.
+        assert_same(self.zip, THIRD_PARTY + "LGPL-3.0.txt", self.lgpl / "LGPL-3.0.txt")
+        text = self.zip.read(THIRD_PARTY + "LGPL-3.0.txt").decode()
+        assert "GNU LESSER GENERAL PUBLIC LICENSE" in text and "GNU GENERAL PUBLIC LICENSE" in text, (
+            "LGPL-3.0.txt must hold the LGPL-3.0 text followed by the GPL-3.0 text"
+        )
+        assert THIRD_PARTY + "GPL-3.0.txt" not in self.name_set, "Unexpected separate GPL-3.0.txt"
+
     def check_no_go(self):
         go = [
             name for name in self.names
@@ -472,19 +481,17 @@ class Checker:
             assert group == "org.sonarsource.analyzer-commons", "Unexpected embedded LGPL module " + coordinate
             url = sources_url(group, artifact, embedded_version)
             assert url in self.notice, "Sources URL not in the notice: " + url
-        for text in ("LGPL-3.0.txt", "GPL-3.0.txt"):
-            assert_same(self.zip, THIRD_PARTY + text, self.lgpl / text)
+        self.check_lgpl_text()
         assert "LGPL-3.0" in self.notice, "LGPL-3.0 not named in the notice"
         self.ok(
             "LGPL-3.0 modules embedded in sonar-go (" + ", ".join(sorted(a.rsplit(".", 1)[1] for a in lgpl))
-            + " " + embedded_version + ") named with sources links, LGPL-3.0.txt and GPL-3.0.txt"
+            + " " + embedded_version + ") named with sources links and LGPL-3.0.txt"
         )
 
     def check_library(self):
         self.check_no_go()
-        for text in ("LGPL-3.0.txt", "GPL-3.0.txt"):
-            assert_same(self.zip, THIRD_PARTY + text, self.lgpl / text)
-        self.ok("LGPL-3.0.txt and GPL-3.0.txt")
+        self.check_lgpl_text()
+        self.ok("LGPL-3.0.txt with the GPL-3.0 text appended")
 
         # Every bundled SonarSource artifact: all classes kept, LGPL (EPL for jdt-package) and
         # its sources JAR linked from the notice (F7, V4b).
