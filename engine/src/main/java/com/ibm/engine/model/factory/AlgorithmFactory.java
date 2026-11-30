@@ -37,6 +37,17 @@ public class AlgorithmFactory<T> implements IValueFactory<T> {
         this.constant = constant;
     }
 
+    /**
+     * A constant algorithm says the same thing for every input, so it can be stated from the
+     * argument's presence alone (pydicom's {@code generate_uid(entropy_srcs=...)} hashes with
+     * SHA-512 exactly when {@code entropy_srcs} is given). Without a constant the factory reads the
+     * resolved string and has nothing to say about an argument it cannot resolve.
+     */
+    @Override
+    public boolean isPresenceBased() {
+        return constant != null;
+    }
+
     @Nonnull
     @Override
     public Optional<IValue<T>> apply(@Nonnull ResolvedValue<Object, T> objectTResolvedValue) {

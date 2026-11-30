@@ -59,9 +59,18 @@ public final class PythonProtocolContextTranslator implements IContextTranslatio
         if (value instanceof com.ibm.engine.model.Protocol<Tree> protocol
                 && "TLS".equals(protocol.asString())) {
             // the value is located at the argument that carries the SSLContext
+            if (PythonTlsVersionResolver.isCertainlyNoContext(protocol.getLocation())) {
+                return Optional.empty();
+            }
+            final Optional<String> version =
+                    PythonTlsVersionResolver.resolve(protocol.getLocation());
+            if (version.isPresent() && version.get().startsWith("SSL")) {
+                // ssl.PROTOCOL_SSLv3 / PROTOCOL_SSLv2: SSL is not TLS, and a reader has to see
+                // what was actually offered (as the C# rules report SslProtocols.Ssl3)
+                return Optional.of(new Protocol(version.get(), detectionLocation));
+            }
             return Optional.of(
-                    PythonTlsVersionResolver.resolve(protocol.getLocation())
-                            .flatMap(v -> new SSLVersionMapper().parse(v, detectionLocation))
+                    version.flatMap(v -> new SSLVersionMapper().parse(v, detectionLocation))
                             .map(TLS::new)
                             .orElseGet(() -> new TLS(detectionLocation)));
         }

@@ -36,6 +36,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
+import org.sonar.plugins.python.api.symbols.FunctionSymbol;
 import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.symbols.Usage;
 import org.sonar.plugins.python.api.tree.*;
@@ -538,12 +539,15 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
     /**
      * Whether an argument certainly holds an object, which is what a presence-based parameter (see
-     * {@link IValueFactory#isPresenceBased}) needs before it may report anything: a call (a
-     * constructor or factory such as {@code ssl.create_default_context()}), a non-empty tuple, or a
-     * local name bound exactly once, to one of those. {@code None}, a parameter, an attribute, a
-     * name that is rebound or that holds anything else may be None and say nothing.
+     * {@link IValueFactory#isPresenceBased}) needs before it may report anything: a creation (see
+     * {@link #isCreationExpression}), or a local name bound exactly once, to one. {@code None}, a
+     * parameter, an attribute, a name that is rebound or that holds anything else may be None and
+     * say nothing.
      */
     private static boolean isCreatedObject(@Nonnull Tree expression) {
+        if (expression instanceof ParenthesizedExpression parenthesized) {
+            return isCreatedObject(parenthesized.expression());
+        }
         if (isCreationExpression(expression)) {
             return true;
         }
@@ -567,9 +571,45 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 && isCreationExpression(assignment.assignedValue());
     }
 
+    /**
+     * An expression that cannot evaluate to {@code None} (nor to an empty, falsy container):
+     *
+     * <ul>
+     *   <li>a non-empty tuple or list literal;
+     *   <li>the instantiation of a class, e.g. {@code ssl.SSLContext(...)};
+     *   <li>a call to a stub (typeshed) function whose declared return type is a single class, e.g.
+     *       {@code ssl.create_default_context()}, which is declared to return {@code
+     *       ssl.SSLContext}.
+     * </ul>
+     *
+     * <p>Any other call is not a creation: a helper written in the project, or one of a library
+     * without stubs, may return {@code None}, and its name says nothing about whether it does.
+     */
     private static boolean isCreationExpression(@Nonnull Tree expression) {
-        return expression.is(Tree.Kind.CALL_EXPR)
-                || (expression instanceof Tuple tuple && !tuple.elements().isEmpty());
+        if (expression instanceof Tuple tuple) {
+            return !tuple.elements().isEmpty();
+        }
+        if (expression instanceof ListLiteral list) {
+            return !list.elements().expressions().isEmpty();
+        }
+        if (!(expression instanceof CallExpression call)) {
+            return false;
+        }
+        final Symbol callee = call.calleeSymbol();
+        if (callee == null) {
+            return false;
+        }
+        if (callee.is(Symbol.Kind.CLASS)) {
+            return true;
+        }
+        if (callee instanceof FunctionSymbol function && function.isStub()) {
+            final String returnType = function.annotatedReturnTypeName();
+            return returnType != null
+                    && !returnType.isEmpty()
+                    && !"NoneType".equals(returnType)
+                    && !"None".equals(returnType);
+        }
+        return false;
     }
 
     private boolean checkCurrentIndexState(

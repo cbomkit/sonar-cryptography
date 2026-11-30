@@ -30,6 +30,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.plugin.TestBase;
 import java.util.List;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.plugins.python.api.PythonCheck;
@@ -42,7 +43,17 @@ class PynetdicomAssociateTest extends TestBase {
 
     /** Whether the finding at this position carries TLS, in the order of the test file. */
     private static final List<Boolean> EXPECT_TLS =
-            List.of(true, true, true, false, false, false, false);
+            List.of(
+                    true, true, true, false, false, false, false, // basic forms
+                    true, true, // documented example, list
+                    false, false, false, // helper, unknown call, conditional
+                    false, false); // literal, None as the context
+
+    /**
+     * Findings whose argument the engine reports (a non-empty tuple or list) but whose context is a
+     * literal, which the translation refuses: nothing reaches the bill of materials.
+     */
+    private static final Set<Integer> REJECTED_BY_TRANSLATION = Set.of(12, 13);
 
     @Test
     void test() {
@@ -66,7 +77,7 @@ class PynetdicomAssociateTest extends TestBase {
         assertThat(value0).isInstanceOf(ValueAction.class);
         assertThat(value0.asString()).isEqualTo("DICOM");
 
-        if (tls) {
+        if (tls || REJECTED_BY_TRANSLATION.contains(findingId)) {
             assertThat(detectionStore.getChildren()).hasSize(1);
             DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> child =
                     detectionStore.getChildren().get(0);

@@ -30,60 +30,116 @@ import org.sonar.plugins.python.api.symbols.Usage;
 import org.sonar.plugins.python.api.tree.AssignmentStatement;
 import org.sonar.plugins.python.api.tree.CallExpression;
 import org.sonar.plugins.python.api.tree.Expression;
+import org.sonar.plugins.python.api.tree.ListLiteral;
 import org.sonar.plugins.python.api.tree.Name;
+import org.sonar.plugins.python.api.tree.ParenthesizedExpression;
 import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.plugins.python.api.tree.Tuple;
 
 /**
- * Reads the TLS version a standard library {@code ssl.SSLContext} is restricted to, starting from
- * the expression that hands the context to a library ({@code ssl_context=ctx} or {@code
+ * Reads the protocol version a standard library {@code ssl.SSLContext} is restricted to, starting
+ * from the expression that hands the context to a library ({@code ssl_context=ctx} or {@code
  * tls_args=(ctx, host)}).
  *
- * <p>Two things in code state a version:
+ * <p>A version is only stated where the context cannot negotiate any other:
  *
  * <ul>
- *   <li>a version specific protocol constant, {@code ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)};
- *   <li>otherwise {@code ctx.minimum_version = ssl.TLSVersion.TLSv1_2}, set before the call. The
- *       reported version is then the lowest one the context permits.
+ *   <li>a version specific protocol constant, {@code ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)} (or
+ *       {@code PROTOCOL_SSLv3}, which is SSL and not TLS);
+ *   <li>otherwise {@code ctx.minimum_version} and {@code ctx.maximum_version} both set, before the
+ *       call and unconditionally, to the same {@code ssl.TLSVersion} member.
  * </ul>
  *
- * <p>Nothing else is read. {@code create_default_context()}, {@code PROTOCOL_TLS_SERVER}, a {@code
- * maximum_version} alone, a computed value, a conditional assignment, contradicting assignments or
- * a reassigned context variable leave the version unknown.
+ * <p>A {@code minimum_version} alone is not a version: a context limited to "TLS 1.2 or newer"
+ * negotiates TLS 1.3 with any current peer, and reporting 1.2 would state something the code does
+ * not. Nothing else is read either. {@code create_default_context()}, {@code PROTOCOL_TLS_SERVER},
+ * a computed value, a conditional assignment, contradicting assignments or a reassigned context
+ * variable leave the version unknown.
  */
 final class PythonTlsVersionResolver {
 
-    private static final Set<String> VERSIONS = Set.of("TLSv1", "TLSv1_1", "TLSv1_2", "TLSv1_3");
+    private static final Set<String> TLS_VERSIONS =
+            Set.of("TLSv1", "TLSv1_1", "TLSv1_2", "TLSv1_3");
+    private static final Set<String> SSL_VERSIONS = Set.of("SSLv2", "SSLv3");
     private static final String PROTOCOL_PREFIX = "PROTOCOL_";
+    private static final String SSL_CONTEXT = "ssl.SSLContext";
+
+    /** Literals, which have no {@code wrap_socket} and so are never an {@code SSLContext}. */
+    private static final Set<Tree.Kind> NOT_A_CONTEXT =
+            Set.of(
+                    Tree.Kind.NONE,
+                    Tree.Kind.STRING_LITERAL,
+                    Tree.Kind.NUMERIC_LITERAL,
+                    Tree.Kind.LIST_LITERAL,
+                    Tree.Kind.DICTIONARY_LITERAL,
+                    Tree.Kind.SET_LITERAL,
+                    Tree.Kind.TUPLE);
 
     private PythonTlsVersionResolver() {}
 
-    /** The version in the form {@code TLSv1.2}, or empty when the code does not state one. */
+    /**
+     * The version in the form {@code TLSv1.2} (or {@code SSLv3}), or empty when the code does not
+     * state exactly one.
+     */
     @Nonnull
     static Optional<String> resolve(@Nonnull Tree argument) {
+        final Located located = locate(argument);
+        final Optional<String> fromConstructor = fromConstructor(located.context());
+        if (fromConstructor.isPresent() || located.symbol() == null) {
+            return fromConstructor.map(PythonTlsVersionResolver::format);
+        }
+        return fromVersionBounds(Objects.requireNonNull(located.symbol()), argument)
+                .map(PythonTlsVersionResolver::format);
+    }
+
+    /**
+     * Whether what is handed over as the context certainly is not one: a literal ({@code
+     * ssl_context=["random", "object"]}, {@code tls_args=(None, host)}) has no {@code wrap_socket},
+     * and pynetdicom fails on it rather than opening a TLS connection.
+     */
+    static boolean isCertainlyNoContext(@Nonnull Tree argument) {
+        final Tree context = locate(argument).context();
+        return context != null && NOT_A_CONTEXT.stream().anyMatch(context::is);
+    }
+
+    /** The expression the context comes from, and the last name it was reached through. */
+    private record Located(@Nullable Tree context, @Nullable Symbol symbol) {}
+
+    @Nonnull
+    private static Located locate(@Nonnull Tree argument) {
         Tree context = argument;
         Symbol contextSymbol = null;
         // `tls_args=args`, `args = (ctx, host)`, `ctx = ssl.SSLContext(...)`: at most two names
         for (int depth = 0; depth < 3; depth++) {
-            if (context instanceof Tuple tuple && !tuple.elements().isEmpty()) {
-                context = tuple.elements().get(0);
-            }
+            context = firstElement(context);
             if (!(context instanceof Name name) || name.symbol() == null) {
                 break;
             }
             contextSymbol = name.symbol();
             context = assignedValue(Objects.requireNonNull(contextSymbol));
-            if (!(context instanceof Tuple || context instanceof Name)) {
+            if (!(context instanceof Tuple
+                    || context instanceof ListLiteral
+                    || context instanceof Name)) {
                 break;
             }
         }
-        final Optional<String> fromConstructor = fromConstructor(context);
-        if (fromConstructor.isPresent() || contextSymbol == null) {
-            return fromConstructor.map(PythonTlsVersionResolver::format);
+        return new Located(context, contextSymbol);
+    }
+
+    /** The context in {@code (ctx, host)} or {@code [ctx, host]}, otherwise the tree itself. */
+    @Nullable private static Tree firstElement(@Nullable Tree tree) {
+        if (tree instanceof ParenthesizedExpression parenthesized) {
+            return firstElement(parenthesized.expression());
         }
-        return fromMinimumVersion(contextSymbol, argument).map(PythonTlsVersionResolver::format);
+        if (tree instanceof Tuple tuple && !tuple.elements().isEmpty()) {
+            return tuple.elements().get(0);
+        }
+        if (tree instanceof ListLiteral list && !list.elements().expressions().isEmpty()) {
+            return list.elements().expressions().get(0);
+        }
+        return tree;
     }
 
     @Nullable private static Expression assignedValue(@Nonnull Symbol symbol) {
@@ -111,10 +167,13 @@ final class PythonTlsVersionResolver {
         return null;
     }
 
+    /** {@code TLSv1_2} for {@code ssl.SSLContext(ssl.PROTOCOL_TLSv1_2)}. */
     @Nonnull
     private static Optional<String> fromConstructor(@Nullable Tree context) {
         if (!(context instanceof CallExpression call)
-                || !"SSLContext".equals(lastName(call.callee()))) {
+                || call.calleeSymbol() == null
+                || !SSL_CONTEXT.equals(
+                        Objects.requireNonNull(call.calleeSymbol()).fullyQualifiedName())) {
             return Optional.empty();
         }
         return call.arguments().stream()
@@ -131,16 +190,29 @@ final class PythonTlsVersionResolver {
                 .map(a -> lastName(a.expression()))
                 .filter(n -> n.startsWith(PROTOCOL_PREFIX))
                 .map(n -> n.substring(PROTOCOL_PREFIX.length()))
-                .filter(VERSIONS::contains);
+                .filter(n -> TLS_VERSIONS.contains(n) || SSL_VERSIONS.contains(n));
     }
 
+    /** {@code TLSv1_3} when {@code minimum_version} and {@code maximum_version} are both it. */
     @Nonnull
-    private static Optional<String> fromMinimumVersion(
+    private static Optional<String> fromVersionBounds(
             @Nonnull Symbol context, @Nonnull Tree argument) {
         // a rebound name may hold another object than the one the version was set on
         if (context.usages().stream().filter(Usage::isBindingUsage).count() > 1) {
             return Optional.empty();
         }
+        final Optional<String> minimum = bound(context, "minimum_version", argument);
+        final Optional<String> maximum = bound(context, "maximum_version", argument);
+        return minimum.isPresent() && minimum.equals(maximum) ? minimum : Optional.empty();
+    }
+
+    /**
+     * The single {@code ssl.TLSVersion} member the attribute is set to before the call, or empty
+     * when it is not set, set conditionally, set to something unreadable or set to two values.
+     */
+    @Nonnull
+    private static Optional<String> bound(
+            @Nonnull Symbol context, @Nonnull String attributeName, @Nonnull Tree argument) {
         final int callLine = argument.firstToken().line();
         final List<String> assigned =
                 context.usages().stream()
@@ -148,8 +220,7 @@ final class PythonTlsVersionResolver {
                         .filter(
                                 parent ->
                                         parent instanceof QualifiedExpression attribute
-                                                && "minimum_version"
-                                                        .equals(attribute.name().name()))
+                                                && attributeName.equals(attribute.name().name()))
                         .filter(attribute -> attribute.firstToken().line() < callLine)
                         .map(PythonTlsVersionResolver::assignmentOf)
                         .filter(Objects::nonNull)
@@ -160,9 +231,9 @@ final class PythonTlsVersionResolver {
                                                 : "")
                         .distinct()
                         .toList();
-        // an unreadable value is "" and, like a second distinct one, leaves the version unknown
+        // an unreadable value is "" and, like a second distinct one, leaves the bound unknown
         return assigned.size() == 1
-                ? Optional.of(assigned.get(0)).filter(VERSIONS::contains)
+                ? Optional.of(assigned.get(0)).filter(TLS_VERSIONS::contains)
                 : Optional.empty();
     }
 

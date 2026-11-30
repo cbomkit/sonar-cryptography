@@ -27,7 +27,6 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import java.util.List;
-import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
@@ -40,31 +39,35 @@ import org.sonar.plugins.python.api.tree.Tree;
  *
  * <ul>
  *   <li>{@code AE.associate(addr, port, ..., tls_args=(ssl_context, hostname))} opens an
- *       association as a client; TLS is on exactly when {@code tls_args} is given.
+ *       association as a client; TLS is on exactly when {@code tls_args} is not {@code None}.
  *   <li>{@code AE.start_server(address, ..., ssl_context=ctx)} and {@code AE.make_server(address,
  *       ..., ssl_context=ctx)} listen as a server; TLS is on exactly when {@code ssl_context} is
- *       given.
+ *       not {@code None}.
  * </ul>
  *
  * <p>The finding is the protocol, not an algorithm: a {@code DICOM} protocol component, with a
  * {@code TLS} protocol beneath it where the call hands over a TLS configuration. A call without it
- * is reported as DICOM with nothing beneath, which are the call sites a reader is looking for. TLS
- * is only reported when the argument certainly is an object (a call, a tuple, or a local bound once
- * to one); {@code None}, parameters and attributes may be None and report nothing. The TLS version
- * is added only where the code states it on the {@code ssl.SSLContext} (a version specific protocol
- * constant or {@code minimum_version}); no version or cipher suite is invented.
+ * is reported as DICOM with nothing beneath, which are the call sites a reader is looking for.
  *
- * <p>pydicom has no cryptography to detect: it reads and writes datasets, and the DICOM security
- * profile tags it exposes ({@code MACAlgorithm}, {@code EncryptedAttributesSequence}) are
- * dictionary entries rather than operations. Its only hash, {@code generate_uid(entropy_srcs=...)},
- * derives an identifier rather than protecting anything and is deliberately not reported.
+ * <p>TLS is only reported when the argument certainly is an object: an {@code ssl.SSLContext(...)}
+ * or {@code ssl.create_default_context(...)} (any class instantiation, or a stub function declared
+ * to return a class), a non-empty tuple or list, or a local bound once to one of those. {@code
+ * None}, parameters, attributes and the result of a project helper, which may be {@code None},
+ * report nothing. The TLS version is added only where the code pins the {@code ssl.SSLContext} to
+ * exactly one version (a version specific protocol constant, or {@code minimum_version} and {@code
+ * maximum_version} set to the same member); no version or cipher suite is invented.
+ *
+ * <p>A DICOM finding without TLS beneath means that the call does not certainly hand over a TLS
+ * context, not that the connection is certainly unprotected. A call that unpacks arguments ({@code
+ * *args}, {@code **kwargs}) is not matched at all, because the argument binder cannot place them.
+ * {@code AssociationServer} and the {@code ssl_context} / {@code tls_args} setters are internals
+ * that {@code AE} uses; pynetdicom documents only the three calls above for TLS.
  */
 @SuppressWarnings("java:S1192")
 public final class Pynetdicom extends DetectionRuleSet<Tree> {
 
-    private static final String[] AE_TYPES = {
-        "pynetdicom.AE", "pynetdicom.ae.AE", "pynetdicom.ae.ApplicationEntity"
-    };
+    // `from pynetdicom import AE` (the documented alias) and the class it names
+    private static final String[] AE_TYPES = {"pynetdicom.AE", "pynetdicom.ae.ApplicationEntity"};
     private static final String DICOM = "DICOM";
     private static final String TLS = "TLS";
 
@@ -87,7 +90,7 @@ public final class Pynetdicom extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ProtocolFactory<>(TLS))
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("evt_handlers", MethodMatcher.ANY)
-                    .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
+                    .buildForContext(new ProtocolContext())
                     .inBundle(() -> "Pynetdicom")
                     .withoutDependingDetectionRules();
 
@@ -106,7 +109,7 @@ public final class Pynetdicom extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("evt_handlers", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("ae_title", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("contexts", MethodMatcher.ANY)
-                    .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
+                    .buildForContext(new ProtocolContext())
                     .inBundle(() -> "Pynetdicom")
                     .withoutDependingDetectionRules();
 
@@ -125,7 +128,7 @@ public final class Pynetdicom extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("evt_handlers", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("server_class", MethodMatcher.ANY)
-                    .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
+                    .buildForContext(new ProtocolContext())
                     .inBundle(() -> "Pynetdicom")
                     .withoutDependingDetectionRules();
 
