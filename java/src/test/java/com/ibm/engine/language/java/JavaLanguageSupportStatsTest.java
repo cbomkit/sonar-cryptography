@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.engine.language.ILanguageSupport;
-import com.ibm.engine.language.LanguageSupporter;
 import org.junit.jupiter.api.Test;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
@@ -35,7 +34,7 @@ class JavaLanguageSupportStatsTest {
     @Test
     void freshSupportReportsEmptyStatsThroughTheChain() {
         ILanguageSupport<JavaCheck, Tree, Symbol, JavaFileScannerContext> support =
-                LanguageSupporter.javaLanguageSupporter();
+                new JavaLanguageSupport();
 
         CallContextStats stats = support.callContextStats();
 

@@ -26,14 +26,11 @@ import com.ibm.engine.language.csharp.CSharpSymbol;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
 import com.ibm.engine.language.go.GoLanguageSupport;
 import com.ibm.engine.language.go.GoScanContext;
-import com.ibm.engine.language.java.JavaLanguageSupport;
 import com.ibm.engine.language.python.PythonLanguageSupport;
 import javax.annotation.Nonnull;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.GoCheck;
-import org.sonar.plugins.java.api.JavaCheck;
-import org.sonar.plugins.java.api.JavaFileScannerContext;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 
@@ -41,16 +38,6 @@ public final class LanguageSupporter {
 
     private LanguageSupporter() {
         // nothing
-    }
-
-    @Nonnull
-    public static ILanguageSupport<
-                    JavaCheck,
-                    org.sonar.plugins.java.api.tree.Tree,
-                    org.sonar.plugins.java.api.semantic.Symbol,
-                    JavaFileScannerContext>
-            javaLanguageSupporter() {
-        return new JavaLanguageSupport();
     }
 
     @Nonnull
