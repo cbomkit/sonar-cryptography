@@ -17,61 +17,60 @@ def verify(plugin_jar, repository):
         notice = packaged.read("META-INF/THIRD-PARTY-NOTICES.txt").decode()
         assert "${" not in notice, "Unresolved Maven properties in notices"
         assert packaged.read("META-INF/LICENSE.txt") == (root / "LICENSE.txt").read_bytes()
-        java_license = (
-            root / "sonar-cryptography-plugin/src/main/resources"
-            / "META-INF/third-party/SSALv1.txt"
+
+        # Verify the host contract and catch accidental shading of analyzer APIs or implementations.
+        manifest = packaged.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "")
+        plugin_pom = ET.parse(root / "sonar-cryptography-plugin/pom.xml")
+        minimums = plugin_pom.find("m:properties", namespace)
+        required = ",".join(
+            lang + ":" + minimums.find("m:sonar." + lang + ".minVersion", namespace).text
+            for lang in ("java", "python")
         )
-        assert packaged.read("META-INF/third-party/SSALv1.txt") == java_license.read_bytes()
+        assert "Plugin-RequirePlugins: " + required in manifest.splitlines()
+        for lang in ("java", "python"):
+            prefixes = ("org/sonar/" + lang + "/", "org/sonar/plugins/" + lang + "/")
+            assert not any(name.startswith(prefixes) for name in names), "Bundled analyzer: " + lang
+            source_dir = "META-INF/third-party/analyzer-sources/"
+            source_prefixes = (source_dir + "sonar-" + lang + "-", source_dir + lang + "-frontend-")
+            assert not any(name.startswith(source_prefixes) for name in names), "Bundled sources: " + lang
 
-        for language in ("java", "python", "go"):
-            version = properties.find("m:sonar." + language + ".version", namespace).text
-            artifact = "sonar-" + language + "-plugin"
-            coordinate = "org.sonarsource." + language + ":" + artifact + ":" + version
-            assert coordinate in notice, "Missing resolved coordinate: " + coordinate
-            source_name = artifact + "-" + version + "-sources.jar"
-            assert source_name in notice, "Missing matching source URL: " + source_name
-            artifact_directory = (
-                repository / "org/sonarsource" / language / artifact / version
-            )
-            binary = artifact_directory / (artifact + "-" + version + ".jar")
-            prefix = "META-INF/third-party/analyzers/" + artifact + "-" + version + "-jar/"
-            assert prefix in notice, "Incorrect legal-file directory: " + prefix
-            with ZipFile(binary) as original:
-                legal_files = [
-                    name
-                    for name in original.namelist()
-                    if not name.endswith("/") and (
-                        "license" in name.lower()
-                        or "notice" in name.lower()
-                        or name.startswith("about_files/")
-                    )
-                ]
-                assert legal_files, "No upstream legal files found: " + artifact
-                for name in legal_files:
-                    assert packaged.read(prefix + name) == original.read(name), (
-                        "Missing or changed legal file: " + prefix + name
-                    )
-            # Check the published source archives, not just their filenames.
-            sources = artifact_directory / source_name
-            assert packaged.read(
-                "META-INF/third-party/analyzer-sources/" + source_name
-            ) == sources.read_bytes()
-
-        # These implementations are absent from the plugin-only source JARs.
-        for language in ("java", "python"):
-            version = properties.find("m:sonar." + language + ".version", namespace).text
-            source_name = language + "-frontend-" + version + "-sources.jar"
-            assert "META-INF/third-party/analyzer-sources/" + source_name in names, (
-                "Missing parser implementation sources: " + source_name
-            )
+        # Go still ships with its upstream notices and corresponding source.
         version = properties.find("m:sonar.go.version", namespace).text
+        artifact = "sonar-go-plugin"
+        coordinate = "org.sonarsource.go:" + artifact + ":" + version
+        assert coordinate in notice, "Missing resolved coordinate: " + coordinate
+        source_name = artifact + "-" + version + "-sources.jar"
+        assert source_name in notice, "Missing matching source URL: " + source_name
+        artifact_directory = repository / "org/sonarsource/go" / artifact / version
+        binary = artifact_directory / (artifact + "-" + version + ".jar")
+        prefix = "META-INF/third-party/analyzers/" + artifact + "-" + version + "-jar/"
+        assert prefix in notice, "Incorrect legal-file directory: " + prefix
+        with ZipFile(binary) as original:
+            assert packaged.read("META-INF/third-party/SSALv1.txt") == original.read("licenses/LICENSE.txt")
+            legal_files = [
+                name
+                for name in original.namelist()
+                if not name.endswith("/") and (
+                    "license" in name.lower()
+                    or "notice" in name.lower()
+                    or name.startswith("about_files/")
+                )
+            ]
+            assert legal_files, "No upstream legal files found: " + artifact
+            for name in legal_files:
+                assert packaged.read(prefix + name) == original.read(name), (
+                    "Missing or changed legal file: " + prefix + name
+                )
+        # Check the published source archives, not just their filenames.
+        sources = artifact_directory / source_name
+        assert packaged.read(
+            "META-INF/third-party/analyzer-sources/" + source_name
+        ) == sources.read_bytes()
+
         revision = properties.find("m:sonar.go.source.revision", namespace).text
         origin = properties.find("m:sonar.go.source.origin-revision", namespace).text
         assert revision in notice and origin in notice, "Missing Go source provenance"
-        artifact_directory = (
-            repository / "org/sonarsource/go/sonar-go-plugin" / version
-        )
-        with ZipFile(artifact_directory / ("sonar-go-plugin-" + version + ".jar")) as go:
+        with ZipFile(binary) as go:
             manifest = go.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "")
             assert "Implementation-Build: " + origin in manifest, (
                 "Go dependency changed: update the matching release source revisions"

@@ -24,7 +24,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 | Plugin Version  | SonarQube Version              |
 |-----------------|--------------------------------|
-| 1.3.7 and up    | SonarQube 9.9 (LTS) and up     |
+| 2.0.0 (in development) | SonarQube with Java analyzer 8.22.0.41895 or later and Python analyzer 5.14.2.29072 or later (included in SonarQube 26.1). |
+| 1.3.7 to 1.x    | SonarQube 9.9 (LTS) and up     |
 | 1.3.2 and 1.3.6 | SonarQube 9.8 (LTS) up to 10.8 | 
 | 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |      
 
@@ -51,6 +52,10 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 > - If you just want to know more about the syntax for writing new detection rules, see [*Writing new detection rules for the Sonar Cryptography Plugin*](./docs/DETECTION_RULE_STRUCTURE.md)
 
 ## Installation
+
+The 2.0 plugin uses the Java and Python analyzers installed in SonarQube.
+During analysis, it registers their scanner extensions when the corresponding
+analyzer is loaded. Go and C# use the parsers bundled with the plugin.
 
 > [!NOTE] 
 > To run the plugin, you need a running SonarQube instance with one of the supported 
@@ -341,17 +346,13 @@ start a discussion using [GitHub Discussions](https://github.com/cbomkit/sonar-c
 ## License
 
 The independently authored code in this repository is licensed under the
-[Apache License 2.0](LICENSE.txt). The packaged plugin also contains third-party
-code under its own licences, including sonar-java, sonar-python and sonar-go
-under the [Sonar Source-Available License v1.0](https://www.sonarsource.com/license/ssal-1-0-0/),
-subject to their individual-file licence notices.
-
-The plugin JAR includes `META-INF/THIRD-PARTY-NOTICES.txt`, the SSAL text, and
-each resolved analyser module's original legal files under
-`META-INF/third-party/analyzers/`. Matching upstream Maven source JARs are included
-under `META-INF/third-party/analyzer-sources/`, including the Java and Python
-frontends. A pinned complete sonar-go release source ZIP in the same directory
-also provides the native Go bridge, shaded Go modules and build scripts. Its
+[Apache License 2.0](LICENSE.txt). The plugin bundles sonar-go under the
+[Sonar Source-Available License v1.0](https://www.sonarsource.com/license/ssal-1-0-0/),
+subject to its individual-file licence notices. The plugin JAR includes
+`META-INF/THIRD-PARTY-NOTICES.txt`, the analyzer's original legal files under
+`META-INF/third-party/analyzers/`, and its matching Maven source JAR under
+`META-INF/third-party/analyzer-sources/`. A pinned sonar-go release source ZIP in the same
+directory also provides the native Go bridge, shaded Go modules and build scripts. Its
 public commit maps to the plugin's build revision through `GitOrigin-RevId`.
 The notices describe the versions, source locations and packaging transformations.
 
