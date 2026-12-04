@@ -23,10 +23,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.mockito.Mockito.mock;
 
+import com.ibm.engine.detection.IType;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.sonar.api.batch.fs.InputFile;
 
 class DetachedScanContextTest {
+
+    private interface TestTree {}
+
+    private record SavedPosition(int line) implements TestTree, DetachedLocation {}
 
     @Test
     void exposesFilePathAndInputFileWithoutPinningAst() {
@@ -39,12 +46,38 @@ class DetachedScanContextTest {
     }
 
     @Test
-    void reportIssueIsANoOp() {
+    void skipsReportingWhenTheReporterIsUnavailable() {
         // A detached context has no live scanner context, so it cannot raise a tree-based issue; it
         // silently skips rather than failing the analysis. The CBOM node is still produced.
         DetachedScanContext<Object, Object> ctx =
                 new DetachedScanContext<>(mock(InputFile.class), "/p/F.java", null);
-        assertThatCode(() -> ctx.reportIssue(new Object(), new Object(), "msg"))
+        assertThatCode(() -> ctx.reportIssue(new Object(), new SavedPosition(7), "msg"))
                 .doesNotThrowAnyException();
+    }
+
+    @Test
+    void reportsTheSavedLocationFromADetachedCall() {
+        // Capture a location using a tree type owned by this test language.
+        SavedPosition location = new SavedPosition(7);
+        var argument =
+                new ArgSnapshot<TestTree>(
+                        0, List.of(new ArgSnapshot.ResolvedSnapshotValue<>("AES", location)));
+
+        // Record a detached call with a reporter that accepts the same tree type.
+        List<TestTree> reported = new ArrayList<>();
+        DetachedScanContext<String, TestTree> context =
+                new DetachedScanContext<>(
+                        mock(InputFile.class),
+                        "/example",
+                        (rule, tree, message) -> reported.add(tree));
+        DetachedCall<String, TestTree> call =
+                new DetachedCall<>(
+                        mock(IType.class), "make", List.of(), List.of(argument), context);
+
+        // Replay the saved argument and confirm that a live tree cannot reach the reporter.
+        TestTree saved = call.arguments().get(0).values().get(0).location();
+        call.publisher().reportIssue("rule", saved, "finding");
+        call.publisher().reportIssue("rule", mock(TestTree.class), "live node");
+        assertThat(reported).containsExactly(location);
     }
 }
