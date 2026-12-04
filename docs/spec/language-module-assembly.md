@@ -10,6 +10,9 @@ also name the languages directly. A single build-time selection should control
 which modules the JAR contains, which checks SonarQube registers, and which
 findings reach the cryptography bill of materials (CBOM).
 
+The default plugin and the default `sonar-cryptography-lib` both include Java,
+Python, and C#. Go is available through an explicit plugin selection.
+
 ## How does one plugin POM select the languages?
 
 Use the existing `sonar-cryptography-plugin/pom.xml` to build one installable
@@ -46,6 +49,23 @@ disables an `activeByDefault` profile in the same POM. Remove both JRE profiles
 and their unused `sonar.jreMinVersion` property. The SonarQube packaging
 configuration already sets `<jreMinVersion>17</jreMinVersion>` directly.
 [Maven profile activation](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#active-by-default)
+
+### Analyzer compatibility is a separate change
+
+A separate PR can switch the plugin to the Java and Python analyzers installed
+in SonarQube. It must derive `Plugin-RequirePlugins` and the minimum server
+analyzer versions from the selected languages. During a scan, it must load
+analyzer-dependent extensions only for analyzers the scanner actually loads.
+That lets the default plugin scan a C# project when the scanner loads neither
+Java nor Python.
+
+The Java and Python detection modules must use only public Sonar APIs. On
+`main`, compile and test the plugin against `sonar-java-plugin:8.22.0.41895` and
+`sonar-python-plugin:5.14.2.29072`. Use the same Maven properties for the minimum
+versions in the plugin manifest. The library uses the older LGPL releases listed
+below. Published plugin and library JARs must exclude SSAL-licensed Java and
+Python analyzer code, including transitive copies.
+[Sonar analyzer licensing](https://www.sonarsource.com/license/)
 
 ## What belongs in each language module?
 
@@ -194,7 +214,7 @@ list so Sonar packaging reads the property the script sets.
 
 ```text
 assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-languages.groovy)
-  selected = direct dependencies contributed by active language or default profiles, in effective POM order
+  selected = direct language-module dependencies of the active profiles, in effective POM order
   if assemble is active and selected is empty: fail and list the available language profiles
   for each selected dependency:
     read META-INF/cryptography/language.properties from its resolved JAR or reactor classes directory
@@ -236,10 +256,12 @@ builds that omit Java. Verify the packaged registration classes and manifest in 
 
 ## Library support for `sonar-cryptography-lib`
 
-After plugin assembly is in place, build `sonar-cryptography-lib` from published Java
-and Python language JARs tested against the library's pinned LGPL analyzers.
-This lets the plugin adopt newer analyzer APIs while the library keeps using
-checks that run with its bundled analyzers.
+After plugin assembly is in place, build `sonar-cryptography-lib` with Java,
+Python, and C#. Pin the Java and Python detection modules to releases tested
+against the library's bundled LGPL analyzers. Use the C# module from the
+current project release. Its parser is independent of both analyzers.
+The plugin can then develop its Java and Python checks against newer public
+APIs while the library continues to use the pinned checks.
 
 ### 1. Build and publish the two language JARs
 
@@ -259,16 +281,20 @@ version used in the tests and that the JAR contains
 
 Add a `sonar-cryptography-lib` profile to `sonar-cryptography-plugin/pom.xml`.
 From the repository root, run `mvn clean package -Psonar-cryptography-lib`.
-Declare four direct dependencies in that profile. Pin `com.ibm:java` and
-`com.ibm:python` to the releases from step 1, and pin `sonar-java-plugin` and
-`sonar-python-plugin` to the analyzer versions used to test them. The assembly
-script reads `language.properties` from the two published language JARs.
+Declare five direct dependencies in that profile. Pin `com.ibm:java` and
+`com.ibm:python` to the releases from step 1 and use
+`com.ibm:csharp:${project.version}` for C#. The assembly script reads
+`language.properties` from all three modules. The other two dependencies are
+`sonar-java-plugin` and `sonar-python-plugin`, pinned to the exact LGPL releases
+used to test the Java and Python modules.
 
 Maven profiles can select dependencies and configure packaging plugins. The
 module's artifact ID stays `sonar-cryptography-plugin`. In the library profile,
 set the existing Maven Shade Plugin's `outputFile` to
 `${project.build.directory}/sonar-cryptography-lib-${project.version}.jar` to bundle
-the selected languages and analyzers in a separate JAR.
+the selected languages and analyzers in a separate JAR. Keep the two LGPL
+analyzer implementations intact when shading so downstream tools can load their
+parsers and sensors.
 [Maven build profiles](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profiles-in-poms) ·
 [Shade outputFile](https://maven.apache.org/plugins/maven-shade-plugin/shade-mojo.html#outputFile)
 
