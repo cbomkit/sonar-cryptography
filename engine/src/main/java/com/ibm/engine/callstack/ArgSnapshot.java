@@ -20,7 +20,6 @@
 package com.ibm.engine.callstack;
 
 import java.util.List;
-import java.util.Objects;
 import javax.annotation.Nonnull;
 
 /**
@@ -31,9 +30,5 @@ public record ArgSnapshot<T>(int index, @Nonnull List<ResolvedSnapshotValue<? ex
 
     /** A resolved value and its concrete detached location, such as a language's saved token. */
     public record ResolvedSnapshotValue<L extends DetachedLocation>(
-            @Nonnull Object value, @Nonnull L location) {
-        public ResolvedSnapshotValue {
-            Objects.requireNonNull(location, "location");
-        }
-    }
+            @Nonnull Object value, @Nonnull L location) {}
 }

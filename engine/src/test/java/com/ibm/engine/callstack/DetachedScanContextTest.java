@@ -21,7 +21,6 @@ package com.ibm.engine.callstack;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.mockito.Mockito.mock;
 
 import com.ibm.engine.detection.IType;
@@ -80,12 +79,5 @@ class DetachedScanContextTest {
         call.publisher().reportIssue("rule", saved, "finding");
         call.publisher().reportIssue("rule", mock(TestTree.class), "live node");
         assertThat(reported).containsExactly(location);
-    }
-
-    @Test
-    void rejectsAMissingSnapshotLocation() {
-        assertThatNullPointerException()
-                .isThrownBy(() -> new ArgSnapshot.ResolvedSnapshotValue<>("AES", null))
-                .withMessage("location");
     }
 }
