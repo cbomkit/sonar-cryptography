@@ -20,8 +20,8 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.language.java.DetachedSyntaxToken;
-import com.ibm.engine.language.java.JavaDetachedIssueQueue;
-import java.util.List;
+import com.ibm.engine.language.java.JavaDetachedIssueReporter;
+import com.ibm.engine.language.java.JavaDetachedIssueReporter.PendingIssue;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
@@ -39,7 +39,7 @@ import org.sonar.check.Rule;
 
 /**
  * Saves the issues of detached (tree-free) cross-file Java detections queued in {@link
- * JavaDetachedIssueQueue}, using only the public sensor API.
+ * JavaDetachedIssueReporter}, using only the public sensor API.
  *
  * <p>It must run after sonar-java has scanned every file, since detached issues are queued while
  * sonar-java analyses later files. Both the SonarQube scanner and SonarLint order sensors by {@link
@@ -64,23 +64,17 @@ public final class JavaDetachedIssueSensor implements ProjectSensor {
     @Override
     public void execute(@Nonnull SensorContext context) {
         // Flush the completed analysis once Java has visited every module.
-        final List<JavaDetachedIssueQueue.Issue> issues = JavaDetachedIssueQueue.drain();
-        int saved = 0;
-        for (JavaDetachedIssueQueue.Issue issue : issues) {
-            if (save(context, issue)) {
-                saved++;
-            }
+        for (PendingIssue issue : JavaDetachedIssueReporter.drain()) {
+            save(context, issue);
         }
-        LOGGER.debug("Saved {} of {} detached cross-file issues", saved, issues.size());
     }
 
-    private static boolean save(
-            @Nonnull SensorContext context, @Nonnull JavaDetachedIssueQueue.Issue issue) {
+    private static void save(@Nonnull SensorContext context, @Nonnull PendingIssue issue) {
         // Resolve the rule and original range before building the issue.
         final RuleKey ruleKey = ruleKey(issue);
         if (ruleKey == null) {
             LOGGER.debug("Skipping detached issue without @Rule key: {}", issue.message());
-            return false;
+            return;
         }
         final TextRange range = range(issue.inputFile(), issue.location());
         if (range == null) {
@@ -88,18 +82,17 @@ public final class JavaDetachedIssueSensor implements ProjectSensor {
                     "Skipping detached issue with invalid location in {}: {}",
                     issue.inputFile(),
                     issue.message());
-            return false;
+            return;
         }
 
         // Write the issue against its caller, which can be in another file.
         final NewIssue newIssue = context.newIssue().forRule(ruleKey);
         newIssue.at(newIssue.newLocation().on(issue.inputFile()).at(range).message(issue.message()))
                 .save();
-        return true;
     }
 
-    @Nullable private static RuleKey ruleKey(@Nonnull JavaDetachedIssueQueue.Issue issue) {
-        final Rule rule = AnnotationUtils.getAnnotation(issue.rule().getClass(), Rule.class);
+    @Nullable private static RuleKey ruleKey(@Nonnull PendingIssue issue) {
+        final Rule rule = AnnotationUtils.getAnnotation(issue.ruleClass(), Rule.class);
         if (rule == null || rule.key().isEmpty()) {
             return null;
         }

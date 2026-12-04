@@ -1,4 +1,4 @@
-"""Verify the legal materials and source distributions in the shaded release JAR."""
+"""Check the server-provided analyzers and bundled Go materials in the release JAR."""
 
 import argparse
 from io import BytesIO
@@ -20,19 +20,21 @@ def verify(plugin_jar, repository):
 
         # Verify the host contract and catch accidental shading of analyzer APIs or implementations.
         manifest = packaged.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "")
-        plugin_pom = ET.parse(root / "sonar-cryptography-plugin/pom.xml")
-        minimums = plugin_pom.find("m:properties", namespace)
         required = ",".join(
-            lang + ":" + minimums.find("m:sonar." + lang + ".minVersion", namespace).text
+            lang + ":" + properties.find("m:sonar." + lang + ".version", namespace).text
             for lang in ("java", "python")
         )
         assert "Plugin-RequirePlugins: " + required in manifest.splitlines()
+        archives = [Path(name).name for name in names if name.endswith((".jar", ".zip"))]
         for lang in ("java", "python"):
-            prefixes = ("org/sonar/" + lang + "/", "org/sonar/plugins/" + lang + "/")
+            prefixes = (
+                f"org/sonar/{lang}/", f"org/sonar/plugins/{lang}/",
+                f"META-INF/maven/org.sonarsource.{lang}/",
+            )
             assert not any(name.startswith(prefixes) for name in names), "Bundled analyzer: " + lang
-            source_dir = "META-INF/third-party/analyzer-sources/"
-            source_prefixes = (source_dir + "sonar-" + lang + "-", source_dir + lang + "-frontend-")
-            assert not any(name.startswith(source_prefixes) for name in names), "Bundled sources: " + lang
+            assert not any(
+                name.startswith((f"sonar-{lang}-", f"{lang}-frontend-")) for name in archives
+            ), "Bundled analyzer archive: " + lang
 
         # Go still ships with its upstream notices and corresponding source.
         version = properties.find("m:sonar.go.version", namespace).text
@@ -103,7 +105,7 @@ def verify(plugin_jar, repository):
                         prefix + "sonar-go-plugin/src/main/java/" + name
                     ) == published.read(name), "Go release source mismatch: " + name
     print(
-        "Verified analyzer notices, licences, source JARs and complete Go source in "
+        "Verified server-provided Java and Python analyzers and bundled Go materials in "
         + str(plugin_jar)
     )
 

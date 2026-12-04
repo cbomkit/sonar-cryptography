@@ -22,7 +22,6 @@ package com.ibm.plugin;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.language.java.DetachedSyntaxToken;
-import com.ibm.engine.language.java.JavaDetachedIssueQueue;
 import com.ibm.engine.language.java.JavaDetachedIssueReporter;
 import java.io.File;
 import java.util.List;
@@ -55,7 +54,7 @@ class JavaDetachedIssueSensorTest {
     @BeforeEach
     @AfterEach
     void clearQueue() {
-        JavaDetachedIssueQueue.reset();
+        JavaDetachedIssueReporter.reset();
     }
 
     private static List<Issue> runSensor() {

@@ -20,26 +20,46 @@
 package com.ibm.engine.language.java;
 
 import com.ibm.engine.callstack.IDetachedIssueReporter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.tree.Tree;
 
-/**
- * Reports an issue for a detached (tree-free) cross-file detection by queueing it in {@link
- * JavaDetachedIssueQueue}, together with the {@link InputFile} of the call site captured at record
- * time. The queue is flushed through the public sensor API once sonar-java has finished, so no
- * file's AST or {@code JavaFileScannerContext} is retained and no sonar-java internals are used.
- */
+/** Captures cross-file issues until the project sensor can save them on their original files. */
 public record JavaDetachedIssueReporter(@Nonnull InputFile inputFile)
         implements IDetachedIssueReporter<JavaCheck, Tree> {
 
+    public record PendingIssue(
+            @Nonnull Class<? extends JavaCheck> ruleClass,
+            @Nonnull InputFile inputFile,
+            @Nonnull DetachedSyntaxToken location,
+            @Nonnull String message) {}
+
+    private static final List<PendingIssue> PENDING =
+            Collections.synchronizedList(new ArrayList<>());
+
     @Override
     public void report(@Nonnull JavaCheck rule, @Nonnull Tree location, @Nonnull String message) {
-        // Only replayed calls carry a detached source range.
+        // Keep the caller's range without retaining the check or the scanned file's AST.
         if (location instanceof DetachedSyntaxToken token) {
-            JavaDetachedIssueQueue.add(
-                    new JavaDetachedIssueQueue.Issue(rule, inputFile, token, message));
+            PENDING.add(new PendingIssue(rule.getClass(), inputFile, token, message));
         }
+    }
+
+    @Nonnull
+    public static List<PendingIssue> drain() {
+        synchronized (PENDING) {
+            // Transfer all pending issues to the sensor in one batch.
+            List<PendingIssue> issues = List.copyOf(PENDING);
+            PENDING.clear();
+            return issues;
+        }
+    }
+
+    public static void reset() {
+        PENDING.clear();
     }
 }

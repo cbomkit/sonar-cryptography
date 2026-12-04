@@ -21,9 +21,6 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <sonar.jreMinVersion>17</sonar.jreMinVersion>
-        <!-- Runtime minimums match the analyzers in the supported SonarQube 26.1 image. -->
-        <sonar.java.minVersion>8.22.0.41895</sonar.java.minVersion>
-        <sonar.python.minVersion>5.14.2.29072</sonar.python.minVersion>
         <sonar.analyzer.groups>org.sonarsource.go</sonar.analyzer.groups>
     </properties>
     <dependencies>
@@ -153,7 +150,7 @@
                     <pluginClass>com.ibm.plugin.CryptographyPlugin</pluginClass>
                     <!-- This line must specify all file extensions which should be scanned by the plugin -->
                     <requiredForLanguages>java,jsp,py,ipynb,go,cs</requiredForLanguages>
-                    <requirePlugins>java:${sonar.java.minVersion},python:${sonar.python.minVersion}</requirePlugins>
+                    <requirePlugins>java:${sonar.java.version},python:${sonar.python.version}</requirePlugins>
                     <pluginApiMinVersion>${sonar.minVersion}</pluginApiMinVersion>
                     <sonarLintSupported>true</sonarLintSupported>
                     <skipDependenciesPackaging>true</skipDependenciesPackaging>
