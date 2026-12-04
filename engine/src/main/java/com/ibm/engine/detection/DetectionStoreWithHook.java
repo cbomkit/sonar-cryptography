@@ -226,7 +226,7 @@ public final class DetectionStoreWithHook<R, T, S, P> extends DetectionStore<R, 
         if (index >= 0
                 && index < detachedCall.arguments().size()
                 && hook.getParameter() instanceof DetectableParameter<T> detectableParameter) {
-            for (ArgSnapshot.ResolvedSnapshotValue<T> snapshot :
+            for (ArgSnapshot.ResolvedSnapshotValue<? extends T> snapshot :
                     detachedCall.arguments().get(index).values()) {
                 final T location = snapshot.location();
                 final ResolvedValue<Object, T> resolvedValue =

@@ -21,7 +21,7 @@ package com.ibm.engine.callstack;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatNullPointerException;
 import static org.mockito.Mockito.mock;
 
 import com.ibm.engine.detection.IType;
@@ -60,8 +60,8 @@ class DetachedScanContextTest {
     void reportsTheSavedLocationFromADetachedCall() {
         // Capture a location using a tree type owned by this test language.
         SavedPosition location = new SavedPosition(7);
-        ArgSnapshot<TestTree> argument =
-                new ArgSnapshot<>(
+        var argument =
+                new ArgSnapshot<TestTree>(
                         0, List.of(new ArgSnapshot.ResolvedSnapshotValue<>("AES", location)));
 
         // Record a detached call with a reporter that accepts the same tree type.
@@ -83,10 +83,9 @@ class DetachedScanContextTest {
     }
 
     @Test
-    void rejectsALiveTreeAtSnapshotCreation() {
-        TestTree liveTree = mock(TestTree.class);
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new ArgSnapshot.ResolvedSnapshotValue<>("AES", liveTree))
-                .withMessageContaining("DetachedLocation");
+    void rejectsAMissingSnapshotLocation() {
+        assertThatNullPointerException()
+                .isThrownBy(() -> new ArgSnapshot.ResolvedSnapshotValue<>("AES", null))
+                .withMessage("location");
     }
 }

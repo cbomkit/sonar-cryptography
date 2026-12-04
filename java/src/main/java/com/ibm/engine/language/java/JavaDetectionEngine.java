@@ -169,7 +169,8 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         for (int i = 0; i < actualArguments.size(); i++) {
             final List<ResolvedValue<Object, Tree>> resolved =
                     resolveValuesInInnerScope(Object.class, actualArguments.get(i), null);
-            final List<ArgSnapshot.ResolvedSnapshotValue<Tree>> snapshots = new ArrayList<>();
+            final List<ArgSnapshot.ResolvedSnapshotValue<? extends Tree>> snapshots =
+                    new ArrayList<>();
             for (ResolvedValue<Object, Tree> resolvedValue : resolved) {
                 final DetachedSyntaxToken location =
                         captureLocation(resolvedValue.tree(), resolvedValue.value().toString());
