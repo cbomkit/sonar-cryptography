@@ -1,0 +1,308 @@
+# ADR — Select language modules when building the Sonar Cryptography plugin
+
+**Status** — Proposed
+
+## Why change the plugin build?
+
+`sonar-cryptography-plugin/pom.xml` declares four language dependencies and
+lists their SonarQube manifest keys. `CryptographyPlugin` and `ScannerManager`
+also name the languages directly. A single build-time selection should control
+which modules the JAR contains, which checks SonarQube registers, and which
+findings reach the cryptography bill of materials (CBOM).
+
+The default plugin and the default `sonar-cryptography-lib` both include Java,
+Python, and C#. Go is available through an explicit plugin selection.
+
+## How does one plugin POM select the languages?
+
+Use the existing `sonar-cryptography-plugin/pom.xml` to build one installable
+JAR per invocation. It already declares `<packaging>sonar-plugin</packaging>`
+and the artifact ID `sonar-cryptography-plugin`. Every selection uses the same
+`CryptographyPlugin`, `Configuration`, `OutputFileJob`, and `ScannerManager`
+sources in `sonar-cryptography-plugin/src/main/java/com/ibm/plugin/`.
+What varies is the set of language modules on the plugin's compile classpath.
+
+Move the four language dependencies from the top-level `<dependencies>` into
+`<profiles>` in that POM.
+
+| Profile | What it contributes |
+| --- | --- |
+| `plugin` | Active by default. Declares `com.ibm:java`, `com.ibm:python`, and `com.ibm:csharp` as direct dependencies. |
+| `assemble` | Explicitly requests a custom build. Starts with zero languages so the caller can choose the whole set. |
+| `java`, `python`, `go`, `csharp` | Each profile adds its own module as one direct dependency. |
+
+From the repository root, run `mvn clean package` for the default plugin or
+`mvn clean package -Passemble,<profiles>` with a comma-separated list of language
+profiles. Activating `assemble` or a language profile disables the default
+`plugin` profile. Add one profile per new language and include its dependency
+in `plugin` if it should ship by default.
+
+The root `pom.xml` still lists the modules Maven builds and tests. The plugin
+POM controls which of those modules go into the JAR under
+`sonar-cryptography-plugin/target/`. Keep the default JAR's existing filename.
+Append the selected language IDs in alphabetical order to custom JAR filenames.
+Use that suffix as the Maven classifier if publishing them alongside the default.
+
+The plugin POM currently activates
+either `sonar-jre-defined` or `sonar-jre-undefined` on every build. Either one
+disables an `activeByDefault` profile in the same POM. Remove both JRE profiles
+and their unused `sonar.jreMinVersion` property. The SonarQube packaging
+configuration already sets `<jreMinVersion>17</jreMinVersion>` directly.
+[Maven profile activation](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#active-by-default)
+
+### Analyzer compatibility is a separate change
+
+A separate PR can switch the plugin to the Java and Python analyzers installed
+in SonarQube. It must derive `Plugin-RequirePlugins` and the minimum server
+analyzer versions from the selected languages. During a scan, it must load
+analyzer-dependent extensions only for analyzers the scanner actually loads.
+That lets the default plugin scan a C# project when the scanner loads neither
+Java nor Python.
+
+The Java and Python detection modules must use only public Sonar APIs. On
+`main`, compile and test the plugin against `sonar-java-plugin:8.22.0.41895` and
+`sonar-python-plugin:5.14.2.29072`. Use the same Maven properties for the minimum
+versions in the plugin manifest. The library uses the older LGPL releases listed
+below. Published plugin and library JARs must exclude SSAL-licensed Java and
+Python analyzer code, including transitive copies.
+[Sonar analyzer licensing](https://www.sonarsource.com/license/)
+
+## What belongs in each language module?
+
+The `java` module already owns its detection implementation under
+`java/src/main/java/com/ibm/engine/language/java/`. `JavaAggregator` constructs
+`JavaLanguageSupport` directly. Python, Go, and C# still keep their detection
+implementations in `engine` and construct them through `LanguageSupporter`.
+[Merged PR #578](https://github.com/cbomkit/sonar-cryptography/pull/578)
+
+Apply the same ownership pattern to those three languages. All four modules
+still need a registration class that tells the plugin which checks to load.
+Java paths in the tree are relative to each module's `src/main/java/com/ibm/`.
+Move each package with its tests, preserving the package name.
+
+```text
+.
+├── pom.xml                                     EDIT  move analyzer declarations to <dependencyManagement>
+├── engine/
+│   ├── pom.xml                                 EDIT  move the C# parser and ANTLR runtime to csharp/pom.xml
+│   ├── engine/language/ILanguageSupport.java   KEEP  shared detection interface
+│   └── engine/language/LanguageSupporter.java  DELETE  after migrating Python, Go, and C#
+├── java/
+│   ├── pom.xml                                 EDIT  declare sonar-java-plugin
+│   ├── src/main/resources/META-INF/cryptography/language.properties  ADD
+│   └── plugin/JavaLanguageModule.java          ADD   register JavaScannerRuleDefinition and JavaCheckRegistrar
+├── python/
+│   ├── pom.xml                                 EDIT  declare sonar-python-plugin
+│   ├── src/main/resources/META-INF/cryptography/language.properties  ADD
+│   ├── engine/language/python/                 MOVE from engine
+│   ├── plugin/PythonAggregator.java            EDIT  construct PythonLanguageSupport directly
+│   └── plugin/PythonLanguageModule.java        ADD   register PythonScannerRuleDefinition and PythonCheckRegistrar
+├── go/
+│   ├── pom.xml                                 EDIT  declare sonar-go-plugin
+│   ├── src/main/resources/META-INF/cryptography/language.properties  ADD
+│   ├── engine/language/go/                     MOVE from engine
+│   ├── plugin/GoAggregator.java                EDIT  construct GoLanguageSupport directly
+│   └── plugin/GoLanguageModule.java            ADD   register GoScannerRuleDefinition and CryptoGoSensor
+└── csharp/
+    ├── pom.xml                                 EDIT  declare cbomkit-csharp-parser and antlr4-runtime
+    ├── src/main/resources/META-INF/cryptography/language.properties  ADD
+    ├── engine/language/csharp/                 MOVE from engine
+    ├── plugin/CSharpAggregator.java            EDIT  construct CSharpLanguageSupport directly
+    └── plugin/CSharpLanguageModule.java        ADD   register CSharpScannerRuleDefinition and CryptoCSharpSensor
+```
+
+Cross-file replay is optional.
+`ArgSnapshot<T>` already requires a `DetachedLocation` compatible with the
+language's tree type.
+
+## How Maven dependencies become registered checks
+
+### Registration contract
+
+The maintainer of each language module writes and commits its own
+`src/main/resources/META-INF/cryptography/language.properties`. Maven copies
+the file into the module's JAR at `META-INF/cryptography/language.properties`.
+The active Maven profiles select the language modules. During `generate-sources`,
+`sonar-cryptography-plugin/src/build/assemble-languages.groovy` reads the file
+from each selected module and generates Java code that calls its registration
+class's public no-argument constructor. If that class moves or changes name,
+update `registrationClass` in the same module's `language.properties`.
+
+```text
+LanguageRegistration (sonar-cryptography-plugin/src/main/java/com/ibm/plugin/LanguageRegistration.java)
+  extensions: List<Class<?>>                      // SonarQube rule definitions and registrar or sensor
+  findings: Supplier<List<INode>>                 // read the current scan's findings
+  clearScanState: Runnable                        // reset the language's aggregator
+  heapStats: Supplier<Optional<CallContextStats>> // read on demand; empty for languages without stats
+```
+
+`LanguageRegistration` is a package-private record in the plugin. Each language
+provides a plain adapter with the four public methods shown below. The plugin
+owns assembly and registration. The `output` module handles findings and CBOM output.
+
+### Java from source to plugin JAR
+
+Create `java/src/main/resources/META-INF/cryptography/language.properties` with these three entries.
+
+```properties
+id=java
+registrationClass=com.ibm.plugin.JavaLanguageModule
+sonarLanguageKeys=java,jsp
+```
+
+The script uses `id` to identify the language and reject duplicates. It uses
+`registrationClass` as the fully qualified class name in the generated Java code
+and adds the comma-separated `sonarLanguageKeys` to the plugin manifest.
+
+`java/src/main/java/com/ibm/plugin/JavaLanguageModule.java` supplies the
+`JavaScannerRuleDefinition` and `JavaCheckRegistrar` classes that
+`CryptographyPlugin.define()` registers with SonarQube. It reads and clears
+findings through `JavaAggregator`.
+
+```java
+package com.ibm.plugin;
+
+import com.ibm.engine.callstack.CallContextStats;
+import com.ibm.mapper.model.INode;
+import java.util.List;
+import java.util.Optional;
+
+public final class JavaLanguageModule {
+    public List<Class<?>> extensions() {
+        return List.of(JavaScannerRuleDefinition.class, JavaCheckRegistrar.class);
+    }
+
+    public List<INode> getDetectedNodes() {
+        return JavaAggregator.getDetectedNodes();
+    }
+
+    public void reset() {
+        JavaAggregator.reset();
+    }
+
+    public Optional<CallContextStats> callContextStats() {
+        return Optional.of(JavaAggregator.getLanguageSupport().callContextStats());
+    }
+}
+```
+
+For `mvn clean package -Passemble,java`, the script writes
+`com/ibm/plugin/GeneratedLanguageModules.java` under
+`sonar-cryptography-plugin/target/generated-sources/languages/`. Its Java-only
+registration list looks like this. Sonar packaging writes
+`Plugin-RequiredForLanguages: java,jsp` to `META-INF/MANIFEST.MF` in the installable plugin JAR.
+
+```java
+final class GeneratedLanguageModules {
+    private static final JavaLanguageModule JAVA = new JavaLanguageModule();
+
+    static final List<LanguageRegistration> MODULES = List.of(
+            new LanguageRegistration(
+                    JAVA.extensions(), JAVA::getDetectedNodes, JAVA::reset, JAVA::callContextStats));
+}
+```
+
+### Maven configuration and assembly script
+
+In `sonar-cryptography-plugin/pom.xml`, declare the plugin's shared dependencies
+(`com.ibm:engine`, `com.ibm:mapper`, and `com.ibm:output`) outside the language
+profiles. Bind the published GMavenPlus `execute` goal to `generate-sources`
+and declare Groovy as a build-plugin dependency. This runs the script with
+access to the current Maven project. Remove the literal `<requiredForLanguages>`
+list so Sonar packaging reads the property the script sets.
+[GMavenPlus execute goal](https://groovy.github.io/GMavenPlus/execute-mojo.html)
+
+```text
+assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-languages.groovy)
+  selected = direct language-module dependencies of the active profiles, in effective POM order
+  if assemble is active and selected is empty: fail and list the available language profiles
+  for each selected dependency:
+    read META-INF/cryptography/language.properties from its resolved JAR or reactor classes directory
+    fail if language.properties is missing or lacks id, registrationClass or sonarLanguageKeys
+    fail on a duplicate language ID
+    emit a LanguageRegistration for the named class using the four method bindings above
+  write GeneratedLanguageModules.java and add its source root to the Maven project
+  set project property sonar.requiredForLanguages to the distinct SonarQube keys, joined with commas
+```
+
+### Files that consume the generated list
+
+These files are under `sonar-cryptography-plugin/src/main/java/com/ibm/plugin/`.
+
+```text
+CryptographyPlugin (CryptographyPlugin.java)
+  define(context):
+    context.addExtensions(Configuration.getPropertyDefinitions())
+    for each registration in GeneratedLanguageModules.MODULES: context.addExtensions(registration.extensions())
+    context.addExtension(OutputFileJob.class)
+
+OutputFileJob (OutputFileJob.java)
+  modules: List<LanguageRegistration>
+  public OutputFileJob() uses GeneratedLanguageModules.MODULES
+  package-private OutputFileJob(modules) uses the supplied list for tests
+  execute(context): pass the configured output factory and modules to ScannerManager
+
+ScannerManager (ScannerManager.java)
+  constructor(outputFileFactory, modules: List<LanguageRegistration>)
+  getAggregatedNodes(): List<INode>          // combine registration.findings().get() for CBOM and statistics
+  heapAttribution(): HeapAttributionSummary  // count nodes and calls where registration.heapStats().get() is present
+  reset(): void
+    for each registration in modules: registration.clearScanState().run()
+```
+
+In the same module's `src/test/java/com/ibm/plugin/`, update `ScannerManagerTest.java`
+and `OutputFileJobTest.java` to supply test modules so these tests also run in
+builds that omit Java. Verify the packaged registration classes and manifest in CI.
+
+## Library support for `sonar-cryptography-lib`
+
+After plugin assembly is in place, build `sonar-cryptography-lib` with Java,
+Python, and C#. Pin the Java and Python detection modules to releases tested
+against the library's bundled LGPL analyzers. Use the C# module from the
+current project release. Its parser is independent of both analyzers.
+The plugin can then develop its Java and Python checks against newer public
+APIs while the library continues to use the pinned checks.
+
+### 1. Build and publish the two language JARs
+
+- Build `java/pom.xml` with `sonar.java.version=8.6.0.37351`. Compile
+  and run the Java detection tests against `org.sonarsource.java:sonar-java-plugin:8.6.0.37351`.
+  Publish that build as an immutable release of `com.ibm:java`.
+- Build `python/pom.xml` with `sonar.python.version=4.23.0.17664`. Compile
+  and run the Python detection tests against `org.sonarsource.python:sonar-python-plugin:4.23.0.17664`.
+  Publish that build as an immutable release of `com.ibm:python`.
+
+Once each build passes its tests, assign the language JAR a release version and
+record its source commit. Verify that the published POM resolves the analyzer
+version used in the tests and that the JAR contains
+`META-INF/cryptography/language.properties` and the class named by `registrationClass`.
+
+### 2. Assemble the library in the existing plugin module
+
+Add a `sonar-cryptography-lib` profile to `sonar-cryptography-plugin/pom.xml`.
+From the repository root, run `mvn clean package -Psonar-cryptography-lib`.
+Declare five direct dependencies in that profile. Pin `com.ibm:java` and
+`com.ibm:python` to the releases from step 1 and use
+`com.ibm:csharp:${project.version}` for C#. The assembly script reads
+`language.properties` from all three modules. The other two dependencies are
+`sonar-java-plugin` and `sonar-python-plugin`, pinned to the exact LGPL releases
+used to test the Java and Python modules.
+
+Maven profiles can select dependencies and configure packaging plugins. The
+module's artifact ID stays `sonar-cryptography-plugin`. In the library profile,
+set the existing Maven Shade Plugin's `outputFile` to
+`${project.build.directory}/sonar-cryptography-lib-${project.version}.jar` to bundle
+the selected languages and analyzers in a separate JAR. Keep the two LGPL
+analyzer implementations intact when shading so downstream tools can load their
+parsers and sensors.
+[Maven build profiles](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profiles-in-poms) ·
+[Shade outputFile](https://maven.apache.org/plugins/maven-shade-plugin/shade-mojo.html#outputFile)
+
+Generate `sonar-cryptography-plugin/target/sonar-cryptography-lib.pom` with the
+library coordinates `com.ibm:sonar-cryptography-lib:${project.version}` and any
+dependencies consumers must supply. Publish that POM and the library JAR
+together with `deploy:deploy-file`. [Maven file deployment](https://maven.apache.org/plugins/maven-deploy-plugin/deploy-file-mojo.html#pomFile)
+
+The library build passes when `mvn clean package -Psonar-cryptography-lib`
+produces the JAR and its publication POM. Projects that consume
+`com.ibm:sonar-cryptography-lib` run the functional scan tests.
