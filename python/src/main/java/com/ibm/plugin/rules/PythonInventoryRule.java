@@ -30,7 +30,6 @@ import com.ibm.rules.issue.Issue;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.check.Rule;
-import org.sonar.java.annotations.VisibleForTesting;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @Rule(key = "Inventory")
@@ -40,7 +39,7 @@ public class PythonInventoryRule extends PythonBaseDetectionRule {
         super(true, RuleSets.rulesOf(PythonDetectionRules.class), PythonReorganizerRules.rules());
     }
 
-    @VisibleForTesting
+    // Test subclasses supply their own detection rules.
     protected PythonInventoryRule(@Nonnull List<IDetectionRule<Tree>> detectionRules) {
         super(true, detectionRules, PythonReorganizerRules.rules());
     }

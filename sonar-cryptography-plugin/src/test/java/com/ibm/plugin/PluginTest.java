@@ -48,7 +48,7 @@ class PluginTest {
 
         // The behavior switch must be exposed as a boolean in global and project settings.
         List<?> extensions = context.getExtensions();
-        assertThat(extensions).hasSize(11);
+        assertThat(extensions).hasSize(12);
         PropertyDefinition behaviors =
                 extensions.stream()
                         .filter(PropertyDefinition.class::isInstance)

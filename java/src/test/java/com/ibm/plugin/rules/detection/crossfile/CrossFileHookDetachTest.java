@@ -20,8 +20,10 @@
 package com.ibm.plugin.rules.detection.crossfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.java.JavaDetachedIssueReporter;
 import com.ibm.engine.model.IValue;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.TestBase;
@@ -51,9 +53,8 @@ import org.sonar.plugins.java.api.tree.Tree;
  * to {@code .class} and passing the output directory to {@link CheckVerifier#withClassPath}.
  *
  * <p>This guards the AST-detach work across its three branches: a literal argument and a
- * field-constant argument are detached (asserted via the resolved CBOM values, since a detached
- * cross-file detection produces a node but no tree-based SonarQube issue), while a {@code new
- * byte[]} argument stays on the retained-tree path (asserted via its Noncompliant issue).
+ * field-constant argument are detached and report issues through the project sensor, while a {@code
+ * new byte[]} argument stays on the retained-tree path (asserted via its Noncompliant issue).
  */
 class CrossFileHookDetachTest extends TestBase {
 
@@ -66,8 +67,12 @@ class CrossFileHookDetachTest extends TestBase {
 
     @Test
     void crossFileDetectionAcrossDetachedAndRetainedPaths() throws Exception {
+        // Compile both fixtures together so calls resolve across files.
         resolvedValues.clear();
+        JavaDetachedIssueReporter.reset();
         File classes = compileToClasspath(WRAPPER, CALLER);
+
+        // The retained DES call is reported directly at the marked call site.
         CheckVerifier.newVerifier()
                 .onFiles(CALLER, WRAPPER)
                 .withClassPath(List.of(classes))
@@ -76,6 +81,15 @@ class CrossFileHookDetachTest extends TestBase {
 
         // All three algorithms resolve cross-file into the CBOM, regardless of detach vs retain:
         assertThat(resolvedValues).contains("AES", "Blowfish", "DES");
+
+        // Detached issues are queued for the project sensor against the caller's file.
+        assertThat(JavaDetachedIssueReporter.drain())
+                .extracting(
+                        issue -> issue.inputFile().filename(),
+                        JavaDetachedIssueReporter.PendingIssue::message)
+                .containsExactlyInAnyOrder(
+                        tuple("KeyGeneratorCaller.java", "(SecretKey) AES"),
+                        tuple("KeyGeneratorCaller.java", "(SecretKey) Blowfish"));
     }
 
     @Override

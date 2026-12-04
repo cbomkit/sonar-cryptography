@@ -24,7 +24,6 @@ import java.util.Objects;
 import java.util.Set;
 import org.sonar.api.SonarRuntime;
 import org.sonar.api.server.rule.RulesDefinition;
-import org.sonar.plugins.java.Java;
 import org.sonarsource.analyzer.commons.RuleMetadataLoader;
 
 public class JavaScannerRuleDefinition implements RulesDefinition {
@@ -45,7 +44,7 @@ public class JavaScannerRuleDefinition implements RulesDefinition {
     @Override
     public void define(Context context) {
         NewRepository repository =
-                context.createRepository(REPOSITORY_KEY, Java.KEY).setName(REPOSITORY_NAME);
+                context.createRepository(REPOSITORY_KEY, "java").setName(REPOSITORY_NAME);
 
         RuleMetadataLoader ruleMetadataLoader =
                 new RuleMetadataLoader(RESOURCE_BASE_PATH, this.sonarRuntime);
