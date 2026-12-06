@@ -22,16 +22,21 @@ package com.ibm.output.cyclondx.builder;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.KeyAgreement;
+import com.ibm.mapper.model.KeyEncapsulationMechanism;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.NonceLength;
 import com.ibm.mapper.model.PasswordLength;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.TagLength;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.model.Component;
@@ -121,8 +126,14 @@ public class RelatedCryptoMaterialComponentBuilder
             types = RelatedCryptoMaterialType.SALT;
         } else if (type instanceof PasswordLength) {
             types = RelatedCryptoMaterialType.PASSWORD;
-        } else if (type.is(SecretKey.class) || type.is(Key.class)) {
+        } else if (type.is(SecretKey.class)) {
             types = RelatedCryptoMaterialType.SECRET_KEY;
+        } else if (type.is(Key.class)) {
+            // A key of an asymmetric algorithm, with neither half stated, is not a secret key.
+            types =
+                    isAsymmetric(type)
+                            ? RelatedCryptoMaterialType.KEY
+                            : RelatedCryptoMaterialType.SECRET_KEY;
         } else if (type.is(PrivateKey.class)) {
             types = RelatedCryptoMaterialType.PRIVATE_KEY;
         } else if (type.is(PublicKey.class)) {
@@ -193,5 +204,14 @@ public class RelatedCryptoMaterialComponentBuilder
         this.component.setBomRef(this.uuid.toString());
 
         return this.component;
+    }
+
+    private static boolean isAsymmetric(@Nonnull INode key) {
+        return Stream.of(
+                        PublicKeyEncryption.class,
+                        Signature.class,
+                        KeyAgreement.class,
+                        KeyEncapsulationMechanism.class)
+                .anyMatch(key.getChildren()::containsKey);
     }
 }
