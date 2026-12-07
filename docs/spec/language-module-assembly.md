@@ -328,11 +328,20 @@ C#-only JAR with no `Plugin-RequirePlugins` header.
 ## Library support for `sonar-cryptography-lib`
 
 After plugin assembly is in place, build `sonar-cryptography-lib` with Java,
-Python, and C#. Build the plugin and the library from the same source revision
-in separate Maven invocations. The library builds all three detection modules
-and their shared modules in the same reactor. Pin the Java and Python analyzers
-for this build so the language modules compile against the same versions the
-library bundles.
+Python, and C#. The library builds all three detection modules and their shared
+modules in the same reactor. Pin the Java and Python analyzers for this build
+so the language modules compile against the same versions the library bundles.
+
+### Branch and release strategy
+
+Develop both artifacts on `main`. Use short-lived branches off `main` for
+features and fixes, including compatibility fixes for the older analyzers.
+For changes to detectors, shared modules, or packaging, run the regular plugin
+build and the library compile and smoke checks in CI before merging.
+
+Build both release candidates from the same commit on `main` in separate
+clean Maven invocations. Once the release checks pass, tag that commit and
+publish the verified artifacts.
 
 ### 1. Pin the library analyzers in the parent POM
 
