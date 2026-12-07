@@ -125,31 +125,30 @@ public class CBOMOutputFile implements IOutputFile {
     }
 
     private void add(@Nullable final String parentBomRef, @Nonnull List<INode> nodes) {
-        nodes.forEach(
-                node -> {
-                    // switch for asset
-                    if (node instanceof Algorithm algorithm) {
-                        createAlgorithmComponent(parentBomRef, algorithm);
-                    } else if (node instanceof Key key) {
-                        createKeyComponent(parentBomRef, key);
-                    } else if (node instanceof Protocol protocol) {
-                        createProtocolComponent(parentBomRef, protocol);
-                    } else if (node instanceof CipherSuite cipherSuite) {
-                        createCipherSuiteComponent(parentBomRef, cipherSuite);
-                    } else if (node instanceof SaltLength
-                            || node instanceof PasswordLength
-                            || node instanceof InitializationVectorLength
-                            || node instanceof NonceLength) {
-                        final IProperty property = (IProperty) node;
-                        createRelatedCryptoMaterialComponent(parentBomRef, property);
-                    } else if (node instanceof ContextualEvidence evidence) {
-                        if (behaviorsEnabled) {
-                            this.behaviorCollector.observe(evidence);
-                        }
-                    } else if (node.hasChildren()) {
-                        add(parentBomRef, node.getChildren().values().stream().toList());
-                    }
-                });
+        nodes.forEach(node -> {
+            // switch for asset
+            if (node instanceof Algorithm algorithm) {
+                createAlgorithmComponent(parentBomRef, algorithm);
+            } else if (node instanceof Key key) {
+                createKeyComponent(parentBomRef, key);
+            } else if (node instanceof Protocol protocol) {
+                createProtocolComponent(parentBomRef, protocol);
+            } else if (node instanceof CipherSuite cipherSuite) {
+                createCipherSuiteComponent(parentBomRef, cipherSuite);
+            } else if (node instanceof SaltLength
+                    || node instanceof PasswordLength
+                    || node instanceof InitializationVectorLength
+                    || node instanceof NonceLength) {
+                final IProperty property = (IProperty) node;
+                createRelatedCryptoMaterialComponent(parentBomRef, property);
+            } else if (node instanceof ContextualEvidence evidence) {
+                if (behaviorsEnabled) {
+                    this.behaviorCollector.observe(evidence);
+                }
+            } else if (node.hasChildren()) {
+                add(parentBomRef, node.getChildren().values().stream().toList());
+            }
+        });
     }
 
     @Nullable private String createAlgorithmComponent(
@@ -376,16 +375,15 @@ public class CBOMOutputFile implements IOutputFile {
                                 kept.getEvidence().getOccurrences().stream(),
                                 incoming.getEvidence().getOccurrences().stream())
                         .filter(
-                                com.ibm.output.cyclondx.builder.Utils.distinctByKey(
-                                        o ->
-                                                o.getLocation()
-                                                        + " "
-                                                        + o.getLine()
-                                                        + " "
-                                                        + o.getOffset()
-                                                        + " "
-                                                        + o.getAdditionalContext()
-                                                        + " "))
+                                com.ibm.output.cyclondx.builder.Utils.distinctByKey(o ->
+                                        o.getLocation()
+                                                + " "
+                                                + o.getLine()
+                                                + " "
+                                                + o.getOffset()
+                                                + " "
+                                                + o.getAdditionalContext()
+                                                + " "))
                         .toList();
         kept.getEvidence().setOccurrences(merged);
     }

@@ -63,25 +63,24 @@ public final class AsymmetricBlockCipherReorganizer {
                                             .createReorganizerRule()
                                             .forNodeKind(MessageDigest.class)
                                             .noAction()))
-                    .perform(
-                            (digestSizeNode, parent, roots) -> {
-                                if (parent == null) {
-                                    // Do nothing
-                                    return roots;
-                                }
+                    .perform((digestSizeNode, parent, roots) -> {
+                        if (parent == null) {
+                            // Do nothing
+                            return roots;
+                        }
 
-                                INode messageDigestChild =
-                                        digestSizeNode.getChildren().get(MessageDigest.class);
+                        INode messageDigestChild =
+                                digestSizeNode.getChildren().get(MessageDigest.class);
 
-                                /* Append the DigestSize (without its DigestSize) child to the new DigestSize */
-                                digestSizeNode.removeChildOfType(MessageDigest.class);
-                                messageDigestChild.put(digestSizeNode);
+                        /* Append the DigestSize (without its DigestSize) child to the new DigestSize */
+                        digestSizeNode.removeChildOfType(MessageDigest.class);
+                        messageDigestChild.put(digestSizeNode);
 
-                                // Remove the DigestSize from the parent
-                                parent.removeChildOfType(DigestSize.class);
+                        // Remove the DigestSize from the parent
+                        parent.removeChildOfType(DigestSize.class);
 
-                                // Append the MessageDigest to the parent
-                                parent.put(messageDigestChild);
-                                return roots;
-                            });
+                        // Append the MessageDigest to the parent
+                        parent.put(messageDigestChild);
+                        return roots;
+                    });
 }

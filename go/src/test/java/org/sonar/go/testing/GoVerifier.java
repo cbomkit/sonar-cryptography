@@ -122,12 +122,11 @@ public class GoVerifier {
         if (root instanceof TopLevelTree topLevelTree) {
             topLevelTree
                     .allComments()
-                    .forEach(
-                            comment -> {
-                                TextPointer start = comment.textRange().start();
-                                verifier.addComment(
-                                        start.line(), start.lineOffset() + 1, comment.text(), 2, 0);
-                            });
+                    .forEach(comment -> {
+                        TextPointer start = comment.textRange().start();
+                        verifier.addComment(
+                                start.line(), start.lineOffset() + 1, comment.text(), 2, 0);
+                    });
         }
 
         TestContext ctx =
@@ -283,14 +282,13 @@ public class GoVerifier {
                                     end.line(),
                                     end.lineOffset())
                             .withGap(gap);
-            secondaryLocations.forEach(
-                    secondary ->
-                            issue.addSecondary(
-                                    secondary.textRange.start().line(),
-                                    secondary.textRange.start().lineOffset() + 1,
-                                    secondary.textRange.end().line(),
-                                    secondary.textRange.end().lineOffset(),
-                                    secondary.message));
+            secondaryLocations.forEach(secondary ->
+                    issue.addSecondary(
+                            secondary.textRange.start().line(),
+                            secondary.textRange.start().lineOffset() + 1,
+                            secondary.textRange.end().line(),
+                            secondary.textRange.end().lineOffset(),
+                            secondary.message));
             reportedIssues.add(new ReportedIssue(start.line(), message));
         }
 

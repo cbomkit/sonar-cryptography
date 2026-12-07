@@ -48,11 +48,10 @@ public final class JavaDigestContextTranslator extends JavaAbstractLibraryTransl
             JcaMessageDigestMapper messageDigestMapper = new JcaMessageDigestMapper();
             return messageDigestMapper
                     .parse(value.asString(), detectionLocation)
-                    .map(
-                            algo -> {
-                                algo.put(new Digest(detectionLocation));
-                                return algo;
-                            });
+                    .map(algo -> {
+                        algo.put(new Digest(detectionLocation));
+                        return algo;
+                    });
         }
         return Optional.empty();
     }

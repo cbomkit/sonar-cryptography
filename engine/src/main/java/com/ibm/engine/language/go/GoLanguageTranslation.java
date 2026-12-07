@@ -320,14 +320,13 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
         List<IType> types = new ArrayList<>();
         compositeLiteralTree
                 .getKeyValuesElements()
-                .forEach(
-                        keyValue -> {
-                            Tree key = keyValue.key();
-                            if (key instanceof IdentifierTree identifierTree) {
-                                // Use the field name as the parameter type for matching
-                                types.add(createGoType(identifierTree.name(), matchContext));
-                            }
-                        });
+                .forEach(keyValue -> {
+                    Tree key = keyValue.key();
+                    if (key instanceof IdentifierTree identifierTree) {
+                        // Use the field name as the parameter type for matching
+                        types.add(createGoType(identifierTree.name(), matchContext));
+                    }
+                });
         return types;
     }
 

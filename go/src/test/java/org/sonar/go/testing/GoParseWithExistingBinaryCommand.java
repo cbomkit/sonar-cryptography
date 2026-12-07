@@ -169,19 +169,18 @@ public class GoParseWithExistingBinaryCommand implements Command {
         var process = processBuilder.start();
         try {
             // Consume error stream asynchronously
-            executor.submit(
-                    () -> {
-                        try (var reader =
-                                new BufferedReader(
-                                        new InputStreamReader(process.getErrorStream(), UTF_8))) {
-                            String line;
-                            while ((line = reader.readLine()) != null) {
-                                LOG.debug(line);
-                            }
-                        } catch (IOException e) {
-                            LOG.debug("Error reading process error stream", e);
-                        }
-                    });
+            executor.submit(() -> {
+                try (var reader =
+                        new BufferedReader(
+                                new InputStreamReader(process.getErrorStream(), UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        LOG.debug(line);
+                    }
+                } catch (IOException e) {
+                    LOG.debug("Error reading process error stream", e);
+                }
+            });
             try (var out = process.getOutputStream()) {
                 for (ByteBuffer byteBuffer : byteBuffers) {
                     out.write(byteBuffer.array());

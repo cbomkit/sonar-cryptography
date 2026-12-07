@@ -153,12 +153,8 @@ class CryptoGoSensorTest {
                                 TreeOrError.of("second error"),
                                 good.toString(),
                                 TreeOrError.of(mock(Tree.class))));
-        assertThatThrownBy(
-                        () ->
-                                analyse(
-                                        List.of(first, second, good),
-                                        List.of(visitor),
-                                        "example.org/pkg"))
+        assertThatThrownBy(() ->
+                        analyse(List.of(first, second, good), List.of(visitor), "example.org/pkg"))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(context.allAnalysisErrors()).hasSize(2);
         verifyNoInteractions(visitor);
@@ -285,11 +281,10 @@ class CryptoGoSensorTest {
         var first = file("first/source.go", "package first");
         var second = file("second/source.go", "package second");
         when(converter.parse(any(), anyString()))
-                .thenAnswer(
-                        invocation -> {
-                            context.setCancelled(true);
-                            return Map.of();
-                        });
+                .thenAnswer(invocation -> {
+                    context.setCancelled(true);
+                    return Map.of();
+                });
         assertThat(
                         CryptoGoSensor.analyseFiles(
                                 converter,

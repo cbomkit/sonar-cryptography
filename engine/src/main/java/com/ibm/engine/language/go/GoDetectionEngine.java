@@ -647,26 +647,25 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
         compositeLiteral
                 .getKeyValuesElements()
-                .forEach(
-                        keyValue -> {
-                            Tree key = keyValue.key();
-                            if (!(key instanceof IdentifierTree keyIdentifier)) {
-                                return;
-                            }
-                            String keyName = keyIdentifier.name();
+                .forEach(keyValue -> {
+                    Tree key = keyValue.key();
+                    if (!(key instanceof IdentifierTree keyIdentifier)) {
+                        return;
+                    }
+                    String keyName = keyIdentifier.name();
 
-                            for (Parameter<Tree> parameter : parameters) {
-                                if (!parameter.getParameterType().equals(keyName)) {
-                                    continue;
-                                }
-                                processParameter(
-                                        parameter,
-                                        keyValue.value(),
-                                        compositeLiteral.blockTree(),
-                                        compositeLiteral);
-                                break;
-                            }
-                        });
+                    for (Parameter<Tree> parameter : parameters) {
+                        if (!parameter.getParameterType().equals(keyName)) {
+                            continue;
+                        }
+                        processParameter(
+                                parameter,
+                                keyValue.value(),
+                                compositeLiteral.blockTree(),
+                                compositeLiteral);
+                        break;
+                    }
+                });
     }
 
     /**
@@ -717,13 +716,9 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 resolveValuesInOuterScope(expression, detectableParameter);
             } else {
                 resolvedValues.stream()
-                        .map(
-                                resolvedValue ->
-                                        new ValueDetection<>(
-                                                resolvedValue,
-                                                detectableParameter,
-                                                parentTree,
-                                                parentTree))
+                        .map(resolvedValue ->
+                                new ValueDetection<>(
+                                        resolvedValue, detectableParameter, parentTree, parentTree))
                         .forEach(detectionStore::onReceivingNewDetection);
             }
         } else if (!parameter.getDetectionRules().isEmpty()) {

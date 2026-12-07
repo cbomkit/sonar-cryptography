@@ -126,9 +126,8 @@ public final class PythonSemantic {
                 Symbol nameSymbol = name.symbol();
                 if (nameSymbol instanceof ClassSymbol nameClassSymbol
                         && nameClassSymbol.fullyQualifiedName() != null) {
-                    return Optional.of(
-                            (String string) ->
-                                    Objects.equals(nameClassSymbol.fullyQualifiedName(), string));
+                    return Optional.of((String string) ->
+                            Objects.equals(nameClassSymbol.fullyQualifiedName(), string));
                 }
             }
             // Otherwise, we accept all types
@@ -161,10 +160,8 @@ public final class PythonSemantic {
                                     fullyQualifiedNameTemp.substring(0, lastDotIndex);
                         }
                         final String fullyQualifiedName = fullyQualifiedNameTemp;
-                        typesList.add(
-                                (String string) ->
-                                        resolveFullyQualifiedNameStringType(
-                                                fullyQualifiedName, string));
+                        typesList.add((String string) ->
+                                resolveFullyQualifiedNameStringType(fullyQualifiedName, string));
                     } else {
                         // returning type any
                         typesList.add((String string) -> true);
@@ -360,13 +357,12 @@ public final class PythonSemantic {
             // files, and should be only applied to the current file
             if (nameTree.firstToken() != null) {
                 int currentLine = nameTree.firstToken().line();
-                usages.removeIf(
-                        usage ->
-                                (usage.tree() instanceof Name usageNameTree
-                                        && (usageNameTree.equals(nameTree)
-                                                || (usageNameTree.firstToken() != null
-                                                        && usageNameTree.firstToken().line()
-                                                                > currentLine))));
+                usages.removeIf(usage ->
+                        (usage.tree() instanceof Name usageNameTree
+                                && (usageNameTree.equals(nameTree)
+                                        || (usageNameTree.firstToken() != null
+                                                && usageNameTree.firstToken().line()
+                                                        > currentLine))));
             }
 
             // If the current Name has no assignment, function declaration or parameter usage, then
@@ -452,13 +448,10 @@ public final class PythonSemantic {
                             if (isResolvingType) {
                                 Optional<O> value = resolveConstant(clazz, usageNameTree);
                                 result.addAll(
-                                        value.map(
-                                                        t ->
-                                                                List.of(
-                                                                        new ResolvedValue<>(
-                                                                                t,
-                                                                                (Tree)
-                                                                                        usageNameTree)))
+                                        value.map(t ->
+                                                        List.of(
+                                                                new ResolvedValue<>(
+                                                                        t, (Tree) usageNameTree)))
                                                 .orElse(Collections.emptyList()));
                             }
 
@@ -540,11 +533,10 @@ public final class PythonSemantic {
                             // value
                             if (returnEnclosingParam && argsMappingList.isEmpty()) {
                                 Optional<O> value = resolveConstant(clazz, usageNameTree);
-                                return value.map(
-                                                t ->
-                                                        List.of(
-                                                                new ResolvedValue<>(
-                                                                        t, (Tree) usageNameTree)))
+                                return value.map(t ->
+                                                List.of(
+                                                        new ResolvedValue<>(
+                                                                t, (Tree) usageNameTree)))
                                         .orElse(Collections.emptyList());
                             }
 

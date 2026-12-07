@@ -140,31 +140,29 @@ public class ProtocolComponentBuilder implements IProtocolComponentBuilder {
                 // algorithms
                 cipherSuite
                         .getAssetCollection()
-                        .ifPresent(
-                                assetCollection -> {
-                                    final List<String> algorithmRefs = new ArrayList<>();
-                                    for (final INode asset : assetCollection.getCollection()) {
-                                        if (asset instanceof Algorithm algorithm) {
-                                            final String ref =
-                                                    this.algorithmComponentBuilder.apply(
-                                                            component.getBomRef(), algorithm);
-                                            algorithmRefs.add(ref);
-                                        }
-                                    }
-                                    suite.setAlgorithms(algorithmRefs);
-                                });
+                        .ifPresent(assetCollection -> {
+                            final List<String> algorithmRefs = new ArrayList<>();
+                            for (final INode asset : assetCollection.getCollection()) {
+                                if (asset instanceof Algorithm algorithm) {
+                                    final String ref =
+                                            this.algorithmComponentBuilder.apply(
+                                                    component.getBomRef(), algorithm);
+                                    algorithmRefs.add(ref);
+                                }
+                            }
+                            suite.setAlgorithms(algorithmRefs);
+                        });
                 // identifiers
                 cipherSuite
                         .getIdentifierCollection()
-                        .ifPresent(
-                                identifierCollection -> {
-                                    final List<String> identifiers = new ArrayList<>();
-                                    for (final Identifier identifier :
-                                            identifierCollection.getCollection()) {
-                                        identifiers.add(identifier.getValue());
-                                    }
-                                    suite.setIdentifiers(identifiers);
-                                });
+                        .ifPresent(identifierCollection -> {
+                            final List<String> identifiers = new ArrayList<>();
+                            for (final Identifier identifier :
+                                    identifierCollection.getCollection()) {
+                                identifiers.add(identifier.getValue());
+                            }
+                            suite.setIdentifiers(identifiers);
+                        });
                 suites.add(suite);
             }
             protocolProperties.setCipherSuites(suites);

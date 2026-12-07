@@ -123,9 +123,8 @@ class DuplicateDependingRules2Test extends TestBase {
                 .print(detectionStore);
         detectionStore
                 .getDetectionValues()
-                .forEach(
-                        iValue -> {
-                            this.reportIssue(iValue.getLocation(), iValue.asString());
-                        });
+                .forEach(iValue -> {
+                    this.reportIssue(iValue.getLocation(), iValue.asString());
+                });
     }
 }

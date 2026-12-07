@@ -41,50 +41,41 @@ public final class PaddingReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule()
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) -> {
-                                final Optional<INode> functionality =
-                                        node.hasChildOfType(Decrypt.class);
-                                final Optional<INode> pke =
-                                        node.hasChildOfType(PublicKeyEncryption.class);
-                                if (functionality.isEmpty()) {
-                                    return false;
-                                }
-                                if (pke.isEmpty()) {
-                                    return false;
-                                }
+                    .withDetectionCondition((node, parent, roots) -> {
+                        final Optional<INode> functionality = node.hasChildOfType(Decrypt.class);
+                        final Optional<INode> pke = node.hasChildOfType(PublicKeyEncryption.class);
+                        if (functionality.isEmpty()) {
+                            return false;
+                        }
+                        if (pke.isEmpty()) {
+                            return false;
+                        }
 
-                                return functionality
-                                        .get()
-                                        .hasChildOfType(Padding.class)
-                                        .map(OAEP.class::isInstance)
-                                        .orElse(false);
-                            })
-                    .perform(
-                            (node, parent, roots) -> {
-                                final Optional<INode> pke =
-                                        node.hasChildOfType(PublicKeyEncryption.class);
-                                final Optional<INode> functionality =
-                                        node.hasChildOfType(Decrypt.class);
-                                if (functionality.isEmpty()) {
-                                    return roots;
-                                }
-                                if (pke.isEmpty()) {
-                                    return roots;
-                                }
+                        return functionality
+                                .get()
+                                .hasChildOfType(Padding.class)
+                                .map(OAEP.class::isInstance)
+                                .orElse(false);
+                    })
+                    .perform((node, parent, roots) -> {
+                        final Optional<INode> pke = node.hasChildOfType(PublicKeyEncryption.class);
+                        final Optional<INode> functionality = node.hasChildOfType(Decrypt.class);
+                        if (functionality.isEmpty()) {
+                            return roots;
+                        }
+                        if (pke.isEmpty()) {
+                            return roots;
+                        }
 
-                                functionality
-                                        .get()
-                                        .hasChildOfType(Padding.class)
-                                        .ifPresent(
-                                                p -> {
-                                                    pke.get().put(p);
-                                                    functionality
-                                                            .get()
-                                                            .removeChildOfType(p.getKind());
-                                                });
-                                return roots;
-                            });
+                        functionality
+                                .get()
+                                .hasChildOfType(Padding.class)
+                                .ifPresent(p -> {
+                                    pke.get().put(p);
+                                    functionality.get().removeChildOfType(p.getKind());
+                                });
+                        return roots;
+                    });
 
     /**
      * Lifts a padding from a functionality node onto the algorithm it describes.
@@ -114,37 +105,26 @@ public final class PaddingReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule()
                 .forNodeKind(holder)
-                .withDetectionCondition(
-                        (node, parent, roots) ->
-                                targetAlgorithm(node) != null
-                                        && node.hasChildOfType(functionality)
-                                                .map(
-                                                        f ->
-                                                                f.hasChildOfType(Padding.class)
-                                                                        .isPresent())
-                                                .orElse(false))
-                .perform(
-                        (node, parent, roots) -> {
-                            final INode algorithm = targetAlgorithm(node);
-                            if (algorithm == null) {
-                                return roots;
-                            }
-                            node.hasChildOfType(functionality)
-                                    .flatMap(
-                                            f ->
-                                                    f.hasChildOfType(Padding.class)
-                                                            .map(
-                                                                    padding ->
-                                                                            new INode[] {
-                                                                                f, padding
-                                                                            }))
-                                    .ifPresent(
-                                            pair -> {
-                                                algorithm.put(pair[1]);
-                                                pair[0].removeChildOfType(pair[1].getKind());
-                                            });
-                            return roots;
-                        });
+                .withDetectionCondition((node, parent, roots) ->
+                        targetAlgorithm(node) != null
+                                && node.hasChildOfType(functionality)
+                                        .map(f -> f.hasChildOfType(Padding.class).isPresent())
+                                        .orElse(false))
+                .perform((node, parent, roots) -> {
+                    final INode algorithm = targetAlgorithm(node);
+                    if (algorithm == null) {
+                        return roots;
+                    }
+                    node.hasChildOfType(functionality)
+                            .flatMap(f ->
+                                    f.hasChildOfType(Padding.class)
+                                            .map(padding -> new INode[] {f, padding}))
+                            .ifPresent(pair -> {
+                                algorithm.put(pair[1]);
+                                pair[0].removeChildOfType(pair[1].getKind());
+                            });
+                    return roots;
+                });
     }
 
     /**

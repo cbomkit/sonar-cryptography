@@ -34,8 +34,6 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 /**
- *
- *
  * <h1>Secure Random</h1>
  *
  * <p>Links:

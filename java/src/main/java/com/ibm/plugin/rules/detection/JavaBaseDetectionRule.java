@@ -92,16 +92,14 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
      */
     @Override
     public void visitNode(@Nonnull Tree tree) {
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<JavaCheck, Tree, Symbol, JavaFileScannerContext>
-                            detectionExecutive =
-                                    JavaAggregator.getLanguageSupport()
-                                            .createDetectionExecutive(
-                                                    tree, rule, new JavaScanContext(this.context));
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
+        detectionRules.forEach(rule -> {
+            DetectionExecutive<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionExecutive =
+                    JavaAggregator.getLanguageSupport()
+                            .createDetectionExecutive(
+                                    tree, rule, new JavaScanContext(this.context));
+            detectionExecutive.subscribe(this);
+            detectionExecutive.start();
+        });
     }
 
     /**
@@ -117,11 +115,10 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

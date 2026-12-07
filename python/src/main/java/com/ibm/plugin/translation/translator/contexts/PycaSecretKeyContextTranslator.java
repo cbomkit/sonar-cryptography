@@ -53,63 +53,57 @@ public final class PycaSecretKeyContextTranslator implements IContextTranslation
                 && detectionContext.get("kind").map(k -> k.equals("AEAD")).orElse(false)) {
             return detectionContext
                     .get("algorithm")
-                    .map(
-                            str ->
-                                    switch (str.toUpperCase().trim()) {
-                                        case "AESGCM" ->
-                                                new AES(
-                                                        keySize.getValue(),
-                                                        new GCM(detectionLocation),
-                                                        detectionLocation);
-                                        case "AESGCMIV" ->
-                                                new AES(
-                                                        keySize.getValue(),
-                                                        new GCMSIV(detectionLocation),
-                                                        detectionLocation);
-                                        case "AESOCB3" ->
-                                                new AES(
-                                                        keySize.getValue(),
-                                                        new OCB(3, detectionLocation),
-                                                        detectionLocation);
-                                        case "AESSIV" ->
-                                                new AES(
-                                                        keySize.getValue(),
-                                                        new SIV(detectionLocation),
-                                                        detectionLocation);
-                                        case "AESCCM" ->
-                                                new AES(
-                                                        keySize.getValue(),
-                                                        new CCM(detectionLocation),
-                                                        detectionLocation);
-                                        default -> null;
-                                    })
+                    .map(str ->
+                            switch (str.toUpperCase().trim()) {
+                                case "AESGCM" ->
+                                        new AES(
+                                                keySize.getValue(),
+                                                new GCM(detectionLocation),
+                                                detectionLocation);
+                                case "AESGCMIV" ->
+                                        new AES(
+                                                keySize.getValue(),
+                                                new GCMSIV(detectionLocation),
+                                                detectionLocation);
+                                case "AESOCB3" ->
+                                        new AES(
+                                                keySize.getValue(),
+                                                new OCB(3, detectionLocation),
+                                                detectionLocation);
+                                case "AESSIV" ->
+                                        new AES(
+                                                keySize.getValue(),
+                                                new SIV(detectionLocation),
+                                                detectionLocation);
+                                case "AESCCM" ->
+                                        new AES(
+                                                keySize.getValue(),
+                                                new CCM(detectionLocation),
+                                                detectionLocation);
+                                default -> null;
+                            })
                     .map(SecretKey::new)
-                    .map(
-                            key -> {
-                                key.put(new KeyGeneration(detectionLocation));
-                                return key;
-                            });
+                    .map(key -> {
+                        key.put(new KeyGeneration(detectionLocation));
+                        return key;
+                    });
         } else if (value instanceof KeyAction<Tree> keyAction
                 && detectionContext.get("kind").map(k -> k.equals("AEAD")).orElse(false)) {
             return detectionContext
                     .get("algorithm")
-                    .map(
-                            str ->
-                                    switch (str.toUpperCase().trim()) {
-                                        case "CHACHA20POLY1305" ->
-                                                new ChaCha20Poly1305(detectionLocation);
-                                        default -> null;
-                                    })
+                    .map(str ->
+                            switch (str.toUpperCase().trim()) {
+                                case "CHACHA20POLY1305" -> new ChaCha20Poly1305(detectionLocation);
+                                default -> null;
+                            })
                     .map(SecretKey::new)
-                    .map(
-                            key -> {
-                                switch (keyAction.getAction()) {
-                                    case GENERATION ->
-                                            key.put(new KeyGeneration(detectionLocation));
-                                    case KDF -> key.put(new Encapsulate(detectionLocation));
-                                }
-                                return key;
-                            });
+                    .map(key -> {
+                        switch (keyAction.getAction()) {
+                            case GENERATION -> key.put(new KeyGeneration(detectionLocation));
+                            case KDF -> key.put(new Encapsulate(detectionLocation));
+                        }
+                        return key;
+                    });
         }
 
         return Optional.empty();

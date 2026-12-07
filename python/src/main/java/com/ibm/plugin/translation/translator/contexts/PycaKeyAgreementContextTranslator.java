@@ -47,38 +47,33 @@ public class PycaKeyAgreementContextTranslator implements IContextTranslation<Tr
             @Nonnull DetectionLocation detectionLocation) {
         if (value instanceof Algorithm<Tree> algorithm) {
             return Optional.of(algorithm)
-                    .map(
-                            algo ->
-                                    switch (algo.asString().toUpperCase().trim()) {
-                                        case "ECDH" -> new ECDH(detectionLocation);
-                                        case "EC" ->
-                                                new EllipticCurveAlgorithm(
-                                                        KeyAgreement.class,
-                                                        new EllipticCurveAlgorithm(
-                                                                detectionLocation));
-                                        default -> null;
-                                    })
-                    .map(
-                            ka -> {
-                                ka.put(new KeyGeneration(detectionLocation));
-                                return ka;
-                            });
+                    .map(algo ->
+                            switch (algo.asString().toUpperCase().trim()) {
+                                case "ECDH" -> new ECDH(detectionLocation);
+                                case "EC" ->
+                                        new EllipticCurveAlgorithm(
+                                                KeyAgreement.class,
+                                                new EllipticCurveAlgorithm(detectionLocation));
+                                default -> null;
+                            })
+                    .map(ka -> {
+                        ka.put(new KeyGeneration(detectionLocation));
+                        return ka;
+                    });
         } else if (value instanceof KeyAction<Tree>) {
             // key action is always "generate"
             return detectionContext
                     .get("algorithm")
-                    .map(
-                            algo ->
-                                    switch (algo.toUpperCase().trim()) {
-                                        case "X25519" -> new X25519(detectionLocation);
-                                        case "X448" -> new X448(detectionLocation);
-                                        default -> null;
-                                    })
-                    .map(
-                            ka -> {
-                                ka.put(new KeyGeneration(detectionLocation));
-                                return ka;
-                            });
+                    .map(algo ->
+                            switch (algo.toUpperCase().trim()) {
+                                case "X25519" -> new X25519(detectionLocation);
+                                case "X448" -> new X448(detectionLocation);
+                                default -> null;
+                            })
+                    .map(ka -> {
+                        ka.put(new KeyGeneration(detectionLocation));
+                        return ka;
+                    });
         }
         return Optional.empty();
     }

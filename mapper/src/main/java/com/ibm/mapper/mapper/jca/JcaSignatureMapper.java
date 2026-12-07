@@ -72,14 +72,13 @@ public class JcaSignatureMapper implements IMapper {
         }
 
         return map(signatureStr, detectionLocation)
-                .map(
-                        signature -> {
-                            messageDigestOptional.ifPresent(signature::put);
-                            if (format != null) {
-                                signature.put(new OutputFormat(format, detectionLocation));
-                            }
-                            return signature;
-                        });
+                .map(signature -> {
+                    messageDigestOptional.ifPresent(signature::put);
+                    if (format != null) {
+                        signature.put(new OutputFormat(format, detectionLocation));
+                    }
+                    return signature;
+                });
     }
 
     @Nonnull

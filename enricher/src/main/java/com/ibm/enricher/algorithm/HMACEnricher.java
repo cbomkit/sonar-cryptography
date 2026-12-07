@@ -36,77 +36,63 @@ public class HMACEnricher implements IEnricher {
     public INode enrich(@Nonnull INode node) {
         if (node instanceof HMAC hmac) {
             hmac.hasChildOfType(MessageDigest.class)
-                    .ifPresent(
-                            digest -> {
-                                if (digest instanceof SHA) {
-                                    hmac.put(
-                                            new Oid(
-                                                    "1.2.840.113549.2.7",
-                                                    hmac.getDetectionContext()));
-                                } else if (digest instanceof SHA2 sha2) {
-                                    sha2.getDigestSize()
-                                            .ifPresent(
-                                                    digestSize -> {
-                                                        switch (digestSize.getValue()) {
-                                                            case 224 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "1.2.840.113549.2.8",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                            case 256 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "1.2.840.113549.2.9",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                            case 384 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "1.2.840.113549.2.10",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                            case 512 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "1.2.840.113549.2.11",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                        }
-                                                    });
-                                } else if (digest instanceof SHA3 sha3) {
-                                    sha3.getDigestSize()
-                                            .ifPresent(
-                                                    digestSize -> {
-                                                        switch (digestSize.getValue()) {
-                                                            case 224 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "2.16.840.1.101.3.4.2.13",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                            case 256 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "2.16.840.1.101.3.4.2.14",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                            case 384 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "2.16.840.1.101.3.4.2.15",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                            case 512 ->
-                                                                    hmac.put(
-                                                                            new Oid(
-                                                                                    "2.16.840.1.101.3.4.2.16",
-                                                                                    hmac
-                                                                                            .getDetectionContext()));
-                                                        }
-                                                    });
-                                }
-                            });
+                    .ifPresent(digest -> {
+                        if (digest instanceof SHA) {
+                            hmac.put(new Oid("1.2.840.113549.2.7", hmac.getDetectionContext()));
+                        } else if (digest instanceof SHA2 sha2) {
+                            sha2.getDigestSize()
+                                    .ifPresent(digestSize -> {
+                                        switch (digestSize.getValue()) {
+                                            case 224 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "1.2.840.113549.2.8",
+                                                                    hmac.getDetectionContext()));
+                                            case 256 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "1.2.840.113549.2.9",
+                                                                    hmac.getDetectionContext()));
+                                            case 384 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "1.2.840.113549.2.10",
+                                                                    hmac.getDetectionContext()));
+                                            case 512 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "1.2.840.113549.2.11",
+                                                                    hmac.getDetectionContext()));
+                                        }
+                                    });
+                        } else if (digest instanceof SHA3 sha3) {
+                            sha3.getDigestSize()
+                                    .ifPresent(digestSize -> {
+                                        switch (digestSize.getValue()) {
+                                            case 224 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "2.16.840.1.101.3.4.2.13",
+                                                                    hmac.getDetectionContext()));
+                                            case 256 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "2.16.840.1.101.3.4.2.14",
+                                                                    hmac.getDetectionContext()));
+                                            case 384 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "2.16.840.1.101.3.4.2.15",
+                                                                    hmac.getDetectionContext()));
+                                            case 512 ->
+                                                    hmac.put(
+                                                            new Oid(
+                                                                    "2.16.840.1.101.3.4.2.16",
+                                                                    hmac.getDetectionContext()));
+                                        }
+                                    });
+                        }
+                    });
         }
         return node;
     }

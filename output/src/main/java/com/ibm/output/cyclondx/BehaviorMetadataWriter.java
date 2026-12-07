@@ -85,18 +85,16 @@ public final class BehaviorMetadataWriter {
         behaviors.stream()
                 .map(CryptoBehavior::fullId)
                 .sorted()
-                .forEach(
-                        behavior -> {
-                            // Keep the instance ID stable for the same actor and behavior.
-                            final UUID instanceId =
-                                    UUID.nameUUIDFromBytes(
-                                            (actorRef + "\n" + behavior)
-                                                    .getBytes(StandardCharsets.UTF_8));
-                            final ObjectNode instance = instances.addObject();
-                            instance.put("bom-ref", "urn:cbomkit:behavior:" + instanceId);
-                            instance.put("behavior", behavior);
-                            instance.putArray("actors").add(actorRef);
-                        });
+                .forEach(behavior -> {
+                    // Keep the instance ID stable for the same actor and behavior.
+                    final UUID instanceId =
+                            UUID.nameUUIDFromBytes(
+                                    (actorRef + "\n" + behavior).getBytes(StandardCharsets.UTF_8));
+                    final ObjectNode instance = instances.addObject();
+                    instance.put("bom-ref", "urn:cbomkit:behavior:" + instanceId);
+                    instance.put("behavior", behavior);
+                    instance.putArray("actors").add(actorRef);
+                });
 
         // CycloneDX 1.6 property values must be strings.
         return document.toString();

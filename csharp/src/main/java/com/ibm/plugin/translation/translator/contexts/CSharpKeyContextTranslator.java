@@ -311,10 +311,9 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
             // PbeParameters (DotNetPbeParameters): the cipher is the root and picks the scheme, the
             // hash is its child. The two spellings never overlap.
             return DotNetPbeEncryptionNames.parse(value.asString(), detectionLocation)
-                    .or(
-                            () ->
-                                    DotNetHashAlgorithmNames.parseAsNode(
-                                            value.asString(), detectionLocation));
+                    .or(() ->
+                            DotNetHashAlgorithmNames.parseAsNode(
+                                    value.asString(), detectionLocation));
         } else if (value instanceof Algorithm<?>
                 && isKeyDerivationKind(detectionContext.get("kind").orElse(""))) {
             // The HashAlgorithmName parameter of a key derivation function: the pseudo-random

@@ -102,13 +102,10 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
     private IArgumentBinder<T> requireNamedArgumentBinder() {
         return handler.getLanguageSupport()
                 .namedArgumentBinder()
-                .orElseThrow(
-                        () ->
-                                new IllegalStateException(
-                                        "This language does not support named method parameters in detection rules: "
-                                                + handler.getLanguageSupport()
-                                                        .getClass()
-                                                        .getSimpleName()));
+                .orElseThrow(() ->
+                        new IllegalStateException(
+                                "This language does not support named method parameters in detection rules: "
+                                        + handler.getLanguageSupport().getClass().getSimpleName()));
     }
 
     public int getLevel() {
@@ -169,10 +166,8 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
      */
     public void detectionValuesForEachParameter(
             @Nonnull BiConsumer<Integer, List<IValue<T>>> consumer) {
-        this.detectionValues.forEach(
-                (k, v) ->
-                        consumer.accept(
-                                k, Optional.of(Collections.unmodifiableList(v)).orElse(List.of())));
+        this.detectionValues.forEach((k, v) ->
+                consumer.accept(k, Optional.of(Collections.unmodifiableList(v)).orElse(List.of())));
     }
 
     /**
@@ -314,10 +309,8 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
             this.statusReporting.addAdditionalExpectedRuleVisits(nextDetectionRulesFinal.size());
             handler.getLanguageSupport()
                     .getEnclosingMethod(detection.expression())
-                    .ifPresent(
-                            methodDef ->
-                                    followNextRules(
-                                            -1, methodDef, traceSymbol, nextDetectionRulesFinal));
+                    .ifPresent(methodDef ->
+                            followNextRules(-1, methodDef, traceSymbol, nextDetectionRulesFinal));
 
         } else if (detection instanceof ValueDetection<?, T> valueDetection) {
             final DetectableParameter<T> detectableParameter = valueDetection.detectableParameter();
@@ -329,21 +322,20 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
                 // Get the iValue to be detected and store it in a variable
                 valueDetection
                         .toValue(valueDetection.detectableParameter().getiValueFactory())
-                        .ifPresent(
-                                iValue -> {
-                                    // Create a detection store with the given parameters
-                                    DetectionStore<R, T, S, P> detectionStore =
-                                            new DetectionStore<>(
-                                                    level + 1,
-                                                    detectionRule,
-                                                    scanContext,
-                                                    handler,
-                                                    statusReporting);
-                                    // Compute the detection values for the given id
-                                    addValue(detectionStore, id, iValue);
-                                    // Attach the detection store to the given id
-                                    this.attach(id, detectionStore);
-                                });
+                        .ifPresent(iValue -> {
+                            // Create a detection store with the given parameters
+                            DetectionStore<R, T, S, P> detectionStore =
+                                    new DetectionStore<>(
+                                            level + 1,
+                                            detectionRule,
+                                            scanContext,
+                                            handler,
+                                            statusReporting);
+                            // Compute the detection values for the given id
+                            addValue(detectionStore, id, iValue);
+                            // Attach the detection store to the given id
+                            this.attach(id, detectionStore);
+                        });
             } else {
                 valueDetection
                         .toValue(valueDetection.detectableParameter().getiValueFactory())
@@ -360,13 +352,12 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
                     nextDetectionRulesForParameter.size());
             handler.getLanguageSupport()
                     .getEnclosingMethod(detection.expression())
-                    .ifPresent(
-                            methodDef ->
-                                    followNextRules(
-                                            detectableParameter.getIndex(),
-                                            methodDef,
-                                            traceSymbolForParameter,
-                                            nextDetectionRulesForParameter));
+                    .ifPresent(methodDef ->
+                            followNextRules(
+                                    detectableParameter.getIndex(),
+                                    methodDef,
+                                    traceSymbolForParameter,
+                                    nextDetectionRulesForParameter));
 
             // follow invoked object (object where the method was executed on) related detection
             // rules
@@ -381,10 +372,8 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
             this.statusReporting.addAdditionalExpectedRuleVisits(nextDetectionRules.size());
             handler.getLanguageSupport()
                     .getEnclosingMethod(detection.expression())
-                    .ifPresent(
-                            methodDef ->
-                                    followNextRules(
-                                            -1, methodDef, traceSymbol, nextDetectionRules));
+                    .ifPresent(methodDef ->
+                            followNextRules(-1, methodDef, traceSymbol, nextDetectionRules));
         }
     }
 
@@ -408,13 +397,12 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
                         parameterDetectionRules.size());
                 handler.getLanguageSupport()
                         .getEnclosingMethod(expression)
-                        .ifPresent(
-                                methodDef ->
-                                        followNextRules(
-                                                parameter.getIndex(),
-                                                methodDef,
-                                                traceSymbol,
-                                                parameterDetectionRules));
+                        .ifPresent(methodDef ->
+                                followNextRules(
+                                        parameter.getIndex(),
+                                        methodDef,
+                                        traceSymbol,
+                                        parameterDetectionRules));
             }
         }
     }
@@ -473,27 +461,20 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
             @Nonnull final TraceSymbol<S> traceSymbol,
             @Nonnull final List<IDetectionRule<T>> nextDetectionRules) {
         nextDetectionRules.stream()
-                .map(
-                        iDetectionRule ->
-                                new DetectionStore<>(
-                                        level + 1,
-                                        iDetectionRule,
-                                        scanContext,
-                                        handler,
-                                        statusReporting))
-                .forEach(
-                        newDetectionStore -> {
-                            this.attach(index, newDetectionStore);
-                            this.statusReporting.incrementVisitedRules();
-                            handler.getLanguageSupport()
-                                    .getBaseMethodVisitorFactory()
-                                    .create(
-                                            traceSymbol,
-                                            handler.getLanguageSupport()
-                                                    .createDetectionEngineInstance(
-                                                            newDetectionStore))
-                                    .visitMethodDefinition(enclosedMethodDefinition);
-                        });
+                .map(iDetectionRule ->
+                        new DetectionStore<>(
+                                level + 1, iDetectionRule, scanContext, handler, statusReporting))
+                .forEach(newDetectionStore -> {
+                    this.attach(index, newDetectionStore);
+                    this.statusReporting.incrementVisitedRules();
+                    handler.getLanguageSupport()
+                            .getBaseMethodVisitorFactory()
+                            .create(
+                                    traceSymbol,
+                                    handler.getLanguageSupport()
+                                            .createDetectionEngineInstance(newDetectionStore))
+                            .visitMethodDefinition(enclosedMethodDefinition);
+                });
     }
 
     protected void followNextRulesWithExpression(
@@ -501,23 +482,17 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
             @Nonnull final T expression,
             @Nonnull final List<IDetectionRule<T>> nextDetectionRules) {
         nextDetectionRules.stream()
-                .map(
-                        iDetectionRule ->
-                                new DetectionStore<>(
-                                        level + 1,
-                                        iDetectionRule,
-                                        scanContext,
-                                        handler,
-                                        statusReporting))
-                .forEach(
-                        newDetectionStore -> {
-                            this.attach(index, newDetectionStore);
-                            this.statusReporting.incrementVisitedRules();
-                            final IDetectionEngine<T, S> detectionEngine =
-                                    handler.getLanguageSupport()
-                                            .createDetectionEngineInstance(newDetectionStore);
-                            detectionEngine.run(TraceSymbol.createStart(), expression);
-                        });
+                .map(iDetectionRule ->
+                        new DetectionStore<>(
+                                level + 1, iDetectionRule, scanContext, handler, statusReporting))
+                .forEach(newDetectionStore -> {
+                    this.attach(index, newDetectionStore);
+                    this.statusReporting.incrementVisitedRules();
+                    final IDetectionEngine<T, S> detectionEngine =
+                            handler.getLanguageSupport()
+                                    .createDetectionEngineInstance(newDetectionStore);
+                    detectionEngine.run(TraceSymbol.createStart(), expression);
+                });
     }
 
     public enum Scope {

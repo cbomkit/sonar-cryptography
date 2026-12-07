@@ -73,29 +73,26 @@ public abstract class ITranslator<R, T, S, P> {
 
         final Map<Integer, List<INode>> nodes = new HashMap<>();
         store.getActionValue()
-                .ifPresent(
-                        actionValue -> {
-                            final Optional<INode> translatedNode =
-                                    this.translate(bundle, actionValue, context, filePath);
-                            translatedNode.ifPresent(
-                                    node -> {
-                                        final List<INode> newNodes = new ArrayList<>();
-                                        newNodes.add(node);
-                                        nodes.put(-1, newNodes);
-                                    });
-                        });
-        store.detectionValuesForEachParameter(
-                (id, values) -> {
-                    final List<INode> translatedNodesForId = new ArrayList<>();
-                    for (IValue<T> value : values) {
-                        final Optional<INode> translatedNode =
-                                this.translate(bundle, value, context, filePath);
-                        translatedNode.ifPresent(translatedNodesForId::add);
-                    }
-                    // to get the list for the key, or create a new one if it doesn't exist and add
-                    // additional nodes
-                    nodes.computeIfAbsent(id, n -> new ArrayList<>()).addAll(translatedNodesForId);
+                .ifPresent(actionValue -> {
+                    final Optional<INode> translatedNode =
+                            this.translate(bundle, actionValue, context, filePath);
+                    translatedNode.ifPresent(node -> {
+                        final List<INode> newNodes = new ArrayList<>();
+                        newNodes.add(node);
+                        nodes.put(-1, newNodes);
+                    });
                 });
+        store.detectionValuesForEachParameter((id, values) -> {
+            final List<INode> translatedNodesForId = new ArrayList<>();
+            for (IValue<T> value : values) {
+                final Optional<INode> translatedNode =
+                        this.translate(bundle, value, context, filePath);
+                translatedNode.ifPresent(translatedNodesForId::add);
+            }
+            // to get the list for the key, or create a new one if it doesn't exist and add
+            // additional nodes
+            nodes.computeIfAbsent(id, n -> new ArrayList<>()).addAll(translatedNodesForId);
+        });
         return nodes;
     }
 
@@ -141,12 +138,11 @@ public abstract class ITranslator<R, T, S, P> {
                 @Nonnull Map<Integer, List<INode>> parentNodes) {
             store.getChildrenForMethod()
                     .forEach(child -> translateAndAppend(-1, child, parentNodes));
-            store.childrenForEachParameter(
-                    (id, children) -> {
-                        for (DetectionStore<R, T, S, P> child : children) {
-                            translateAndAppend(id, child, parentNodes);
-                        }
-                    });
+            store.childrenForEachParameter((id, children) -> {
+                for (DetectionStore<R, T, S, P> child : children) {
+                    translateAndAppend(id, child, parentNodes);
+                }
+            });
         }
 
         private void translateAndAppend(
@@ -171,11 +167,9 @@ public abstract class ITranslator<R, T, S, P> {
                                     } else {
                                         mapOfParentNodes.values().stream()
                                                 .findFirst()
-                                                .ifPresent(
-                                                        parentNodes ->
-                                                                this.append(
-                                                                        parentNodes,
-                                                                        newNodesCollection));
+                                                .ifPresent(parentNodes ->
+                                                        this.append(
+                                                                parentNodes, newNodesCollection));
                                     }
                                 });
             }
@@ -192,77 +186,67 @@ public abstract class ITranslator<R, T, S, P> {
 
             final List<INode> copyParentNodes = List.copyOf(parentNodes); // copy of references
             for (INode parentNode : copyParentNodes) {
-                newNodesCollection.forEach(
-                        childNode -> {
-                            Optional<INode> existingNodeOpt =
-                                    parentNode.hasChildOfType(childNode.getKind());
-                            if (existingNodeOpt.isPresent()) {
-                                INode existingNode = existingNodeOpt.get();
-                                /* Special case of multiple mergeable asset collections of the same type: we merge them */
-                                if (childNode
-                                                instanceof
-                                                AbstractAssetCollection<?> addedCollectionNode
-                                        && existingNode
-                                                instanceof
-                                                AbstractAssetCollection<?> existingCollectionNode
-                                        && addedCollectionNode.isMergeable()
-                                        /* this condition ensures that both nodes have the same *exact* class */
-                                        && addedCollectionNode
-                                                .getClass()
-                                                .equals(existingCollectionNode.getClass())) {
+                newNodesCollection.forEach(childNode -> {
+                    Optional<INode> existingNodeOpt =
+                            parentNode.hasChildOfType(childNode.getKind());
+                    if (existingNodeOpt.isPresent()) {
+                        INode existingNode = existingNodeOpt.get();
+                        /* Special case of multiple mergeable asset collections of the same type: we merge them */
+                        if (childNode instanceof AbstractAssetCollection<?> addedCollectionNode
+                                && existingNode
+                                        instanceof AbstractAssetCollection<?> existingCollectionNode
+                                && addedCollectionNode.isMergeable()
+                                /* this condition ensures that both nodes have the same *exact* class */
+                                && addedCollectionNode
+                                        .getClass()
+                                        .equals(existingCollectionNode.getClass())) {
 
-                                    @SuppressWarnings("unchecked")
-                                    AbstractAssetCollection<INode> existingColl =
-                                            (AbstractAssetCollection<INode>) existingCollectionNode;
-                                    @SuppressWarnings("unchecked")
-                                    AbstractAssetCollection<INode> addedColl =
-                                            (AbstractAssetCollection<INode>) addedCollectionNode;
+                            @SuppressWarnings("unchecked")
+                            AbstractAssetCollection<INode> existingColl =
+                                    (AbstractAssetCollection<INode>) existingCollectionNode;
+                            @SuppressWarnings("unchecked")
+                            AbstractAssetCollection<INode> addedColl =
+                                    (AbstractAssetCollection<INode>) addedCollectionNode;
 
-                                    List<INode> mergedCollection =
-                                            new ArrayList<>(existingColl.getCollection());
-                                    mergedCollection.addAll(addedColl.getCollection());
+                            List<INode> mergedCollection =
+                                    new ArrayList<>(existingColl.getCollection());
+                            mergedCollection.addAll(addedColl.getCollection());
 
-                                    AbstractAssetCollection<INode> mergedCollectionNode =
-                                            existingColl.createMerged(mergedCollection);
+                            AbstractAssetCollection<INode> mergedCollectionNode =
+                                    existingColl.createMerged(mergedCollection);
 
-                                    addedColl
-                                            .getChildren()
-                                            .values()
-                                            .forEach(mergedCollectionNode::put);
-                                    existingColl
-                                            .getChildren()
-                                            .values()
-                                            .forEach(mergedCollectionNode::put);
+                            addedColl.getChildren().values().forEach(mergedCollectionNode::put);
+                            existingColl.getChildren().values().forEach(mergedCollectionNode::put);
 
-                                    parentNode.put(mergedCollectionNode);
-                                } else if (existingNode.is(childNode.getKind())
-                                        && !existingNode.asString().equals(childNode.asString())) {
-                                    // Handle based on origin:
-                                    // - DETECTED values override DEFAULT/ENRICHED values
-                                    // - Only create new roots when both are DETECTED with different
-                                    // values
-                                    if (existingNode.getOrigin() == NodeOrigin.DEFAULT
-                                            || existingNode.getOrigin() == NodeOrigin.ENRICHED) {
-                                        // Replace default/enriched with detected value
-                                        if (childNode.getOrigin() == NodeOrigin.DETECTED) {
-                                            parentNode.put(childNode);
-                                        }
-                                        // If child is also DEFAULT/ENRICHED, keep existing
-                                    } else if (childNode.getOrigin() == NodeOrigin.DEFAULT
-                                            || childNode.getOrigin() == NodeOrigin.ENRICHED) {
-                                        // Keep existing DETECTED value, ignore default/enriched
-                                        // child
-                                    } else {
-                                        // Both are DETECTED with different values: create new roots
-                                        final INode newParent = parentNode.deepCopy();
-                                        newParent.put(childNode);
-                                        newRoots.add(newParent);
-                                    }
+                            parentNode.put(mergedCollectionNode);
+                        } else if (existingNode.is(childNode.getKind())
+                                && !existingNode.asString().equals(childNode.asString())) {
+                            // Handle based on origin:
+                            // - DETECTED values override DEFAULT/ENRICHED values
+                            // - Only create new roots when both are DETECTED with different
+                            // values
+                            if (existingNode.getOrigin() == NodeOrigin.DEFAULT
+                                    || existingNode.getOrigin() == NodeOrigin.ENRICHED) {
+                                // Replace default/enriched with detected value
+                                if (childNode.getOrigin() == NodeOrigin.DETECTED) {
+                                    parentNode.put(childNode);
                                 }
+                                // If child is also DEFAULT/ENRICHED, keep existing
+                            } else if (childNode.getOrigin() == NodeOrigin.DEFAULT
+                                    || childNode.getOrigin() == NodeOrigin.ENRICHED) {
+                                // Keep existing DETECTED value, ignore default/enriched
+                                // child
                             } else {
-                                parentNode.put(childNode);
+                                // Both are DETECTED with different values: create new roots
+                                final INode newParent = parentNode.deepCopy();
+                                newParent.put(childNode);
+                                newRoots.add(newParent);
                             }
-                        });
+                        }
+                    } else {
+                        parentNode.put(childNode);
+                    }
+                });
             }
         }
     }

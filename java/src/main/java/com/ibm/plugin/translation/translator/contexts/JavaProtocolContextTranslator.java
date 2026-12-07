@@ -69,15 +69,14 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
             return switch (kind) {
                 case "TLS" ->
                         Optional.of(protocol)
-                                .map(
-                                        p -> {
-                                            final SSLVersionMapper sslVersionMapper =
-                                                    new SSLVersionMapper();
-                                            return sslVersionMapper
-                                                    .parse(p.asString(), detectionLocation)
-                                                    .map(TLS::new)
-                                                    .orElse(new TLS(detectionLocation));
-                                        });
+                                .map(p -> {
+                                    final SSLVersionMapper sslVersionMapper =
+                                            new SSLVersionMapper();
+                                    return sslVersionMapper
+                                            .parse(p.asString(), detectionLocation)
+                                            .map(TLS::new)
+                                            .orElse(new TLS(detectionLocation));
+                                });
                 default ->
                         Optional.of(protocol)
                                 .map(p -> new Protocol(p.asString(), detectionLocation));
@@ -90,10 +89,9 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
                                 .map(n -> n);
                 default ->
                         Optional.of(cipherSuite)
-                                .map(
-                                        suite ->
-                                                new com.ibm.mapper.model.CipherSuite(
-                                                        suite.asString(), detectionLocation));
+                                .map(suite ->
+                                        new com.ibm.mapper.model.CipherSuite(
+                                                suite.asString(), detectionLocation));
             };
         }
 

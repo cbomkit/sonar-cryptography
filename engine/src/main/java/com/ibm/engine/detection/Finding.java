@@ -59,10 +59,8 @@ public record Finding<R, T, S, P>(@Nonnull DetectionStore<R, T, S, P> detectionS
 
     private int calculateHashCodeForChildren(@Nonnull List<DetectionStore<R, T, S, P>> children) {
         return children.stream()
-                .map(
-                        store ->
-                                31 * store.hashCode()
-                                        + calculateHashCodeForChildren(store.getChildren()))
+                .map(store ->
+                        31 * store.hashCode() + calculateHashCodeForChildren(store.getChildren()))
                 .mapToInt(Integer::intValue)
                 .sum();
     }

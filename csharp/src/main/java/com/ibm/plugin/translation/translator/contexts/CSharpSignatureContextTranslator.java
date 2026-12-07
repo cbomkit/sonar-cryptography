@@ -61,10 +61,9 @@ public final class CSharpSignatureContextTranslator implements IContextTranslati
         } else if (value instanceof Algorithm<?>) {
             // A SignatureMethod URI (DotNetXml), or the HashAlgorithmName of SignData and similar.
             return DotNetXmlAlgorithmUris.signature(value.asString(), detectionLocation)
-                    .or(
-                            () ->
-                                    DotNetHashAlgorithmNames.parseAsNode(
-                                            value.asString(), detectionLocation));
+                    .or(() ->
+                            DotNetHashAlgorithmNames.parseAsNode(
+                                    value.asString(), detectionLocation));
         } else if (value instanceof Padding<?>) {
             // RSASignaturePadding.Pkcs1 / .Pss, resolved to the bare member name.
             return DotNetPaddingNames.parse(value.asString(), detectionLocation);

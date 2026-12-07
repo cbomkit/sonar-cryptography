@@ -185,18 +185,13 @@ public final class DetectionStoreWithHook<R, T, S, P> extends DetectionStore<R, 
         if (methodInvocationHookWithParameterResolvement.getParameter()
                 instanceof DetectableParameter<T> detectableParameter) {
             resolvedValues.stream()
-                    .map(
-                            resolvedValue ->
-                                    new ValueDetection<>(
-                                            resolvedValue, detectableParameter, argument, null))
+                    .map(resolvedValue ->
+                            new ValueDetection<>(
+                                    resolvedValue, detectableParameter, argument, null))
                     .map(detection -> detection.toValue(detectableParameter.getiValueFactory()))
-                    .forEach(
-                            iValue ->
-                                    iValue.ifPresent(
-                                            iValue1 ->
-                                                    addValue(
-                                                            detectableParameter.getIndex(),
-                                                            iValue1)));
+                    .forEach(iValue ->
+                            iValue.ifPresent(
+                                    iValue1 -> addValue(detectableParameter.getIndex(), iValue1)));
         }
 
         final TraceSymbol<S> traceSymbolForParameter =
@@ -247,50 +242,38 @@ public final class DetectionStoreWithHook<R, T, S, P> extends DetectionStore<R, 
                 Objects.requireNonNullElseGet(traceSymbolForParameter, TraceSymbol::createStart);
 
         hook.getParameter().getDetectionRules().stream()
-                .map(
-                        iDetectionRule ->
-                                new DetectionStoreWithHook<>(
-                                        level + 1,
-                                        iDetectionRule,
-                                        callContext,
-                                        hookRootDetectionStore))
-                .forEach(
-                        newDetectionStore -> {
-                            attach(hook.getParameter().getIndex(), newDetectionStore);
-                            handler.getLanguageSupport()
-                                    .getBaseMethodVisitorFactory()
-                                    .create(
-                                            traceSymbol,
-                                            handler.getLanguageSupport()
-                                                    .createDetectionEngineInstance(
-                                                            newDetectionStore))
-                                    .visitMethodDefinition(hook.methodDefinition());
-                        });
+                .map(iDetectionRule ->
+                        new DetectionStoreWithHook<>(
+                                level + 1, iDetectionRule, callContext, hookRootDetectionStore))
+                .forEach(newDetectionStore -> {
+                    attach(hook.getParameter().getIndex(), newDetectionStore);
+                    handler.getLanguageSupport()
+                            .getBaseMethodVisitorFactory()
+                            .create(
+                                    traceSymbol,
+                                    handler.getLanguageSupport()
+                                            .createDetectionEngineInstance(newDetectionStore))
+                            .visitMethodDefinition(hook.methodDefinition());
+                });
 
         // add additional expected rule visits based on the size of the next detection rules
         statusReporting.addAdditionalExpectedRuleVisits(detectionRule.nextDetectionRules().size());
 
         detectionRule.nextDetectionRules().stream()
-                .map(
-                        iDetectionRule ->
-                                new DetectionStoreWithHook<>(
-                                        level + 1,
-                                        iDetectionRule,
-                                        callContext,
-                                        hookRootDetectionStore))
-                .forEach(
-                        newDetectionStore -> {
-                            attach(newDetectionStore);
-                            statusReporting.incrementVisitedRules();
-                            handler.getLanguageSupport()
-                                    .getBaseMethodVisitorFactory()
-                                    .create(
-                                            TraceSymbol.createStart(),
-                                            handler.getLanguageSupport()
-                                                    .createDetectionEngineInstance(
-                                                            newDetectionStore))
-                                    .visitMethodDefinition(hook.methodDefinition());
-                        });
+                .map(iDetectionRule ->
+                        new DetectionStoreWithHook<>(
+                                level + 1, iDetectionRule, callContext, hookRootDetectionStore))
+                .forEach(newDetectionStore -> {
+                    attach(newDetectionStore);
+                    statusReporting.incrementVisitedRules();
+                    handler.getLanguageSupport()
+                            .getBaseMethodVisitorFactory()
+                            .create(
+                                    TraceSymbol.createStart(),
+                                    handler.getLanguageSupport()
+                                            .createDetectionEngineInstance(newDetectionStore))
+                            .visitMethodDefinition(hook.methodDefinition());
+                });
 
         // emit a finding to the status report if the root detection store contains any findings
         if (!isSuccessive) {

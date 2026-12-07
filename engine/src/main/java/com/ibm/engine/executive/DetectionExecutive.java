@@ -66,11 +66,10 @@ public class DetectionExecutive<R, T, S, P>
             return;
         }
         getRootStoresWithValue(rootDetectionStore)
-                .forEach(
-                        store -> {
-                            final Finding<R, T, S, P> finding = new Finding<>(store);
-                            this.notify(finding);
-                        });
+                .forEach(store -> {
+                    final Finding<R, T, S, P> finding = new Finding<>(store);
+                    this.notify(finding);
+                });
     }
 
     @Override

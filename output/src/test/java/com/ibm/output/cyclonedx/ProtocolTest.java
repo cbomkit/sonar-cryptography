@@ -57,18 +57,15 @@ class ProtocolTest extends TestBase {
                 bom -> {
                     assertThat(bom.getComponents()).hasSize(1);
                     assertThat(bom.getComponents())
-                            .anyMatch(
-                                    component -> {
-                                        asserts(component.getEvidence());
-                                        CryptoProperties c = component.getCryptoProperties();
-                                        return component.getName().equals("TLSv1.3")
-                                                && c.getProtocolProperties()
-                                                        .getType()
-                                                        .equals(ProtocolType.TLS)
-                                                && c.getProtocolProperties()
-                                                        .getVersion()
-                                                        .equals("1.3");
-                                    });
+                            .anyMatch(component -> {
+                                asserts(component.getEvidence());
+                                CryptoProperties c = component.getCryptoProperties();
+                                return component.getName().equals("TLSv1.3")
+                                        && c.getProtocolProperties()
+                                                .getType()
+                                                .equals(ProtocolType.TLS)
+                                        && c.getProtocolProperties().getVersion().equals("1.3");
+                            });
                 });
     }
 

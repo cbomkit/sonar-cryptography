@@ -44,85 +44,67 @@ public class DetectionStoreLogger<R, T, S, P> {
 
     private void printDstoreValues(
             int tabs, @Nonnull List<DetectionStore<R, T, S, P>> detectionStores) {
-        detectionStores.forEach(
-                store -> {
-                    store.getActionValue()
-                            .ifPresent(
-                                    value ->
-                                            LOGGER.debug(
-                                                    "[id: "
-                                                            + store.getStoreId()
-                                                                    .toString()
-                                                                    .substring(0, 5)
-                                                            + ", bundle: "
-                                                            + store.getDetectionRule()
-                                                                    .bundle()
-                                                                    .getIdentifier()
-                                                            + ", level: "
-                                                            + store.getLevel()
-                                                            + ", hash: "
-                                                            + getFormattedNumericString(
-                                                                    store.hashCode())
-                                                            + "] "
-                                                            + "   ".repeat(Math.max(0, tabs))
-                                                            + (tabs > 0 ? "└─ " : "")
-                                                            + "("
-                                                            + getDetectionValueContextMessage(
-                                                                    store
-                                                                            .getDetectionValueContext())
-                                                            + ", "
-                                                            + value.getClass().getSimpleName()
-                                                            + valueSpecificString(value)
-                                                            + ") "
-                                                            + value.asString()));
+        detectionStores.forEach(store -> {
+            store.getActionValue()
+                    .ifPresent(value ->
+                            LOGGER.debug(
+                                    "[id: "
+                                            + store.getStoreId().toString().substring(0, 5)
+                                            + ", bundle: "
+                                            + store.getDetectionRule().bundle().getIdentifier()
+                                            + ", level: "
+                                            + store.getLevel()
+                                            + ", hash: "
+                                            + getFormattedNumericString(store.hashCode())
+                                            + "] "
+                                            + "   ".repeat(Math.max(0, tabs))
+                                            + (tabs > 0 ? "└─ " : "")
+                                            + "("
+                                            + getDetectionValueContextMessage(
+                                                    store.getDetectionValueContext())
+                                            + ", "
+                                            + value.getClass().getSimpleName()
+                                            + valueSpecificString(value)
+                                            + ") "
+                                            + value.asString()));
 
-                    final Set<Integer> visitedChildren = new HashSet<>();
-                    store.detectionValuesForEachParameter(
-                            (i, values) -> {
-                                values.forEach(
-                                        value ->
-                                                LOGGER.debug(
-                                                        "[id: "
-                                                                + store.getStoreId()
-                                                                        .toString()
-                                                                        .substring(0, 5)
-                                                                + ", bundle: "
-                                                                + store.getDetectionRule()
-                                                                        .bundle()
-                                                                        .getIdentifier()
-                                                                + ", level: "
-                                                                + store.getLevel()
-                                                                + ", hash: "
-                                                                + getFormattedNumericString(
-                                                                        store.hashCode())
-                                                                + "] "
-                                                                + "   ".repeat(Math.max(0, tabs))
-                                                                + (tabs > 0 ? "└─ " : "")
-                                                                + "("
-                                                                + getDetectionValueContextMessage(
-                                                                        store
-                                                                                .getDetectionValueContext())
-                                                                + ", "
-                                                                + value.getClass().getSimpleName()
-                                                                + valueSpecificString(value)
-                                                                + ") "
-                                                                + value.asString()));
-                                store.getChildrenForParameterWithId(i)
-                                        .ifPresent(
-                                                children -> {
-                                                    visitedChildren.add(i);
-                                                    printDstoreValues(tabs + 1, children);
-                                                });
-                            });
+            final Set<Integer> visitedChildren = new HashSet<>();
+            store.detectionValuesForEachParameter((i, values) -> {
+                values.forEach(value ->
+                        LOGGER.debug(
+                                "[id: "
+                                        + store.getStoreId().toString().substring(0, 5)
+                                        + ", bundle: "
+                                        + store.getDetectionRule().bundle().getIdentifier()
+                                        + ", level: "
+                                        + store.getLevel()
+                                        + ", hash: "
+                                        + getFormattedNumericString(store.hashCode())
+                                        + "] "
+                                        + "   ".repeat(Math.max(0, tabs))
+                                        + (tabs > 0 ? "└─ " : "")
+                                        + "("
+                                        + getDetectionValueContextMessage(
+                                                store.getDetectionValueContext())
+                                        + ", "
+                                        + value.getClass().getSimpleName()
+                                        + valueSpecificString(value)
+                                        + ") "
+                                        + value.asString()));
+                store.getChildrenForParameterWithId(i)
+                        .ifPresent(children -> {
+                            visitedChildren.add(i);
+                            printDstoreValues(tabs + 1, children);
+                        });
+            });
 
-                    printDstoreValues(tabs + 1, store.getChildrenForMethod());
-                    store.childrenForEachParameter(
-                            (i, childStore) -> {
-                                if (!visitedChildren.contains(i)) {
-                                    printDstoreValues(tabs + 1, childStore);
-                                }
-                            });
-                });
+            printDstoreValues(tabs + 1, store.getChildrenForMethod());
+            store.childrenForEachParameter((i, childStore) -> {
+                if (!visitedChildren.contains(i)) {
+                    printDstoreValues(tabs + 1, childStore);
+                }
+            });
+        });
     }
 
     @Nonnull

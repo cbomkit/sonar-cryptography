@@ -68,18 +68,14 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
 
     @Override
     public void visitCallExpression(@Nonnull CallExpression tree) {
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<PythonCheck, Tree, Symbol, PythonVisitorContext>
-                            detectionExecutive =
-                                    PythonAggregator.getLanguageSupport()
-                                            .createDetectionExecutive(
-                                                    tree,
-                                                    rule,
-                                                    new PythonScanContext(this.getContext()));
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
+        detectionRules.forEach(rule -> {
+            DetectionExecutive<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionExecutive =
+                    PythonAggregator.getLanguageSupport()
+                            .createDetectionExecutive(
+                                    tree, rule, new PythonScanContext(this.getContext()));
+            detectionExecutive.subscribe(this);
+            detectionExecutive.start();
+        });
         super.visitCallExpression(tree); // Necessary to visit children nodes of this CallExpression
     }
 
@@ -96,11 +92,10 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

@@ -34,20 +34,18 @@ public final class InventoryRule<T> implements IReportableDetectionRule<T> {
     public @Nonnull List<Issue<T>> report(
             @Nonnull T markerTree, @Nonnull List<INode> translatedNodes) {
         return IssueCreator.using(markerTree, translatedNodes)
-                .matchesCondition(
-                        (node, parent) -> {
-                            // report only asserts
-                            return (node instanceof Algorithm
-                                            || node instanceof Protocol
-                                            || node instanceof Key)
-                                    && parent == null;
-                        })
-                .create(
-                        (markedTree, node, parent) ->
-                                new Issue<>(
-                                        markedTree,
-                                        String.format(
-                                                "(%s) %s",
-                                                node.getKind().getSimpleName(), node.asString())));
+                .matchesCondition((node, parent) -> {
+                    // report only asserts
+                    return (node instanceof Algorithm
+                                    || node instanceof Protocol
+                                    || node instanceof Key)
+                            && parent == null;
+                })
+                .create((markedTree, node, parent) ->
+                        new Issue<>(
+                                markedTree,
+                                String.format(
+                                        "(%s) %s",
+                                        node.getKind().getSimpleName(), node.asString())));
     }
 }

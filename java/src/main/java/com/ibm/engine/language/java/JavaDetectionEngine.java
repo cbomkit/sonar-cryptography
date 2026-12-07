@@ -592,13 +592,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                             DetectableParameter<Tree> detectableParameter =
                                     (DetectableParameter<Tree>) parameter;
                             resolvedValues.stream()
-                                    .map(
-                                            resolvedValue ->
-                                                    new ValueDetection<>(
-                                                            resolvedValue,
-                                                            detectableParameter,
-                                                            initTree,
-                                                            initTree))
+                                    .map(resolvedValue ->
+                                            new ValueDetection<>(
+                                                    resolvedValue,
+                                                    detectableParameter,
+                                                    initTree,
+                                                    initTree))
                                     .forEach(detectionStore::onReceivingNewDetection);
                         }
                     }
@@ -705,13 +704,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                                             detectableParameter.getiValueFactory());
                             if (!resolvedValues.isEmpty()) {
                                 resolvedValues.stream()
-                                        .map(
-                                                resolvedValue ->
-                                                        new ValueDetection<>(
-                                                                resolvedValue,
-                                                                detectableParameter,
-                                                                expressionTree,
-                                                                expressionTree))
+                                        .map(resolvedValue ->
+                                                new ValueDetection<>(
+                                                        resolvedValue,
+                                                        detectableParameter,
+                                                        expressionTree,
+                                                        expressionTree))
                                         .forEach(detectionStore::onReceivingNewDetection);
                                 return;
                             }
@@ -1029,13 +1027,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                     resolveValuesInOuterScope(expression, detectableParameter);
                 } else {
                     resolvedValues.stream()
-                            .map(
-                                    resolvedValue ->
-                                            new ValueDetection<>(
-                                                    resolvedValue,
-                                                    detectableParameter,
-                                                    expressionTree,
-                                                    expressionTree))
+                            .map(resolvedValue ->
+                                    new ValueDetection<>(
+                                            resolvedValue,
+                                            detectableParameter,
+                                            expressionTree,
+                                            expressionTree))
                             .forEach(detectionStore::onReceivingNewDetection);
                 }
             } else if (!parameter.getDetectionRules().isEmpty()) {
