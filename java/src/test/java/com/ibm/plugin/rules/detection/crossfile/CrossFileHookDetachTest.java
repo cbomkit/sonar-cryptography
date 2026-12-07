@@ -22,11 +22,13 @@ package com.ibm.plugin.rules.detection.crossfile;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.ibm.engine.callstack.DetachedLocation;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.language.java.JavaDetachedIssueReporter;
 import com.ibm.engine.model.IValue;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.TestBase;
+import com.ibm.rules.issue.Issue;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -39,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.sonar.java.checks.verifier.CheckVerifier;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
+import org.sonar.plugins.java.api.location.Position;
 import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -54,7 +57,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  *
  * <p>This guards the AST-detach work across its three branches: a literal argument and a
  * field-constant argument are detached and report issues through the project sensor, while a {@code
- * new byte[]} argument stays on the retained-tree path (asserted via its Noncompliant issue).
+ * new byte[]} argument stays on the retained-tree path and produces an issue at the call site.
  */
 class CrossFileHookDetachTest extends TestBase {
 
@@ -64,6 +67,7 @@ class CrossFileHookDetachTest extends TestBase {
             "src/test/files/rules/detection/crossfile/KeyGeneratorCaller.java";
 
     private static final List<String> resolvedValues = new ArrayList<>();
+    private final List<Issue<Tree>> retainedIssues = new ArrayList<>();
 
     @Test
     void crossFileDetectionAcrossDetachedAndRetainedPaths() throws Exception {
@@ -72,12 +76,17 @@ class CrossFileHookDetachTest extends TestBase {
         JavaDetachedIssueReporter.reset();
         File classes = compileToClasspath(WRAPPER, CALLER);
 
-        // The retained DES call is reported directly at the marked call site.
+        // Analyze the caller first so the callee resolves both retained and detached calls.
         CheckVerifier.newVerifier()
                 .onFiles(CALLER, WRAPPER)
                 .withClassPath(List.of(classes))
                 .withChecks(this)
-                .verifyIssues();
+                .verifyNoIssues();
+
+        // The retained DES call produces an issue at the original call site.
+        assertThat(retainedIssues)
+                .extracting(issue -> Position.startOf(issue.tree()).line(), Issue::message)
+                .containsExactly(tuple(25, "(SecretKey) DES"));
 
         // All three algorithms resolve cross-file into the CBOM, regardless of detach vs retain:
         assertThat(resolvedValues).contains("AES", "Blowfish", "DES");
@@ -90,6 +99,19 @@ class CrossFileHookDetachTest extends TestBase {
                 .containsExactlyInAnyOrder(
                         tuple("KeyGeneratorCaller.java", "(SecretKey) AES"),
                         tuple("KeyGeneratorCaller.java", "(SecretKey) Blowfish"));
+    }
+
+    @Override
+    @Nonnull
+    public List<Issue<Tree>> report(@Nonnull Tree markerTree, @Nonnull List<INode> nodes) {
+        List<Issue<Tree>> issues = super.report(markerTree, nodes);
+        if (markerTree instanceof DetachedLocation) {
+            return issues;
+        }
+
+        // The SonarJava 8.6 verifier only reads direct issues from the last file it scanned.
+        retainedIssues.addAll(issues);
+        return List.of();
     }
 
     @Override

@@ -366,6 +366,10 @@
     <profiles>
         <profile>
             <id>sonar-cryptography-lib</id>
+            <properties>
+                <sonar.java.version>8.6.0.37351</sonar.java.version>
+                <sonar.python.version>4.23.0.17664</sonar.python.version>
+            </properties>
             <modules>
                 <module>sonar-cryptography-lib</module>
             </modules>
