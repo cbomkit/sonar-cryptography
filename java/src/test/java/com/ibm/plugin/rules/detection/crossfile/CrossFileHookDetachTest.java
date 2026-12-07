@@ -36,8 +36,7 @@ import javax.annotation.Nonnull;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIf;
-import org.sonar.api.utils.Version;
+import org.junit.jupiter.api.condition.DisabledIf;
 import org.sonar.java.checks.verifier.CheckVerifier;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
@@ -68,9 +67,9 @@ class CrossFileHookDetachTest extends TestBase {
     private static final List<String> resolvedValues = new ArrayList<>();
 
     @Test
-    @EnabledIf(
-            value = "supportsMultiFileIssueVerification",
-            disabledReason = "Requires SonarJava 8.20 or newer for SONARJAVA-5819")
+    @DisabledIf(
+            value = "usesPinnedLgplAnalyzer",
+            disabledReason = "The pinned LGPL verifier predates SONARJAVA-5819")
     void crossFileDetectionAcrossDetachedAndRetainedPaths() throws Exception {
         // Compile both fixtures together so calls resolve across files.
         resolvedValues.clear();
@@ -95,12 +94,6 @@ class CrossFileHookDetachTest extends TestBase {
                 .containsExactlyInAnyOrder(
                         tuple("KeyGeneratorCaller.java", "(SecretKey) AES"),
                         tuple("KeyGeneratorCaller.java", "(SecretKey) Blowfish"));
-    }
-
-    static boolean supportsMultiFileIssueVerification() {
-        String version = CheckVerifier.class.getPackage().getImplementationVersion();
-        return version == null
-                || Version.parse(version).isGreaterThanOrEqual(Version.create(8, 20));
     }
 
     @Override
