@@ -193,14 +193,6 @@
             <version>5.23.0</version>
             <scope>test</scope>
         </dependency>
-
-        <!-- formating -->
-        <dependency>
-            <groupId>com.google.googlejavaformat</groupId>
-            <artifactId>google-java-format</artifactId>
-            <version>${google-java-format.version}</version>
-            <scope>compile</scope>
-        </dependency>
     </dependencies>
 
     <build>
