@@ -19,6 +19,7 @@
  */
 package com.ibm.plugin;
 
+import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.Plugin;
@@ -31,29 +32,20 @@ public class CryptographyPlugin implements Plugin {
     private static final Logger LOGGER = LoggerFactory.getLogger(CryptographyPlugin.class);
 
     @Override
-    public void define(Context context) {
+    public void define(@Nonnull Context context) {
         SonarRuntime runtime = context.getRuntime();
         SonarProduct product = runtime.getProduct();
 
         LOGGER.info("Sonar Cryptography initialized in context (" + product + ")");
 
-        // Rule definitions run on the server, where both required analyzers are installed.
+        // Register rule definitions for the selected languages and scanner extensions as available.
         context.addExtensions(Configuration.getPropertyDefinitions());
-        context.addExtensions(
-                JavaScannerRuleDefinition.class,
-                PythonScannerRuleDefinition.class,
-                GoScannerRuleDefinition.class,
-                CSharpScannerRuleDefinition.class);
-
-        // The scanner downloads analyzers according to the project's detected languages.
-        if (ScannerAnalyzers.JAVA_AVAILABLE) {
-            context.addExtensions(JavaCheckRegistrar.class, JavaDetachedIssueSensor.class);
+        for (LanguageRegistration language : GeneratedLanguageModules.MODULES) {
+            context.addExtensions(language.ruleDefinitions());
+            language.scannerIfAvailable()
+                    .get()
+                    .ifPresent(scanner -> context.addExtensions(scanner.extensions()));
         }
-        if (ScannerAnalyzers.PYTHON_AVAILABLE) {
-            context.addExtension(PythonCheckRegistrar.class);
-        }
-
-        // The Go and C# sensors bring their own parsers.
-        context.addExtensions(CryptoGoSensor.class, CryptoCSharpSensor.class, OutputFileJob.class);
+        context.addExtension(OutputFileJob.class);
     }
 }

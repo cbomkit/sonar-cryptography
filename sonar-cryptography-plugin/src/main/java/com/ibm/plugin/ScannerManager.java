@@ -34,9 +34,19 @@ import javax.annotation.Nullable;
 
 public final class ScannerManager {
     private final IOutputFileFactory outputFileFactory;
+    private final List<ScannerRegistration> scanners;
 
     public ScannerManager(@Nullable IOutputFileFactory outputFileFactory) {
+        this(
+                outputFileFactory,
+                LanguageRegistration.availableScanners(GeneratedLanguageModules.MODULES));
+    }
+
+    ScannerManager(
+            @Nullable IOutputFileFactory outputFileFactory,
+            @Nonnull List<ScannerRegistration> scanners) {
         this.outputFileFactory = outputFileFactory;
+        this.scanners = List.copyOf(scanners);
     }
 
     @Nonnull
@@ -63,51 +73,41 @@ public final class ScannerManager {
 
     @Nonnull
     private List<INode> getAggregatedNodes() {
+        // Collect the current scan's findings from every available scanner.
         List<INode> nodes = new ArrayList<>();
-        // Aggregators link to the API of their corresponding analyzer.
-        if (ScannerAnalyzers.JAVA_AVAILABLE) {
-            nodes.addAll(JavaAggregator.getDetectedNodes());
+        for (ScannerRegistration scanner : scanners) {
+            nodes.addAll(scanner.findings().get());
         }
-        if (ScannerAnalyzers.PYTHON_AVAILABLE) {
-            nodes.addAll(PythonAggregator.getDetectedNodes());
-        }
-
-        // Both bundled parsers are available on every scan.
-        nodes.addAll(GoAggregator.getDetectedNodes());
-        nodes.addAll(CSharpAggregator.getDetectedNodes());
         return nodes;
     }
 
     /**
      * Snapshot of the heap populations whose relative size attributes the post-detach scan-floor
      * growth: retained CBOM nodes vs. detached call-stack records (see the H1 attribution in {@code
-     * docs/PERFORMANCE_TESTING.md}). Java is the measured heap driver; Python/Go call stacks are
-     * not included.
+     * docs/PERFORMANCE_TESTING.md}). Only scanners that expose heap statistics contribute.
      */
     @Nonnull
     public HeapAttributionSummary heapAttribution() {
-        // Java call-stack statistics exist only when the scanner loads sonar-java.
-        if (!ScannerAnalyzers.JAVA_AVAILABLE) {
-            return new HeapAttributionSummary(0, 0, 0, 0);
+        // Count retained findings alongside call stacks for scanners that report heap statistics.
+        int detectedNodes = 0;
+        int detachedCalls = 0;
+        int totalCalls = 0;
+        int callStackBuckets = 0;
+        for (ScannerRegistration scanner : scanners) {
+            Optional<CallContextStats> snapshot = scanner.heapStats().get();
+            if (snapshot.isPresent()) {
+                CallContextStats stats = snapshot.get();
+                detectedNodes += scanner.findings().get().size();
+                detachedCalls += stats.detached();
+                totalCalls += stats.total();
+                callStackBuckets += stats.buckets();
+            }
         }
-
-        int detectedNodes = JavaAggregator.getDetectedNodes().size();
-        CallContextStats stats = JavaAggregator.getLanguageSupport().callContextStats();
         return new HeapAttributionSummary(
-                detectedNodes, stats.detached(), stats.total(), stats.buckets());
+                detectedNodes, detachedCalls, totalCalls, callStackBuckets);
     }
 
     public void reset() {
-        // Clear only aggregators whose analyzer APIs are loaded.
-        if (ScannerAnalyzers.JAVA_AVAILABLE) {
-            JavaAggregator.reset();
-        }
-        if (ScannerAnalyzers.PYTHON_AVAILABLE) {
-            PythonAggregator.reset();
-        }
-
-        // Clear the bundled language state between scans.
-        GoAggregator.reset();
-        CSharpAggregator.reset();
+        scanners.forEach(scanner -> scanner.clearScanState().run());
     }
 }

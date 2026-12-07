@@ -26,16 +26,17 @@ import static org.mockito.Mockito.when;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.mapper.model.ContextualEvidence;
+import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.io.File;
-import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import org.junit.jupiter.api.AfterEach;
-import org.junit.jupiter.api.BeforeEach;
+import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -44,18 +45,8 @@ import org.sonar.api.config.Configuration;
 
 class OutputFileJobTest {
 
-    private Path tempDir;
-
-    @BeforeEach
-    void setUp() throws Exception {
-        tempDir = Files.createTempDirectory("cbom-test-");
-        new ScannerManager(null).reset();
-    }
-
-    @AfterEach
-    void tearDown() {
-        new ScannerManager(null).reset();
-    }
+    @TempDir Path tempDir;
+    private final List<INode> findings = new ArrayList<>();
 
     @Test
     void noCbomFileWrittenWhenAggregatorsAreEmpty() throws Exception {
@@ -67,7 +58,7 @@ class OutputFileJobTest {
         PostJobContext context = mock(PostJobContext.class);
         when(context.config()).thenReturn(config);
 
-        OutputFileJob job = new OutputFileJob();
+        OutputFileJob job = jobWithScanner();
         job.execute(context);
 
         File expectedCbomFile = new File(cbomBaseName + ".json");
@@ -83,8 +74,7 @@ class OutputFileJobTest {
         // Seed crypto and auth evidence to exercise both behavior sources in the saved CBOM.
         DetectionLocation location =
                 new DetectionLocation("Test.java", 1, 0, List.of(), () -> "test");
-        JavaAggregator.addNodes(
-                List.of(new AES(location), new ContextualEvidence("JWT", location)));
+        findings.addAll(List.of(new AES(location), new ContextualEvidence("JWT", location)));
         Path cbomFile = tempDir.resolve("cbom.json");
         Configuration config = mock(Configuration.class);
         when(config.get(Constants.CBOM_OUTPUT_NAME))
@@ -95,7 +85,8 @@ class OutputFileJobTest {
         when(context.config()).thenReturn(config);
 
         // Generate the actual output through the SonarQube post-job configuration path.
-        new OutputFileJob().execute(context);
+        jobWithScanner().execute(context);
+        assertThat(findings).isEmpty();
 
         // The inventory is always present; experimental annotations require an explicit true.
         ObjectMapper json = new ObjectMapper();
@@ -113,5 +104,14 @@ class OutputFileJobTest {
         } else {
             assertThat(document.at("/metadata/component").isMissingNode()).isTrue();
         }
+    }
+
+    @Nonnull
+    private OutputFileJob jobWithScanner() {
+        ScannerRegistration scanner =
+                new ScannerRegistration(
+                        List.of(), () -> findings, findings::clear, Optional::empty);
+        return new OutputFileJob(
+                List.of(new LanguageRegistration(List.of(), () -> Optional.of(scanner))));
     }
 }
