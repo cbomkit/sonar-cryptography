@@ -172,10 +172,10 @@ ScannerRegistration (sonar-cryptography-plugin/src/main/java/com/ibm/plugin/Scan
 Both records are package-private and belong to the plugin. Each language
 provides a plain adapter with the public methods shown below. Loading the
 adapter and retrieving its rule definitions must work without the scanner
-analyzer API. Keep analyzer-dependent class references and callback bindings
-inside the supplier, after the availability check. A selected language that
-ships with its parser, such as Go or C#, always supplies a scanner registration.
-The `output` module handles findings and CBOM output.
+analyzer API. The generated supplier calls the adapter's `isScannerAvailable()`
+before binding analyzer-dependent classes and callbacks. An adapter for a
+language that ships its parser, such as Go or C#, returns `true`. The `output`
+module handles findings and CBOM output.
 
 ### Java from source to plugin JAR
 
@@ -185,7 +185,6 @@ Create `java/src/main/resources/META-INF/cryptography/language.properties`.
 id=java
 registrationClass=com.ibm.plugin.JavaLanguageModule
 sonarLanguageKeys=java,jsp
-scannerProbeClass=org.sonar.plugins.java.api.CheckRegistrar
 requiredPluginKey=java
 requiredPluginVersionProperty=sonar.java.version
 ```
@@ -194,11 +193,9 @@ The script uses `id` to identify the language and reject duplicates. It uses
 `registrationClass` as the fully qualified class name in the generated Java code
 and adds the comma-separated `sonarLanguageKeys` to the plugin manifest.
 
-Java and Python declare all three analyzer fields. Python uses
-`org.sonar.plugins.python.api.PythonCustomRuleRepository` for the probe, `python`
-for the plugin key, and `sonar.python.version` for the version property. Go and
-C# omit these fields. The probe checks the scanner classpath. The plugin key and
-version property determine the server installation requirement.
+The plugin key and version property determine the server installation
+requirement. Python declares `python` and `sonar.python.version` for these two
+fields. Go and C# omit them because the plugin bundles their parsers.
 
 `JavaLanguageModule` supplies the Java rule definition separately from
 `JavaCheckRegistrar` and `JavaDetachedIssueSensor`. The sensor reports
@@ -208,6 +205,7 @@ findings through `JavaAggregator`.
 ```java
 package com.ibm.plugin;
 
+import com.ibm.common.ScannerAnalyzers;
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.mapper.model.INode;
 import java.util.List;
@@ -216,6 +214,12 @@ import java.util.Optional;
 public final class JavaLanguageModule {
     public List<Class<?>> ruleDefinitions() {
         return List.of(JavaScannerRuleDefinition.class);
+    }
+
+    public boolean isScannerAvailable() {
+        return ScannerAnalyzers.isLoadable(
+                "org.sonar.plugins.java.api.CheckRegistrar",
+                JavaLanguageModule.class.getClassLoader());
     }
 
     public List<Class<?>> scannerExtensions() {
@@ -249,36 +253,39 @@ package com.ibm.plugin;
 
 import java.util.List;
 import java.util.Optional;
+import javax.annotation.Nonnull;
 
 final class GeneratedLanguageModules {
-    private static final JavaLanguageModule JAVA = new JavaLanguageModule();
+    static final List<LanguageRegistration> MODULES = List.of(register(new JavaLanguageModule()));
 
-    static final List<LanguageRegistration> MODULES =
-            List.of(
-                    new LanguageRegistration(
-                            JAVA.ruleDefinitions(), GeneratedLanguageModules::javaScannerIfAvailable));
+    private GeneratedLanguageModules() {}
 
-    private static Optional<ScannerRegistration> javaScannerIfAvailable() {
-        // Check the scanner classpath before resolving Java extensions or callbacks.
-        if (!ScannerAnalyzers.isLoadable("org.sonar.plugins.java.api.CheckRegistrar")) {
-            return Optional.empty();
-        }
+    @Nonnull
+    private static LanguageRegistration register(@Nonnull JavaLanguageModule module) {
+        return new LanguageRegistration(
+                module.ruleDefinitions(),
+                () -> {
+                    // Let the language adapter check availability before binding scanner callbacks.
+                    if (!module.isScannerAvailable()) {
+                        return Optional.empty();
+                    }
 
-        // Bind the available extensions and scan-state operations together.
-        return Optional.of(
-                new ScannerRegistration(
-                        JAVA.scannerExtensions(),
-                        JAVA::getDetectedNodes,
-                        JAVA::reset,
-                        JAVA::callContextStats));
+                    return Optional.of(
+                            new ScannerRegistration(
+                                    module.scannerExtensions(),
+                                    module::getDetectedNodes,
+                                    module::reset,
+                                    module::callContextStats));
+                });
     }
 }
 ```
 
-Expose the class-loading check from #580 as the package-private
-`ScannerAnalyzers.isLoadable(String)` helper. Probe by name with the plugin's
-classloader without initializing the API class. Treat a missing class or a
-linkage error as an unavailable analyzer.
+Java and Python keep their probes in their adapters. Python checks for
+`org.sonar.plugins.python.api.PythonCustomRuleRepository`. Both adapters use
+`ScannerAnalyzers.isLoadable(String, ClassLoader)` in `common` to probe by name
+with their own classloader without initializing the class. A missing class or a
+linkage error means the analyzer is unavailable.
 
 ### Maven configuration and assembly script
 
@@ -303,9 +310,8 @@ assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-language
     read META-INF/cryptography/language.properties from its resolved JAR or reactor classes directory
     fail if language.properties is missing or lacks id, registrationClass or sonarLanguageKeys
     fail on a duplicate language ID
-    require analyzer fields to be supplied together and fail if the Maven version property is missing or empty
-    emit a LanguageRegistration with rule definitions and a lazy scanner supplier
-    if the language declares a scanner probe, emit the check inside the supplier before it creates the scanner registration
+    require the server plugin key and version property together and fail if the Maven version property is missing or empty
+    emit a LanguageRegistration with rule definitions and a lazy supplier that calls isScannerAvailable before creating the scanner registration
   write GeneratedLanguageModules.java and add its source root to the Maven project
   set project property sonar.requiredForLanguages to the distinct SonarQube keys, joined with commas
   set project property sonar.requirePlugins to the selected server analyzer key:version pairs, joined with commas

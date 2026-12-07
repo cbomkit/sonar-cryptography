@@ -21,13 +21,20 @@ package com.ibm.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.mockito.Mockito.mock;
 
+import com.ibm.engine.rule.IBundle;
+import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.IOutputFileFactory;
 import java.io.File;
+import java.lang.reflect.Method;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.util.ArrayList;
 import java.util.List;
+import javax.annotation.Nonnull;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.sonar.api.Plugin;
@@ -109,7 +116,9 @@ class MissingAnalyzerTest {
                                     .newInstance();
             final SonarRuntime runtime =
                     SonarRuntimeImpl.forSonarQube(
-                            Version.create(10, 5), SonarQubeSide.SCANNER, SonarEdition.COMMUNITY);
+                            Version.create(13, 4, 3),
+                            SonarQubeSide.SCANNER,
+                            SonarEdition.COMMUNITY);
             final Plugin.Context context =
                     new PluginContextImpl.Builder().setSonarRuntime(runtime).build();
 
@@ -126,7 +135,15 @@ class MissingAnalyzerTest {
             assertThat(names.contains("JavaCheckRegistrar")).isEqualTo(java);
             assertThat(names.contains("JavaDetachedIssueSensor")).isEqualTo(java);
             assertThat(names.contains("PythonCheckRegistrar")).isEqualTo(python);
-            assertThat(names).contains("CryptoGoSensor", "CryptoCSharpSensor", "OutputFileJob");
+            assertThat(names)
+                    .contains(
+                            "JavaScannerRuleDefinition",
+                            "PythonScannerRuleDefinition",
+                            "GoScannerRuleDefinition",
+                            "CSharpScannerRuleDefinition",
+                            "CryptoGoSensor",
+                            "CryptoCSharpSensor",
+                            "OutputFileJob");
 
             // What the scanner's container does: load each extension and read its annotations.
             for (Class<?> extension : extensions) {
@@ -136,19 +153,69 @@ class MissingAnalyzerTest {
                         .doesNotThrowAnyException();
             }
 
-            // What OutputFileJob does at the end of the scan.
-            final Class<?> managerClass = loader.loadClass(ScannerManager.class.getName());
-            final Object manager =
-                    managerClass
-                            .getConstructor(loader.loadClass("com.ibm.output.IOutputFileFactory"))
-                            .newInstance((Object) null);
-            assertThatCode(
-                            () -> {
-                                managerClass.getMethod("hasResults").invoke(manager);
-                                managerClass.getMethod("heapAttribution").invoke(manager);
-                                managerClass.getMethod("reset").invoke(manager);
-                            })
-                    .doesNotThrowAnyException();
+            // Check that each available scanner contributes findings and can clear its state.
+            List<String> aggregators = new ArrayList<>(List.of("GoAggregator", "CSharpAggregator"));
+            if (java) {
+                aggregators.add("JavaAggregator");
+            }
+            if (python) {
+                aggregators.add("PythonAggregator");
+            }
+            assertScanState(loader, aggregators);
         }
+    }
+
+    private static void assertScanState(
+            @Nonnull ClassLoader loader, @Nonnull List<String> aggregators)
+            throws ReflectiveOperationException {
+        // Use the scanner-side classloader to create both the manager and a sample finding.
+        Class<?> managerClass = loader.loadClass(ScannerManager.class.getName());
+        Object manager =
+                managerClass
+                        .getConstructor(loader.loadClass(IOutputFileFactory.class.getName()))
+                        .newInstance((Object) null);
+        Method hasResults = managerClass.getMethod("hasResults");
+        Method heapAttribution = managerClass.getMethod("heapAttribution");
+        Method reset = managerClass.getMethod("reset");
+        Object finding = newFinding(loader);
+
+        // Seed scanners one at a time so an omitted registration cannot be masked by another.
+        for (String aggregator : aggregators) {
+            loader.loadClass("com.ibm.plugin." + aggregator)
+                    .getMethod("addNodes", List.class)
+                    .invoke(null, List.of(finding));
+            assertThat((Boolean) hasResults.invoke(manager))
+                    .as("findings from %s", aggregator)
+                    .isTrue();
+
+            Object summary = heapAttribution.invoke(manager);
+            assertThat(summary.getClass().getMethod("detectedNodes").invoke(summary))
+                    .as("heap attribution from %s", aggregator)
+                    .isEqualTo("JavaAggregator".equals(aggregator) ? 1 : 0);
+
+            // The next scan must start without the previous scanner's findings.
+            reset.invoke(manager);
+            assertThat((Boolean) hasResults.invoke(manager))
+                    .as("reset for %s", aggregator)
+                    .isFalse();
+        }
+    }
+
+    @Nonnull
+    private static Object newFinding(@Nonnull ClassLoader loader)
+            throws ReflectiveOperationException {
+        // Construct a detection location with types visible inside the simulated scanner.
+        Class<?> locationClass = loader.loadClass(DetectionLocation.class.getName());
+        Class<?> bundleClass = loader.loadClass(IBundle.class.getName());
+        Object location =
+                locationClass
+                        .getConstructor(
+                                String.class, Integer.class, Integer.class, List.class, bundleClass)
+                        .newInstance("Test", 1, 0, List.of(), mock(bundleClass));
+
+        // Use a real AES finding to exercise the aggregators and manager together.
+        return loader.loadClass(AES.class.getName())
+                .getConstructor(int.class, locationClass)
+                .newInstance(128, location);
     }
 }
