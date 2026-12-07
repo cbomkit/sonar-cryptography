@@ -36,6 +36,7 @@ From the repository root, run `mvn clean package` for the default plugin or
 profiles. Activating `assemble` or a language profile disables the default
 `plugin` profile. Add one profile per new language and include its dependency
 in `plugin` if it should ship by default.
+[Maven profile activation](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#active-by-default)
 
 The root `pom.xml` still lists the modules Maven builds and tests. The plugin
 POM controls which of those modules go into the JAR under
@@ -43,12 +44,9 @@ POM controls which of those modules go into the JAR under
 Append the selected language IDs in alphabetical order to custom JAR filenames.
 Use that suffix as the Maven classifier if publishing them alongside the default.
 
-The plugin POM currently activates
-either `sonar-jre-defined` or `sonar-jre-undefined` on every build. Either one
-disables an `activeByDefault` profile in the same POM. Remove both JRE profiles
-and their unused `sonar.jreMinVersion` property. The SonarQube packaging
-configuration already sets `<jreMinVersion>17</jreMinVersion>` directly.
-[Maven profile activation](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#active-by-default)
+Run Maven with JDK 21 or newer. Every plugin selection gets its
+`Jre-Min-Version` from the root `maven.compiler.release` property, currently
+`21`. [#587](https://github.com/cbomkit/sonar-cryptography/pull/587)
 
 ### Analyzer compatibility is a separate change
 
@@ -60,12 +58,19 @@ loads neither Java nor Python. Generate `Plugin-RequirePlugins` from the
 selected languages to declare the analyzer versions required on the server.
 [#580](https://github.com/cbomkit/sonar-cryptography/pull/580)
 
-The Java and Python detection modules must use only public Sonar APIs. On
-`main`, compile and test the plugin against `sonar-java-plugin:8.22.0.41895` and
-`sonar-python-plugin:5.14.2.29072`. Use the same Maven properties for the minimum
-versions in the plugin manifest. The library uses the older LGPL releases listed
-below. Published plugin and library JARs must exclude SSAL-licensed Java and
-Python analyzer code, including transitive copies.
+`main` currently bundles sonar-java `8.22.0.41895` and sonar-python
+`5.31.0.36502`. For the server-provided build, the Java and Python detection
+modules use only public Sonar APIs and compile and test against the minimum
+supported versions. Use sonar-java `8.22.0.41895` and sonar-python
+`5.14.2.29072`, as proposed in #580.
+Generate `Plugin-RequirePlugins` from the same Maven version properties and
+also test against sonar-python `5.31.0.36502` for compatibility with the current
+bundled version. [#587](https://github.com/cbomkit/sonar-cryptography/pull/587) ·
+[#580](https://github.com/cbomkit/sonar-cryptography/pull/580)
+
+The library uses the older LGPL releases listed below. Published plugin and
+library JARs must exclude SSAL-licensed Java and Python analyzer code, including
+transitive copies.
 [Sonar analyzer licensing](https://www.sonarsource.com/license/)
 
 ## What belongs in each language module?
