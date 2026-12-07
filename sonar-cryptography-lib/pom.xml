@@ -11,8 +11,12 @@
 
     <artifactId>sonar-cryptography-lib</artifactId>
 
+    <properties>
+        <maven.deploy.skip>false</maven.deploy.skip>
+        <analyzer.redistribution.directory>${project.build.outputDirectory}/META-INF/third-party</analyzer.redistribution.directory>
+    </properties>
+
     <dependencies>
-        <!-- Load Commons Lang before the older analyzer JARs' bundled copy. -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
@@ -74,23 +78,148 @@
             <artifactId>csharp</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <!-- Standalone scanners provide their analyzers at runtime. -->
+        <!-- The frontends provide the scanners without the server extensions in the analyzer plugins. -->
         <dependency>
             <groupId>org.sonarsource.java</groupId>
-            <artifactId>sonar-java-plugin</artifactId>
+            <artifactId>java-frontend</artifactId>
+            <version>${sonar.java.version}</version>
         </dependency>
         <dependency>
             <groupId>org.sonarsource.python</groupId>
-            <artifactId>sonar-python-plugin</artifactId>
+            <artifactId>python-frontend</artifactId>
+            <version>${sonar.python.version}</version>
         </dependency>
     </dependencies>
 
     <build>
         <resources>
             <resource>
+                <directory>src/main/resources</directory>
+            </resource>
+            <resource>
                 <directory>src/main/resources-filtered</directory>
                 <filtering>true</filtering>
             </resource>
+            <resource>
+                <directory>${project.basedir}/..</directory>
+                <includes>
+                    <include>LICENSE.txt</include>
+                </includes>
+                <targetPath>META-INF</targetPath>
+            </resource>
         </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>require-pinned-analyzers</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <!-- Match the binaries to their checked-in licenses and notices. -->
+                            <rules>
+                                <requireProperty>
+                                    <property>sonar.java.version</property>
+                                    <regex>8[.]6[.]0[.]37351</regex>
+                                    <regexMessage>The library bundles LGPL SonarJava 8.6.0.37351.</regexMessage>
+                                </requireProperty>
+                                <requireProperty>
+                                    <property>sonar.python.version</property>
+                                    <regex>4[.]23[.]0[.]17664</regex>
+                                    <regexMessage>The library bundles LGPL SonarPython 4.23.0.17664.</regexMessage>
+                                </requireProperty>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <id>preserve-frontend-notices</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>unpack-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeGroupIds>org.sonarsource.java,org.sonarsource.python</includeGroupIds>
+                            <includeArtifactIds>java-frontend,python-frontend</includeArtifactIds>
+                            <includeScope>runtime</includeScope>
+                            <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
+                            <includes>**/*LICENSE*,**/*NOTICE*,**/*license*,**/*notice*,**/license/**,**/licenses/**,about_files/**</includes>
+                            <outputDirectory>${analyzer.redistribution.directory}/analyzers</outputDirectory>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>preserve-frontend-sources</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeGroupIds>org.sonarsource.java,org.sonarsource.python</includeGroupIds>
+                            <includeArtifactIds>java-frontend,python-frontend</includeArtifactIds>
+                            <includeScope>runtime</includeScope>
+                            <classifier>sources</classifier>
+                            <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
+                            <outputDirectory>${analyzer.redistribution.directory}/analyzer-sources</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-shade-plugin</artifactId>
+                <version>3.6.2</version>
+                <executions>
+                    <execution>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>shade</goal>
+                        </goals>
+                        <configuration>
+                            <minimizeJar>false</minimizeJar>
+                            <createDependencyReducedPom>true</createDependencyReducedPom>
+                            <dependencyReducedPomLocation>${project.build.directory}/dependency-reduced-pom.xml</dependencyReducedPomLocation>
+                            <promoteTransitiveDependencies>true</promoteTransitiveDependencies>
+                            <useDependencyReducedPomInJar>true</useDependencyReducedPomInJar>
+                            <!-- Keep shared APIs and third-party runtimes on the consumer's classpath. -->
+                            <artifactSet>
+                                <includes>
+                                    <include>com.ibm:common</include>
+                                    <include>com.ibm:engine</include>
+                                    <include>com.ibm:mapper</include>
+                                    <include>com.ibm:enricher</include>
+                                    <include>com.ibm:output</include>
+                                    <include>com.ibm:rules</include>
+                                    <include>com.ibm:java</include>
+                                    <include>com.ibm:python</include>
+                                    <include>com.ibm:csharp</include>
+                                    <include>org.sonarsource.java:java-frontend</include>
+                                    <include>org.sonarsource.python:python-frontend</include>
+                                </includes>
+                            </artifactSet>
+                            <filters>
+                                <filter>
+                                    <artifact>*:*</artifact>
+                                    <excludes>
+                                        <exclude>META-INF/*.RSA</exclude>
+                                        <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/cryptography/language.properties</exclude>
+                                    </excludes>
+                                </filter>
+                            </filters>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
     </build>
 </project>

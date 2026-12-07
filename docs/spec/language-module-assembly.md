@@ -388,11 +388,12 @@ in sonar-java 8.6, which predates the telemetry argument.
 [Maven profile inheritance](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profile-inheritance) ·
 [Java frontend in sonar-java 8.6](https://github.com/SonarSource/sonar-java/blob/8.6.0.37351/java-frontend/src/main/java/org/sonar/java/JavaFrontend.java)
 
-In `sonar-cryptography-lib/pom.xml`, include the pinned analyzers in the
-dependencies that Shade bundles. Disable minimization so the parsers and sensors
-remain loadable. Preserve analyzer license and source material as in the plugin
-packaging. Publish the shaded library JAR with a POM that declares the external
-dependencies consumers still need.
+In `sonar-cryptography-lib/pom.xml`, include the pinned analyzer frontends in
+the dependencies that Shade bundles. Disable minimization so the parsers and
+sensors remain loadable. Include the pinned releases' licenses, notices, and
+Maven frontend source JARs. Link the complete upstream source archives in the
+distribution notices. Publish the shaded library JAR with Shade's reduced POM
+so consumers can resolve the external runtime dependencies.
 [Maven Shade configuration](https://maven.apache.org/plugins/maven-shade-plugin/shade-mojo.html)
 
 ### Verify both builds in this repository
@@ -415,4 +416,6 @@ mvn clean verify -Psonar-cryptography-lib -pl sonar-cryptography-lib -am
 
 Check that the shaded JAR contains the migrated `org.pqca` API and that the JAR
 and its runtime dependency tree exclude Go and the installable SonarQube plugin.
-Run both builds in this repository's CI before publishing the artifacts.
+Run both builds in the release workflow. The library profile deploys the shaded
+library with its consumer POM. The default reactor deploys the shared modules
+with their normal analyzer versions.

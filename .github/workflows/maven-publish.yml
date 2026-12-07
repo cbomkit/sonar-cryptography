@@ -22,7 +22,11 @@ jobs:
       with:
         java-version: '21'
         distribution: 'temurin'
-    - name: Deploy to GitHub Packages
-      run: mvn --batch-mode deploy
+    - name: Deploy the default reactor to GitHub Packages
+      run: mvn --batch-mode clean deploy -DdeployAtEnd=true
+      env:
+        GITHUB_TOKEN: ${{ github.token }}
+    - name: Deploy the standalone library to GitHub Packages
+      run: mvn --batch-mode clean deploy -Psonar-cryptography-lib -pl sonar-cryptography-lib -am
       env:
         GITHUB_TOKEN: ${{ github.token }}
