@@ -23,14 +23,15 @@ import java.util.jar.JarFile
 import javax.lang.model.SourceVersion
 
 // Select the reactor modules contributed by active profiles, in effective POM order.
+def isLanguageModule = { it.groupId == project.groupId && !it.classifier }
 def profileModules = project.activeProfiles.collectMany { it.dependencies }
-        .findAll { it.groupId == project.groupId }
+        .findAll(isLanguageModule)
         .collect { it.artifactId } as Set
 def languageDependencies = project.dependencies.findAll {
-    it.groupId == project.groupId && profileModules.contains(it.artifactId)
+    isLanguageModule(it) && profileModules.contains(it.artifactId)
 }
 def languageProfiles = project.originalModel.profiles.findAll { profile ->
-    profile.id != 'plugin' && profile.dependencies.any { it.groupId == project.groupId }
+    profile.id != 'plugin' && profile.dependencies.any(isLanguageModule)
 }.collect { it.id }
 if (languageDependencies.isEmpty()) {
     throw new IllegalStateException(
@@ -49,7 +50,9 @@ def sourceBuilder = new GeneratedLanguageModulesBuilder()
 // Read each language's descriptor in the same order as the effective plugin POM.
 for (def dependency : languageDependencies) {
     String coordinates = "${dependency.groupId}:${dependency.artifactId}"
-    File artifact = project.artifactMap[coordinates]?.file
+    File artifact = project.artifacts.find {
+        isLanguageModule(it) && it.artifactId == dependency.artifactId
+    }?.file
     if (artifact == null || !artifact.exists()) {
         throw new IllegalStateException("Cannot resolve language module ${coordinates}")
     }

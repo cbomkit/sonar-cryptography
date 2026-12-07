@@ -30,7 +30,7 @@ Move the four language dependencies from the top-level `<dependencies>` into
 | --- | --- |
 | `plugin` | Active by default. Declares `com.ibm:java`, `com.ibm:python`, and `com.ibm:csharp` as direct dependencies. |
 | `assemble` | Explicitly requests a custom build. Starts with zero languages so the caller can choose the whole set. |
-| `java`, `python`, `go`, `csharp` | Each profile adds its own module as one direct dependency. |
+| `java`, `python`, `go`, `csharp` | Each profile adds its language module as a direct dependency. |
 
 From the repository root, run `mvn clean package` for the default plugin or
 `mvn clean package -Passemble,<profiles>` with a comma-separated list of language
@@ -298,9 +298,10 @@ access to the current Maven project. Remove the literal
 reads the properties the script sets.
 [GMavenPlus execute goal](https://groovy.github.io/GMavenPlus/execute-mojo.html)
 
-Run the Go analyzer source and notice packaging steps only when the plugin
-selects Go. Keep its bundled parser, source archives, and notices together in
-Go-enabled JARs.
+Language profiles in the plugin POM select dependencies. When the `go` profile
+is active, the Go module prepares the analyzer's source archives and notices in
+an attached redistribution JAR. The Go profile includes that JAR alongside the
+detector, and Shade combines them into the plugin JAR.
 
 ```text
 assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-languages.groovy)

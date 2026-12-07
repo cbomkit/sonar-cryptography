@@ -17,8 +17,6 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-
-        <cryptography.classes.directory>classes</cryptography.classes.directory>
     </properties>
     <dependencies>
         <!-- Load the complete library before the test analyzers' bundled Commons Lang classes. -->
@@ -50,7 +48,6 @@
     </dependencies>
 
     <build>
-        <outputDirectory>${project.build.directory}/${cryptography.classes.directory}</outputDirectory>
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
@@ -265,94 +262,20 @@
         </profile>
         <profile>
             <id>go</id>
-            <properties>
-                <!-- Keep Go redistribution resources in their own build output. -->
-                <cryptography.classes.directory>classes-with-go</cryptography.classes.directory>
-            </properties>
             <dependencies>
                 <dependency>
                     <groupId>com.ibm</groupId>
                     <artifactId>go</artifactId>
                     <version>${project.version}</version>
                 </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>go</artifactId>
+                    <version>${project.version}</version>
+                    <classifier>redistribution</classifier>
+                    <scope>runtime</scope>
+                </dependency>
             </dependencies>
-            <build>
-                <resources>
-                    <resource>
-                        <directory>src/go/resources</directory>
-                    </resource>
-                    <resource>
-                        <directory>src/go/resources-filtered</directory>
-                        <filtering>true</filtering>
-                    </resource>
-                    <resource>
-                        <directory>${project.build.directory}/analyzer-resources</directory>
-                    </resource>
-                </resources>
-                <plugins>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-dependency-plugin</artifactId>
-                        <version>3.11.0</version>
-                        <executions>
-                            <execution>
-                                <id>preserve-analyzer-notices</id>
-                                <phase>generate-resources</phase>
-                                <goals>
-                                    <goal>unpack-dependencies</goal>
-                                </goals>
-                                <configuration>
-                                    <includeGroupIds>org.sonarsource.go</includeGroupIds>
-                                    <includeScope>runtime</includeScope>
-                                    <!-- Keep each artifact's files separate: Shade otherwise keeps only
-                                         one copy of shared paths such as licenses/LICENSE.txt. -->
-                                    <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
-                                    <includes>**/*LICENSE*,**/*NOTICE*,**/*license*,**/*notice*,**/license/**,**/licenses/**,about_files/**</includes>
-                                    <outputDirectory>${project.build.directory}/analyzer-resources/META-INF/third-party/analyzers</outputDirectory>
-                                </configuration>
-                            </execution>
-                            <execution>
-                                <id>include-analyzer-sources</id>
-                                <phase>generate-resources</phase>
-                                <goals>
-                                    <goal>copy-dependencies</goal>
-                                </goals>
-                                <configuration>
-                                    <includeGroupIds>org.sonarsource.go</includeGroupIds>
-                                    <includeScope>runtime</includeScope>
-                                    <classifier>sources</classifier>
-                                    <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
-                                    <outputDirectory>${project.build.directory}/analyzer-resources/META-INF/third-party/analyzer-sources</outputDirectory>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                    <plugin>
-                        <groupId>org.apache.maven.plugins</groupId>
-                        <artifactId>maven-antrun-plugin</artifactId>
-                        <version>3.2.0</version>
-                        <executions>
-                            <execution>
-                                <id>include-go-release-source</id>
-                                <phase>generate-resources</phase>
-                                <goals>
-                                    <goal>run</goal>
-                                </goals>
-                                <configuration>
-                                    <target>
-                                        <!-- The Maven Go sources omit the native bridge and shaded
-                                             modules. Include the complete, pinned release tree. -->
-                                        <mkdir dir="${project.build.directory}/analyzer-resources/META-INF/third-party/analyzer-sources"/>
-                                        <get src="https://codeload.github.com/SonarSource/sonar-go/zip/${sonar.go.source.revision}"
-                                             dest="${project.build.directory}/analyzer-resources/META-INF/third-party/analyzer-sources/sonar-go-${sonar.go.version}-${sonar.go.source.revision}-source.zip"
-                                             skipexisting="true" maxtime="60" retries="3"/>
-                                    </target>
-                                </configuration>
-                            </execution>
-                        </executions>
-                    </plugin>
-                </plugins>
-            </build>
         </profile>
     </profiles>
 </project>
