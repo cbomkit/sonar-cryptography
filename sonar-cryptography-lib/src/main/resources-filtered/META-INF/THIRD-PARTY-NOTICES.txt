@@ -1,0 +1,25 @@
+Sonar Cryptography Library ${project.version}
+
+Independently authored Sonar Cryptography code is licensed under the Apache
+License 2.0. See META-INF/LICENSE.txt. The included SonarJava and SonarPython
+frontends are licensed under the GNU LGPL version 3. The GNU GPL version 3 is
+included at META-INF/third-party/GPL-3.0.txt.
+
+SonarJava frontend ${sonar.java.version}
+  Maven coordinate: org.sonarsource.java:java-frontend:${sonar.java.version}
+  License and notices: META-INF/third-party/analyzers/java-frontend-${sonar.java.version}-jar/
+  Included frontend sources: java-frontend-${sonar.java.version}-sources.jar
+  Complete source and build files: https://codeload.github.com/SonarSource/sonar-java/zip/refs/tags/${sonar.java.version}
+
+SonarPython frontend ${sonar.python.version}
+  Maven coordinate: org.sonarsource.python:python-frontend:${sonar.python.version}
+  License and notices: META-INF/third-party/analyzers/python-frontend-${sonar.python.version}-jar/
+  Included frontend sources: python-frontend-${sonar.python.version}-sources.jar
+  Complete source and build files: https://codeload.github.com/SonarSource/sonar-python/zip/refs/tags/${sonar.python.version}
+
+The Maven source JARs are included under META-INF/third-party/analyzer-sources/.
+The library combines the frontend JARs and its detector modules with Maven
+Shade. The frontend classes retain their original package names and the
+archives are included without modification. The build configuration is
+sonar-cryptography-lib/pom.xml in the matching release at
+https://github.com/cbomkit/sonar-cryptography.
