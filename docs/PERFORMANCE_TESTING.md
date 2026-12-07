@@ -57,8 +57,8 @@ The assertions (`ratio >= 0.9`, `retainedWithTree <= 10`) fail hard if AST-detac
 ### Prerequisites
 
 - **Docker** + **Docker Compose** (for the local SonarQube + PostgreSQL).
-- **JDK 17** to build this plugin; **the JDK Keycloak requires** to build Keycloak
-  (currently **JDK 21** for `main`).
+- **JDK 21** to build this plugin. Use the JDK required by the Keycloak branch you are testing
+  for the Keycloak build.
 - **Maven 3.9+**.
 - A full **JDK** (not just a JRE) on `PATH` for `jcmd` (used to sample heap — see Step 6).
 - ~10 GB free RAM and a few GB disk. The scanner engine is capped at 6 GB in Step 5.

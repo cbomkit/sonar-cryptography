@@ -53,6 +53,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 ## Installation
 
+The plugin requires Java 21 or newer.
+
 > [!NOTE] 
 > To run the plugin, you need a running SonarQube instance with one of the supported 
 > versions. If you don't have one but want to try the plugin, you can use the
@@ -228,6 +230,8 @@ The CBOM includes:
 - **Dependencies**: Relationships between cryptographic assets (e.g., a secret key depending on an algorithm)
 
 ## Build
+
+Run Maven with JDK 21 or newer. Use `mvn -version` to check which JDK Maven is using.
 
 ```bash
 # Build with tests
