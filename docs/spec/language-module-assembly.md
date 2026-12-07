@@ -86,9 +86,9 @@ Move each package with its tests, preserving the package name.
 
 ```text
 .
-├── pom.xml                                     EDIT  move analyzer declarations to <dependencyManagement>
+├── pom.xml                                     EDIT  manage analyzer versions without inheriting the dependencies
 ├── engine/
-│   ├── pom.xml                                 EDIT  move the C# parser and ANTLR runtime to csharp/pom.xml
+│   ├── pom.xml                                 EDIT  move the C# parser and ANTLR runtime with the C# detector
 │   ├── engine/language/ILanguageSupport.java   KEEP  shared detection interface
 │   └── engine/language/LanguageSupporter.java  DELETE  after migrating Python, Go, and C#
 ├── java/
@@ -118,6 +118,31 @@ Move each package with its tests, preserving the package name.
 Cross-file replay is optional.
 `ArgSnapshot<T>` already requires a `DetachedLocation` compatible with the
 language's tree type.
+
+### Analyzer dependency ownership
+
+Move the inherited SonarJava, SonarPython, and SonarGo entries from the root
+`<dependencies>` into `<dependencyManagement>`. Keep their version properties
+and the existing SonarJava exclusion in the root POM. Declare each dependency
+where it is used.
+
+| Module | Analyzer dependency | Scope in the language module |
+| --- | --- | --- |
+| `java` | `sonar-java-plugin` | `provided`, supplied by SonarQube |
+| `python` | `sonar-python-plugin` | `provided`, supplied by SonarQube |
+| `go` | `sonar-go-plugin` | `compile`, bundled when a plugin build selects Go |
+| `csharp` | `cbomkit-csharp-parser` and `antlr4-runtime` | `compile`, bundled when C# is selected |
+
+Move the Python, Go, and C# detectors out of `engine` in the same changes that
+move their dependencies. The shared modules should compile without any
+language analyzer. Declare JSR 305 annotations explicitly for modules that
+currently get them through the analyzer classpath.
+
+Declare Java and Python analyzers with test scope in the plugin profiles that
+select those languages, including the default `plugin` profile. The plugin
+tests use the analyzers to exercise both their presence and their absence.
+The standalone library declares its own bundled analyzer dependencies using
+the pinned versions from its build profile.
 
 ## How Maven dependencies become registered checks
 
@@ -266,6 +291,10 @@ access to the current Maven project. Remove the literal
 reads the properties the script sets.
 [GMavenPlus execute goal](https://groovy.github.io/GMavenPlus/execute-mojo.html)
 
+Run the Go analyzer source and notice packaging steps only when the plugin
+selects Go. Keep its bundled parser, source archives, and notices together in
+Go-enabled JARs.
+
 ```text
 assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-languages.groovy)
   selected = direct language-module dependencies of the active profiles, in effective POM order
@@ -315,13 +344,17 @@ ScannerManager (ScannerManager.java)
 
 In the same module's `src/test/java/com/ibm/plugin/`, update `ScannerManagerTest.java`
 and `OutputFileJobTest.java` to supply test modules so these tests also run in
-builds that omit Java. Extend `MissingAnalyzerTest.java` from #580 to load the
-generated list with Java and Python present and absent in all four combinations.
+builds that omit Java. Move `JavaFileCheckRegistrarTest.java` to the `java`
+module with the Java analyzer dependency it uses. Extend `MissingAnalyzerTest.java`
+from #580 to load the generated list with Java and Python present and absent in
+all four combinations when both languages are selected.
 Check that rule definitions remain registered for the selected languages,
 that scanner extensions follow analyzer availability, and that findings, heap
 statistics, and reset work with either or both analyzers absent. Verify the
 packaged registration classes and both manifest headers in CI, including a
-C#-only JAR with no `Plugin-RequirePlugins` header.
+C#-only JAR with no `Plugin-RequirePlugins` header. Update the analyzer packaging
+check to verify that the default and C#-only JARs exclude the Go analyzer and
+its redistribution materials, and that Go-enabled JARs contain both.
 
 ## Library support for `sonar-cryptography-lib`
 
