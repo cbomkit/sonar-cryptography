@@ -47,7 +47,8 @@
         <checkstyle.version>10.15.0</checkstyle.version>
 
         <sonar.version>25.9.0.112764</sonar.version>
-        <sonar.minVersion>9.14.0.375</sonar.minVersion>
+        <!-- Minimum Plugin API supplied by SonarQube 26.1. -->
+        <sonar.minVersion>13.4.3.4290</sonar.minVersion>
         <sonar.plugin.api.version>13.11.0.4459</sonar.plugin.api.version>
         <!-- Compile and test against the minimum Java and Python analyzers declared in the plugin manifest. -->
         <sonar.java.version>8.22.0.41895</sonar.java.version>
@@ -123,6 +124,11 @@
           <artifactId>sonar-python-plugin</artifactId>
           <version>${sonar.python.version}</version>
         </dependency>
+        <dependency>
+          <groupId>org.sonarsource.go</groupId>
+          <artifactId>sonar-go-plugin</artifactId>
+          <version>${sonar.go.version}</version>
+        </dependency>
       </dependencies>
     </dependencyManagement>
 
@@ -148,12 +154,6 @@
             <artifactId>gson</artifactId>
             <version>2.13.2</version>
         </dependency>
-        <dependency>
-            <groupId>org.sonarsource.go</groupId>
-            <artifactId>sonar-go-plugin</artifactId>
-            <version>${sonar.go.version}</version>
-        </dependency>
-
         <!-- unit tests -->
         <dependency>
             <groupId>org.sonarsource.sonarqube</groupId>
