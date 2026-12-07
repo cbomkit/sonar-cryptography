@@ -53,8 +53,6 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 ## Installation
 
-The plugin requires Java 21 or newer.
-
 > [!NOTE] 
 > To run the plugin, you need a running SonarQube instance with one of the supported 
 > versions. If you don't have one but want to try the plugin, you can use the
