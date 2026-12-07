@@ -12,8 +12,6 @@
     <artifactId>java</artifactId>
 
     <properties>
-        <maven.compiler.source>17</maven.compiler.source>
-        <maven.compiler.target>17</maven.compiler.target>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- dcm4che publishes to its own repository; the whole org/dcm4che group is a 404 on
              Maven Central. Declared as a plain URL for the antrun fetch below rather than as a
