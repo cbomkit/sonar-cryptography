@@ -390,3 +390,30 @@ dependencies consumers must supply.
    and C# and verify that each scan completes successfully.
 3. After the consumer checks pass, publish the verified JAR and POM together
    with `deploy:deploy-file`. [Maven file deployment](https://maven.apache.org/plugins/maven-deploy-plugin/deploy-file-mojo.html#pomFile)
+
+## Appendix — Proposal to bring `cbomkit-lib` into this repository
+
+Add a `sonar-cryptography-lib/` Maven JAR module and move the standalone
+indexing and scanning code, tests, and fixtures from `cbomkit-lib` into it. Keep
+the public `org.pqca` packages so callers can retain their imports. The module
+would use the language and shared modules from the same reactor, bundle the
+analyzers pinned by the parent library profile, and publish
+`com.ibm:sonar-cryptography-lib` from this repository. [Current library sources](https://github.com/cbomkit/cbomkit-lib/tree/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src)
+
+- Move or share the scan-state reset logic so the standalone module can reset
+  the aggregators through its language and shared dependencies. The current
+  scanner calls `ScannerManager` from the plugin module. [Current reset call](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/ScannerService.java#L134-L144)
+- Adapt the standalone Java scanner to the pinned sonar-java 8.6 API. Its
+  current `JavaFrontend` call passes telemetry. Use the six-parameter 8.6
+  constructor and verify the moved scanner compiles and completes a scan.
+  [Current Java scanner](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/java/JavaScannerService.java#L156-L166)
+- Provide a Go-enabled library selection for consumers of the existing Go
+  scanner alongside the Java, Python, and C# default.
+  [Current Go scanner](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/go/GoScannerService.java)
+
+Use one PR here to add the module and stage its JAR and POM. Use a second PR
+in the CBOMkit application to switch its dependency and Maven repository and
+smoke-test scans against the staged artifact. Publish the verified release
+before merging the consumer switch. Once consumers have migrated, archive the
+separate `cbomkit-lib` repository and keep its existing releases available.
+[CBOMkit's current dependency](https://github.com/cbomkit/cbomkit/blob/06c56e5ac857d90fd8caa0ee41aff52dc04e3087/pom.xml#L175-L179)
