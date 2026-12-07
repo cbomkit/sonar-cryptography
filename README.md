@@ -24,7 +24,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 | Plugin Version  | SonarQube Version              |
 |-----------------|--------------------------------|
-| 1.3.7 and up    | SonarQube 9.9 (LTS) and up     |
+| 1.8.0 (in development) | SonarQube 26.1 and up          |
+| 1.3.7 to 1.7.x  | SonarQube 9.9 (LTS) and up     |
 | 1.3.2 and 1.3.6 | SonarQube 9.8 (LTS) up to 10.8 | 
 | 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |      
 
@@ -345,17 +346,13 @@ start a discussion using [GitHub Discussions](https://github.com/cbomkit/sonar-c
 ## License
 
 The independently authored code in this repository is licensed under the
-[Apache License 2.0](LICENSE.txt). The packaged plugin also contains third-party
-code under its own licences, including sonar-java, sonar-python and sonar-go
-under the [Sonar Source-Available License v1.0](https://www.sonarsource.com/license/ssal-1-0-0/),
-subject to their individual-file licence notices.
-
-The plugin JAR includes `META-INF/THIRD-PARTY-NOTICES.txt`, the SSAL text, and
-each resolved analyser module's original legal files under
-`META-INF/third-party/analyzers/`. Matching upstream Maven source JARs are included
-under `META-INF/third-party/analyzer-sources/`, including the Java and Python
-frontends. A pinned complete sonar-go release source ZIP in the same directory
-also provides the native Go bridge, shaded Go modules and build scripts. Its
+[Apache License 2.0](LICENSE.txt). The plugin bundles sonar-go under the
+[Sonar Source-Available License v1.0](https://www.sonarsource.com/license/ssal-1-0-0/),
+subject to its individual-file licence notices. The plugin JAR includes
+`META-INF/THIRD-PARTY-NOTICES.txt`, the analyzer's original legal files under
+`META-INF/third-party/analyzers/`, and its matching Maven source JAR under
+`META-INF/third-party/analyzer-sources/`. A pinned sonar-go release source ZIP in the same
+directory also provides the native Go bridge, shaded Go modules and build scripts. Its
 public commit maps to the plugin's build revision through `GitOrigin-RevId`.
 The notices describe the versions, source locations and packaging transformations.
 

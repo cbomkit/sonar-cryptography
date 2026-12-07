@@ -30,7 +30,6 @@ import com.ibm.rules.issue.Issue;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.check.Rule;
-import org.sonar.java.annotations.VisibleForTesting;
 import org.sonar.plugins.go.api.Tree;
 
 @Rule(key = "Inventory")
@@ -40,7 +39,7 @@ public class GoInventoryRule extends GoBaseDetectionRule {
         super(true, RuleSets.rulesOf(GoDetectionRules.class), GoReorganizerRules.rules());
     }
 
-    @VisibleForTesting
+    // Test subclasses supply their own detection rules.
     protected GoInventoryRule(@Nonnull List<IDetectionRule<Tree>> detectionRules) {
         super(true, detectionRules, GoReorganizerRules.rules());
     }

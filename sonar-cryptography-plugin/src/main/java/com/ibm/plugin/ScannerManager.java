@@ -64,8 +64,15 @@ public final class ScannerManager {
     @Nonnull
     private List<INode> getAggregatedNodes() {
         List<INode> nodes = new ArrayList<>();
-        nodes.addAll(JavaAggregator.getDetectedNodes());
-        nodes.addAll(PythonAggregator.getDetectedNodes());
+        // Aggregators link to the API of their corresponding analyzer.
+        if (ScannerAnalyzers.JAVA_AVAILABLE) {
+            nodes.addAll(JavaAggregator.getDetectedNodes());
+        }
+        if (ScannerAnalyzers.PYTHON_AVAILABLE) {
+            nodes.addAll(PythonAggregator.getDetectedNodes());
+        }
+
+        // Both bundled parsers are available on every scan.
         nodes.addAll(GoAggregator.getDetectedNodes());
         nodes.addAll(CSharpAggregator.getDetectedNodes());
         return nodes;
@@ -79,6 +86,11 @@ public final class ScannerManager {
      */
     @Nonnull
     public HeapAttributionSummary heapAttribution() {
+        // Java call-stack statistics exist only when the scanner loads sonar-java.
+        if (!ScannerAnalyzers.JAVA_AVAILABLE) {
+            return new HeapAttributionSummary(0, 0, 0, 0);
+        }
+
         int detectedNodes = JavaAggregator.getDetectedNodes().size();
         CallContextStats stats = JavaAggregator.getLanguageSupport().callContextStats();
         return new HeapAttributionSummary(
@@ -86,8 +98,15 @@ public final class ScannerManager {
     }
 
     public void reset() {
-        JavaAggregator.reset();
-        PythonAggregator.reset();
+        // Clear only aggregators whose analyzer APIs are loaded.
+        if (ScannerAnalyzers.JAVA_AVAILABLE) {
+            JavaAggregator.reset();
+        }
+        if (ScannerAnalyzers.PYTHON_AVAILABLE) {
+            PythonAggregator.reset();
+        }
+
+        // Clear the bundled language state between scans.
         GoAggregator.reset();
         CSharpAggregator.reset();
     }

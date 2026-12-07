@@ -4,21 +4,7 @@ Independently authored Sonar Cryptography Plugin code is licensed under
 Apache License 2.0. See META-INF/LICENSE.txt. Third-party components retain
 their own licences; the Apache licence does not relicense their code.
 
-This JAR contains portions of the following SonarSource analyzers:
-
-sonar-java ${sonar.java.version}
-  Maven coordinate: org.sonarsource.java:sonar-java-plugin:${sonar.java.version}
-  Project: https://github.com/SonarSource/sonar-java
-  Release source tree: https://github.com/SonarSource/sonar-java/tree/${sonar.java.version}
-  Published plugin sources:
-    https://repo.maven.apache.org/maven2/org/sonarsource/java/sonar-java-plugin/${sonar.java.version}/sonar-java-plugin-${sonar.java.version}-sources.jar
-  Original legal files: META-INF/third-party/analyzers/sonar-java-plugin-${sonar.java.version}-jar/
-
-sonar-python ${sonar.python.version}
-  Maven coordinate: org.sonarsource.python:sonar-python-plugin:${sonar.python.version}
-  Published plugin sources:
-    https://repo.maven.apache.org/maven2/org/sonarsource/python/sonar-python-plugin/${sonar.python.version}/sonar-python-plugin-${sonar.python.version}-sources.jar
-  Original legal files: META-INF/third-party/analyzers/sonar-python-plugin-${sonar.python.version}-jar/
+This JAR contains portions of the Go analyzer. SonarQube provides the Java and Python analyzers.
 
 sonar-go ${sonar.go.version}
   Maven coordinate: org.sonarsource.go:sonar-go-plugin:${sonar.go.version}
@@ -31,24 +17,14 @@ sonar-go ${sonar.go.version}
     https://repo.maven.apache.org/maven2/org/sonarsource/go/sonar-go-plugin/${sonar.go.version}/sonar-go-plugin-${sonar.go.version}-sources.jar
   Original legal files: META-INF/third-party/analyzers/sonar-go-plugin-${sonar.go.version}-jar/
 
-The SSAL-covered portions and their source are available under the Sonar
-Source-Available License v1.0 (SSALv1). The sonar-java licence text is included at
-META-INF/third-party/SSALv1.txt. The Python and Go licence texts are preserved
-in licenses/LICENSE.txt within their original-legal-files directories above.
-Consult each component's own text; the upstream texts differ in the named
-SonarSource legal entity. Individual files and embedded third-party
-components may have other licences; retain and consult their original notices.
-Copyright statements are preserved in the source JARs and original legal files.
+The Go analyzer's licence is included at META-INF/third-party/SSALv1.txt and
+in licenses/LICENSE.txt within the original-legal-files directory above. Individual files and embedded third-party
+components may have other licences. Their notices are included with the sources.
 
 Obtaining source
 
-Extract the source JARs from META-INF/third-party/analyzer-sources/ in this JAR.
-They are the unmodified sources classifiers published on Maven Central for the
-resolved Java, Python and Go analyzer modules, including Java and Python
-frontends, checks and other resolved modules in those Maven groups. Each
-filename identifies the module and its exact version. They can also be fetched
-from https://repo.maven.apache.org/maven2/ using each module's Maven coordinate.
-Source-specific legal notices remain within each source JAR.
+The unmodified Go plugin source JAR from Maven Central is included under
+META-INF/third-party/analyzer-sources/ in this JAR.
 
 The Go plugin source JAR omits the native Go-to-Slang bridge and shaded modules.
 The complete release tree is additionally included in the same directory as

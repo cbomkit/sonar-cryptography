@@ -37,21 +37,23 @@ public class CryptographyPlugin implements Plugin {
 
         LOGGER.info("Sonar Cryptography initialized in context (" + product + ")");
 
-        context.addExtensions(Configuration.getPropertyDefinitions()); // add configuration
+        // Rule definitions run on the server, where both required analyzers are installed.
+        context.addExtensions(Configuration.getPropertyDefinitions());
         context.addExtensions(
-                // java
-                JavaScannerRuleDefinition.class, // Define Rules
-                JavaCheckRegistrar.class, // Register Java rules by sonar-java sensor
-                // python
-                PythonScannerRuleDefinition.class, // Define Rules
-                PythonCheckRegistrar.class, // Register Python rules by sonar-python sensor
-                // golang
-                GoScannerRuleDefinition.class, // Define Go rules
-                CryptoGoSensor.class, // Custom sensor (sonar-go has no CheckRegistrar API)
-                // csharp
-                CSharpScannerRuleDefinition.class, // Define C# rules
-                CryptoCSharpSensor.class, // Custom sensor (sonar-csharp has no CheckRegistrar API)
-                // general
-                OutputFileJob.class);
+                JavaScannerRuleDefinition.class,
+                PythonScannerRuleDefinition.class,
+                GoScannerRuleDefinition.class,
+                CSharpScannerRuleDefinition.class);
+
+        // The scanner downloads analyzers according to the project's detected languages.
+        if (ScannerAnalyzers.JAVA_AVAILABLE) {
+            context.addExtensions(JavaCheckRegistrar.class, JavaDetachedIssueSensor.class);
+        }
+        if (ScannerAnalyzers.PYTHON_AVAILABLE) {
+            context.addExtension(PythonCheckRegistrar.class);
+        }
+
+        // The Go and C# sensors bring their own parsers.
+        context.addExtensions(CryptoGoSensor.class, CryptoCSharpSensor.class, OutputFileJob.class);
     }
 }
