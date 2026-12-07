@@ -19,7 +19,6 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.csharp.CSharpCheck;
@@ -47,9 +46,7 @@ import javax.annotation.Nonnull;
  * every method body via {@link CSharpCheck#scan}, and translates findings to {@link INode} objects.
  */
 public abstract class CSharpBaseDetectionRule
-        implements CSharpCheck,
-                IObserver<Finding<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>>,
-                IReportableDetectionRule<CSharpTree> {
+        implements CSharpCheck, IReportableDetectionRule<CSharpTree> {
 
     private final boolean isInventory;
     @Nonnull protected final CSharpTranslationProcess csharpTranslationProcess;
@@ -90,17 +87,19 @@ public abstract class CSharpBaseDetectionRule
     public void scan(@Nonnull CSharpScanContext scanContext, @Nonnull CSharpBlockTree blockTree) {
         for (CSharpTree statement : blockTree.getStatements()) {
             detectionRules.forEach(rule -> {
+                // Give each rule its own detection store for this statement.
                 DetectionExecutive<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>
                         detectionExecutive =
                                 CSharpAggregator.getLanguageSupport()
                                         .createDetectionExecutive(statement, rule, scanContext);
-                detectionExecutive.subscribe(this);
+
+                // Attach the finding callback before starting the rule.
+                detectionExecutive.subscribe(this::update);
                 detectionExecutive.start();
             });
         }
     }
 
-    @Override
     public void update(
             @Nonnull Finding<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> finding) {
         List<INode> nodes = csharpTranslationProcess.initiate(finding.detectionStore());

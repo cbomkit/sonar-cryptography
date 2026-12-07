@@ -19,7 +19,6 @@
  */
 package com.ibm.engine.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.callstack.CallContext;
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.engine.callstack.CallStackAgent;
@@ -29,6 +28,7 @@ import com.ibm.engine.hooks.IHook;
 import com.ibm.engine.hooks.IHookDetectionObserver;
 import com.ibm.engine.language.ILanguageSupport;
 import com.ibm.engine.language.IScanContext;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import org.sonar.api.batch.fs.InputFile;
 
@@ -96,11 +96,11 @@ public class Handler<R, T, S, P> {
         return this.callStackAgent.callContextStats();
     }
 
-    public void subscribeToCallStackAgent(@Nonnull IObserver<CallContext<R, T>> listener) {
+    public void subscribeToCallStackAgent(@Nonnull Consumer<CallContext<R, T>> listener) {
         this.callStackAgent.subscribe(listener);
     }
 
-    public void unsubscribeToCallStackAgent(@Nonnull IObserver<CallContext<R, T>> listener) {
+    public void unsubscribeToCallStackAgent(@Nonnull Consumer<CallContext<R, T>> listener) {
         this.callStackAgent.unsubscribe(listener);
     }
 

@@ -19,7 +19,6 @@
  */
 package com.ibm.engine.callstack;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.MatchContext;
 import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.hooks.IHook;
@@ -33,17 +32,16 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import org.sonar.api.batch.fs.InputFile;
 
-public class CallStackAgent<R, T, S, P>
-        implements INotifyWhenNewCallWasAddedOntoTheCallStack<R, T>,
-                INewHookSubscription<R, T, S, P> {
+public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S, P> {
     @Nonnull
     private final ConcurrentMap<Integer, List<CallContext<R, T>>> invokedCallStack =
             new ConcurrentHashMap<>();
 
-    @Nonnull private final List<IObserver<CallContext<R, T>>> listeners = new ArrayList<>();
+    @Nonnull private final List<Consumer<CallContext<R, T>>> listeners = new ArrayList<>();
     @Nonnull private final ILanguageSupport<R, T, S, P> languageSupport;
 
     public CallStackAgent(@Nonnull ILanguageSupport<R, T, S, P> languageSupport) {
@@ -99,27 +97,18 @@ public class CallStackAgent<R, T, S, P>
         return tree == null ? Optional.empty() : getKeyFormT(tree);
     }
 
-    @Override
-    public void subscribe(@Nonnull IObserver<CallContext<R, T>> listener) {
+    public void subscribe(@Nonnull Consumer<CallContext<R, T>> listener) {
         listeners.add(listener);
     }
 
-    @Override
-    public void unsubscribe(@Nonnull IObserver<CallContext<R, T>> listener) {
+    public void unsubscribe(@Nonnull Consumer<CallContext<R, T>> listener) {
         listeners.remove(listener);
     }
 
-    @Override
     public void notify(@Nonnull CallContext<R, T> callContext) {
-        /*
-         * Exception in thread "main" java.util.ConcurrentModificationException
-         *
-         * ConcurrentModificationException can be resolved by traversing the elements of the ArrayList using a
-         * traditional for loop instead of the enhanced for loop. Since the traditional for loop does not use an
-         * Iterator to traverse the elements of a Collection, it does not cause a ConcurrentModificationException.
-         */
+        // Walk the live list by index because callbacks can change subscriptions during dispatch.
         for (int i = 0; i < listeners.size(); i++) {
-            listeners.get(i).update(callContext);
+            listeners.get(i).accept(callContext);
         }
     }
 
@@ -127,12 +116,14 @@ public class CallStackAgent<R, T, S, P>
     public void onNewHookSubscription(
             @Nonnull IHook<R, T, S, P> hook,
             @Nonnull IHookDetectionObserver<R, T, S, P> hookDetectionObserver) {
+        // Build the matcher for the new hook before looking through recorded calls.
         final MethodMatcher<T> methodMatcher =
                 languageSupport.createMethodMatcherBasedOn(hook.hookValue());
         if (methodMatcher == null) {
             return;
         }
 
+        // Collect matching calls before dispatch because callbacks can modify the call stack.
         final List<CallContext<R, T>> stackCalls = new ArrayList<>();
         final Iterator<List<CallContext<R, T>>> iterator = bucketsToScan(methodMatcher).iterator();
         while (iterator.hasNext()) {
@@ -146,11 +137,12 @@ public class CallStackAgent<R, T, S, P>
             }
         }
 
+        // Replay the calls to the live listeners in the order they were collected.
         final Iterator<CallContext<R, T>> callContextIterator = stackCalls.iterator();
         while (callContextIterator.hasNext()) {
             final CallContext<R, T> callContext = callContextIterator.next();
             for (int i = 0; i < listeners.size(); i++) {
-                listeners.get(i).update(callContext);
+                listeners.get(i).accept(callContext);
             }
         }
     }
