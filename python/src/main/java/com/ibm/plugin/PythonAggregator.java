@@ -20,7 +20,7 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.language.ILanguageSupport;
-import com.ibm.engine.language.LanguageSupporter;
+import com.ibm.engine.language.python.PythonLanguageSupport;
 import com.ibm.mapper.model.INode;
 import com.ibm.output.IAggregator;
 import java.util.ArrayList;
@@ -35,7 +35,7 @@ import org.sonar.plugins.python.api.tree.Tree;
 public final class PythonAggregator implements IAggregator {
 
     private static ILanguageSupport<PythonCheck, Tree, Symbol, PythonVisitorContext>
-            pythonLanguageSupport = LanguageSupporter.pythonLanguageSupporter();
+            pythonLanguageSupport = new PythonLanguageSupport();
     private static List<INode> detectedNodes = new ArrayList<>();
 
     private PythonAggregator() {
@@ -59,7 +59,8 @@ public final class PythonAggregator implements IAggregator {
     }
 
     public static void reset() {
-        pythonLanguageSupport = LanguageSupporter.pythonLanguageSupporter();
+        // Drop the detection state so it cannot carry over to the next scan.
+        pythonLanguageSupport = new PythonLanguageSupport();
         detectedNodes = new ArrayList<>();
     }
 }

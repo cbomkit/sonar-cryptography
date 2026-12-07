@@ -21,28 +21,15 @@ package com.ibm.engine.language;
 
 import com.ibm.engine.language.go.GoLanguageSupport;
 import com.ibm.engine.language.go.GoScanContext;
-import com.ibm.engine.language.python.PythonLanguageSupport;
 import javax.annotation.Nonnull;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.GoCheck;
-import org.sonar.plugins.python.api.PythonCheck;
-import org.sonar.plugins.python.api.PythonVisitorContext;
 
 public final class LanguageSupporter {
 
     private LanguageSupporter() {
         // nothing
-    }
-
-    @Nonnull
-    public static ILanguageSupport<
-                    PythonCheck,
-                    org.sonar.plugins.python.api.tree.Tree,
-                    org.sonar.plugins.python.api.symbols.Symbol,
-                    PythonVisitorContext>
-            pythonLanguageSupporter() {
-        return new PythonLanguageSupport();
     }
 
     @Nonnull
