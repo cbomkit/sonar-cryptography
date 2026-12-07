@@ -56,11 +56,6 @@ public abstract class TestBase extends GoInventoryRule {
         super(RuleSets.rulesOf(GoDetectionRules.class));
     }
 
-    public static boolean supportsCrossFileHookResolution() {
-        // Go does not register detection hooks, and GoVerifier scans one file at a time.
-        return false;
-    }
-
     @BeforeEach
     public void resetState() {
         GoAggregator.reset();

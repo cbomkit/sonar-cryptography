@@ -25,16 +25,17 @@ import com.ibm.mapper.model.INode;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIf;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.go.testing.GoVerifier;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.GoCheck;
 
 /**
- * Cross-file guard for the shared call-stack bucketing optimization in Go. The shared test
- * condition is disabled for two independent reasons found during the AST detach work:
+ * Cross-file guard for the shared call-stack bucketing optimization, Go edition — documented as
+ * {@code @Disabled} because it is not constructible today, for two independent reasons found while
+ * auditing the {@code feat/callstack-ast-detach} branch:
  *
  * <ol>
  *   <li><b>Go registers no hooks.</b> {@code GoDetectionEngine} only ever calls {@code
@@ -58,10 +59,10 @@ import org.sonar.plugins.go.api.checks.GoCheck;
  */
 class CrossFileHookDetachTest extends TestBase {
 
+    @Disabled(
+            "Go registers no hooks (bucketing path unreachable) and GoVerifier is single-file — see"
+                    + " class Javadoc")
     @Test
-    @EnabledIf(
-            value = "supportsCrossFileHookResolution",
-            disabledReason = "Go needs detection hooks and a multi-file verifier")
     void crossFileHookResolvesAcrossTwoFiles() {
         // Intent (not runnable today): analyze CrossFileHookCaller.go + CrossFileHookWrapper.go in
         // one scan and assert the MD5 in the wrapper resolves at the caller. GoVerifier has no
