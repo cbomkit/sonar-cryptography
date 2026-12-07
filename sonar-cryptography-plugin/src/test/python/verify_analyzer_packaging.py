@@ -20,11 +20,14 @@ def verify(plugin_jar, repository):
 
         # Verify the host contract and catch accidental shading of analyzer APIs or implementations.
         manifest = packaged.read("META-INF/MANIFEST.MF").decode().replace("\r\n ", "")
+        headers = manifest.splitlines()
+        minimum_api = properties.find("m:sonar.minVersion", namespace).text
+        assert "Sonar-Version: " + minimum_api in headers, "Incorrect minimum SonarQube Plugin API"
         required = ",".join(
             lang + ":" + properties.find("m:sonar." + lang + ".version", namespace).text
             for lang in ("java", "python")
         )
-        assert "Plugin-RequirePlugins: " + required in manifest.splitlines()
+        assert "Plugin-RequirePlugins: " + required in headers
         archives = [Path(name).name for name in names if name.endswith((".jar", ".zip"))]
         for lang in ("java", "python"):
             prefixes = (
