@@ -19,8 +19,8 @@
  */
 package com.ibm.plugin;
 
-import com.ibm.common.ScannerAnalyzers;
 import com.ibm.engine.callstack.CallContextStats;
+import com.ibm.engine.language.ScannerAnalyzers;
 import com.ibm.mapper.model.INode;
 import java.util.List;
 import java.util.Optional;
