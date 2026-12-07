@@ -52,12 +52,13 @@ configuration already sets `<jreMinVersion>17</jreMinVersion>` directly.
 
 ### Analyzer compatibility is a separate change
 
-A separate PR can switch the plugin to the Java and Python analyzers installed
-in SonarQube. It must derive `Plugin-RequirePlugins` and the minimum server
-analyzer versions from the selected languages. During a scan, it must load
-analyzer-dependent extensions only for analyzers the scanner actually loads.
-That lets the default plugin scan a C# project when the scanner loads neither
-Java nor Python.
+Use the Java and Python analyzers installed in SonarQube. Register rule
+definitions for every selected language. Load each language's
+scanner extensions and access its scan state only when its analyzer is
+available. That lets the default plugin scan a C# project when the scanner
+loads neither Java nor Python. Generate `Plugin-RequirePlugins` from the
+selected languages to declare the analyzer versions required on the server.
+[#580](https://github.com/cbomkit/sonar-cryptography/pull/580)
 
 The Java and Python detection modules must use only public Sonar APIs. On
 `main`, compile and test the plugin against `sonar-java-plugin:8.22.0.41895` and
@@ -90,7 +91,7 @@ Move each package with its tests, preserving the package name.
 ├── java/
 │   ├── pom.xml                                 EDIT  declare sonar-java-plugin
 │   ├── src/main/resources/META-INF/cryptography/language.properties  ADD
-│   └── plugin/JavaLanguageModule.java          ADD   register JavaScannerRuleDefinition and JavaCheckRegistrar
+│   └── plugin/JavaLanguageModule.java          ADD   supply JavaScannerRuleDefinition, JavaCheckRegistrar, and JavaDetachedIssueSensor
 ├── python/
 │   ├── pom.xml                                 EDIT  declare sonar-python-plugin
 │   ├── src/main/resources/META-INF/cryptography/language.properties  ADD
@@ -130,33 +131,50 @@ update `registrationClass` in the same module's `language.properties`.
 
 ```text
 LanguageRegistration (sonar-cryptography-plugin/src/main/java/com/ibm/plugin/LanguageRegistration.java)
-  extensions: List<Class<?>>                      // SonarQube rule definitions and registrar or sensor
+  ruleDefinitions: List<Class<?>>                // registered for every selected language
+  scannerIfAvailable: Supplier<Optional<ScannerRegistration>>
+
+ScannerRegistration (sonar-cryptography-plugin/src/main/java/com/ibm/plugin/ScannerRegistration.java)
+  extensions: List<Class<?>>                      // registrars and sensors for an available analyzer
   findings: Supplier<List<INode>>                 // read the current scan's findings
   clearScanState: Runnable                        // reset the language's aggregator
   heapStats: Supplier<Optional<CallContextStats>> // read on demand; empty for languages without stats
 ```
 
-`LanguageRegistration` is a package-private record in the plugin. Each language
-provides a plain adapter with the four public methods shown below. The plugin
-owns assembly and registration. The `output` module handles findings and CBOM output.
+Both records are package-private and belong to the plugin. Each language
+provides a plain adapter with the public methods shown below. Loading the
+adapter and retrieving its rule definitions must work without the scanner
+analyzer API. Keep analyzer-dependent class references and callback bindings
+inside the supplier, after the availability check. A selected language that
+ships with its parser, such as Go or C#, always supplies a scanner registration.
+The `output` module handles findings and CBOM output.
 
 ### Java from source to plugin JAR
 
-Create `java/src/main/resources/META-INF/cryptography/language.properties` with these three entries.
+Create `java/src/main/resources/META-INF/cryptography/language.properties`.
 
 ```properties
 id=java
 registrationClass=com.ibm.plugin.JavaLanguageModule
 sonarLanguageKeys=java,jsp
+scannerProbeClass=org.sonar.plugins.java.api.CheckRegistrar
+requiredPluginKey=java
+requiredPluginVersionProperty=sonar.java.version
 ```
 
 The script uses `id` to identify the language and reject duplicates. It uses
 `registrationClass` as the fully qualified class name in the generated Java code
 and adds the comma-separated `sonarLanguageKeys` to the plugin manifest.
 
-`java/src/main/java/com/ibm/plugin/JavaLanguageModule.java` supplies the
-`JavaScannerRuleDefinition` and `JavaCheckRegistrar` classes that
-`CryptographyPlugin.define()` registers with SonarQube. It reads and clears
+Java and Python declare all three analyzer fields. Python uses
+`org.sonar.plugins.python.api.PythonCustomRuleRepository` for the probe, `python`
+for the plugin key, and `sonar.python.version` for the version property. Go and
+C# omit these fields. The probe checks the scanner classpath. The plugin key and
+version property determine the server installation requirement.
+
+`JavaLanguageModule` supplies the Java rule definition separately from
+`JavaCheckRegistrar` and `JavaDetachedIssueSensor`. The sensor reports
+cross-file issues at their original locations. The adapter reads and clears
 findings through `JavaAggregator`.
 
 ```java
@@ -168,8 +186,12 @@ import java.util.List;
 import java.util.Optional;
 
 public final class JavaLanguageModule {
-    public List<Class<?>> extensions() {
-        return List.of(JavaScannerRuleDefinition.class, JavaCheckRegistrar.class);
+    public List<Class<?>> ruleDefinitions() {
+        return List.of(JavaScannerRuleDefinition.class);
+    }
+
+    public List<Class<?>> scannerExtensions() {
+        return List.of(JavaCheckRegistrar.class, JavaDetachedIssueSensor.class);
     }
 
     public List<INode> getDetectedNodes() {
@@ -190,17 +212,45 @@ For `mvn clean package -Passemble,java`, the script writes
 `com/ibm/plugin/GeneratedLanguageModules.java` under
 `sonar-cryptography-plugin/target/generated-sources/languages/`. Its Java-only
 registration list looks like this. Sonar packaging writes
-`Plugin-RequiredForLanguages: java,jsp` to `META-INF/MANIFEST.MF` in the installable plugin JAR.
+`Plugin-RequiredForLanguages: java,jsp` and
+`Plugin-RequirePlugins: java:8.22.0.41895` to `META-INF/MANIFEST.MF` in the
+installable plugin JAR when that is the configured Java analyzer version.
 
 ```java
+package com.ibm.plugin;
+
+import java.util.List;
+import java.util.Optional;
+
 final class GeneratedLanguageModules {
     private static final JavaLanguageModule JAVA = new JavaLanguageModule();
 
-    static final List<LanguageRegistration> MODULES = List.of(
-            new LanguageRegistration(
-                    JAVA.extensions(), JAVA::getDetectedNodes, JAVA::reset, JAVA::callContextStats));
+    static final List<LanguageRegistration> MODULES =
+            List.of(
+                    new LanguageRegistration(
+                            JAVA.ruleDefinitions(), GeneratedLanguageModules::javaScannerIfAvailable));
+
+    private static Optional<ScannerRegistration> javaScannerIfAvailable() {
+        // Check the scanner classpath before resolving Java extensions or callbacks.
+        if (!ScannerAnalyzers.isLoadable("org.sonar.plugins.java.api.CheckRegistrar")) {
+            return Optional.empty();
+        }
+
+        // Bind the available extensions and scan-state operations together.
+        return Optional.of(
+                new ScannerRegistration(
+                        JAVA.scannerExtensions(),
+                        JAVA::getDetectedNodes,
+                        JAVA::reset,
+                        JAVA::callContextStats));
+    }
 }
 ```
+
+Expose the class-loading check from #580 as the package-private
+`ScannerAnalyzers.isLoadable(String)` helper. Probe by name with the plugin's
+classloader without initializing the API class. Treat a missing class or a
+linkage error as an unavailable analyzer.
 
 ### Maven configuration and assembly script
 
@@ -208,8 +258,9 @@ In `sonar-cryptography-plugin/pom.xml`, declare the plugin's shared dependencies
 (`com.ibm:engine`, `com.ibm:mapper`, and `com.ibm:output`) outside the language
 profiles. Bind the published GMavenPlus `execute` goal to `generate-sources`
 and declare Groovy as a build-plugin dependency. This runs the script with
-access to the current Maven project. Remove the literal `<requiredForLanguages>`
-list so Sonar packaging reads the property the script sets.
+access to the current Maven project. Remove the literal
+`<requiredForLanguages>` and `<requirePlugins>` entries so Sonar packaging
+reads the properties the script sets.
 [GMavenPlus execute goal](https://groovy.github.io/GMavenPlus/execute-mojo.html)
 
 ```text
@@ -220,9 +271,12 @@ assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-language
     read META-INF/cryptography/language.properties from its resolved JAR or reactor classes directory
     fail if language.properties is missing or lacks id, registrationClass or sonarLanguageKeys
     fail on a duplicate language ID
-    emit a LanguageRegistration for the named class using the four method bindings above
+    require analyzer fields to be supplied together and fail if the Maven version property is missing or empty
+    emit a LanguageRegistration with rule definitions and a lazy scanner supplier
+    if the language declares a scanner probe, emit the check inside the supplier before it creates the scanner registration
   write GeneratedLanguageModules.java and add its source root to the Maven project
   set project property sonar.requiredForLanguages to the distinct SonarQube keys, joined with commas
+  set project property sonar.requirePlugins to the selected server analyzer key:version pairs, joined with commas
 ```
 
 ### Files that consume the generated list
@@ -233,26 +287,38 @@ These files are under `sonar-cryptography-plugin/src/main/java/com/ibm/plugin/`.
 CryptographyPlugin (CryptographyPlugin.java)
   define(context):
     context.addExtensions(Configuration.getPropertyDefinitions())
-    for each registration in GeneratedLanguageModules.MODULES: context.addExtensions(registration.extensions())
+    for each registration in GeneratedLanguageModules.MODULES:
+      context.addExtensions(registration.ruleDefinitions())
+      if registration.scannerIfAvailable().get() is present:
+        context.addExtensions(the scanner registration's extensions)
     context.addExtension(OutputFileJob.class)
 
 OutputFileJob (OutputFileJob.java)
   modules: List<LanguageRegistration>
   public OutputFileJob() uses GeneratedLanguageModules.MODULES
   package-private OutputFileJob(modules) uses the supplied list for tests
-  execute(context): pass the configured output factory and modules to ScannerManager
+  execute(context):
+    resolve the scanner suppliers and collect the present registrations
+    pass the configured output factory and available scanner registrations to ScannerManager
 
 ScannerManager (ScannerManager.java)
-  constructor(outputFileFactory, modules: List<LanguageRegistration>)
-  getAggregatedNodes(): List<INode>          // combine registration.findings().get() for CBOM and statistics
-  heapAttribution(): HeapAttributionSummary  // count nodes and calls where registration.heapStats().get() is present
+  public constructor(outputFileFactory): use the available scanner registrations from the generated list
+  package-private constructor(outputFileFactory, scanners: List<ScannerRegistration>)
+  getAggregatedNodes(): List<INode>          // combine scanner.findings().get() for CBOM and statistics
+  heapAttribution(): HeapAttributionSummary  // count nodes and calls where scanner.heapStats().get() is present
   reset(): void
-    for each registration in modules: registration.clearScanState().run()
+    for each scanner in scanners: scanner.clearScanState().run()
 ```
 
 In the same module's `src/test/java/com/ibm/plugin/`, update `ScannerManagerTest.java`
 and `OutputFileJobTest.java` to supply test modules so these tests also run in
-builds that omit Java. Verify the packaged registration classes and manifest in CI.
+builds that omit Java. Extend `MissingAnalyzerTest.java` from #580 to load the
+generated list with Java and Python present and absent in all four combinations.
+Check that rule definitions remain registered for the selected languages,
+that scanner extensions follow analyzer availability, and that findings, heap
+statistics, and reset work with either or both analyzers absent. Verify the
+packaged registration classes and both manifest headers in CI, including a
+C#-only JAR with no `Plugin-RequirePlugins` header.
 
 ## Library support for `sonar-cryptography-lib`
 
