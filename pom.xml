@@ -363,4 +363,13 @@
         </plugins>
     </build>
 
+    <profiles>
+        <profile>
+            <id>sonar-cryptography-lib</id>
+            <modules>
+                <module>sonar-cryptography-lib</module>
+            </modules>
+        </profile>
+    </profiles>
+
 </project>
