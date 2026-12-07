@@ -228,6 +228,8 @@ The CBOM includes:
 
 ## Build
 
+Run Maven with JDK 21 or newer. Use `mvn -version` to check which JDK Maven is using.
+
 ```bash
 # Build with tests
 mvn clean package
