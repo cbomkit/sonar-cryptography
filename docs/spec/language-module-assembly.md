@@ -1,4 +1,4 @@
-# ADR — Select language modules when building the Sonar Cryptography plugin
+# ADR — Build the Sonar Cryptography plugin and standalone library
 
 **Status** — Proposed
 
@@ -10,8 +10,9 @@ also name the languages directly. A single build-time selection should control
 which modules the JAR contains, which checks SonarQube registers, and which
 findings reach the cryptography bill of materials (CBOM).
 
-The default plugin and the default `sonar-cryptography-lib` both include Java,
-Python, and C#. Go is available through an explicit plugin selection.
+The default plugin and the standalone library support Java, Python, and C#.
+Go is available only in plugin builds that explicitly select it. The standalone
+`sonar-cryptography-lib` replaces `cbomkit-lib`.
 
 ## How does one plugin POM select the languages?
 
@@ -48,7 +49,7 @@ Run Maven with JDK 21 or newer. Every plugin selection gets its
 `Jre-Min-Version` from the root `maven.compiler.release` property, currently
 `21`. [#587](https://github.com/cbomkit/sonar-cryptography/pull/587)
 
-### Analyzer compatibility is a separate change
+### Analyzer compatibility
 
 Use the Java and Python analyzers installed in SonarQube. Register rule
 definitions for every selected language. Load each language's
@@ -58,15 +59,12 @@ loads neither Java nor Python. Generate `Plugin-RequirePlugins` from the
 selected languages to declare the analyzer versions required on the server.
 [#580](https://github.com/cbomkit/sonar-cryptography/pull/580)
 
-`main` currently bundles sonar-java `8.22.0.41895` and sonar-python
-`5.31.0.36502`. For the server-provided build, the Java and Python detection
-modules use only public Sonar APIs and compile and test against the minimum
-supported versions. Use sonar-java `8.22.0.41895` and sonar-python
-`5.14.2.29072`, as proposed in #580.
-Generate `Plugin-RequirePlugins` from the same Maven version properties and
-also test against sonar-python `5.31.0.36502` for compatibility with the current
-bundled version. [#587](https://github.com/cbomkit/sonar-cryptography/pull/587) ·
-[#580](https://github.com/cbomkit/sonar-cryptography/pull/580)
+The Java and Python detection modules use public Sonar APIs and compile and
+test against the minimum supported server versions. These are sonar-java
+`8.22.0.41895` and sonar-python `5.14.2.29072` on `main`. Generate
+`Plugin-RequirePlugins` from the same Maven version properties and also test
+against sonar-python `5.31.0.36502`. [#580](https://github.com/cbomkit/sonar-cryptography/pull/580) ·
+[#587](https://github.com/cbomkit/sonar-cryptography/pull/587)
 
 The library uses the older LGPL releases listed below. Published plugin and
 library JARs must exclude SSAL-licensed Java and Python analyzer code, including
@@ -327,93 +325,58 @@ C#-only JAR with no `Plugin-RequirePlugins` header.
 
 ## Library support for `sonar-cryptography-lib`
 
-After plugin assembly is in place, build `sonar-cryptography-lib` with Java,
-Python, and C#. The library builds all three detection modules and their shared
-modules in the same reactor. Pin the Java and Python analyzers for this build
-so the language modules compile against the same versions the library bundles.
+### Move the standalone scanning API into its own module
 
-### Branch and release strategy
+Add a `sonar-cryptography-lib/` Maven JAR module and publish it as
+`com.ibm:sonar-cryptography-lib:${project.version}`. Move the standalone indexing
+and scanning code for Java, Python, and C# from `org.pqca:cbomkit-lib`, along with
+its shared models, progress types, errors, tests, and fixtures. Keep the public
+`org.pqca` packages and signatures for the migrated API. Exclude the standalone
+Go indexer and scanner, Go fixtures, and the Go detector and analyzer dependencies.
+[CBOMkit library sources](https://github.com/cbomkit/cbomkit-lib/tree/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src)
 
-Develop both artifacts on `main`. Use short-lived branches off `main` for
-features and fixes, including compatibility fixes for the older analyzers.
-For changes to detectors, shared modules, or packaging, run the regular plugin
-build and the library compile and smoke checks in CI before merging.
+After the language modules own their detection code, build the library against
+`com.ibm:java`, `com.ibm:python`, `com.ibm:csharp`, and the shared modules in the
+same reactor. Let the standalone scanner reset the aggregators through those
+modules so it can drop its dependency on the plugin's `ScannerManager`.
+[Current reset call](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/ScannerService.java#L134-L144)
 
-Build both release candidates from the same commit on `main` in separate
-clean Maven invocations. Once the release checks pass, tag that commit and
-publish the verified artifacts.
+### Build and package the library
 
-### 1. Pin the library analyzers in the parent POM
+Add the library module to the reactor through a `sonar-cryptography-lib` profile
+in the root POM. In that profile, set `sonar.java.version=8.6.0.37351` and
+`sonar.python.version=4.23.0.17664`. The library and its language modules inherit
+these versions so the compile-time analyzer APIs match the bundled runtime.
+Adapt the standalone Java scanner to the six-argument `JavaFrontend` constructor
+in sonar-java 8.6, which predates the telemetry argument.
+[Maven profile inheritance](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profile-inheritance) ·
+[Java frontend in sonar-java 8.6](https://github.com/SonarSource/sonar-java/blob/8.6.0.37351/java-frontend/src/main/java/org/sonar/java/JavaFrontend.java)
 
-Define a `sonar-cryptography-lib` profile in the root `pom.xml` with
-`sonar.java.version=8.6.0.37351` and `sonar.python.version=4.23.0.17664`. The
-language modules and the assembly inherit those versions when the profile
-is active. The regular plugin build uses its server analyzer versions and runs
-the detection suites. [Maven profile inheritance](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profile-inheritance)
+In `sonar-cryptography-lib/pom.xml`, include the pinned analyzers in the
+dependencies that Shade bundles. Disable minimization so the parsers and sensors
+remain loadable. Preserve analyzer license and source material as in the plugin
+packaging. Publish the shaded library JAR with a POM that declares the external
+dependencies consumers still need.
+[Maven Shade configuration](https://maven.apache.org/plugins/maven-shade-plugin/shade-mojo.html)
 
-### 2. Assemble the library in the existing plugin module
+### Verify both builds in this repository
 
-Add a profile with the same ID to `sonar-cryptography-plugin/pom.xml`. Declare
-`com.ibm:java`, `com.ibm:python`, and `com.ibm:csharp` at `${project.version}`
-so the assembly uses the modules built in that reactor. The assembly script
-reads `language.properties` from all three modules. Add runtime dependencies
-on `sonar-java-plugin` and `sonar-python-plugin` using the pinned version
-properties from the parent profile so Shade includes both analyzers.
+Use the default plugin build as the main integration check. Run it from the
+repository root so Maven compiles the plugin, generated registration code,
+language modules, and shared APIs in the same reactor and runs the existing tests.
 
-From the repository root, run
-`mvn clean package -Psonar-cryptography-lib -Dmaven.test.skip=true`.
-The library build compiles against the older analyzer APIs. Run the packaged
-smoke check below to verify that those analyzers load and run.
+```sh
+mvn clean package
+```
 
-Maven profiles can select dependencies and configure packaging plugins. The
-module's artifact ID stays `sonar-cryptography-plugin`. In the library profile,
-set the existing Maven Shade Plugin's `outputFile` to
-`${project.build.directory}/sonar-cryptography-lib-${project.version}.jar` to bundle
-the selected languages and analyzers in a separate JAR. Disable Shade
-minimization for the library so downstream tools can load the bundled analyzers'
-parsers and sensors.
-[Maven build profiles](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profiles-in-poms) ·
-[Shade outputFile](https://maven.apache.org/plugins/maven-shade-plugin/shade-mojo.html#outputFile)
+Build the standalone library from the same commit in a separate Maven invocation
+to check that the migrated API compiles with the pinned analyzers and passes the
+indexing and scanning tests for Java, Python, and C#.
 
-Generate `sonar-cryptography-plugin/target/sonar-cryptography-lib.pom` with the
-library coordinates `com.ibm:sonar-cryptography-lib:${project.version}` and any
-dependencies consumers must supply.
+```sh
+mvn clean verify -Psonar-cryptography-lib -pl sonar-cryptography-lib -am
+```
 
-### 3. Verify the packaged library before release
-
-1. Build the library profile and record the source revision and resolved
-   analyzer versions. Stage the candidate JAR and generated publication POM
-   in a test Maven repository.
-2. Resolve `com.ibm:sonar-cryptography-lib` from that repository in a separate
-   `cbomkit-lib` checkout and compile the consumer. Use the candidate library
-   as the source of the bundled analyzers. Smoke-test a scan for Java, Python,
-   and C# and verify that each scan completes successfully.
-3. After the consumer checks pass, publish the verified JAR and POM together
-   with `deploy:deploy-file`. [Maven file deployment](https://maven.apache.org/plugins/maven-deploy-plugin/deploy-file-mojo.html#pomFile)
-
-## Appendix — Proposal to bring `cbomkit-lib` into this repository
-
-Add a `sonar-cryptography-lib/` Maven JAR module and move the standalone
-indexing and scanning code, tests, and fixtures from `cbomkit-lib` into it. Keep
-the public `org.pqca` packages so callers can retain their imports. The module
-would use the language and shared modules from the same reactor, bundle the
-analyzers pinned by the parent library profile, and publish
-`com.ibm:sonar-cryptography-lib` from this repository. [Current library sources](https://github.com/cbomkit/cbomkit-lib/tree/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src)
-
-- Move or share the scan-state reset logic so the standalone module can reset
-  the aggregators through its language and shared dependencies. The current
-  scanner calls `ScannerManager` from the plugin module. [Current reset call](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/ScannerService.java#L134-L144)
-- Adapt the standalone Java scanner to the pinned sonar-java 8.6 API. Its
-  current `JavaFrontend` call passes telemetry. Use the six-parameter 8.6
-  constructor and verify the moved scanner compiles and completes a scan.
-  [Current Java scanner](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/java/JavaScannerService.java#L156-L166)
-- Provide a Go-enabled library selection for consumers of the existing Go
-  scanner alongside the Java, Python, and C# default.
-  [Current Go scanner](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/go/GoScannerService.java)
-
-Use one PR here to add the module and stage its JAR and POM. Use a second PR
-in the CBOMkit application to switch its dependency and Maven repository and
-smoke-test scans against the staged artifact. Publish the verified release
-before merging the consumer switch. Once consumers have migrated, archive the
-separate `cbomkit-lib` repository and keep its existing releases available.
-[CBOMkit's current dependency](https://github.com/cbomkit/cbomkit/blob/06c56e5ac857d90fd8caa0ee41aff52dc04e3087/pom.xml#L175-L179)
+Check that the shaded JAR contains the migrated `org.pqca` API and that the JAR
+and its runtime dependency tree exclude Go and the installable SonarQube plugin.
+Run both builds in this repository's CI before publishing the artifacts.
