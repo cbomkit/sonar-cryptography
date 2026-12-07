@@ -130,10 +130,8 @@ class MissingAnalyzerTest {
 
             // What the scanner's container does: load each extension and read its annotations.
             for (Class<?> extension : extensions) {
-                assertThatCode(
-                                () ->
-                                        Class.forName(extension.getName(), true, loader)
-                                                .getAnnotations())
+                assertThatCode(() ->
+                                Class.forName(extension.getName(), true, loader).getAnnotations())
                         .as("loading %s with hidden packages %s", extension.getSimpleName(), hidden)
                         .doesNotThrowAnyException();
             }
