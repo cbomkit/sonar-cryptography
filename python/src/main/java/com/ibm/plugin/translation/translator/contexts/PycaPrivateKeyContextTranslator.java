@@ -84,44 +84,38 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
                         .map(a -> a.equalsIgnoreCase("EC"))
                         .orElse(false)) {
             return Optional.of(curve.asString())
-                    .map(
-                            str ->
-                                    switch (str.toUpperCase().trim()) {
-                                        case "SECP256R1" -> new Secp256r1(detectionLocation);
-                                        case "SECP384R1" -> new Secp384r1(detectionLocation);
-                                        case "SECP521R1" -> new Secp521r1(detectionLocation);
-                                        case "SECP224R1" -> new Secp224r1(detectionLocation);
-                                        case "SECP192R1" -> new Secp192r1(detectionLocation);
-                                        case "SECP256K1" -> new Secp256k1(detectionLocation);
-                                        case "BRAINPOOLP256R1" ->
-                                                new Brainpoolp256r1(detectionLocation);
-                                        case "BRAINPOOLP384R1" ->
-                                                new Brainpoolp384r1(detectionLocation);
-                                        case "BRAINPOOLP512R1" ->
-                                                new Brainpoolp512r1(detectionLocation);
-                                        case "SECT571K1" -> new Sect571k1(detectionLocation);
-                                        case "SECT409K1" -> new Sect409k1(detectionLocation);
-                                        case "SECT283K1" -> new Sect283k1(detectionLocation);
-                                        case "SECT233K1" -> new Sect233k1(detectionLocation);
-                                        case "SECT163K1" -> new Sect163k1(detectionLocation);
-                                        case "SECT571R1" -> new Sect571r1(detectionLocation);
-                                        case "SECT409R1" -> new Sect409r1(detectionLocation);
-                                        case "SECT283R1" -> new Sect283r1(detectionLocation);
-                                        case "SECT233R1" -> new Sect233r1(detectionLocation);
-                                        case "SECT163R2" -> new Sect163r2(detectionLocation);
-                                        default -> null;
-                                    })
+                    .map(str ->
+                            switch (str.toUpperCase().trim()) {
+                                case "SECP256R1" -> new Secp256r1(detectionLocation);
+                                case "SECP384R1" -> new Secp384r1(detectionLocation);
+                                case "SECP521R1" -> new Secp521r1(detectionLocation);
+                                case "SECP224R1" -> new Secp224r1(detectionLocation);
+                                case "SECP192R1" -> new Secp192r1(detectionLocation);
+                                case "SECP256K1" -> new Secp256k1(detectionLocation);
+                                case "BRAINPOOLP256R1" -> new Brainpoolp256r1(detectionLocation);
+                                case "BRAINPOOLP384R1" -> new Brainpoolp384r1(detectionLocation);
+                                case "BRAINPOOLP512R1" -> new Brainpoolp512r1(detectionLocation);
+                                case "SECT571K1" -> new Sect571k1(detectionLocation);
+                                case "SECT409K1" -> new Sect409k1(detectionLocation);
+                                case "SECT283K1" -> new Sect283k1(detectionLocation);
+                                case "SECT233K1" -> new Sect233k1(detectionLocation);
+                                case "SECT163K1" -> new Sect163k1(detectionLocation);
+                                case "SECT571R1" -> new Sect571r1(detectionLocation);
+                                case "SECT409R1" -> new Sect409r1(detectionLocation);
+                                case "SECT283R1" -> new Sect283r1(detectionLocation);
+                                case "SECT233R1" -> new Sect233r1(detectionLocation);
+                                case "SECT163R2" -> new Sect163r2(detectionLocation);
+                                default -> null;
+                            })
                     .map(EllipticCurveAlgorithm::new)
-                    .map(
-                            ec -> {
-                                PrivateKey privateKey = new PrivateKey((PublicKeyEncryption) ec);
-                                privateKey.put(
-                                        new KeyGeneration(
-                                                detectionLocation)); // currently only GENERATE is
-                                // used as key action is this
-                                // context
-                                return privateKey;
-                            });
+                    .map(ec -> {
+                        PrivateKey privateKey = new PrivateKey((PublicKeyEncryption) ec);
+                        privateKey.put(
+                                new KeyGeneration(detectionLocation)); // currently only GENERATE is
+                        // used as key action is this
+                        // context
+                        return privateKey;
+                    });
         }
         return Optional.empty();
     }
@@ -132,33 +126,29 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
             @Nonnull DetectionLocation detectionLocation) {
         return detectionContext
                 .get("algorithm")
-                .map(
-                        str ->
-                                switch (str.toUpperCase().trim()) {
-                                    case "DH" -> new DH(detectionLocation);
-                                    case "RSA" -> new RSA(detectionLocation);
-                                    case "DSA" -> new DSA(detectionLocation);
-                                    case "EC" -> new EllipticCurveAlgorithm(detectionLocation);
-                                    case "ED25519" -> new Ed25519(detectionLocation);
-                                    case "ED448" -> new Ed448(detectionLocation);
-                                    default -> null;
-                                })
-                .map(
-                        algorithm -> {
-                            PrivateKey privateKey = new PrivateKey(algorithm);
-                            privateKey.put(
-                                    new KeyGeneration(
-                                            detectionLocation)); // currently only GENERATE is
-                            // used as key action is this
-                            // context
-                            return privateKey;
+                .map(str ->
+                        switch (str.toUpperCase().trim()) {
+                            case "DH" -> new DH(detectionLocation);
+                            case "RSA" -> new RSA(detectionLocation);
+                            case "DSA" -> new DSA(detectionLocation);
+                            case "EC" -> new EllipticCurveAlgorithm(detectionLocation);
+                            case "ED25519" -> new Ed25519(detectionLocation);
+                            case "ED448" -> new Ed448(detectionLocation);
+                            default -> null;
                         })
-                .map(
-                        key -> {
-                            if (keySize != null) {
-                                key.put(new KeyLength(keySize, detectionLocation));
-                            }
-                            return key;
-                        });
+                .map(algorithm -> {
+                    PrivateKey privateKey = new PrivateKey(algorithm);
+                    privateKey.put(
+                            new KeyGeneration(detectionLocation)); // currently only GENERATE is
+                    // used as key action is this
+                    // context
+                    return privateKey;
+                })
+                .map(key -> {
+                    if (keySize != null) {
+                        key.put(new KeyLength(keySize, detectionLocation));
+                    }
+                    return key;
+                });
     }
 }

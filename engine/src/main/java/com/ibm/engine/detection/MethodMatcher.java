@@ -139,11 +139,9 @@ public final class MethodMatcher<T> {
 
     private boolean acceptsConstructorFields(List<IType> supplied) {
         return parameterTypesSerializable.stream()
-                .anyMatch(
-                        expected ->
-                                ANY.equals(expected)
-                                        || supplied.stream()
-                                                .anyMatch(actual -> actual.is(expected)));
+                .anyMatch(expected ->
+                        ANY.equals(expected)
+                                || supplied.stream().anyMatch(actual -> actual.is(expected)));
     }
 
     @Nonnull

@@ -97,13 +97,12 @@ class DotNetTlsTest extends TestBase {
                     DetectionStore<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>
                             detectionStore,
             @Nonnull List<INode> nodes) {
-        nodes.forEach(
-                node ->
-                        found.add(
-                                (node instanceof com.ibm.mapper.model.Protocol p
-                                                ? "Zeile " + p.getDetectionContext().lineNumber()
-                                                : "Zeile ?")
-                                        + "  "
-                                        + render(node)));
+        nodes.forEach(node ->
+                found.add(
+                        (node instanceof com.ibm.mapper.model.Protocol p
+                                        ? "Zeile " + p.getDetectionContext().lineNumber()
+                                        : "Zeile ?")
+                                + "  "
+                                + render(node)));
     }
 }

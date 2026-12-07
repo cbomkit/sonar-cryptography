@@ -26,8 +26,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>SP800-108 Feedback Mode KDF</h2>
  *
  * <p>

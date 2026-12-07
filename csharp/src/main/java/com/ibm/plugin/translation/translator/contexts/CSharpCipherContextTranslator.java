@@ -139,12 +139,10 @@ public final class CSharpCipherContextTranslator
                 // PaddingMode.PKCS7 and the other symmetric padding modes fall through to the JCA
                 // mapper, whose names they share.
                 return DotNetPaddingNames.parse(padding.asString(), detectionLocation)
-                        .or(
-                                () -> {
-                                    JcaPaddingMapper paddingMapper = new JcaPaddingMapper();
-                                    return paddingMapper.parse(
-                                            padding.asString(), detectionLocation);
-                                });
+                        .or(() -> {
+                            JcaPaddingMapper paddingMapper = new JcaPaddingMapper();
+                            return paddingMapper.parse(padding.asString(), detectionLocation);
+                        });
             } else if (value instanceof Algorithm<?>) {
                 // SymmetricAlgorithm.Create(string) — unlike its four sibling
                 // Create(string) overloads (HashAlgorithm/KeyedHashAlgorithm/HMAC/

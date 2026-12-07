@@ -29,8 +29,6 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>SLH-DSA (Stateless Hash-Based Digital Signature Algorithm)</h2>
  *
  * <p>

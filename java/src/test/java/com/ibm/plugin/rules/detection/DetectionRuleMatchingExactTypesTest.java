@@ -49,24 +49,23 @@ class DetectionRuleMatchingExactTypesTest extends TestBase {
                                 .forObjectExactTypes("java.lang.Object")
                                 .forMethods("equals")
                                 .withMethodParameterMatchExactType("java.lang.String")
-                                .shouldBeDetectedAs(
-                                        objectTreeResolvedValue -> {
-                                            final IValue<Tree> testValue =
-                                                    new IValue<>() {
-                                                        @Nonnull
-                                                        @Override
-                                                        public Tree getLocation() {
-                                                            return objectTreeResolvedValue.tree();
-                                                        }
+                                .shouldBeDetectedAs(objectTreeResolvedValue -> {
+                                    final IValue<Tree> testValue =
+                                            new IValue<>() {
+                                                @Nonnull
+                                                @Override
+                                                public Tree getLocation() {
+                                                    return objectTreeResolvedValue.tree();
+                                                }
 
-                                                        @Nonnull
-                                                        @Override
-                                                        public String asString() {
-                                                            return "value";
-                                                        }
-                                                    };
-                                            return Optional.of(testValue);
-                                        })
+                                                @Nonnull
+                                                @Override
+                                                public String asString() {
+                                                    return "value";
+                                                }
+                                            };
+                                    return Optional.of(testValue);
+                                })
                                 .buildForContext(new DigestContext())
                                 .inBundle(() -> "testBundle")
                                 .withoutDependingDetectionRules()));
@@ -97,9 +96,8 @@ class DetectionRuleMatchingExactTypesTest extends TestBase {
                 .print(detectionStore);
         detectionStore
                 .getDetectionValues()
-                .forEach(
-                        iValue -> {
-                            this.reportIssue(iValue.getLocation(), iValue.asString());
-                        });
+                .forEach(iValue -> {
+                    this.reportIssue(iValue.getLocation(), iValue.asString());
+                });
     }
 }

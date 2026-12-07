@@ -78,14 +78,13 @@ public abstract class GoBaseDetectionRule
 
     private void analyzeFunction(@Nonnull CheckContext ctx, @Nonnull Tree tree) {
         GoScanContext scanContext = new GoScanContext(ctx);
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<GoCheck, Tree, Symbol, GoScanContext> detectionExecutive =
-                            GoAggregator.getLanguageSupport()
-                                    .createDetectionExecutive(tree, rule, scanContext);
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
+        detectionRules.forEach(rule -> {
+            DetectionExecutive<GoCheck, Tree, Symbol, GoScanContext> detectionExecutive =
+                    GoAggregator.getLanguageSupport()
+                            .createDetectionExecutive(tree, rule, scanContext);
+            detectionExecutive.subscribe(this);
+            detectionExecutive.start();
+        });
     }
 
     /**
@@ -101,11 +100,10 @@ public abstract class GoBaseDetectionRule
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

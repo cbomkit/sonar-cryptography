@@ -148,112 +148,96 @@ public class SignatureEnricher implements IEnricher {
             rsa.put(new Oid("1.2.840.113549.1.1.5", rsa.getDetectionContext()));
         } else if (digest instanceof SHA2 sha2) {
             sha2.getDigestSize()
-                    .ifPresent(
-                            digestSize -> {
-                                switch (digestSize.getValue()) {
-                                    case 224 ->
-                                            sha2.hasChildOfType(MessageDigest.class)
-                                                    .ifPresentOrElse(
-                                                            messageDigest -> {
-                                                                if (messageDigest
-                                                                        instanceof SHA2 preHash) {
-                                                                    preHash.getDigestSize()
-                                                                            .map(
-                                                                                    DigestSize
-                                                                                            ::getValue)
-                                                                            .filter(
-                                                                                    size ->
-                                                                                            size
-                                                                                                    == 512)
-                                                                            .ifPresent(
-                                                                                    size ->
-                                                                                            rsa.put(
-                                                                                                    new Oid(
-                                                                                                            "1.2.840.113549.1.1.15",
-                                                                                                            rsa
-                                                                                                                    .getDetectionContext())));
-                                                                }
-                                                            },
-                                                            () ->
-                                                                    rsa.put(
-                                                                            new Oid(
-                                                                                    "1.2.840.113549.1.1.14",
-                                                                                    rsa
-                                                                                            .getDetectionContext())));
-                                    case 256 ->
-                                            sha2.hasChildOfType(MessageDigest.class)
-                                                    .ifPresentOrElse(
-                                                            messageDigest -> {
-                                                                if (messageDigest
-                                                                        instanceof SHA2 preHash) {
-                                                                    preHash.getDigestSize()
-                                                                            .map(
-                                                                                    DigestSize
-                                                                                            ::getValue)
-                                                                            .filter(
-                                                                                    size ->
-                                                                                            size
-                                                                                                    == 512)
-                                                                            .ifPresent(
-                                                                                    size ->
-                                                                                            rsa.put(
-                                                                                                    new Oid(
-                                                                                                            "1.2.840.113549.1.1.15",
-                                                                                                            rsa
-                                                                                                                    .getDetectionContext())));
-                                                                }
-                                                            },
-                                                            () ->
-                                                                    rsa.put(
-                                                                            new Oid(
-                                                                                    "1.2.840.113549.1.1.11",
-                                                                                    rsa
-                                                                                            .getDetectionContext())));
-                                    case 384 ->
-                                            rsa.put(
-                                                    new Oid(
-                                                            "1.2.840.113549.1.1.12",
-                                                            rsa.getDetectionContext()));
-                                    case 512 ->
-                                            rsa.put(
-                                                    new Oid(
-                                                            "1.2.840.113549.1.1.13",
-                                                            rsa.getDetectionContext()));
-                                    default -> {
-                                        // nothing
-                                    }
-                                }
-                            });
+                    .ifPresent(digestSize -> {
+                        switch (digestSize.getValue()) {
+                            case 224 ->
+                                    sha2.hasChildOfType(MessageDigest.class)
+                                            .ifPresentOrElse(
+                                                    messageDigest -> {
+                                                        if (messageDigest instanceof SHA2 preHash) {
+                                                            preHash.getDigestSize()
+                                                                    .map(DigestSize::getValue)
+                                                                    .filter(size -> size == 512)
+                                                                    .ifPresent(size ->
+                                                                            rsa.put(
+                                                                                    new Oid(
+                                                                                            "1.2.840.113549.1.1.15",
+                                                                                            rsa
+                                                                                                    .getDetectionContext())));
+                                                        }
+                                                    },
+                                                    () ->
+                                                            rsa.put(
+                                                                    new Oid(
+                                                                            "1.2.840.113549.1.1.14",
+                                                                            rsa
+                                                                                    .getDetectionContext())));
+                            case 256 ->
+                                    sha2.hasChildOfType(MessageDigest.class)
+                                            .ifPresentOrElse(
+                                                    messageDigest -> {
+                                                        if (messageDigest instanceof SHA2 preHash) {
+                                                            preHash.getDigestSize()
+                                                                    .map(DigestSize::getValue)
+                                                                    .filter(size -> size == 512)
+                                                                    .ifPresent(size ->
+                                                                            rsa.put(
+                                                                                    new Oid(
+                                                                                            "1.2.840.113549.1.1.15",
+                                                                                            rsa
+                                                                                                    .getDetectionContext())));
+                                                        }
+                                                    },
+                                                    () ->
+                                                            rsa.put(
+                                                                    new Oid(
+                                                                            "1.2.840.113549.1.1.11",
+                                                                            rsa
+                                                                                    .getDetectionContext())));
+                            case 384 ->
+                                    rsa.put(
+                                            new Oid(
+                                                    "1.2.840.113549.1.1.12",
+                                                    rsa.getDetectionContext()));
+                            case 512 ->
+                                    rsa.put(
+                                            new Oid(
+                                                    "1.2.840.113549.1.1.13",
+                                                    rsa.getDetectionContext()));
+                            default -> {
+                                // nothing
+                            }
+                        }
+                    });
         } else if (digest instanceof SHA3 sha3) {
             sha3.getDigestSize()
-                    .ifPresent(
-                            digestSize -> {
-                                switch (digestSize.getValue()) {
-                                    case 224 ->
-                                            rsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.13",
-                                                            rsa.getDetectionContext()));
-                                    case 256 ->
-                                            rsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.14",
-                                                            rsa.getDetectionContext()));
-                                    case 384 ->
-                                            rsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.15",
-                                                            rsa.getDetectionContext()));
-                                    case 512 ->
-                                            rsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.16",
-                                                            rsa.getDetectionContext()));
-                                    default -> {
-                                        // nothing
-                                    }
-                                }
-                            });
+                    .ifPresent(digestSize -> {
+                        switch (digestSize.getValue()) {
+                            case 224 ->
+                                    rsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.13",
+                                                    rsa.getDetectionContext()));
+                            case 256 ->
+                                    rsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.14",
+                                                    rsa.getDetectionContext()));
+                            case 384 ->
+                                    rsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.15",
+                                                    rsa.getDetectionContext()));
+                            case 512 ->
+                                    rsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.16",
+                                                    rsa.getDetectionContext()));
+                            default -> {
+                                // nothing
+                            }
+                        }
+                    });
         }
         return rsa;
     }
@@ -270,64 +254,62 @@ public class SignatureEnricher implements IEnricher {
             ecdsa.put(new Oid("1.2.840.10045.4.1", ecdsa.getDetectionContext()));
         } else if (digest instanceof SHA2 sha2) {
             sha2.getDigestSize()
-                    .ifPresent(
-                            digestSize -> {
-                                switch (digestSize.getValue()) {
-                                    case 224 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "1.2.840.10045.4.3.1",
-                                                            ecdsa.getDetectionContext()));
-                                    case 256 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "1.2.840.10045.4.3.2",
-                                                            ecdsa.getDetectionContext()));
-                                    case 384 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "1.2.840.10045.4.3.3",
-                                                            ecdsa.getDetectionContext()));
-                                    case 512 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "1.2.840.10045.4.3.4",
-                                                            ecdsa.getDetectionContext()));
-                                    default -> {
-                                        // nothing
-                                    }
-                                }
-                            });
+                    .ifPresent(digestSize -> {
+                        switch (digestSize.getValue()) {
+                            case 224 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "1.2.840.10045.4.3.1",
+                                                    ecdsa.getDetectionContext()));
+                            case 256 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "1.2.840.10045.4.3.2",
+                                                    ecdsa.getDetectionContext()));
+                            case 384 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "1.2.840.10045.4.3.3",
+                                                    ecdsa.getDetectionContext()));
+                            case 512 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "1.2.840.10045.4.3.4",
+                                                    ecdsa.getDetectionContext()));
+                            default -> {
+                                // nothing
+                            }
+                        }
+                    });
         } else if (digest instanceof SHA3 sha3) {
             sha3.getDigestSize()
-                    .ifPresent(
-                            digestSize -> {
-                                switch (digestSize.getValue()) {
-                                    case 224 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.9",
-                                                            ecdsa.getDetectionContext()));
-                                    case 256 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.10",
-                                                            ecdsa.getDetectionContext()));
-                                    case 384 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.11",
-                                                            ecdsa.getDetectionContext()));
-                                    case 512 ->
-                                            ecdsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.12",
-                                                            ecdsa.getDetectionContext()));
-                                    default -> {
-                                        // nothing
-                                    }
-                                }
-                            });
+                    .ifPresent(digestSize -> {
+                        switch (digestSize.getValue()) {
+                            case 224 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.9",
+                                                    ecdsa.getDetectionContext()));
+                            case 256 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.10",
+                                                    ecdsa.getDetectionContext()));
+                            case 384 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.11",
+                                                    ecdsa.getDetectionContext()));
+                            case 512 ->
+                                    ecdsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.12",
+                                                    ecdsa.getDetectionContext()));
+                            default -> {
+                                // nothing
+                            }
+                        }
+                    });
         }
         return ecdsa;
     }
@@ -344,64 +326,62 @@ public class SignatureEnricher implements IEnricher {
             dsa.put(new Oid("1.2.840.10040.4.3", dsa.getDetectionContext()));
         } else if (digest instanceof SHA2 sha2) {
             sha2.getDigestSize()
-                    .ifPresent(
-                            digestSize -> {
-                                switch (digestSize.getValue()) {
-                                    case 224 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.1",
-                                                            dsa.getDetectionContext()));
-                                    case 256 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.2",
-                                                            dsa.getDetectionContext()));
-                                    case 384 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.3",
-                                                            dsa.getDetectionContext()));
-                                    case 512 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.4",
-                                                            dsa.getDetectionContext()));
-                                    default -> {
-                                        // nothing
-                                    }
-                                }
-                            });
+                    .ifPresent(digestSize -> {
+                        switch (digestSize.getValue()) {
+                            case 224 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.1",
+                                                    dsa.getDetectionContext()));
+                            case 256 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.2",
+                                                    dsa.getDetectionContext()));
+                            case 384 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.3",
+                                                    dsa.getDetectionContext()));
+                            case 512 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.4",
+                                                    dsa.getDetectionContext()));
+                            default -> {
+                                // nothing
+                            }
+                        }
+                    });
         } else if (digest instanceof SHA3 sha3) {
             sha3.getDigestSize()
-                    .ifPresent(
-                            digestSize -> {
-                                switch (digestSize.getValue()) {
-                                    case 224 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.5",
-                                                            dsa.getDetectionContext()));
-                                    case 256 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.6",
-                                                            dsa.getDetectionContext()));
-                                    case 384 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.7",
-                                                            dsa.getDetectionContext()));
-                                    case 512 ->
-                                            dsa.put(
-                                                    new Oid(
-                                                            "2.16.840.1.101.3.4.3.8",
-                                                            dsa.getDetectionContext()));
-                                    default -> {
-                                        // nothing
-                                    }
-                                }
-                            });
+                    .ifPresent(digestSize -> {
+                        switch (digestSize.getValue()) {
+                            case 224 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.5",
+                                                    dsa.getDetectionContext()));
+                            case 256 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.6",
+                                                    dsa.getDetectionContext()));
+                            case 384 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.7",
+                                                    dsa.getDetectionContext()));
+                            case 512 ->
+                                    dsa.put(
+                                            new Oid(
+                                                    "2.16.840.1.101.3.4.3.8",
+                                                    dsa.getDetectionContext()));
+                            default -> {
+                                // nothing
+                            }
+                        }
+                    });
         }
         return dsa;
     }

@@ -47,24 +47,21 @@ public final class PycaPublicKeyContextTranslator implements IContextTranslation
         if (value instanceof KeyAction<Tree>) {
             return detectionContext
                     .get("algorithm")
-                    .map(
-                            algorithm ->
-                                    switch (algorithm.toUpperCase().trim()) {
-                                        case "DH" -> new DH(detectionLocation);
-                                        case "RSA" -> new RSA(detectionLocation);
-                                        case "DSA" -> new DSA(detectionLocation);
-                                        default -> null;
-                                    })
-                    .map(
-                            algorithm -> {
-                                PublicKey publicKey = new PublicKey(algorithm);
-                                publicKey.put(
-                                        new KeyGeneration(
-                                                detectionLocation)); // currently only GENERATE is
-                                // used as key action is this
-                                // context
-                                return publicKey;
-                            });
+                    .map(algorithm ->
+                            switch (algorithm.toUpperCase().trim()) {
+                                case "DH" -> new DH(detectionLocation);
+                                case "RSA" -> new RSA(detectionLocation);
+                                case "DSA" -> new DSA(detectionLocation);
+                                default -> null;
+                            })
+                    .map(algorithm -> {
+                        PublicKey publicKey = new PublicKey(algorithm);
+                        publicKey.put(
+                                new KeyGeneration(detectionLocation)); // currently only GENERATE is
+                        // used as key action is this
+                        // context
+                        return publicKey;
+                    });
         }
         return Optional.empty();
     }

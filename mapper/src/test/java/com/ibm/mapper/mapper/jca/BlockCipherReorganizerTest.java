@@ -53,18 +53,16 @@ class BlockCipherReorganizerTest {
         INode aesNode =
                 engineMapper
                         .parse("AESFastEngine", SHARED_LOCATION_CONTEXT)
-                        .orElseThrow(
-                                () ->
-                                        new IllegalStateException(
-                                                "Engine mapper failed to translate AESFastEngine"));
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        "Engine mapper failed to translate AESFastEngine"));
 
         INode aesCtrNode =
                 modeMapper
                         .parse("SICBlockCipher", SHARED_LOCATION_CONTEXT)
-                        .orElseThrow(
-                                () ->
-                                        new IllegalStateException(
-                                                "Mode mapper failed to translate SICBlockCipher"));
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        "Mode mapper failed to translate SICBlockCipher"));
 
         List<INode> roots = new ArrayList<>(List.of(aesNode, aesCtrNode));
 

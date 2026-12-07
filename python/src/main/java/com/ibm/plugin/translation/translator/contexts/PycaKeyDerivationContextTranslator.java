@@ -65,74 +65,66 @@ public class PycaKeyDerivationContextTranslator implements IContextTranslation<T
                         yield digestMapper
                                 .parse(algorithm.asString(), detectionLocation)
                                 .map(HKDF::new)
-                                .map(
-                                        kdf -> {
-                                            kdf.put(new KeyDerivation(detectionLocation));
-                                            return kdf;
-                                        });
+                                .map(kdf -> {
+                                    kdf.put(new KeyDerivation(detectionLocation));
+                                    return kdf;
+                                });
                     }
                     case "hmac" -> {
                         final PycaDigestMapper digestMapper = new PycaDigestMapper();
                         yield digestMapper
                                 .parse(algorithm.asString(), detectionLocation)
                                 .map(HMAC::new)
-                                .map(
-                                        kdf -> {
-                                            kdf.put(new KeyDerivation(detectionLocation));
-                                            return kdf;
-                                        });
+                                .map(kdf -> {
+                                    kdf.put(new KeyDerivation(detectionLocation));
+                                    return kdf;
+                                });
                     }
                     case "cmac" -> {
                         final PycaCipherMapper cipherMapper = new PycaCipherMapper();
                         yield cipherMapper
                                 .parse(algorithm.asString(), detectionLocation)
-                                .map(
-                                        c -> {
-                                            if (c instanceof Cipher cipher) {
-                                                return new CMAC(cipher);
-                                            }
-                                            return null;
-                                        })
-                                .map(
-                                        kdf -> {
-                                            kdf.put(new KeyDerivation(detectionLocation));
-                                            return kdf;
-                                        });
+                                .map(c -> {
+                                    if (c instanceof Cipher cipher) {
+                                        return new CMAC(cipher);
+                                    }
+                                    return null;
+                                })
+                                .map(kdf -> {
+                                    kdf.put(new KeyDerivation(detectionLocation));
+                                    return kdf;
+                                });
                     }
                     case "pbkdf2" -> {
                         final PycaDigestMapper digestMapper = new PycaDigestMapper();
                         yield digestMapper
                                 .parse(algorithm.asString(), detectionLocation)
-                                .map(
-                                        kdf -> {
-                                            final PBKDF2 pbkdf2 = new PBKDF2(kdf);
-                                            pbkdf2.put(new KeyDerivation(detectionLocation));
-                                            return pbkdf2;
-                                        });
+                                .map(kdf -> {
+                                    final PBKDF2 pbkdf2 = new PBKDF2(kdf);
+                                    pbkdf2.put(new KeyDerivation(detectionLocation));
+                                    return pbkdf2;
+                                });
                     }
                     case "concatkdf" -> {
                         final PycaDigestMapper digestMapper = new PycaDigestMapper();
                         yield digestMapper
                                 .parse(algorithm.asString(), detectionLocation)
-                                .map(
-                                        digest -> {
-                                            final ConcatenationKDF concatenationKDF =
-                                                    new ConcatenationKDF(digest);
-                                            concatenationKDF.put(
-                                                    new KeyDerivation(detectionLocation));
-                                            return concatenationKDF;
-                                        });
+                                .map(digest -> {
+                                    final ConcatenationKDF concatenationKDF =
+                                            new ConcatenationKDF(digest);
+                                    concatenationKDF.put(new KeyDerivation(detectionLocation));
+                                    return concatenationKDF;
+                                });
                     }
                     case "x963" -> {
                         final PycaDigestMapper digestMapper = new PycaDigestMapper();
                         yield digestMapper
                                 .parse(algorithm.asString(), detectionLocation)
-                                .map(
-                                        kdf -> {
-                                            final ANSIX963 ansix963 = new ANSIX963(kdf);
-                                            ansix963.put(new KeyDerivation(detectionLocation));
-                                            return ansix963;
-                                        });
+                                .map(kdf -> {
+                                    final ANSIX963 ansix963 = new ANSIX963(kdf);
+                                    ansix963.put(new KeyDerivation(detectionLocation));
+                                    return ansix963;
+                                });
                     }
                     default -> Optional.empty();
                 };
@@ -146,17 +138,15 @@ public class PycaKeyDerivationContextTranslator implements IContextTranslation<T
             return Optional.of(new KeyLength(keySize.getValue(), detectionLocation));
         } else if (value instanceof ValueAction<Tree> action) {
             return Optional.of(action.asString().toUpperCase().trim())
-                    .map(
-                            str ->
-                                    switch (action.asString().toUpperCase().trim()) {
-                                        case "SCRYPT" -> new Scrypt(detectionLocation);
-                                        default -> null;
-                                    })
-                    .map(
-                            kdf -> {
-                                kdf.put(new KeyDerivation(detectionLocation));
-                                return kdf;
-                            });
+                    .map(str ->
+                            switch (action.asString().toUpperCase().trim()) {
+                                case "SCRYPT" -> new Scrypt(detectionLocation);
+                                default -> null;
+                            })
+                    .map(kdf -> {
+                        kdf.put(new KeyDerivation(detectionLocation));
+                        return kdf;
+                    });
         }
         return Optional.empty();
     }

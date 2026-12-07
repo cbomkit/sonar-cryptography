@@ -80,11 +80,10 @@ public abstract class TestBase extends JavaInventoryRule {
         findingId++;
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     public abstract void asserts(
@@ -110,26 +109,20 @@ public abstract class TestBase extends JavaInventoryRule {
         // Filter the relevant detection store from a list of detection stores.
         Optional<DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext>> relevantStore =
                 detectionStores.stream()
-                        .filter(
-                                store ->
-                                        store.getDetectionValues().stream()
-                                                .anyMatch(
-                                                        value ->
-                                                                value.getClass().equals(valueType)))
+                        .filter(store ->
+                                store.getDetectionValues().stream()
+                                        .anyMatch(value -> value.getClass().equals(valueType)))
                         .findFirst();
         // Returns the store with the closest matching value type to the given valueType.
-        return relevantStore.orElseGet(
-                () ->
-                        detectionStores.stream()
-                                .map(
-                                        store ->
-                                                Optional.ofNullable(
-                                                        getStoreOfValueType(
-                                                                valueType, store.getChildren())))
-                                .filter(Optional::isPresent)
-                                .map(Optional::get)
-                                .findFirst()
-                                .orElse(null));
+        return relevantStore.orElseGet(() ->
+                detectionStores.stream()
+                        .map(store ->
+                                Optional.ofNullable(
+                                        getStoreOfValueType(valueType, store.getChildren())))
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .findFirst()
+                        .orElse(null));
     }
 
     @Nullable public List<DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext>>
@@ -141,12 +134,9 @@ public abstract class TestBase extends JavaInventoryRule {
         // Filter the relevant detection store from a list of detection stores.
         List<DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext>> relevantStores =
                 detectionStores.stream()
-                        .filter(
-                                store ->
-                                        store.getDetectionValues().stream()
-                                                .anyMatch(
-                                                        value ->
-                                                                value.getClass().equals(valueType)))
+                        .filter(store ->
+                                store.getDetectionValues().stream()
+                                        .anyMatch(value -> value.getClass().equals(valueType)))
                         .toList();
         // Returns the store with the closest matching value type to the given valueType.
         List<DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext>> children =

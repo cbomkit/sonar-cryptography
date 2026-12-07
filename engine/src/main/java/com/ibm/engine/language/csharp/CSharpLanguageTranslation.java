@@ -112,10 +112,8 @@ public final class CSharpLanguageTranslation implements ILanguageTranslation<CSh
         List<IType> types = new ArrayList<>(args.size());
         for (CSharpArgument arg : args) {
             String inferred = CSharpTypeInference.infer(arg.value());
-            types.add(
-                    expectedType ->
-                            inferred == null
-                                    || CSharpTypeInference.isAssignable(inferred, expectedType));
+            types.add(expectedType ->
+                    inferred == null || CSharpTypeInference.isAssignable(inferred, expectedType));
         }
         return types;
     }

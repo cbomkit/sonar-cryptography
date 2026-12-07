@@ -87,10 +87,8 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                             // TODO: We use `.nonTuple()` below -> use `all()` and add support for
                             // tuple parameters
                             .map(ParameterList::nonTuple)
-                            .filter(
-                                    parameterList ->
-                                            parameterList.size()
-                                                    == callExpression.arguments().size());
+                            .filter(parameterList ->
+                                    parameterList.size() == callExpression.arguments().size());
             if (parameters.isEmpty()) {
                 return null;
             }
@@ -114,9 +112,8 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 Optional<String> name =
                         parameters
                                 .filter(parameterList -> finalIndex < parameterList.size())
-                                .map(
-                                        parameterList ->
-                                                Optional.ofNullable(parameterList.get(finalIndex)))
+                                .map(parameterList ->
+                                        Optional.ofNullable(parameterList.get(finalIndex)))
                                 // .filter(Objects::nonNull)
                                 .map(Optional::get)
                                 .map(org.sonar.plugins.python.api.tree.Parameter::name)
@@ -498,13 +495,12 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 resolveValuesInOuterScope(expression, detectableParameter);
             } else {
                 resolvedValues.stream()
-                        .map(
-                                resolvedValue ->
-                                        new ValueDetection<>(
-                                                resolvedValue,
-                                                detectableParameter,
-                                                expressionTree,
-                                                expressionTree))
+                        .map(resolvedValue ->
+                                new ValueDetection<>(
+                                        resolvedValue,
+                                        detectableParameter,
+                                        expressionTree,
+                                        expressionTree))
                         .forEach(detectionStore::onReceivingNewDetection);
             }
         } else if (!parameter.getDetectionRules().isEmpty()) {

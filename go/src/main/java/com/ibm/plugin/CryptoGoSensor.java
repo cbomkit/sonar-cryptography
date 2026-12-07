@@ -237,11 +237,10 @@ public class CryptoGoSensor implements Sensor {
             progress.setStep(GoProgressReport.Step.PARSING);
             List<ParsedFile> parsed =
                     converter.parse(request, module).entrySet().stream()
-                            .map(
-                                    entry ->
-                                            new ParsedFile(
-                                                    sources.get(entry.getKey()).context(),
-                                                    entry.getValue()))
+                            .map(entry ->
+                                    new ParsedFile(
+                                            sources.get(entry.getKey()).context(),
+                                            entry.getValue()))
                             .toList();
             progress.setStep(GoProgressReport.Step.HANDLING_PARSE_ERRORS);
             reportSyntaxErrors(parsed);
@@ -252,19 +251,15 @@ public class CryptoGoSensor implements Sensor {
         private void reportSyntaxErrors(List<ParsedFile> parsed) {
             List<ParsedFile> failures =
                     parsed.stream()
-                            .filter(
-                                    file ->
-                                            file.result().isError()
-                                                    && file.result().error() != null)
+                            .filter(file ->
+                                    file.result().isError() && file.result().error() != null)
                             .toList();
-            failures.forEach(
-                    file -> {
-                        String detail = file.result().error();
-                        LOG.warn("Go syntax error in '{}': {}", file.context().inputFile, detail);
-                        file.context()
-                                .reportAnalysisParseError(
-                                        GoScannerRuleDefinition.REPOSITORY_KEY, detail);
-                    });
+            failures.forEach(file -> {
+                String detail = file.result().error();
+                LOG.warn("Go syntax error in '{}': {}", file.context().inputFile, detail);
+                file.context()
+                        .reportAnalysisParseError(GoScannerRuleDefinition.REPOSITORY_KEY, detail);
+            });
             if (!failures.isEmpty() && GoSensor.isFailFast(context)) {
                 throw new IllegalStateException(
                         "Cryptography analysis stopped after Go syntax errors.");
@@ -272,20 +267,19 @@ public class CryptoGoSensor implements Sensor {
         }
 
         private void runChecks(ParsedFile file) {
-            visitors.forEach(
-                    visitor -> {
-                        try {
-                            statistics.time(
-                                    visitor.getClass().getSimpleName(),
-                                    () -> visitor.scan(file.context(), file.result().tree()));
-                        } catch (RuntimeException failure) {
-                            file.context().reportAnalysisError(failure.getMessage(), null);
-                            LOG.warn(
-                                    "Cryptography check failed in '{}'.",
-                                    file.context().inputFile,
-                                    failure);
-                        }
-                    });
+            visitors.forEach(visitor -> {
+                try {
+                    statistics.time(
+                            visitor.getClass().getSimpleName(),
+                            () -> visitor.scan(file.context(), file.result().tree()));
+                } catch (RuntimeException failure) {
+                    file.context().reportAnalysisError(failure.getMessage(), null);
+                    LOG.warn(
+                            "Cryptography check failed in '{}'.",
+                            file.context().inputFile,
+                            failure);
+                }
+            });
         }
     }
 }

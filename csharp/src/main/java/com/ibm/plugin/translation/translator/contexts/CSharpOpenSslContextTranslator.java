@@ -575,16 +575,14 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
                     OpenSslApi.rsaPadding(nameOrValue).flatMap(p -> padding(p, detectionLocation));
             case "EC_CURVE_NID" ->
                     OpenSslApi.curveNid(nameOrValue)
-                            .map(
-                                    curve ->
-                                            new EllipticCurveAlgorithm(
-                                                    new EllipticCurve(curve, detectionLocation)));
+                            .map(curve ->
+                                    new EllipticCurveAlgorithm(
+                                            new EllipticCurve(curve, detectionLocation)));
             case "EC_CURVE_NAME" ->
                     OpenSslApi.curveName(nameOrValue)
-                            .map(
-                                    curve ->
-                                            new EllipticCurveAlgorithm(
-                                                    new EllipticCurve(curve, detectionLocation)));
+                            .map(curve ->
+                                    new EllipticCurveAlgorithm(
+                                            new EllipticCurve(curve, detectionLocation)));
             // The one variadic argument of EVP_PKEY_Q_keygen: a size_t for "RSA" and a curve-name
             // string for "EC", per EVP_PKEY_keygen(3). A number is therefore the key length and a
             // recognised curve name is the curve; anything else is neither and is dropped.

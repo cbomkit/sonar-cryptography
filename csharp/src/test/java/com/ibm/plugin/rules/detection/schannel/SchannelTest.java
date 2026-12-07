@@ -152,13 +152,12 @@ class SchannelTest extends TestBase {
             @Nonnull List<INode> nodes) {
         // A detection whose value the translator declines -- a deny-list field, an unknown flag
         // name, a package that is not Schannel -- arrives here with no nodes at all.
-        nodes.forEach(
-                node ->
-                        found.add(
-                                (node instanceof com.ibm.mapper.model.Protocol p
-                                                ? "Zeile " + p.getDetectionContext().lineNumber()
-                                                : "Zeile ?")
-                                        + "  "
-                                        + render(node)));
+        nodes.forEach(node ->
+                found.add(
+                        (node instanceof com.ibm.mapper.model.Protocol p
+                                        ? "Zeile " + p.getDetectionContext().lineNumber()
+                                        : "Zeile ?")
+                                + "  "
+                                + render(node)));
     }
 }

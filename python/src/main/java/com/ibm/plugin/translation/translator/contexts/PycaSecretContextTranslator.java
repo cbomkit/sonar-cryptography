@@ -44,18 +44,16 @@ public final class PycaSecretContextTranslator implements IContextTranslation<Tr
             // action is always "generate"
             return detectionContext
                     .get("algorithm")
-                    .map(
-                            str ->
-                                    switch (str.toUpperCase().trim()) {
-                                        case "FERNET" -> new Fernet(detectionLocation);
-                                        default -> null;
-                                    })
-                    .map(
-                            algo -> {
-                                final SecretKey key = new SecretKey(algo);
-                                key.put(new KeyGeneration(detectionLocation));
-                                return key;
-                            });
+                    .map(str ->
+                            switch (str.toUpperCase().trim()) {
+                                case "FERNET" -> new Fernet(detectionLocation);
+                                default -> null;
+                            })
+                    .map(algo -> {
+                        final SecretKey key = new SecretKey(algo);
+                        key.put(new KeyGeneration(detectionLocation));
+                        return key;
+                    });
         }
         return Optional.empty();
     }

@@ -65,25 +65,24 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
             JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
             return jcaAlgorithmMapper
                     .parse(algorithm.asString(), detectionLocation)
-                    .map(
-                            algo -> {
-                                // Add appropriate functionality based on algorithm type
-                                if (algo instanceof KeyDerivationFunction) {
-                                    algo.put(new KeyDerivation(detectionLocation));
-                                } else {
-                                    algo.put(new KeyGeneration(detectionLocation));
-                                }
-                                // put key
-                                final Key key = new Key((IAlgorithm) algo);
-                                if (detectionContext.is(PrivateKeyContext.class)) {
-                                    return new PrivateKey(key);
-                                } else if (detectionContext.is(PublicKeyContext.class)) {
-                                    return new PublicKey(key);
-                                } else if (detectionContext.is(SecretKeyContext.class)) {
-                                    return new SecretKey(key);
-                                }
-                                return key;
-                            });
+                    .map(algo -> {
+                        // Add appropriate functionality based on algorithm type
+                        if (algo instanceof KeyDerivationFunction) {
+                            algo.put(new KeyDerivation(detectionLocation));
+                        } else {
+                            algo.put(new KeyGeneration(detectionLocation));
+                        }
+                        // put key
+                        final Key key = new Key((IAlgorithm) algo);
+                        if (detectionContext.is(PrivateKeyContext.class)) {
+                            return new PrivateKey(key);
+                        } else if (detectionContext.is(PublicKeyContext.class)) {
+                            return new PublicKey(key);
+                        } else if (detectionContext.is(SecretKeyContext.class)) {
+                            return new SecretKey(key);
+                        }
+                        return key;
+                    });
         } else if (value instanceof KeySize<Tree> keySize) {
             final KeyLength keyLength = new KeyLength(keySize.getValue(), detectionLocation);
             return Optional.of(keyLength);
@@ -91,12 +90,11 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
             final JcaCurveMapper jcaCurveMapper = new JcaCurveMapper();
             return jcaCurveMapper
                     .parse(curve.asString(), detectionLocation)
-                    .map(
-                            algo -> {
-                                // key gen
-                                algo.put(new KeyGeneration(detectionLocation));
-                                return algo;
-                            });
+                    .map(algo -> {
+                        // key gen
+                        algo.put(new KeyGeneration(detectionLocation));
+                        return algo;
+                    });
         } else if (value instanceof KeyAction<Tree> keyAction) {
             return switch (keyAction.getAction()) {
                 case PRIVATE_KEY_GENERATION ->

@@ -89,16 +89,14 @@ public abstract class CSharpBaseDetectionRule
     @Override
     public void scan(@Nonnull CSharpScanContext scanContext, @Nonnull CSharpBlockTree blockTree) {
         for (CSharpTree statement : blockTree.getStatements()) {
-            detectionRules.forEach(
-                    rule -> {
-                        DetectionExecutive<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>
-                                detectionExecutive =
-                                        CSharpAggregator.getLanguageSupport()
-                                                .createDetectionExecutive(
-                                                        statement, rule, scanContext);
-                        detectionExecutive.subscribe(this);
-                        detectionExecutive.start();
-                    });
+            detectionRules.forEach(rule -> {
+                DetectionExecutive<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>
+                        detectionExecutive =
+                                CSharpAggregator.getLanguageSupport()
+                                        .createDetectionExecutive(statement, rule, scanContext);
+                detectionExecutive.subscribe(this);
+                detectionExecutive.start();
+            });
         }
     }
 
@@ -110,11 +108,10 @@ public abstract class CSharpBaseDetectionRule
             CSharpAggregator.addNodes(nodes);
         }
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

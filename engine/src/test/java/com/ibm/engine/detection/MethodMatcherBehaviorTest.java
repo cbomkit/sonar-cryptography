@@ -117,10 +117,8 @@ class MethodMatcherBehaviorTest {
                         new String[] {"*", "*"})) {
             assertThatThrownBy(() -> new MethodMatcher<Object>(choices, new String[] {"create"}))
                     .isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(
-                            () ->
-                                    new MethodMatcher<Object>(
-                                            new String[] {"Cipher"}, choices, List.of()))
+            assertThatThrownBy(() ->
+                            new MethodMatcher<Object>(new String[] {"Cipher"}, choices, List.of()))
                     .isInstanceOf(IllegalStateException.class);
         }
     }

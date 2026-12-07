@@ -561,10 +561,8 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             return resolveValues(Object.class, array.getLengthExpression(), valueFactory, resolving)
                     .stream()
                     .filter(resolvedValue -> resolvedValue.value() instanceof Integer)
-                    .map(
-                            resolvedValue ->
-                                    new ResolvedValue<>(
-                                            (O) resolvedValue.value(), (CSharpTree) array))
+                    .map(resolvedValue ->
+                            new ResolvedValue<>((O) resolvedValue.value(), (CSharpTree) array))
                     .toList();
         }
         if (array.getInitializerElementCount() >= 0) {

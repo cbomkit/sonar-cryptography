@@ -99,10 +99,9 @@ class CSharpParserErrorListenerTest {
 
         assertThat(listAppender.list)
                 .isNotEmpty()
-                .anyMatch(
-                        event ->
-                                event.getLevel() == Level.WARN
-                                        && event.getFormattedMessage().contains("Parse error"));
+                .anyMatch(event ->
+                        event.getLevel() == Level.WARN
+                                && event.getFormattedMessage().contains("Parse error"));
     }
 
     @Test

@@ -73,11 +73,10 @@ public abstract class TestBase extends PythonInventoryRule {
         findingId++;
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     public abstract void asserts(
@@ -92,25 +91,19 @@ public abstract class TestBase extends PythonInventoryRule {
                             detectionStores) {
         Optional<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>> relevantStore =
                 detectionStores.stream()
-                        .filter(
-                                store ->
-                                        store.getDetectionValues().stream()
-                                                .anyMatch(
-                                                        value ->
-                                                                value.getClass().equals(valueType)))
+                        .filter(store ->
+                                store.getDetectionValues().stream()
+                                        .anyMatch(value -> value.getClass().equals(valueType)))
                         .findFirst();
-        return relevantStore.orElseGet(
-                () ->
-                        detectionStores.stream()
-                                .map(
-                                        store ->
-                                                Optional.ofNullable(
-                                                        getStoreOfValueType(
-                                                                valueType, store.getChildren())))
-                                .filter(Optional::isPresent)
-                                .map(Optional::get)
-                                .findFirst()
-                                .orElse(null));
+        return relevantStore.orElseGet(() ->
+                detectionStores.stream()
+                        .map(store ->
+                                Optional.ofNullable(
+                                        getStoreOfValueType(valueType, store.getChildren())))
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .findFirst()
+                        .orElse(null));
     }
 
     @Nullable public List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
@@ -120,10 +113,9 @@ public abstract class TestBase extends PythonInventoryRule {
                             List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
                                     detectionStores) {
         return detectionStores.stream()
-                .filter(
-                        store ->
-                                store.getDetectionValues().stream()
-                                        .anyMatch(value -> value.getClass().equals(valueType)))
+                .filter(store ->
+                        store.getDetectionValues().stream()
+                                .anyMatch(value -> value.getClass().equals(valueType)))
                 .toList();
     }
 }

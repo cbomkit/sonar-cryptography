@@ -81,54 +81,49 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
                 }
 
                 return Optional.of(memberSelectExpressionTree.expression())
-                        .map(
-                                tree ->
-                                        string -> {
-                                            if (matchContext.isHookContext()
-                                                    || matchContext.objectShouldMatchExactTypes()) {
-                                                return tree.symbolType().is(string);
-                                            }
-                                            return tree.symbolType().is(string)
-                                                    || tree.symbolType().isSubtypeOf(string);
-                                        });
+                        .map(tree ->
+                                string -> {
+                                    if (matchContext.isHookContext()
+                                            || matchContext.objectShouldMatchExactTypes()) {
+                                        return tree.symbolType().is(string);
+                                    }
+                                    return tree.symbolType().is(string)
+                                            || tree.symbolType().isSubtypeOf(string);
+                                });
             }
 
             if (methodInvocationTree.methodSymbol().type().isUnknown()) {
                 return Optional.ofNullable(methodInvocationTree.methodSymbol().enclosingClass())
-                        .map(
-                                tree ->
-                                        string -> {
-                                            if (matchContext.isHookContext()
-                                                    || matchContext.objectShouldMatchExactTypes()) {
-                                                return tree.type().is(string);
-                                            }
-                                            return tree.type().is(string)
-                                                    || tree.type().isSubtypeOf(string);
-                                        });
+                        .map(tree ->
+                                string -> {
+                                    if (matchContext.isHookContext()
+                                            || matchContext.objectShouldMatchExactTypes()) {
+                                        return tree.type().is(string);
+                                    }
+                                    return tree.type().is(string)
+                                            || tree.type().isSubtypeOf(string);
+                                });
             }
             return Optional.of(methodInvocationTree.methodSymbol())
-                    .map(
-                            tree ->
-                                    string -> {
-                                        if (matchContext.isHookContext()
-                                                || matchContext.objectShouldMatchExactTypes()) {
-                                            return tree.type().is(string);
-                                        }
-                                        return tree.type().is(string)
-                                                || tree.type().isSubtypeOf(string);
-                                    });
+                    .map(tree ->
+                            string -> {
+                                if (matchContext.isHookContext()
+                                        || matchContext.objectShouldMatchExactTypes()) {
+                                    return tree.type().is(string);
+                                }
+                                return tree.type().is(string) || tree.type().isSubtypeOf(string);
+                            });
         } else if (methodInvocation instanceof NewClassTree newClassTree) {
             return Optional.of(newClassTree.identifier())
-                    .map(
-                            tree ->
-                                    string -> {
-                                        if (matchContext.isHookContext()
-                                                || matchContext.objectShouldMatchExactTypes()) {
-                                            return tree.symbolType().is(string);
-                                        }
-                                        return tree.symbolType().is(string)
-                                                || tree.symbolType().isSubtypeOf(string);
-                                    });
+                    .map(tree ->
+                            string -> {
+                                if (matchContext.isHookContext()
+                                        || matchContext.objectShouldMatchExactTypes()) {
+                                    return tree.symbolType().is(string);
+                                }
+                                return tree.symbolType().is(string)
+                                        || tree.symbolType().isSubtypeOf(string);
+                            });
         }
         return Optional.empty();
     }
@@ -139,16 +134,15 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         if (methodInvocation instanceof MethodInvocationTree methodInvocationTree) {
             return Optional.of(methodInvocationTree.methodSymbol())
-                    .map(
-                            tree ->
-                                    string -> {
-                                        if (matchContext.isHookContext()
-                                                || matchContext.objectShouldMatchExactTypes()) {
-                                            return tree.returnType().type().is(string);
-                                        }
-                                        return tree.returnType().type().is(string)
-                                                || tree.returnType().type().isSubtypeOf(string);
-                                    });
+                    .map(tree ->
+                            string -> {
+                                if (matchContext.isHookContext()
+                                        || matchContext.objectShouldMatchExactTypes()) {
+                                    return tree.returnType().type().is(string);
+                                }
+                                return tree.returnType().type().is(string)
+                                        || tree.returnType().type().isSubtypeOf(string);
+                            });
         }
         return Optional.empty();
     }
@@ -198,14 +192,13 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
                 }
             }
 
-            types.add(
-                    string -> {
-                        if (matchContext.isHookContext() || exactMatch) {
-                            return argument.symbolType().is(string);
-                        }
-                        return argument.symbolType().is(string)
-                                || argument.symbolType().isSubtypeOf(string);
-                    });
+            types.add(string -> {
+                if (matchContext.isHookContext() || exactMatch) {
+                    return argument.symbolType().is(string);
+                }
+                return argument.symbolType().is(string)
+                        || argument.symbolType().isSubtypeOf(string);
+            });
         }
         return types;
     }

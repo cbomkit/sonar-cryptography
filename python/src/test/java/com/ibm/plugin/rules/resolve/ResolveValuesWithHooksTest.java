@@ -69,11 +69,10 @@ class ResolveValuesWithHooksTest extends TestBase {
                 .print(detectionStore);
         detectionStore
                 .getDetectionValues()
-                .forEach(
-                        iValue -> {
-                            detectionStore
-                                    .getScanContext()
-                                    .reportIssue(this, iValue.getLocation(), iValue.asString());
-                        });
+                .forEach(iValue -> {
+                    detectionStore
+                            .getScanContext()
+                            .reportIssue(this, iValue.getLocation(), iValue.asString());
+                });
     }
 }

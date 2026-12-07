@@ -47,9 +47,8 @@ public final class GoReorganizerRules {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MERGE_PKE_PARENT_AND_CHILD")
                     .forNodeKind(PublicKeyEncryption.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node.hasChildOfType(PublicKeyEncryption.class).isPresent())
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(PublicKeyEncryption.class).isPresent())
                     .perform(
                             UsualPerformActions.performMergeParentAndChildOfSameKind(
                                     PublicKeyEncryption.class));

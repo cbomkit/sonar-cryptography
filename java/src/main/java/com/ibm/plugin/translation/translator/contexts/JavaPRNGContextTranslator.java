@@ -53,22 +53,20 @@ public final class JavaPRNGContextTranslator implements IContextTranslation<Tree
         if (value instanceof SeedSize<Tree> seedSize) {
             return jcaPRNGMapper
                     .parse("NativePRNG", detectionLocation)
-                    .map(
-                            prng -> {
-                                prng.put(new Seed(seedSize.getValue(), detectionLocation));
-                                prng.put(new Generate(detectionLocation));
-                                return (INode) prng;
-                            });
+                    .map(prng -> {
+                        prng.put(new Seed(seedSize.getValue(), detectionLocation));
+                        prng.put(new Generate(detectionLocation));
+                        return (INode) prng;
+                    });
         }
 
         if (value instanceof Algorithm<?> || value instanceof ValueAction<?>) {
             return jcaPRNGMapper
                     .parse(value.asString(), detectionLocation)
-                    .map(
-                            prng -> {
-                                prng.put(new Generate(detectionLocation));
-                                return (INode) prng;
-                            });
+                    .map(prng -> {
+                        prng.put(new Generate(detectionLocation));
+                        return (INode) prng;
+                    });
         }
         return Optional.empty();
     }
