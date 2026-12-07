@@ -328,52 +328,56 @@ C#-only JAR with no `Plugin-RequirePlugins` header.
 ## Library support for `sonar-cryptography-lib`
 
 After plugin assembly is in place, build `sonar-cryptography-lib` with Java,
-Python, and C#. Pin the Java and Python detection modules to releases tested
-against the library's bundled LGPL analyzers. Use the C# module from the
-current project release. Its parser is independent of both analyzers.
-The plugin can then develop its Java and Python checks against newer public
-APIs while the library continues to use the pinned checks.
+Python, and C#. Build the plugin and the library from the same source revision
+in separate Maven invocations. The library builds all three detection modules
+and their shared modules in the same reactor. Pin the Java and Python analyzers
+for this build so the language modules compile against the same versions the
+library bundles.
 
-### 1. Build and publish the two language JARs
+### 1. Pin the library analyzers in the parent POM
 
-- Build `java/pom.xml` with `sonar.java.version=8.6.0.37351`. Compile
-  and run the Java detection tests against `org.sonarsource.java:sonar-java-plugin:8.6.0.37351`.
-  Publish that build as an immutable release of `com.ibm:java`.
-- Build `python/pom.xml` with `sonar.python.version=4.23.0.17664`. Compile
-  and run the Python detection tests against `org.sonarsource.python:sonar-python-plugin:4.23.0.17664`.
-  Publish that build as an immutable release of `com.ibm:python`.
-
-Once each build passes its tests, assign the language JAR a release version and
-record its source commit. Verify that the published POM resolves the analyzer
-version used in the tests and that the JAR contains
-`META-INF/cryptography/language.properties` and the class named by `registrationClass`.
+Define a `sonar-cryptography-lib` profile in the root `pom.xml` with
+`sonar.java.version=8.6.0.37351` and `sonar.python.version=4.23.0.17664`. The
+language modules and the assembly inherit those versions when the profile
+is active. The regular plugin build uses its server analyzer versions and runs
+the detection suites. [Maven profile inheritance](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profile-inheritance)
 
 ### 2. Assemble the library in the existing plugin module
 
-Add a `sonar-cryptography-lib` profile to `sonar-cryptography-plugin/pom.xml`.
-From the repository root, run `mvn clean package -Psonar-cryptography-lib`.
-Declare five direct dependencies in that profile. Pin `com.ibm:java` and
-`com.ibm:python` to the releases from step 1 and use
-`com.ibm:csharp:${project.version}` for C#. The assembly script reads
-`language.properties` from all three modules. The other two dependencies are
-`sonar-java-plugin` and `sonar-python-plugin`, pinned to the exact LGPL releases
-used to test the Java and Python modules.
+Add a profile with the same ID to `sonar-cryptography-plugin/pom.xml`. Declare
+`com.ibm:java`, `com.ibm:python`, and `com.ibm:csharp` at `${project.version}`
+so the assembly uses the modules built in that reactor. The assembly script
+reads `language.properties` from all three modules. Add runtime dependencies
+on `sonar-java-plugin` and `sonar-python-plugin` using the pinned version
+properties from the parent profile so Shade includes both analyzers.
+
+From the repository root, run
+`mvn clean package -Psonar-cryptography-lib -Dmaven.test.skip=true`.
+The library build compiles against the older analyzer APIs. Run the packaged
+smoke check below to verify that those analyzers load and run.
 
 Maven profiles can select dependencies and configure packaging plugins. The
 module's artifact ID stays `sonar-cryptography-plugin`. In the library profile,
 set the existing Maven Shade Plugin's `outputFile` to
 `${project.build.directory}/sonar-cryptography-lib-${project.version}.jar` to bundle
-the selected languages and analyzers in a separate JAR. Keep the two LGPL
-analyzer implementations intact when shading so downstream tools can load their
+the selected languages and analyzers in a separate JAR. Disable Shade
+minimization for the library so downstream tools can load the bundled analyzers'
 parsers and sensors.
 [Maven build profiles](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profiles-in-poms) ·
 [Shade outputFile](https://maven.apache.org/plugins/maven-shade-plugin/shade-mojo.html#outputFile)
 
 Generate `sonar-cryptography-plugin/target/sonar-cryptography-lib.pom` with the
 library coordinates `com.ibm:sonar-cryptography-lib:${project.version}` and any
-dependencies consumers must supply. Publish that POM and the library JAR
-together with `deploy:deploy-file`. [Maven file deployment](https://maven.apache.org/plugins/maven-deploy-plugin/deploy-file-mojo.html#pomFile)
+dependencies consumers must supply.
 
-The library build passes when `mvn clean package -Psonar-cryptography-lib`
-produces the JAR and its publication POM. Projects that consume
-`com.ibm:sonar-cryptography-lib` run the functional scan tests.
+### 3. Verify the packaged library before release
+
+1. Build the library profile and record the source revision and resolved
+   analyzer versions. Stage the candidate JAR and generated publication POM
+   in a test Maven repository.
+2. Resolve `com.ibm:sonar-cryptography-lib` from that repository in a separate
+   `cbomkit-lib` checkout and compile the consumer. Use the candidate library
+   as the source of the bundled analyzers. Smoke-test a scan for Java, Python,
+   and C# and verify that each scan completes successfully.
+3. After the consumer checks pass, publish the verified JAR and POM together
+   with `deploy:deploy-file`. [Maven file deployment](https://maven.apache.org/plugins/maven-deploy-plugin/deploy-file-mojo.html#pomFile)
