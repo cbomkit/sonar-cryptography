@@ -24,7 +24,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 | Plugin Version  | SonarQube Version              |
 |-----------------|--------------------------------|
-| 2.0.0 (in development) | SonarQube with Java analyzer 8.22.0.41895 or later and Python analyzer 5.14.2.29072 or later (included in SonarQube 26.1). |
+| 2.0.0 and up    | SonarQube 26.1 and up          |
 | 1.3.7 to 1.x    | SonarQube 9.9 (LTS) and up     |
 | 1.3.2 and 1.3.6 | SonarQube 9.8 (LTS) up to 10.8 | 
 | 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |      
@@ -52,10 +52,6 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 > - If you just want to know more about the syntax for writing new detection rules, see [*Writing new detection rules for the Sonar Cryptography Plugin*](./docs/DETECTION_RULE_STRUCTURE.md)
 
 ## Installation
-
-The 2.0 plugin uses the Java and Python analyzers installed in SonarQube.
-During analysis, it registers their scanner extensions when the corresponding
-analyzer is loaded. Go and C# use the parsers bundled with the plugin.
 
 > [!NOTE] 
 > To run the plugin, you need a running SonarQube instance with one of the supported 
