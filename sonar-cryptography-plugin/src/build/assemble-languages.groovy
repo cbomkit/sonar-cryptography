@@ -22,9 +22,27 @@ import java.nio.file.Files
 import java.util.jar.JarFile
 import javax.lang.model.SourceVersion
 
-// The direct dependencies from this reactor are the languages in the current plugin build.
-def languageDependencies = project.dependencies.findAll { it.groupId == project.groupId }
+// Select the reactor modules contributed by active profiles, in effective POM order.
+def isLanguageModule = { it.groupId == project.groupId && !it.classifier }
+def profileModules = project.activeProfiles.collectMany { it.dependencies }
+        .findAll(isLanguageModule)
+        .collect { it.artifactId } as Set
+def languageDependencies = project.dependencies.findAll {
+    isLanguageModule(it) && profileModules.contains(it.artifactId)
+}
+def languageProfiles = project.originalModel.profiles.findAll { profile ->
+    profile.id != 'plugin' && profile.dependencies.any(isLanguageModule)
+}.collect { it.id }
+if (languageDependencies.isEmpty()) {
+    throw new IllegalStateException(
+            "No language modules selected. Use -Passemble,<language> with one or more profiles: "
+                    + languageProfiles.join(', '))
+}
+
+// Collect the metadata used by both Java registration and the SonarQube manifest.
 def languageIds = new LinkedHashSet<String>()
+def sonarLanguageKeys = new LinkedHashSet<String>()
+def requiredPlugins = new LinkedHashMap<String, String>()
 def serverRequirementFields = ['requiredPluginKey', 'requiredPluginVersionProperty']
 String resourcePath = 'META-INF/cryptography/language.properties'
 def sourceBuilder = new GeneratedLanguageModulesBuilder()
@@ -32,7 +50,9 @@ def sourceBuilder = new GeneratedLanguageModulesBuilder()
 // Read each language's descriptor in the same order as the effective plugin POM.
 for (def dependency : languageDependencies) {
     String coordinates = "${dependency.groupId}:${dependency.artifactId}"
-    File artifact = project.artifactMap[coordinates]?.file
+    File artifact = project.artifacts.find {
+        isLanguageModule(it) && it.artifactId == dependency.artifactId
+    }?.file
     if (artifact == null || !artifact.exists()) {
         throw new IllegalStateException("Cannot resolve language module ${coordinates}")
     }
@@ -40,26 +60,48 @@ for (def dependency : languageDependencies) {
     Properties descriptor = readDescriptor(artifact, resourcePath)
     String id = requiredValue(descriptor, 'id', coordinates)
     String registrationClass = requiredValue(descriptor, 'registrationClass', coordinates)
-    requiredValue(descriptor, 'sonarLanguageKeys', coordinates)
+    String languageKeys = requiredValue(descriptor, 'sonarLanguageKeys', coordinates)
 
     // Fail during generation if the module ID or server requirements are inconsistent.
+    if (!(id ==~ /[A-Za-z0-9][A-Za-z0-9_.-]*/)) {
+        throw new IllegalStateException("${coordinates}: Invalid language ID '${id}'")
+    }
     if (!languageIds.add(id)) {
         throw new IllegalStateException("Duplicate language ID '${id}' in ${coordinates}")
     }
     if (serverRequirementFields.any { descriptor.containsKey(it) }) {
-        requiredValue(descriptor, 'requiredPluginKey', coordinates)
+        String pluginKey = requiredValue(descriptor, 'requiredPluginKey', coordinates)
         String versionProperty = requiredValue(descriptor, 'requiredPluginVersionProperty', coordinates)
         String version = session.userProperties.getProperty(
-                versionProperty, project.properties.getProperty(versionProperty))
-        if (!version?.trim()) {
+                versionProperty, project.properties.getProperty(versionProperty))?.trim()
+        if (!version) {
             throw new IllegalStateException("${coordinates}: Missing analyzer version property '${versionProperty}'")
+        }
+        String previousVersion = requiredPlugins.putIfAbsent(pluginKey, version)
+        if (previousVersion != null && previousVersion != version) {
+            throw new IllegalStateException("${coordinates}: Conflicting version for server plugin '${pluginKey}'")
         }
     }
 
     if (!SourceVersion.isName(registrationClass)) {
         throw new IllegalStateException("${coordinates}: Invalid registration class '${registrationClass}'")
     }
+    sonarLanguageKeys.addAll(languageKeys.split(',').collect { it.trim() })
     sourceBuilder.addLanguage(registrationClass)
+}
+
+// Pass the selected language keys and server requirements to Sonar packaging.
+project.properties.setProperty('sonar.requiredForLanguages', sonarLanguageKeys.join(','))
+if (!requiredPlugins.isEmpty()) {
+    project.properties.setProperty('sonar.requirePlugins', requiredPlugins.collect { key, version ->
+        "${key}:${version}"
+    }.join(','))
+}
+
+// Give a custom selection a predictable name while retaining the default artifact name.
+if (project.activeProfiles.any { it.id == 'assemble' || languageProfiles.contains(it.id) }) {
+    String suffix = languageIds.toList().sort().join('-')
+    project.build.finalName = "${project.artifactId}-${project.version}-${suffix}"
 }
 
 // Generate direct adapter references and register the output directory with Maven.

@@ -98,6 +98,14 @@ class MissingAnalyzerTest {
     @ParameterizedTest(name = "java={0}, python={1}")
     @CsvSource({"true,false", "false,true", "false,false", "true,true"})
     void registersAvailableAnalyzers(boolean java, boolean python) throws Exception {
+        // The active profiles determine which language adapters are on the test classpath.
+        boolean javaSelected = hasLanguageModule("Java");
+        boolean pythonSelected = hasLanguageModule("Python");
+        boolean goSelected = hasLanguageModule("Go");
+        boolean csharpSelected = hasLanguageModule("CSharp");
+        boolean javaAvailable = javaSelected && java;
+        boolean pythonAvailable = pythonSelected && python;
+
         // Reproduce the scanner classpath for the project's detected languages.
         List<String> hidden = new ArrayList<>();
         if (!java) {
@@ -124,7 +132,8 @@ class MissingAnalyzerTest {
 
             plugin.define(context);
 
-            // Check the selected extensions and keep the bundled languages available in all cases.
+            // Selected modules always register their rules. Scanner extensions also need the
+            // analyzer.
             List<Class<?>> extensions = new ArrayList<>();
             for (Object extension : context.getExtensions()) {
                 if (extension instanceof Class<?> extensionClass) {
@@ -132,18 +141,16 @@ class MissingAnalyzerTest {
                 }
             }
             List<String> names = extensions.stream().map(Class::getSimpleName).toList();
-            assertThat(names.contains("JavaCheckRegistrar")).isEqualTo(java);
-            assertThat(names.contains("JavaDetachedIssueSensor")).isEqualTo(java);
-            assertThat(names.contains("PythonCheckRegistrar")).isEqualTo(python);
-            assertThat(names)
-                    .contains(
-                            "JavaScannerRuleDefinition",
-                            "PythonScannerRuleDefinition",
-                            "GoScannerRuleDefinition",
-                            "CSharpScannerRuleDefinition",
-                            "CryptoGoSensor",
-                            "CryptoCSharpSensor",
-                            "OutputFileJob");
+            assertExtension(names, "JavaScannerRuleDefinition", javaSelected);
+            assertExtension(names, "PythonScannerRuleDefinition", pythonSelected);
+            assertExtension(names, "GoScannerRuleDefinition", goSelected);
+            assertExtension(names, "CSharpScannerRuleDefinition", csharpSelected);
+            assertExtension(names, "JavaCheckRegistrar", javaAvailable);
+            assertExtension(names, "JavaDetachedIssueSensor", javaAvailable);
+            assertExtension(names, "PythonCheckRegistrar", pythonAvailable);
+            assertExtension(names, "CryptoGoSensor", goSelected);
+            assertExtension(names, "CryptoCSharpSensor", csharpSelected);
+            assertThat(names).contains("OutputFileJob");
 
             // What the scanner's container does: load each extension and read its annotations.
             for (Class<?> extension : extensions) {
@@ -154,15 +161,33 @@ class MissingAnalyzerTest {
             }
 
             // Check that each available scanner contributes findings and can clear its state.
-            List<String> aggregators = new ArrayList<>(List.of("GoAggregator", "CSharpAggregator"));
-            if (java) {
+            List<String> aggregators = new ArrayList<>();
+            if (goSelected) {
+                aggregators.add("GoAggregator");
+            }
+            if (csharpSelected) {
+                aggregators.add("CSharpAggregator");
+            }
+            if (javaAvailable) {
                 aggregators.add("JavaAggregator");
             }
-            if (python) {
+            if (pythonAvailable) {
                 aggregators.add("PythonAggregator");
             }
             assertScanState(loader, aggregators);
         }
+    }
+
+    private static boolean hasLanguageModule(@Nonnull String language) {
+        return MissingAnalyzerTest.class
+                        .getClassLoader()
+                        .getResource("com/ibm/plugin/" + language + "LanguageModule.class")
+                != null;
+    }
+
+    private static void assertExtension(
+            @Nonnull List<String> names, @Nonnull String extension, boolean expected) {
+        assertThat(names.contains(extension)).as("extension %s", extension).isEqualTo(expected);
     }
 
     private static void assertScanState(
