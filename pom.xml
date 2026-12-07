@@ -16,7 +16,6 @@
         <module>csharp</module>
         <module>engine</module>
         <module>output</module>
-        <module>common</module>
         <module>enricher</module>
         <module>sonar-cryptography-plugin</module>
         <module>rules</module>

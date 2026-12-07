@@ -205,8 +205,8 @@ findings through `JavaAggregator`.
 ```java
 package com.ibm.plugin;
 
-import com.ibm.common.ScannerAnalyzers;
 import com.ibm.engine.callstack.CallContextStats;
+import com.ibm.engine.language.ScannerAnalyzers;
 import com.ibm.mapper.model.INode;
 import java.util.List;
 import java.util.Optional;
@@ -283,7 +283,7 @@ final class GeneratedLanguageModules {
 
 Java and Python keep their probes in their adapters. Python checks for
 `org.sonar.plugins.python.api.PythonCustomRuleRepository`. Both adapters use
-`ScannerAnalyzers.isLoadable(String, ClassLoader)` in `common` to probe by name
+`ScannerAnalyzers.isLoadable(String, ClassLoader)` in `engine` to probe by name
 with their own classloader without initializing the class. A missing class or a
 linkage error means the analyzer is unavailable.
 

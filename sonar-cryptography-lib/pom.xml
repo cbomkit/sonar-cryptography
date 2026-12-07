@@ -193,7 +193,6 @@
                             <!-- Keep shared APIs and third-party runtimes on the consumer's classpath. -->
                             <artifactSet>
                                 <includes>
-                                    <include>com.ibm:common</include>
                                     <include>com.ibm:engine</include>
                                     <include>com.ibm:mapper</include>
                                     <include>com.ibm:enricher</include>
