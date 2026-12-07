@@ -36,6 +36,7 @@ import javax.annotation.Nonnull;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIf;
 import org.sonar.java.checks.verifier.CheckVerifier;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
@@ -66,6 +67,9 @@ class CrossFileHookDetachTest extends TestBase {
     private static final List<String> resolvedValues = new ArrayList<>();
 
     @Test
+    @DisabledIf(
+            value = "usesPinnedLgplAnalyzer",
+            disabledReason = "The pinned LGPL verifier predates SONARJAVA-5819")
     void crossFileDetectionAcrossDetachedAndRetainedPaths() throws Exception {
         // Compile both fixtures together so calls resolve across files.
         resolvedValues.clear();

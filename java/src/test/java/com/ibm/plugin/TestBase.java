@@ -44,6 +44,10 @@ import org.sonar.plugins.java.api.tree.Tree;
 
 public abstract class TestBase extends JavaInventoryRule {
 
+    private static final String PINNED_LGPL_VERSION = "8.6.0.37351";
+    private static final boolean PINNED_LGPL =
+            PINNED_LGPL_VERSION.equals(JavaCheck.class.getPackage().getImplementationVersion());
+
     @Nonnull
     private final DetectionStoreLogger<JavaCheck, Tree, Symbol, JavaFileScannerContext>
             detectionStoreLogger = new DetectionStoreLogger<>();
@@ -56,6 +60,10 @@ public abstract class TestBase extends JavaInventoryRule {
 
     public TestBase() {
         super(RuleSets.rulesOf(JavaDetectionRules.class));
+    }
+
+    public static boolean usesPinnedLgplAnalyzer() {
+        return PINNED_LGPL;
     }
 
     @BeforeEach

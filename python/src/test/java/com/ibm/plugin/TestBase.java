@@ -42,6 +42,10 @@ import org.sonar.plugins.python.api.tree.Tree;
 
 public abstract class TestBase extends PythonInventoryRule {
 
+    private static final String PINNED_LGPL_VERSION = "4.23.0.17664";
+    private static final boolean PINNED_LGPL =
+            PINNED_LGPL_VERSION.equals(PythonCheck.class.getPackage().getImplementationVersion());
+
     @Nonnull
     private final DetectionStoreLogger<PythonCheck, Tree, Symbol, PythonVisitorContext>
             detectionStoreLogger = new DetectionStoreLogger<>();
@@ -54,6 +58,10 @@ public abstract class TestBase extends PythonInventoryRule {
 
     public TestBase() {
         super(RuleSets.rulesOf(PythonDetectionRules.class));
+    }
+
+    public static boolean usesPinnedLgplAnalyzer() {
+        return PINNED_LGPL;
     }
 
     @Before
