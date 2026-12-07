@@ -65,9 +65,10 @@ SonarQube ([more](https://docs.sonarqube.org/latest/setup-and-upgrade/install-a-
 
 ## Using
 
-The plugin provides new rules regarding the use of cryptography for the supported languages.
-They are grouped in the **Sonar Cryptography** rule repositories, one per language
-(`sonar-java-crypto`, `sonar-python-crypto` and `sonar-go-crypto`).
+The plugin provides new rules regarding the use of cryptography for the languages included in its build.
+The default JAR provides the **Sonar Cryptography** rule repositories for Java
+(`sonar-java-crypto`), Python (`sonar-python-crypto`), and C# (`sonar-cs-crypto`).
+A build with Go support includes the `sonar-go-crypto` repository.
 If you enable the *Cryptographic Inventory (CBOM)* rule, a source code scan creates a cryptographic
 inventory by creating a [CBOM](https://cyclonedx.org/capabilities/cbom/) with all cryptographic
 assets and writing a `cbom.json` to the scan directory.
@@ -83,10 +84,10 @@ This plugin incorporates rules specifically focused on cryptography.
 
 The plugin currently ships these rules:
 
-| Rule                                                     | Languages        | Contributes to the CBOM |
-|----------------------------------------------------------|------------------|-------------------------|
-| *Cryptographic Inventory (CBOM)*                         | Java, Python, Go | yes                     |
-| *Do not use MD5 for cryptographic purposes like hashing* | Java, Python     | no                      |
+| Rule                                                     | Languages            | Contributes to the CBOM |
+|----------------------------------------------------------|----------------------|-------------------------|
+| *Cryptographic Inventory (CBOM)*                         | Java, Python, C#, Go | yes                     |
+| *Do not use MD5 for cryptographic purposes like hashing* | Java, Python         | no                      |
 
 Only the *Cryptographic Inventory (CBOM)* rule writes a `cbom.json`; the other rules just raise
 issues on the scanned code. Future updates may introduce additional rules to expand functionality.
@@ -248,6 +249,19 @@ mvn spotless:apply
 mvn spotless:check
 ```
 
+The default build includes Java, Python, and C#. To choose the languages or
+include Go, activate `assemble` with one or more of the `java`, `python`,
+`csharp`, and `go` profiles. This command builds a JAR for Go and C#.
+
+```bash
+mvn clean package -Passemble,go,csharp
+```
+
+Find the JAR in `sonar-cryptography-plugin/target/`. Custom builds append the
+language IDs in alphabetical order, so this build produces
+`sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
+SonarQube instance.
+
 <details>
 <summary><strong>Adding packages to sonar-go-to-slang (Go support)</strong></summary>
 
@@ -344,9 +358,9 @@ start a discussion using [GitHub Discussions](https://github.com/cbomkit/sonar-c
 ## License
 
 The independently authored code in this repository is licensed under the
-[Apache License 2.0](LICENSE.txt). The plugin bundles sonar-go under the
+[Apache License 2.0](LICENSE.txt). Builds with the `go` profile bundle sonar-go under the
 [Sonar Source-Available License v1.0](https://www.sonarsource.com/license/ssal-1-0-0/),
-subject to its individual-file licence notices. The plugin JAR includes
+subject to its individual-file licence notices. These JARs include
 `META-INF/THIRD-PARTY-NOTICES.txt`, the analyzer's original legal files under
 `META-INF/third-party/analyzers/`, and its matching Maven source JAR under
 `META-INF/third-party/analyzer-sources/`. A pinned sonar-go release source ZIP in the same

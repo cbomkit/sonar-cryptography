@@ -64,10 +64,10 @@ flowchart TB
 
 ### The plugin
 
-The ([`sonar-cryptography-plugin`](../sonar-cryptography-plugin/)) module creates the single SonarQube plugin, for all supported languages, so that we have only one cryptography plugin (and not one per language). 
+The [`sonar-cryptography-plugin`](../sonar-cryptography-plugin/) module creates one JAR with the selected languages.
 
-Its main class is [`CryptographyPlugin`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/CryptographyPlugin.java) which implements the Sonar [`Plugin`](https://javadocs.sonarsource.org/10.3.0.1951/org/sonar/api/Plugin.html) interface, and registers all rules for all languages.
-This is done through the `addExtensions` method, and the extension classes to add vary depending on the language (they are usually mentioned in the documentation, or at least appear in the example plugins provided by Sonar – in the class implementing `Plugin`).
+Its main class is [`CryptographyPlugin`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/CryptographyPlugin.java), which implements the Sonar [`Plugin`](https://javadocs.sonarsource.org/10.3.0.1951/org/sonar/api/Plugin.html) interface and registers the rules for the languages included in the build.
+Each language adapter supplies the extension classes for its language.
 
 This module also defines the choice of output format for all the findings (in [`OutputFileJob`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/OutputFileJob.java)).
 Indeed, while any SonarQube plugin will natively report the detected cryptographic findings to the SonarQube instance, our plugin adds an output layer capable of exporting the results in any other format.
@@ -184,16 +184,11 @@ And add the dependency (using this version reference) under `<!-- language suppo
 </dependency>
 ```
 
-### Specifying related file extensions
+### Specifying SonarQube language keys
 
-Now, open the [`pom.xml`](../sonar-cryptography-plugin/pom.xml) of the `sonar-cryptography-plugin` module, and look for the tag `<requiredForLanguages>`.
-This is where you should specify the file extensions for which you want the plugin to run.
-In the case of Java, we want the Cryptography Plugin to run on `.java` and `.jsp` files, so we add these file extensions inside the tag, in addition to already existing ones (like `py`, `ipynb` and `go` below). 
-
-```xml
-<!-- This line must specify all file extensions which should be scanned by the plugin -->
-<requiredForLanguages>java,jsp,py,ipynb,go</requiredForLanguages>
-```
+Set `sonarLanguageKeys` in the language module's `src/main/resources/META-INF/cryptography/language.properties`.
+For example, the Java module declares `sonarLanguageKeys=java,jsp`.
+The build combines the keys from the selected modules into the plugin manifest.
 
 ### Identifying the four classes to use in generics
 
@@ -263,6 +258,7 @@ Now that the language analyzer has been registered in the main `pom.xml` and tha
 The first step is to create another [`pom.xml`](../java/pom.xml) for your new module.
 Take inspiration from the `pom.xml` of the existing language modules to write it.
 In short, it should contain a reference to the parent `sonar-cryptography`, maven properties, dependencies to the other modules that will be used (typically `common`, `output` and `enricher`), and a dependency to the language-specific sonar test kit.
+Add the module to `<modules>` in the [root POM](../pom.xml) so Maven builds it in the same reactor.
 
 Then, fill your module folder with the same basic structure as the other language modules. For example for java:
 ```
@@ -364,30 +360,11 @@ In the Java case, these resource files have to be named with the name of the rul
 
 #### Registering the extension points
 
-Now that we have created our extension points, we need to register them at the plugin level.
-As explained [previously](#the-plugin), it should be done in the `addExtensions` method of [`CryptographyPlugin`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/CryptographyPlugin.java).
-For Java, we add the following lines:
-```java
-context.addExtensions(
-        // java
-        JavaScannerRuleDefinition.class,
-        JavaCheckRegistrar.class,
-
-        // ...
-)
-```
-Additionally, update the function `getOutputFile` of the [`ScannerManager`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/ScannerManager.java) of the plugin module, to add your aggregate of detections to the final list of detections that will be used for generating the CBOM.
-For Java, it looks like:
-```java
-public IOutputFile getOutputFile() {
-        List<INode> nodes = new ArrayList<>();
-
-        // java
-        nodes.addAll(JavaAggregator.getDetectedNodes());
-
-        // ...
-}
-```
+Add a language adapter like [`JavaLanguageModule`](../java/src/main/java/com/ibm/plugin/JavaLanguageModule.java).
+The adapter supplies rule definitions, scanner extensions, and the callbacks that collect and reset findings.
+Set `registrationClass` in the language descriptor to the adapter's fully qualified class name,
+then add a profile in the [plugin POM](../sonar-cryptography-plugin/pom.xml) that depends on the language module.
+The build generates registration for the selected adapters. See the [language assembly decision](spec/language-module-assembly.md) for descriptor fields and build commands.
 ---
 
 When you reach this point, congrats! You now have completed all the steps to make our Sonar Cryptography Plugin support your programming language 🥳

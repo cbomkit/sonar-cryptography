@@ -356,11 +356,7 @@ from #580 to load the generated list with Java and Python present and absent in
 all four combinations when both languages are selected.
 Check that rule definitions remain registered for the selected languages,
 that scanner extensions follow analyzer availability, and that findings, heap
-statistics, and reset work with either or both analyzers absent. Verify the
-packaged registration classes and both manifest headers in CI, including a
-C#-only JAR with no `Plugin-RequirePlugins` header. Update the analyzer packaging
-check to verify that the default and C#-only JARs exclude the Go analyzer and
-its redistribution materials, and that Go-enabled JARs contain both.
+statistics, and reset work with either or both analyzers absent.
 
 ## Library support for `sonar-cryptography-lib`
 
