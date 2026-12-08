@@ -261,23 +261,6 @@ SonarQube instance.
 
 [^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
 
-### Build the standalone library
-
-The published `sonar-cryptography-lib` includes Java, Python, and C#. From a
-checkout, use the same `assemble` and language profiles to build a custom library.
-This command builds all four languages.
-
-```bash
-mvn clean package -Psonar-cryptography-lib,assemble,java,python,csharp,go \
-  -pl :sonar-cryptography-lib -am
-```
-
-Find `sonar-cryptography-lib-<version>-csharp-go-java-python.jar` under
-`sonar-cryptography-lib/target/`. Select `assemble,go` for a Go-only library.
-The `go` profile includes both `GoIndexService` and `GoScannerService` and
-bundles the SSAL-licensed SonarGo analyzer. Custom library builds are for local
-use and skip Maven deployment.
-
 ## Help and troubleshooting
 
 If you encounter difficulties or unexpected results while installing the plugin with SonarQube, or when trying to scan a repository, please check out our guide [*Testing your configuration and troubleshooting*](docs/TROUBLESHOOTING.md) to run our plugin with step-by-step instructions.
