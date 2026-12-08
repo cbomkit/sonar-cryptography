@@ -55,7 +55,8 @@
         <sonar.java.version>8.22.0.41895</sonar.java.version>
         <sonar.python.version>5.14.2.29072</sonar.python.version>
         <sonar.go.version>1.49.0.9582</sonar.go.version>
-        <!-- Pin the public snapshot verified against the Maven Java sources and native sources. -->
+        <!-- These revisions are only for source redistribution and the third-party notice.
+             The public snapshot was verified against the Maven Java sources and native sources. -->
         <sonar.go.source.revision>6c0e748647b857e62ef7ada3f8da549193497af3</sonar.go.source.revision>
         <sonar.go.source.origin-revision>f3885eace49d3edad8233e3657697b14624b0333</sonar.go.source.origin-revision>
         <sonar.go.implementation-build>24acb6b6ff3d3ec110970086d3b87281d6fb5894</sonar.go.implementation-build>
