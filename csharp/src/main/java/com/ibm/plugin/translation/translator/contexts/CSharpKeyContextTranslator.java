@@ -35,7 +35,7 @@ import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
-import com.ibm.mapper.model.EllipticCurve;
+import com.ibm.mapper.mapper.csharp.CSharpCurveMapper;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
@@ -59,6 +59,9 @@ import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.model.algorithms.X25519;
+import com.ibm.mapper.model.curves.Secp256r1;
+import com.ibm.mapper.model.curves.Secp384r1;
+import com.ibm.mapper.model.curves.Secp521r1;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.Generate;
@@ -69,6 +72,8 @@ import javax.annotation.Nonnull;
 
 /** Translates {@link com.ibm.engine.model.context.KeyContext} detections for .NET APIs. */
 public final class CSharpKeyContextTranslator implements IContextTranslation<CSharpTree> {
+
+    private static final CSharpCurveMapper CURVE_MAPPER = new CSharpCurveMapper();
 
     @Override
     public @Nonnull Optional<INode> translate(
@@ -300,7 +305,7 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
             // The ECCurve argument of ECDsa.Create / ECDiffieHellman.Create and of their Cng and
             // OpenSsl constructors, resolved to the ECCurve.NamedCurves member name (e.g.
             // "nistP256"), or the friendly name passed to ECCurve.CreateFromFriendlyName.
-            return Optional.of(new EllipticCurve(curve.asString(), detectionLocation));
+            return CURVE_MAPPER.parse(curve.asString(), detectionLocation).map(INode.class::cast);
         } else if (value instanceof SaltSize<?> saltSize) {
             // Salt length of a password-based derivation, captured either from the length of a
             // byte[] salt argument or from an explicit saltSize argument — see
@@ -344,26 +349,17 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
                 // DotNetCngKey. The curve-specific spellings state the curve as unambiguously as
                 // ECCurve.NamedCurves.nistP384 does, so the curve is attached as well.
                 case "ECDSAP256" ->
-                        Optional.of(
-                                new ECDSA(
-                                        new EllipticCurve("nistP256", detectionLocation),
-                                        detectionLocation));
+                        Optional.of(new ECDSA(new Secp256r1(detectionLocation), detectionLocation));
                 case "ECDSAP384" ->
-                        Optional.of(
-                                new ECDSA(
-                                        new EllipticCurve("nistP384", detectionLocation),
-                                        detectionLocation));
+                        Optional.of(new ECDSA(new Secp384r1(detectionLocation), detectionLocation));
                 case "ECDSAP521" ->
-                        Optional.of(
-                                new ECDSA(
-                                        new EllipticCurve("nistP521", detectionLocation),
-                                        detectionLocation));
+                        Optional.of(new ECDSA(new Secp521r1(detectionLocation), detectionLocation));
                 case "ECDIFFIEHELLMANP256" ->
-                        Optional.of(new ECDH(new EllipticCurve("nistP256", detectionLocation)));
+                        Optional.of(new ECDH(new Secp256r1(detectionLocation)));
                 case "ECDIFFIEHELLMANP384" ->
-                        Optional.of(new ECDH(new EllipticCurve("nistP384", detectionLocation)));
+                        Optional.of(new ECDH(new Secp384r1(detectionLocation)));
                 case "ECDIFFIEHELLMANP521" ->
-                        Optional.of(new ECDH(new EllipticCurve("nistP521", detectionLocation)));
+                        Optional.of(new ECDH(new Secp521r1(detectionLocation)));
                 // System.Security.Cryptography.AsymmetricAlgorithm has no concrete algorithm of
                 // its own per the official reference table — intentionally left unresolved.
                 default -> Optional.empty();

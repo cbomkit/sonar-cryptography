@@ -86,7 +86,7 @@ class DotNetECDsaTest extends TestBase {
             // ECDsa.Create()
             case 0 -> assertEcdsa(node, "ECDSA", null, null);
             // ECDsa.Create(ECCurve.NamedCurves.nistP256)
-            case 1 -> assertEcdsa(node, "ECDSA-nistP256", "nistP256", null);
+            case 1 -> assertEcdsa(node, "ECDSA-secp256r1", "secp256r1", null);
             // new ECDsaCng()
             case 2 -> assertEcdsa(node, "ECDSA", null, null);
             // new ECDsaOpenSsl()
@@ -94,7 +94,7 @@ class DotNetECDsaTest extends TestBase {
             // new ECDsaCng(cngKey): a CngKey is neither a curve nor a key size
             case 4 -> assertEcdsa(node, "ECDSA", null, null);
             // new ECDsaCng(ECCurve.NamedCurves.nistP521)
-            case 5 -> assertEcdsa(node, "ECDSA-nistP521", "nistP521", null);
+            case 5 -> assertEcdsa(node, "ECDSA-secp521r1", "secp521r1", null);
             // new ECDsaCng(521)
             case 6 -> assertEcdsa(node, "ECDSA", null, 521);
             // ecdsa.KeySize = 256
@@ -129,7 +129,7 @@ class DotNetECDsaTest extends TestBase {
             // ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"))
             case 20 -> assertEcdsa(node, "ECDSA-secp256k1", "secp256k1", null);
             // var curve = ECCurve.NamedCurves.nistP384; ECDsa.Create(curve)
-            case 21 -> assertEcdsa(node, "ECDSA-nistP384", "nistP384", null);
+            case 21 -> assertEcdsa(node, "ECDSA-secp384r1", "secp384r1", null);
             // new ECDsaOpenSsl(384)
             case 22 -> assertEcdsa(node, "ECDSA", null, 384);
             // ECDsa.Create(parameters): an ECParameters value yields neither curve nor key size

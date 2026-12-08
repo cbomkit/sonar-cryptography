@@ -90,7 +90,7 @@ class DotNetECDiffieHellmanTest extends TestBase {
             // ECDiffieHellman.Create()
             case 0 -> assertEcdh(node, null, null);
             // ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256)
-            case 1 -> assertEcdh(node, "nistP256", null);
+            case 1 -> assertEcdh(node, "secp256r1", null);
             // new ECDiffieHellmanCng() / new ECDiffieHellmanOpenSsl()
             case 2, 3 -> assertEcdh(node, null, null);
             // ecdh.KeySize = 256 / = 384
@@ -114,7 +114,7 @@ class DotNetECDiffieHellmanTest extends TestBase {
             // ECDiffieHellmanOpenSsl derive flow
             case 12 -> assertDerivation(node, "SHA-256");
             // ECDiffieHellman.Create(ECCurve.NamedCurves.nistP384)
-            case 13 -> assertEcdh(node, "nistP384", null);
+            case 13 -> assertEcdh(node, "secp384r1", null);
             // new ECDiffieHellmanCng(521)
             case 14 -> assertEcdh(node, null, 521);
             // ECDiffieHellman.Create(ECCurve.CreateFromFriendlyName("secp384r1"))
