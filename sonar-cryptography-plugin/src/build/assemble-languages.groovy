@@ -90,6 +90,12 @@ for (def dependency : languageDependencies) {
     sourceBuilder.addLanguage(registrationClass)
 }
 
+// Surface the analyzer licence when the selected modules bundle SonarGo.
+if (languageIds.contains('go')) {
+    log.warn('This build bundles SonarGo under the Sonar Source-Available License v1.0 (SSAL). '
+            + 'See META-INF/THIRD-PARTY-NOTICES.txt in the plugin JAR.')
+}
+
 // Pass the selected language keys and server requirements to Sonar packaging.
 project.properties.setProperty('sonar.requiredForLanguages', sonarLanguageKeys.join(','))
 if (!requiredPlugins.isEmpty()) {
