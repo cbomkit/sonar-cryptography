@@ -248,7 +248,7 @@ mvn spotless:check
 
 The default build includes Java, Python, and C#. To choose the languages or
 include Go, activate `assemble` with one or more of the `java`, `python`,
-`csharp`, and `go` profiles. This command builds a JAR for Go and C#.
+`csharp`, and `go` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
 
 ```bash
 mvn clean package -Passemble,go,csharp
@@ -258,6 +258,8 @@ Find the JAR in `sonar-cryptography-plugin/target/`. Custom builds append the
 language IDs in alphabetical order, so this build produces
 `sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
 SonarQube instance.
+
+[^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
 
 ## Help and troubleshooting
 
