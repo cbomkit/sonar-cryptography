@@ -9,9 +9,9 @@ in source code and generates [CBOM](https://cyclonedx.org/capabilities/cbom/).
 It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 > [!IMPORTANT]
-> **Review NIST P-256 use.** Reports of a practical break remain publicly unverified as of
-> December 12, 2026. Chrome plans to stop trusting ECDSA P-256 certificate authority keys
-> starting March 15, 2027.
+> **Review NIST P-256 use.** Reports of a break in NIST P-256 remain publicly unverified
+> as of December 12, 2026. Chrome plans to stop trusting ECDSA P-256 certificate authority
+> keys starting March 15, 2027.
 > [Chrome announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/)
 >
 > The plugin can flag P-256 use in your source code to help you plan a post-quantum migration.
