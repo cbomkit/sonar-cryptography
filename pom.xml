@@ -45,7 +45,9 @@
         <cyclonedx-maven-plugin.version>2.9.2</cyclonedx-maven-plugin.version>
         <checkstyle.version>10.15.0</checkstyle.version>
 
-        <sonar.version>25.9.0.112764</sonar.version>
+        <sonar.version>26.12.0.136340</sonar.version>
+        <!-- Scanner Engine version shipped with SonarQube 26.12. -->
+        <sonar.scanner.engine.version>13.23.0.7057</sonar.scanner.engine.version>
         <!-- Minimum Plugin API supplied by SonarQube 26.1. -->
         <sonar.minVersion>13.4.3.4290</sonar.minVersion>
         <sonar.plugin.api.version>13.11.0.4459</sonar.plugin.api.version>
@@ -106,6 +108,16 @@
           <artifactId>sonar-analyzer-test-commons</artifactId>
           <version>${sonar.analyzer-commons.version}</version>
           <scope>test</scope>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>plugin-api-scanner-impl</artifactId>
+          <version>${sonar.scanner.engine.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>sensor-test-fixtures</artifactId>
+          <version>${sonar.scanner.engine.version}</version>
         </dependency>
         <dependency>
           <groupId>org.sonarsource.java</groupId>

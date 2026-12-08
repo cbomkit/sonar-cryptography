@@ -22,6 +22,7 @@ package org.pqca.scanning.csharp;
 import com.ibm.engine.language.csharp.CSharpCheck;
 import com.ibm.plugin.CSharpAggregator;
 import com.ibm.plugin.CryptoCSharpSensor;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
@@ -36,7 +37,6 @@ import org.pqca.scanning.CBOM;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
-import org.sonar.api.batch.sensor.internal.SensorContextTester;
 
 public final class CSharpScannerService extends ScannerService {
 
