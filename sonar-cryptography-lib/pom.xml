@@ -124,27 +124,9 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.15.0</version>
-            </plugin>
-            <plugin>
-                <groupId>com.diffplug.spotless</groupId>
-                <artifactId>spotless-maven-plugin</artifactId>
                 <configuration>
-                    <java>
-                        <includes combine.children="append">
-                            <include>src/main/languages/**/java/**/*.java</include>
-                            <include>src/test/languages/**/java/**/*.java</include>
-                        </includes>
-                    </java>
-                </configuration>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-checkstyle-plugin</artifactId>
-                <configuration>
-                    <sourceDirectories>
-                        <sourceDirectory>${project.build.sourceDirectory}</sourceDirectory>
-                        <sourceDirectory>${project.basedir}/src/main/languages</sourceDirectory>
-                    </sourceDirectories>
+                    <excludes>${library.language.excludes}</excludes>
+                    <testExcludes>${library.language.excludes}</testExcludes>
                 </configuration>
             </plugin>
             <plugin>

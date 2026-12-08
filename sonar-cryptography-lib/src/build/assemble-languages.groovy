@@ -18,8 +18,6 @@
  * limitations under the License.
  */
 
-import org.apache.maven.model.Resource
-
 // Use the language dependencies contributed by active profiles as the build selection.
 def isLanguage = { it.groupId == project.groupId && !it.classifier }
 def languages = project.activeProfiles.collectMany { it.dependencies }
@@ -32,17 +30,17 @@ if (languages.isEmpty()) {
             'No library languages selected. Use -Psonar-cryptography-lib,assemble,<language> with one or more of java, python, csharp, go.')
 }
 
-// Compile the selected adapters and add only their notices and tests.
-for (String language : languages) {
-    File sources = new File(project.basedir, "src/main/languages/${language}")
-    project.addCompileSourceRoot(new File(sources, 'java').absolutePath)
-    project.addTestCompileSourceRoot(new File(project.basedir, "src/test/languages/${language}/java").absolutePath)
+// Filter adapters and tests within the standard Java source directories.
+def omittedLanguages = project.originalModel.profiles.findAll { profile ->
+    profile.dependencies.any { isLanguage(it) && it.artifactId == profile.id }
+}.collect { it.id } - languages
+project.properties.setProperty('library.language.excludes',
+        omittedLanguages.collect { "org/pqca/**/${it}/**" }.join(','))
 
-    File resources = new File(sources, 'resources')
-    if (resources.isDirectory()) {
-        project.addResource(new Resource(directory: resources.absolutePath))
-    }
-}
+// Keep the checked-in frontend notices with the corresponding analyzer.
+String resourcePath = new File(project.basedir, 'src/main/resources').absolutePath
+def resources = project.resources.find { it.directory == resourcePath }
+omittedLanguages.each { resources.addExclude("META-INF/third-party/analyzers/${it}-frontend-*/**") }
 
 // Name custom builds after their selected languages, like custom plugin builds.
 if (project.activeProfiles.any { it.id == 'assemble' || languages.contains(it.id) }) {

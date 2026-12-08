@@ -397,9 +397,9 @@ in sonar-java 8.6, which predates the telemetry argument.
 
 The library uses the default `library` profile or explicit
 `assemble,java,python,csharp,go` selections. Each language contributes its
-indexer, scanner, tests, and analyzer dependencies. The assembly script
-registers their source roots and appends the selected language IDs to the
-custom JAR filename. Custom library profiles skip Maven deployment.
+indexer, scanner, tests, and analyzer dependencies. The assembly script filters
+the standard Java source directories and appends the selected language IDs to
+the custom JAR filename. Custom library profiles skip Maven deployment.
 
 In `sonar-cryptography-lib/pom.xml`, include the pinned analyzer frontends in
 the dependencies that Shade bundles. Disable minimization so the parsers and
