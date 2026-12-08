@@ -20,7 +20,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 ## Table of Contents
 
 - [Version compatibility](#version-compatibility)
-- [Supported languages and libraries](#supported-languages-and-libraries)
+- [Language and behavior support](#language-and-behavior-support)
 - [Installation](#installation)
 - [Using](#using)
 - [Example Output](#example-output)
@@ -39,16 +39,18 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |      
 
 
-## Supported languages and libraries
+## Language and behavior support
+
+### Supported languages and libraries
 
 | Language | Cryptographic Library                                                                         | Coverage         |
 |----------|-----------------------------------------------------------------------------------------------|------------------|
-| Java     | [JCA](https://docs.oracle.com/javase/8/docs/technotes/guides/security/crypto/CryptoSpec.html) | 100%             |
+| `java`   | [JCA](https://docs.oracle.com/javase/8/docs/technotes/guides/security/crypto/CryptoSpec.html) | 100%             |
 |          | [BouncyCastle](https://github.com/bcgit/bc-java) (*light-weight API*)                         | 100%[^1]         |
-| Python   | [pyca/cryptography](https://cryptography.io/en/latest/)                                       | 100%             |
-| Go       | [crypto](https://pkg.go.dev/crypto) (*standard library*)                                      | 100%[^2]         |
+| `python` | [pyca/cryptography](https://cryptography.io/en/latest/)                                       | 100%             |
+| `go`     | [crypto](https://pkg.go.dev/crypto) (*standard library*)                                      | 100%[^2]         |
 |          | [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto)                                 | Partial[^3]      |
-| C#       | [System.Security.Cryptography](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography) | In development[^4] |
+| `csharp` | [System.Security.Cryptography](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography) | In development[^4] |
 
 [^1]: We only cover the BouncyCastle *light-weight API* according to [this specification](https://javadoc.io/static/org.bouncycastle/bctls-jdk14/1.80/specifications.html)
 [^2]: All packages under [`crypto`](https://pkg.go.dev/crypto@go1.25.6#section-directories) are covered except `crypto/x509`
@@ -59,6 +61,68 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 > The plugin is designed in a modular way so that it can be extended to support additional languages and recognition rules to support more libraries.
 > - To add support for another language or cryptography library, see [*Extending the Sonar Cryptography Plugin to add support for another language or cryptography library*](./docs/LANGUAGE_SUPPORT.md)
 > - If you just want to know more about the syntax for writing new detection rules, see [*Writing new detection rules for the Sonar Cryptography Plugin*](./docs/DETECTION_RULE_STRUCTURE.md)
+
+### Security behavior coverage
+
+Experimental CBOM annotations use the draft CycloneDX threat-modeling taxonomy to describe how the
+scanned application uses cryptography.
+
+CycloneDX explains the behavior model and its use cases in the
+[Describing Behavior guide](https://github.com/CycloneDX/guides/blob/main/Design-Assurance/en/0x22-Describing-Behavior.md)
+and the [CycloneDX 2.0 announcement](https://cyclonedx.org/news/cyclonedx-v2.0-coming-soon/).
+
+<details>
+<summary>Behavior coverage by CycloneDX identifier</summary>
+
+| Behavior (under `security:cryptography`) | Status | Example evidence |
+| --- | --- | --- |
+| `authenticates` | Supported | Recognized authentication API use in `java`, such as JWT verification or a mutual TLS check |
+| `checksRevocation` | To do | |
+| `decryptsData` | Supported | Decryption operation or detected cipher |
+| `decryptsDataAtRest` | To do | |
+| `decryptsDataInTransit` | To do | |
+| `decryptsDisk` | To do | |
+| `decryptsSecret` | To do | |
+| `destroysKey` | To do | |
+| `encryptsData` | Supported | Encryption operation or detected cipher |
+| `encryptsDataAtRest` | To do | |
+| `encryptsDataInTransit` | To do | |
+| `encryptsDisk` | To do | |
+| `encryptsSecret` | To do | |
+| `ensuresAccountability` | To do | |
+| `ensuresConfidentiality` | Supported | Encryption, decryption, or key encapsulation operation |
+| `ensuresIntegrity` | Supported | Message digest, MAC, or signature verification |
+| `ensuresNonRepudiation` | Supported | Signing operation or detected signature algorithm |
+| `exchangesKey` | Supported | Key agreement or key encapsulation |
+| `generatesKey` | Supported | Key generation or generic key derivation |
+| `generatesRandomValue` | Supported | Cryptographic random number generator |
+| `hashesData` | Supported | Message digest or digest operation |
+| `hashesPassword` | Supported | Password-based key derivation |
+| `identifies` | To do | |
+| `issuesCertificate` | To do | |
+| `preservesPrivacy` | To do | |
+| `presentsClientCertificate` | To do | |
+| `presentsServerCertificate` | To do | |
+| `retrievesKey` | To do | |
+| `revokesCertificate` | To do | |
+| `rotatesKey` | To do | |
+| `signsCode` | To do | |
+| `signsData` | Supported | Signing operation or detected signature algorithm |
+| `signsDocument` | To do | |
+| `storesKey` | To do | |
+| `usesIdentity` | Supported | Principal lookup or mutual TLS identity check in `java` |
+| `validatesCertificate` | To do | |
+| `validatesToken` | Supported | JWT verification or OAuth token introspection in `java` |
+| `verifiesCodeSignature` | To do | |
+| `verifiesDataSignature` | To do | |
+| `verifiesDocumentSignature` | To do | |
+| `verifiesHash` | To do | |
+| `verifiesSignature` | Supported | Verification operation or detected signature algorithm |
+| `wrapsKey` | Supported | Key wrapping, unwrapping, or detected key wrap algorithm |
+
+</details>
+
+See [Configuration](#configuration) to enable annotations and the [behavior annotations specification](docs/spec/crypto-behavior-taxonomy.md) for the full mapping.
 
 ## Installation
 
@@ -117,8 +181,7 @@ sonar-scanner -Dsonar.cryptoScanner.behaviors=true
 ```
 
 With the setting unset or `false`, the CBOM contains the crypto inventory without the
-`cbomkit:behaviors` property. This feature uses a draft CycloneDX taxonomy and may change in future
-versions. See the [behavior annotations specification](docs/spec/crypto-behavior-taxonomy.md).
+`cbomkit:behaviors` property.
 
 ### Visualizing your CBOM
 
