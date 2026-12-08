@@ -31,8 +31,8 @@ import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
+import com.ibm.mapper.mapper.csharp.CSharpCurveMapper;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
-import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
@@ -98,7 +98,6 @@ import com.ibm.mapper.model.algorithms.blake.BLAKE2s;
 import com.ibm.mapper.model.algorithms.cast.CAST128;
 import com.ibm.mapper.model.algorithms.shake.SHAKE;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
-import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.Sign;
@@ -178,6 +177,8 @@ import javax.annotation.Nullable;
  */
 @SuppressWarnings({"java:S1200", "java:S6539"})
 public final class CSharpOpenSslContextTranslator implements IContextTranslation<CSharpTree> {
+
+    private static final CSharpCurveMapper CURVE_MAPPER = new CSharpCurveMapper();
 
     @Override
     public @Nonnull Optional<INode> translate(
@@ -551,20 +552,6 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
         };
     }
 
-    /**
-     * Translates a curve name resolved by {@link OpenSslApi} into its inventory model.
-     *
-     * <p>OpenSSL reports P-256 as {@code prime256v1}. Its canonical model is {@link Secp256r1}.
-     */
-    @Nonnull
-    private static EllipticCurve ellipticCurve(
-            @Nonnull String name, @Nonnull DetectionLocation detectionLocation) {
-        return switch (name) {
-            case "prime256v1" -> new Secp256r1(detectionLocation);
-            default -> new EllipticCurve(name, detectionLocation);
-        };
-    }
-
     // =====================================================================
     // Constants carried as a name or as a number
     // =====================================================================
@@ -590,14 +577,12 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
                     OpenSslApi.rsaPadding(nameOrValue).flatMap(p -> padding(p, detectionLocation));
             case "EC_CURVE_NID" ->
                     OpenSslApi.curveNid(nameOrValue)
-                            .map(curve ->
-                                    new EllipticCurveAlgorithm(
-                                            ellipticCurve(curve, detectionLocation)));
+                            .flatMap(curve -> CURVE_MAPPER.parse(curve, detectionLocation))
+                            .map(EllipticCurveAlgorithm::new);
             case "EC_CURVE_NAME" ->
                     OpenSslApi.curveName(nameOrValue)
-                            .map(curve ->
-                                    new EllipticCurveAlgorithm(
-                                            ellipticCurve(curve, detectionLocation)));
+                            .flatMap(curve -> CURVE_MAPPER.parse(curve, detectionLocation))
+                            .map(EllipticCurveAlgorithm::new);
             // The one variadic argument of EVP_PKEY_Q_keygen: a size_t for "RSA" and a curve-name
             // string for "EC", per EVP_PKEY_keygen(3). A number is therefore the key length and a
             // recognised curve name is the curve; anything else is neither and is dropped.
@@ -652,7 +637,8 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
         if (text.chars().allMatch(Character::isDigit) && !text.isEmpty()) {
             return Optional.of(new KeyLength(Integer.parseInt(text), detectionLocation));
         }
-        return OpenSslApi.curveName(text).map(curve -> ellipticCurve(curve, detectionLocation));
+        return OpenSslApi.curveName(text)
+                .flatMap(curve -> CURVE_MAPPER.parse(curve, detectionLocation));
     }
 
     /**

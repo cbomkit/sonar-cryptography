@@ -35,6 +35,7 @@ import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
+import com.ibm.mapper.mapper.csharp.CSharpCurveMapper;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
@@ -65,12 +66,13 @@ import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.Generate;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /** Translates {@link com.ibm.engine.model.context.KeyContext} detections for .NET APIs. */
 public final class CSharpKeyContextTranslator implements IContextTranslation<CSharpTree> {
+
+    private static final CSharpCurveMapper CURVE_MAPPER = new CSharpCurveMapper();
 
     @Override
     public @Nonnull Optional<INode> translate(
@@ -302,19 +304,7 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
             // The ECCurve argument of ECDsa.Create / ECDiffieHellman.Create and of their Cng and
             // OpenSsl constructors, resolved to the ECCurve.NamedCurves member name (e.g.
             // "nistP256"), or the friendly name passed to ECCurve.CreateFromFriendlyName.
-            String name = curve.asString();
-            return Optional.of(
-                    switch (name.trim().toUpperCase(Locale.ROOT)) {
-                        case "NISTP256",
-                                "SECP256R1",
-                                "X962P256V1",
-                                "ECDSA_P256",
-                                "ECDH_P256",
-                                "PRIME256V1",
-                                "1.2.840.10045.3.1.7" ->
-                                new Secp256r1(detectionLocation);
-                        default -> new EllipticCurve(name, detectionLocation);
-                    });
+            return CURVE_MAPPER.parse(curve.asString(), detectionLocation).map(INode.class::cast);
         } else if (value instanceof SaltSize<?> saltSize) {
             // Salt length of a password-based derivation, captured either from the length of a
             // byte[] salt argument or from an explicit saltSize argument — see
