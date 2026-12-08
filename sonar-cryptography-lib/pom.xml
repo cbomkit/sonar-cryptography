@@ -12,7 +12,12 @@
     <artifactId>sonar-cryptography-lib</artifactId>
 
     <properties>
-        <maven.deploy.skip>false</maven.deploy.skip>
+        <maven.deploy.skip>true</maven.deploy.skip>
+        <library.csharp.suffix/>
+        <library.go.suffix/>
+        <library.java.suffix/>
+        <library.python.suffix/>
+        <library.language.suffix>${library.csharp.suffix}${library.go.suffix}${library.java.suffix}${library.python.suffix}</library.language.suffix>
         <analyzer.redistribution.directory>${project.build.outputDirectory}/META-INF/third-party</analyzer.redistribution.directory>
     </properties>
 
@@ -65,35 +70,12 @@
             <artifactId>output</artifactId>
             <version>${project.version}</version>
         </dependency>
-        <dependency>
-            <groupId>com.ibm</groupId>
-            <artifactId>java</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.ibm</groupId>
-            <artifactId>python</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>com.ibm</groupId>
-            <artifactId>csharp</artifactId>
-            <version>${project.version}</version>
-        </dependency>
-        <!-- The frontends provide the scanners without the server extensions in the analyzer plugins. -->
-        <dependency>
-            <groupId>org.sonarsource.java</groupId>
-            <artifactId>java-frontend</artifactId>
-            <version>${sonar.java.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.sonarsource.python</groupId>
-            <artifactId>python-frontend</artifactId>
-            <version>${sonar.python.version}</version>
-        </dependency>
     </dependencies>
 
     <build>
+        <!-- A later build with another selection must not reuse language classes or notices. -->
+        <outputDirectory>${project.build.directory}/classes${library.language.suffix}</outputDirectory>
+        <testOutputDirectory>${project.build.directory}/test-classes${library.language.suffix}</testOutputDirectory>
         <resources>
             <resource>
                 <directory>src/main/resources</directory>
@@ -111,6 +93,60 @@
             </resource>
         </resources>
         <plugins>
+            <plugin>
+                <groupId>org.codehaus.gmavenplus</groupId>
+                <artifactId>gmavenplus-plugin</artifactId>
+                <version>4.3.1</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.groovy</groupId>
+                        <artifactId>groovy</artifactId>
+                        <version>4.0.33</version>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <execution>
+                        <id>assemble-library-languages</id>
+                        <phase>initialize</phase>
+                        <goals>
+                            <goal>execute</goal>
+                        </goals>
+                        <configuration>
+                            <includeClasspath>PLUGIN_ONLY</includeClasspath>
+                            <scripts>
+                                <script>${project.basedir}/src/build/assemble-languages.groovy</script>
+                            </scripts>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.15.0</version>
+            </plugin>
+            <plugin>
+                <groupId>com.diffplug.spotless</groupId>
+                <artifactId>spotless-maven-plugin</artifactId>
+                <configuration>
+                    <java>
+                        <includes combine.children="append">
+                            <include>src/main/languages/**/java/**/*.java</include>
+                            <include>src/test/languages/**/java/**/*.java</include>
+                        </includes>
+                    </java>
+                </configuration>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-checkstyle-plugin</artifactId>
+                <configuration>
+                    <sourceDirectories>
+                        <sourceDirectory>${project.build.sourceDirectory}</sourceDirectory>
+                        <sourceDirectory>${project.basedir}/src/main/languages</sourceDirectory>
+                    </sourceDirectories>
+                </configuration>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-enforcer-plugin</artifactId>
@@ -157,6 +193,7 @@
                             <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
                             <includes>**/*LICENSE*,**/*NOTICE*,**/*license*,**/*notice*,**/license/**,**/licenses/**,about_files/**</includes>
                             <outputDirectory>${analyzer.redistribution.directory}/analyzers</outputDirectory>
+                            <markersDirectory>${project.build.directory}/dependency-maven-plugin-markers${library.language.suffix}</markersDirectory>
                         </configuration>
                     </execution>
                     <execution>
@@ -203,6 +240,8 @@
                                     <include>com.ibm:java</include>
                                     <include>com.ibm:python</include>
                                     <include>com.ibm:csharp</include>
+                                    <include>com.ibm:go</include>
+                                    <include>org.sonarsource.go:sonar-go-plugin</include>
                                     <include>org.sonarsource.java:java-frontend</include>
                                     <include>org.sonarsource.python:python-frontend</include>
                                 </includes>
@@ -214,6 +253,13 @@
                                         <exclude>META-INF/*.RSA</exclude>
                                         <exclude>META-INF/*.SF</exclude>
                                         <exclude>META-INF/cryptography/language.properties</exclude>
+                                    </excludes>
+                                </filter>
+                                <filter>
+                                    <artifact>org.sonarsource.go:sonar-go-plugin</artifact>
+                                    <excludes>
+                                        <!-- The redistribution artifact preserves the analyzer's license. -->
+                                        <exclude>META-INF/LICENSE.txt</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
@@ -228,4 +274,125 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>library</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
+            <properties>
+                <maven.deploy.skip>false</maven.deploy.skip>
+                <library.java.suffix>-java</library.java.suffix>
+                <library.python.suffix>-python</library.python.suffix>
+                <library.csharp.suffix>-csharp</library.csharp.suffix>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>java</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.java</groupId>
+                    <artifactId>java-frontend</artifactId>
+                    <version>${sonar.java.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>python</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.python</groupId>
+                    <artifactId>python-frontend</artifactId>
+                    <version>${sonar.python.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>csharp</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>assemble</id>
+            <properties>
+                <maven.deploy.skip>true</maven.deploy.skip>
+            </properties>
+        </profile>
+        <profile>
+            <id>java</id>
+            <properties>
+                <maven.deploy.skip>true</maven.deploy.skip>
+                <library.java.suffix>-java</library.java.suffix>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>java</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.java</groupId>
+                    <artifactId>java-frontend</artifactId>
+                    <version>${sonar.java.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>python</id>
+            <properties>
+                <maven.deploy.skip>true</maven.deploy.skip>
+                <library.python.suffix>-python</library.python.suffix>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>python</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.python</groupId>
+                    <artifactId>python-frontend</artifactId>
+                    <version>${sonar.python.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>csharp</id>
+            <properties>
+                <maven.deploy.skip>true</maven.deploy.skip>
+                <library.csharp.suffix>-csharp</library.csharp.suffix>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>csharp</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>go</id>
+            <properties>
+                <maven.deploy.skip>true</maven.deploy.skip>
+                <library.go.suffix>-go</library.go.suffix>
+            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>go</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>go</artifactId>
+                    <version>${project.version}</version>
+                    <classifier>redistribution</classifier>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+    </profiles>
 </project>

@@ -49,6 +49,7 @@ import org.sonar.go.plugin.InputFileContext;
 import org.sonar.go.plugin.MemoryMonitor;
 import org.sonar.go.plugin.converter.ASTConverterValidation;
 import org.sonar.go.report.GoProgressReport;
+import org.sonar.go.visitors.SymbolVisitor;
 import org.sonar.go.visitors.TreeVisitor;
 import org.sonar.plugins.go.api.ASTConverter;
 import org.sonar.plugins.go.api.TreeOrError;
@@ -124,7 +125,9 @@ public class CryptoGoSensor implements Sensor {
             started = true;
             var modules = new GoModFileAnalyzer(context).analyzeGoModFiles();
             List<TreeVisitor<InputFileContext>> visitors =
-                    List.of(new ChecksVisitor(checks, statistics, modules, false));
+                    List.of(
+                            new SymbolVisitor<>(),
+                            new ChecksVisitor(checks, statistics, modules, false));
             completed =
                     new PackageAnalysis(context, converter, visitors, statistics, progress)
                             .run(folders, modules);
