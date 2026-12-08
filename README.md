@@ -262,85 +262,6 @@ language IDs in alphabetical order, so this build produces
 `sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
 SonarQube instance.
 
-<details>
-<summary><strong>Adding packages to sonar-go-to-slang (Go support)</strong></summary>
-
-Go cryptographic detection relies on [sonar-go-to-slang](https://github.com/SonarSource/sonar-go/tree/master/sonar-go-to-slang) for type resolution. The default binary includes common packages, but some cryptographic packages may require you to rebuild it with additional package export data.
-
-### When is this needed?
-
-If you see "undefined: \<identifier\>" errors during type checking for packages like `crypto/hmac`, `crypto/elliptic`, or `crypto/ecdsa`, you need to add the missing package export data.
-
-### Steps to add a package
-
-1. **Generate the package export data file** (`.o` file):
-
-```go
-//go:build ignore
-
-package main
-
-import (
-    "fmt"
-    "go/importer"
-    "go/token"
-    "os"
-    "golang.org/x/tools/go/gcexportdata"
-)
-
-func main() {
-    fset := token.NewFileSet()
-    imp := importer.ForCompiler(fset, "gc", nil)
-    pkg, err := imp.Import("crypto/hmac")  // <-- target package
-    if err != nil {
-        fmt.Fprintf(os.Stderr, "Error importing package: %v\n", err)
-        os.Exit(1)
-    }
-    file, err := os.Create("packages/crypto_hmac.o")  // <-- output file
-    if err != nil {
-        fmt.Fprintf(os.Stderr, "Error creating file: %v\n", err)
-        os.Exit(1)
-    }
-    defer file.Close()
-    // CRITICAL: Pass nil for fset, NOT the fset used for import
-    if err := gcexportdata.Write(file, nil, pkg); err != nil {
-        fmt.Fprintf(os.Stderr, "Error writing export data: %v\n", err)
-        os.Exit(1)
-    }
-    fmt.Printf("Successfully created package export data for %s\n", pkg.Path())
-}
-```
-
-Run with `go run gen_package.go`, then delete the script.
-
-> **CRITICAL**: The `gcexportdata.Write` call must pass `nil` for the `fset` parameter. Passing the same fset used for import will embed absolute file paths, causing runtime errors.
-
-2. **Check for dependencies**: Some packages depend on types from other packages. Common dependencies:
-
-| Package | May require |
-|---------|-------------|
-| `crypto/hmac` | `hash` |
-| `crypto/cipher` | `io` |
-| `crypto/*` (most) | `io`, `hash` |
-
-3. **Add mapping entry** to `mapping_generated.go` in alphabetical order:
-
-```go
-"crypto/hmac": "crypto_hmac.o",
-```
-
-4. **Rebuild the binary**: `./make.sh build`
-
-### File naming convention
-
-| Package Path | Export Data File |
-|--------------|------------------|
-| `crypto/hmac` | `crypto_hmac.o` |
-| `crypto/elliptic` | `crypto_elliptic.o` |
-| `golang.org/x/crypto/bcrypt` | `x_crypto_bcrypt.o` |
-
-</details>
-
 ## Help and troubleshooting
 
 If you encounter difficulties or unexpected results while installing the plugin with SonarQube, or when trying to scan a repository, please check out our guide [*Testing your configuration and troubleshooting*](docs/TROUBLESHOOTING.md) to run our plugin with step-by-step instructions.
@@ -363,10 +284,10 @@ The independently authored code in this repository is licensed under the
 subject to its individual-file licence notices. These JARs include
 `META-INF/THIRD-PARTY-NOTICES.txt`, the analyzer's original legal files under
 `META-INF/third-party/analyzers/`, and its matching Maven source JAR under
-`META-INF/third-party/analyzer-sources/`. A pinned sonar-go release source ZIP in the same
-directory also provides the native Go bridge, shaded Go modules and build scripts. Its
-public commit maps to the plugin's build revision through `GitOrigin-RevId`.
-The notices describe the versions, source locations and packaging transformations.
+`META-INF/third-party/analyzer-sources/`. A pinned public sonar-go source ZIP in the
+same directory also provides the native Go bridge, shaded Go modules and build
+scripts. The notices record the Maven and native build revisions, the public
+source snapshot, and how the sources were matched to the published binaries.
 
 These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of

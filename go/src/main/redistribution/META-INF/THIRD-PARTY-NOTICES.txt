@@ -8,11 +8,13 @@ This JAR contains portions of the Go analyzer.
 
 sonar-go ${sonar.go.version}
   Maven coordinate: org.sonarsource.go:sonar-go-plugin:${sonar.go.version}
-  Release source tree: https://github.com/SonarSource/sonar-go/tree/${sonar.go.source.revision}
-  Complete release source:
+  Public source tree: https://github.com/SonarSource/sonar-go/tree/${sonar.go.source.revision}
+  Public source archive:
     https://codeload.github.com/SonarSource/sonar-go/zip/${sonar.go.source.revision}
   Public source revision: ${sonar.go.source.revision}
-  GitOrigin-RevId / plugin Implementation-Build: ${sonar.go.source.origin-revision}
+  Public source GitOrigin-RevId: ${sonar.go.source.origin-revision}
+  Maven plugin Implementation-Build: ${sonar.go.implementation-build}
+  Native executable vcs.revision: ${sonar.go.native.build-revision}
   Published plugin sources:
     https://repo.maven.apache.org/maven2/org/sonarsource/go/sonar-go-plugin/${sonar.go.version}/sonar-go-plugin-${sonar.go.version}-sources.jar
   Original legal files: META-INF/third-party/analyzers/sonar-go-plugin-${sonar.go.version}-jar/
@@ -27,12 +29,13 @@ The unmodified Go plugin source JAR from Maven Central is included under
 META-INF/third-party/analyzer-sources/ in this JAR.
 
 The Go plugin source JAR omits the native Go-to-Slang bridge and shaded modules.
-The complete release tree is additionally included in the same directory as
+The public source tree is included in the same directory as
 sonar-go-${sonar.go.version}-${sonar.go.source.revision}-source.zip.
-It includes the native bridge, generated-source inputs, GoConverter and the
-build scripts. The public commit's GitOrigin-RevId matches Implementation-Build
-in the original plugin JAR; its published Java sources match the source JAR.
-Original legal notices remain within the complete release archive.
+It includes the native bridge, generated-source inputs, GoConverter and build
+scripts. The Java sources in the Maven source JAR match the public tree
+byte-for-byte. The native sources match the public commit whose GitOrigin-RevId
+is the executable vcs.revision listed above. Original legal notices remain
+within the public source archive.
 
 Packaging
 
