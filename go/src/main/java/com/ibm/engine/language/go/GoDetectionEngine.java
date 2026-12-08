@@ -87,19 +87,10 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 if (item instanceof VariableDeclarationTree variableDeclarationTree) {
                     for (Tree initializer : variableDeclarationTree.initializers()) {
                         if (initializer instanceof FunctionInvocationTree functionInvocation) {
-                            handler.addCallToCallStack(
-                                    functionInvocation, detectionStore.getScanContext());
-                            if (detectionStore
-                                    .getDetectionRule()
-                                    .match(
-                                            functionInvocation,
-                                            handler.getLanguageSupport().translation())) {
-                                this.analyseExpression(
-                                        new FunctionInvocationWIthIdentifiersTree(
-                                                functionInvocation,
-                                                variableDeclarationTree.identifiers(),
-                                                blockTree));
-                            }
+                            analyseInvocationChain(
+                                    functionInvocation,
+                                    variableDeclarationTree.identifiers(),
+                                    blockTree);
                         } else if (initializer
                                 instanceof CompositeLiteralTree compositeLiteralTree) {
                             CompositeLiteralWithBlockTree wrappedTree =
@@ -119,22 +110,13 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 } else if (item instanceof AssignmentExpressionTree assignmentExpressionTree) {
                     Tree assignedValue = assignmentExpressionTree.statementOrExpression();
                     if (assignedValue instanceof FunctionInvocationTree functionInvocation) {
-                        handler.addCallToCallStack(
-                                functionInvocation, detectionStore.getScanContext());
-                        if (detectionStore
-                                .getDetectionRule()
-                                .match(
-                                        functionInvocation,
-                                        handler.getLanguageSupport().translation())) {
-                            this.analyseExpression(
-                                    new FunctionInvocationWIthIdentifiersTree(
-                                            functionInvocation,
-                                            assignmentExpressionTree.leftHandSide()
-                                                            instanceof IdentifierTree identifierTree
-                                                    ? List.of(identifierTree)
-                                                    : null,
-                                            blockTree));
-                        }
+                        analyseInvocationChain(
+                                functionInvocation,
+                                assignmentExpressionTree.leftHandSide()
+                                                instanceof IdentifierTree identifierTree
+                                        ? List.of(identifierTree)
+                                        : null,
+                                blockTree);
                     } else if (assignedValue instanceof CompositeLiteralTree compositeLiteralTree) {
                         CompositeLiteralWithBlockTree wrappedTree =
                                 new CompositeLiteralWithBlockTree(
@@ -187,6 +169,27 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             // to find dsa.GenerateParameters(params, ...) in the same block.
             BlockTree blockTree = identifierWithBlockTree.blockTree();
             this.run(traceSymbol, blockTree);
+        }
+    }
+
+    private void analyseInvocationChain(
+            @Nonnull FunctionInvocationTree invocation,
+            @Nullable List<IdentifierTree> assignedIdentifiers,
+            @Nonnull BlockTree blockTree) {
+        // Visit the receiver first. Only the outer call binds to the statement's results.
+        if (invocation.memberSelect() instanceof MemberSelectTree memberSelect
+                && memberSelect.expression() instanceof FunctionInvocationTree receiverCall) {
+            analyseInvocationChain(receiverCall, List.of(), blockTree);
+        }
+
+        // Match and analyze this call in the same scope as its enclosing statement.
+        handler.addCallToCallStack(invocation, detectionStore.getScanContext());
+        if (detectionStore
+                .getDetectionRule()
+                .match(invocation, handler.getLanguageSupport().translation())) {
+            analyseExpression(
+                    new FunctionInvocationWIthIdentifiersTree(
+                            invocation, assignedIdentifiers, blockTree));
         }
     }
 

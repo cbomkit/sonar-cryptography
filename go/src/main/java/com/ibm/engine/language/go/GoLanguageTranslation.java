@@ -125,6 +125,13 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
                 // Fallback to the identifier name (likely package alias)
                 return Optional.of(createGoType(name, matchContext));
             }
+
+            // A chained method call uses the receiver call's single return value as its owner.
+            if (expression instanceof FunctionInvocationTree receiverCall
+                    && receiverCall.returnTypes() != null
+                    && receiverCall.returnTypes().size() == 1) {
+                return getMethodReturnTypeString(matchContext, receiverCall);
+            }
         } else if (memberSelect instanceof IdentifierTree identifierTree) {
             // Direct function call - check package
             String packageName = identifierTree.packageName();
