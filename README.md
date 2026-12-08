@@ -8,6 +8,15 @@ This repository contains a SonarQube Plugin that detects cryptographic assets
 in source code and generates [CBOM](https://cyclonedx.org/capabilities/cbom/).
 It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
+> [!IMPORTANT]
+> **Review NIST P-256 use.** Reports of a break in NIST P-256 remain publicly unverified
+> as of December 8, 2026. Chrome plans to stop trusting ECDSA P-256 certificate authority
+> keys starting March 15, 2027.
+> [Chrome announcement](https://blog.google/security/keeping-https-connections-safe-in-chrome/)
+>
+> The plugin can flag P-256 use in your source code to help you plan a post-quantum migration.
+> [Enable the NIST P-256 review rule](#review-nist-p256).
+
 ## Table of Contents
 
 - [Version compatibility](#version-compatibility)
@@ -69,28 +78,16 @@ The plugin provides new rules regarding the use of cryptography for the language
 The default JAR provides the **Sonar Cryptography** rule repositories for Java
 (`sonar-java-crypto`), Python (`sonar-python-crypto`), and C# (`sonar-cs-crypto`).
 A build with Go support includes the `sonar-go-crypto` repository.
-If you enable the *Cryptographic Inventory (CBOM)* rule, a source code scan creates a cryptographic
-inventory by creating a [CBOM](https://cyclonedx.org/capabilities/cbom/) with all cryptographic
-assets and writing a `cbom.json` to the scan directory.
 
 ### Add Cryptography Rules to your Quality Profile
 
-This plugin incorporates rules specifically focused on cryptography.
+In SonarQube, enable the rules you want to run in each language's active quality profile.
 
-> To generate a Cryptography Bill of Materials (CBOM), it is mandatory to activate the
-> *Cryptographic Inventory (CBOM)* rule.
-
-![Activate Rules Crypto Rules](docs/images/rules.png)
-
-The plugin currently ships these rules:
-
-| Rule                                                     | Languages            | Contributes to the CBOM |
-|----------------------------------------------------------|----------------------|-------------------------|
-| *Cryptographic Inventory (CBOM)*                         | Java, Python, C#, Go | yes                     |
-| *Do not use MD5 for cryptographic purposes like hashing* | Java, Python         | no                      |
-
-Only the *Cryptographic Inventory (CBOM)* rule writes a `cbom.json`; the other rules just raise
-issues on the scanned code. Future updates may introduce additional rules to expand functionality.
+| Rule | Languages | Result |
+| --- | --- | --- |
+| Cryptographic Inventory (CBOM) | `java`, `python`, `csharp`, `go` | Writes detected cryptographic assets to a CycloneDX `cbom.json` in the scan directory. |
+| <a name="review-nist-p256"></a>Review NIST P-256 use for post-quantum migration | `java`, `python`, `csharp`, `go` | Raises issues for uses of P-256 (`secp256r1` or `prime256v1`). |
+| Do not use MD5 for cryptographic purposes like hashing | `java`, `python` | Raises issues for cryptographic uses of MD5. |
 
 ### Scan Source Code
 
