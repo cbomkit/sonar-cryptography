@@ -17,3 +17,24 @@ func main() {
 
 	_ = privateKey
 }
+
+func generateWithChainedCurve() {
+	privateKey, err := ecdh.P256().GenerateKey(rand.Reader) // Noncompliant {{(KeyAgreement) ECDH}}
+	if err != nil {
+		panic(err)
+	}
+
+	_ = privateKey
+}
+
+func assignWithChainedCurve() {
+	var privateKey *ecdh.PrivateKey
+	var err error
+
+	privateKey, err = ecdh.P256().GenerateKey(rand.Reader) // Noncompliant {{(KeyAgreement) ECDH}}
+	if err != nil {
+		panic(err)
+	}
+
+	_ = privateKey
+}
