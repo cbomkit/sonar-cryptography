@@ -114,7 +114,7 @@ class DotNetECDiffieHellmanTest extends TestBase {
             // ECDiffieHellmanOpenSsl derive flow
             case 12 -> assertDerivation(node, "SHA-256");
             // ECDiffieHellman.Create(ECCurve.NamedCurves.nistP384)
-            case 13 -> assertEcdh(node, "nistP384", null);
+            case 13 -> assertEcdh(node, "secp384r1", null);
             // new ECDiffieHellmanCng(521)
             case 14 -> assertEcdh(node, null, 521);
             // ECDiffieHellman.Create(ECCurve.CreateFromFriendlyName("secp384r1"))

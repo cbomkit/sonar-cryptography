@@ -63,8 +63,8 @@ class CSharpMultipleSameTypeTest extends TestBase {
         switch (findingId) {
             // ThreeCurvesInOneMethod
             case 0 -> assertCurve(nodes, "secp256r1");
-            case 1 -> assertCurve(nodes, "nistP384");
-            case 2 -> assertCurve(nodes, "nistP521");
+            case 1 -> assertCurve(nodes, "secp384r1");
+            case 2 -> assertCurve(nodes, "secp521r1");
             // ThreeKeySizesInOneMethod
             case 3 -> assertKeyLength(nodes, 2048);
             case 4 -> assertKeyLength(nodes, 3072);
@@ -78,10 +78,10 @@ class CSharpMultipleSameTypeTest extends TestBase {
                 assertThat(nodes.get(0).asString()).isEqualTo("ECDSA");
                 assertNoChild(nodes.get(0), EllipticCurve.class);
             }
-            case 8 -> assertCurve(nodes, "nistP384");
+            case 8 -> assertCurve(nodes, "secp384r1");
             // Control group: one call per method
             case 9 -> assertCurve(nodes, "secp256r1");
-            case 10 -> assertCurve(nodes, "nistP384");
+            case 10 -> assertCurve(nodes, "secp384r1");
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }
     }

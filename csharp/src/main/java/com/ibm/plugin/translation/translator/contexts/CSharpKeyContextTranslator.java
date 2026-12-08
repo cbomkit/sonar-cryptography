@@ -36,7 +36,6 @@ import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.csharp.CSharpCurveMapper;
-import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
@@ -61,6 +60,8 @@ import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.curves.Secp256r1;
+import com.ibm.mapper.model.curves.Secp384r1;
+import com.ibm.mapper.model.curves.Secp521r1;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.Generate;
@@ -350,21 +351,15 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
                 case "ECDSAP256" ->
                         Optional.of(new ECDSA(new Secp256r1(detectionLocation), detectionLocation));
                 case "ECDSAP384" ->
-                        Optional.of(
-                                new ECDSA(
-                                        new EllipticCurve("nistP384", detectionLocation),
-                                        detectionLocation));
+                        Optional.of(new ECDSA(new Secp384r1(detectionLocation), detectionLocation));
                 case "ECDSAP521" ->
-                        Optional.of(
-                                new ECDSA(
-                                        new EllipticCurve("nistP521", detectionLocation),
-                                        detectionLocation));
+                        Optional.of(new ECDSA(new Secp521r1(detectionLocation), detectionLocation));
                 case "ECDIFFIEHELLMANP256" ->
                         Optional.of(new ECDH(new Secp256r1(detectionLocation)));
                 case "ECDIFFIEHELLMANP384" ->
-                        Optional.of(new ECDH(new EllipticCurve("nistP384", detectionLocation)));
+                        Optional.of(new ECDH(new Secp384r1(detectionLocation)));
                 case "ECDIFFIEHELLMANP521" ->
-                        Optional.of(new ECDH(new EllipticCurve("nistP521", detectionLocation)));
+                        Optional.of(new ECDH(new Secp521r1(detectionLocation)));
                 // System.Security.Cryptography.AsymmetricAlgorithm has no concrete algorithm of
                 // its own per the official reference table — intentionally left unresolved.
                 default -> Optional.empty();
