@@ -190,6 +190,28 @@
                 <plugins>
                     <plugin>
                         <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default</id>
+                                <configuration>
+                                    <!-- Add the notice directly to the default JAR so it cannot carry over to another profile. -->
+                                    <transformers combine.children="append">
+                                        <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
+                                            <resource>META-INF/THIRD-PARTY-NOTICES.txt</resource>
+                                            <file>${project.basedir}/src/main/distribution/THIRD-PARTY-NOTICES.txt</file>
+                                        </transformer>
+                                        <transformer implementation="org.apache.maven.plugins.shade.resource.IncludeResourceTransformer">
+                                            <resource>META-INF/third-party/cbomkit-csharp-parser/LICENSE.txt</resource>
+                                            <file>${project.basedir}/src/main/distribution/cbomkit-csharp-parser-LICENSE.txt</file>
+                                        </transformer>
+                                    </transformers>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
                         <artifactId>maven-resources-plugin</artifactId>
                         <version>3.5.0</version>
                         <executions>
