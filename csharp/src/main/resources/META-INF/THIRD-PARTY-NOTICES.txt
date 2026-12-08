@@ -1,8 +1,8 @@
-Sonar Cryptography Plugin Third-Party Notices
+Sonar Cryptography C# Module Third-Party Notices
 
 CBOMkit C# Parser
 
-This JAR includes io.github.fynnth:cbomkit-csharp-parser:0.1.3. The parser
+The C# module uses io.github.fynnth:cbomkit-csharp-parser:0.1.3. The parser
 source code is available under the Eclipse Public License 2.0. A copy of the
 upstream license is included at META-INF/third-party/cbomkit-csharp-parser/LICENSE.txt.
 
@@ -11,13 +11,12 @@ and Maven build configuration, from:
 https://codeload.github.com/fynnth/cbomkit-csharp-parser/zip/c13cb5840193e46c3de5b8e9d26d803e435fd883
 
 The upstream lexer and parser grammars carry MIT and Eclipse Public License
-1.0 notices. Those notices and their copyright statements are preserved in
-the grammar files in the source snapshot. The license texts are also included
-in this JAR at licenses/MIT.txt and licenses/EPL-1.0.txt.
+1.0 notices. The source snapshot preserves those notices and their copyright
+statements in the grammar files.
 
 ANTLR 4 Runtime
 
-This JAR includes org.antlr:antlr4-runtime:4.13.2. The following copyright
+The C# module uses org.antlr:antlr4-runtime:4.13.2. The following copyright
 notice and BSD 3-Clause license are from the upstream 4.13.2 release.
 
 Copyright (c) 2012-2022 The ANTLR Project. All rights reserved.
