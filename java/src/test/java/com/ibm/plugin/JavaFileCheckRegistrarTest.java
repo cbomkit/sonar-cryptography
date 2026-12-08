@@ -21,19 +21,28 @@ package com.ibm.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.plugin.rules.JavaInventoryRule;
+import com.ibm.plugin.rules.JavaNoMD5UseRule;
+import com.ibm.plugin.rules.JavaReviewNistP256Rule;
 import org.junit.jupiter.api.Test;
 import org.sonar.plugins.java.api.CheckRegistrar;
 
 class JavaFileCheckRegistrarTest {
 
     @Test
-    void checkNumberRules() {
+    void registersCryptographyChecksForMainSources() {
+        // Register the checks as SonarJava does.
         CheckRegistrar.RegistrarContext context = new CheckRegistrar.RegistrarContext();
 
         JavaCheckRegistrar registrar = new JavaCheckRegistrar();
         registrar.register(context);
 
-        assertThat(JavaCheckRegistrar.checkClasses()).hasSize(2);
+        // The P-256 rule is available for main sources.
+        assertThat(JavaCheckRegistrar.checkClasses())
+                .containsExactly(
+                        JavaInventoryRule.class,
+                        JavaNoMD5UseRule.class,
+                        JavaReviewNistP256Rule.class);
         assertThat(JavaCheckRegistrar.testCheckClasses()).isEmpty();
     }
 }
