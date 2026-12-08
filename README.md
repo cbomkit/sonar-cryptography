@@ -256,8 +256,13 @@ mvn clean package -Passemble,go,csharp
 
 Find the JAR in `sonar-cryptography-plugin/target/`. Custom builds append the
 language IDs in alphabetical order, so this build produces
-`sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
-SonarQube instance.
+`sonar-cryptography-plugin-<version>-csharp-go.jar`.
+
+Both default and custom builds copy the packaged JAR to
+`.SonarQube/plugins/sonar-cryptography-plugin-<version>.jar` for local Docker
+Compose. If that directory already contains a copy of the plugin under a
+different filename, remove that copy before restarting SonarQube. Install one
+plugin JAR per SonarQube instance.
 
 ## Help and troubleshooting
 
