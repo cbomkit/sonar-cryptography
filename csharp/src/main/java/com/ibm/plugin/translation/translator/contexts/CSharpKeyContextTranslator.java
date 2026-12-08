@@ -59,11 +59,13 @@ import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.model.algorithms.X25519;
+import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.Generate;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
@@ -300,7 +302,19 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
             // The ECCurve argument of ECDsa.Create / ECDiffieHellman.Create and of their Cng and
             // OpenSsl constructors, resolved to the ECCurve.NamedCurves member name (e.g.
             // "nistP256"), or the friendly name passed to ECCurve.CreateFromFriendlyName.
-            return Optional.of(new EllipticCurve(curve.asString(), detectionLocation));
+            String name = curve.asString();
+            return Optional.of(
+                    switch (name.trim().toUpperCase(Locale.ROOT)) {
+                        case "NISTP256",
+                                "SECP256R1",
+                                "X962P256V1",
+                                "ECDSA_P256",
+                                "ECDH_P256",
+                                "PRIME256V1",
+                                "1.2.840.10045.3.1.7" ->
+                                new Secp256r1(detectionLocation);
+                        default -> new EllipticCurve(name, detectionLocation);
+                    });
         } else if (value instanceof SaltSize<?> saltSize) {
             // Salt length of a password-based derivation, captured either from the length of a
             // byte[] salt argument or from an explicit saltSize argument — see
@@ -344,10 +358,7 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
                 // DotNetCngKey. The curve-specific spellings state the curve as unambiguously as
                 // ECCurve.NamedCurves.nistP384 does, so the curve is attached as well.
                 case "ECDSAP256" ->
-                        Optional.of(
-                                new ECDSA(
-                                        new EllipticCurve("nistP256", detectionLocation),
-                                        detectionLocation));
+                        Optional.of(new ECDSA(new Secp256r1(detectionLocation), detectionLocation));
                 case "ECDSAP384" ->
                         Optional.of(
                                 new ECDSA(
@@ -359,7 +370,7 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
                                         new EllipticCurve("nistP521", detectionLocation),
                                         detectionLocation));
                 case "ECDIFFIEHELLMANP256" ->
-                        Optional.of(new ECDH(new EllipticCurve("nistP256", detectionLocation)));
+                        Optional.of(new ECDH(new Secp256r1(detectionLocation)));
                 case "ECDIFFIEHELLMANP384" ->
                         Optional.of(new ECDH(new EllipticCurve("nistP384", detectionLocation)));
                 case "ECDIFFIEHELLMANP521" ->

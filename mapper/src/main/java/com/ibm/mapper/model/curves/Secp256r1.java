@@ -24,7 +24,17 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 public final class Secp256r1 extends EllipticCurve {
+
     public Secp256r1(@Nonnull DetectionLocation detectionLocation) {
         super("secp256r1", detectionLocation);
+    }
+
+    @Nonnull
+    @Override
+    public Secp256r1 deepCopy() {
+        // Copy the curve and its properties while preserving the type used by reporting rules.
+        Secp256r1 copy = new Secp256r1(detectionLocation);
+        getChildren().values().forEach(child -> copy.put(child.deepCopy()));
+        return copy;
     }
 }

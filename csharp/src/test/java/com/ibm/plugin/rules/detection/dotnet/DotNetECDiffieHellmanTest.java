@@ -90,7 +90,7 @@ class DotNetECDiffieHellmanTest extends TestBase {
             // ECDiffieHellman.Create()
             case 0 -> assertEcdh(node, null, null);
             // ECDiffieHellman.Create(ECCurve.NamedCurves.nistP256)
-            case 1 -> assertEcdh(node, "nistP256", null);
+            case 1 -> assertEcdh(node, "secp256r1", null);
             // new ECDiffieHellmanCng() / new ECDiffieHellmanOpenSsl()
             case 2, 3 -> assertEcdh(node, null, null);
             // ecdh.KeySize = 256 / = 384

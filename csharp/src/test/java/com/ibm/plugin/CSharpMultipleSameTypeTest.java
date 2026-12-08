@@ -62,7 +62,7 @@ class CSharpMultipleSameTypeTest extends TestBase {
             @Nonnull List<INode> nodes) {
         switch (findingId) {
             // ThreeCurvesInOneMethod
-            case 0 -> assertCurve(nodes, "nistP256");
+            case 0 -> assertCurve(nodes, "secp256r1");
             case 1 -> assertCurve(nodes, "nistP384");
             case 2 -> assertCurve(nodes, "nistP521");
             // ThreeKeySizesInOneMethod
@@ -72,7 +72,7 @@ class CSharpMultipleSameTypeTest extends TestBase {
             // MixedWithAnUnparameterisedCall: the bare Create() in the middle must stay bare and
             // must not pick up a neighbour's curve, which is the failure mode a shared store
             // invites.
-            case 6 -> assertCurve(nodes, "nistP256");
+            case 6 -> assertCurve(nodes, "secp256r1");
             case 7 -> {
                 assertThat(nodes).hasSize(1);
                 assertThat(nodes.get(0).asString()).isEqualTo("ECDSA");
@@ -80,7 +80,7 @@ class CSharpMultipleSameTypeTest extends TestBase {
             }
             case 8 -> assertCurve(nodes, "nistP384");
             // Control group: one call per method
-            case 9 -> assertCurve(nodes, "nistP256");
+            case 9 -> assertCurve(nodes, "secp256r1");
             case 10 -> assertCurve(nodes, "nistP384");
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }

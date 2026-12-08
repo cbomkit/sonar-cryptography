@@ -86,7 +86,7 @@ class DotNetECDsaTest extends TestBase {
             // ECDsa.Create()
             case 0 -> assertEcdsa(node, "ECDSA", null, null);
             // ECDsa.Create(ECCurve.NamedCurves.nistP256)
-            case 1 -> assertEcdsa(node, "ECDSA-nistP256", "nistP256", null);
+            case 1 -> assertEcdsa(node, "ECDSA-secp256r1", "secp256r1", null);
             // new ECDsaCng()
             case 2 -> assertEcdsa(node, "ECDSA", null, null);
             // new ECDsaOpenSsl()
