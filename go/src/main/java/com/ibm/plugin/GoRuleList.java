@@ -20,6 +20,7 @@
 package com.ibm.plugin;
 
 import com.ibm.plugin.rules.GoInventoryRule;
+import com.ibm.plugin.rules.GoReviewNistP256Rule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -39,7 +40,7 @@ public final class GoRuleList {
 
     /** These rules are going to target MAIN code only */
     public static @Nonnull List<Class<? extends GoCheck>> getGoChecks() {
-        return List.of(GoInventoryRule.class);
+        return List.of(GoInventoryRule.class, GoReviewNistP256Rule.class);
     }
 
     /** These rules are going to target TEST code only */
