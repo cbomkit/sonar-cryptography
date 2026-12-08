@@ -1,0 +1,3 @@
+# Detection fixtures intentionally use weak cryptography to exercise the rules.
+paths-ignore:
+  - '**/src/test/files/**'
