@@ -303,6 +303,12 @@ is active, the Go module prepares the analyzer's source archives and notices in
 an attached redistribution JAR. The Go profile includes that JAR alongside the
 detector, and Shade combines them into the plugin JAR.
 
+Keep each language's third-party notices in its own artifact at
+`META-INF/THIRD-PARTY-NOTICES.txt`. Store supporting license files under
+`META-INF/third-party/` in paths specific to their components. Shade appends the
+notices from the packaged artifacts into one file in the plugin and standalone
+library JARs.
+
 ```text
 assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-languages.groovy)
   selected = direct language-module dependencies of the active profiles, in effective POM order
