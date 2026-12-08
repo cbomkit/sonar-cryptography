@@ -33,7 +33,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 | Plugin Version  | SonarQube Version              |
 |-----------------|--------------------------------|
-| 1.8.0 (in development) | SonarQube 26.1 and up          |
+| 1.8.0           | SonarQube 26.1 and up          |
 | 1.3.7 to 1.7.x  | SonarQube 9.9 (LTS) and up     |
 | 1.3.2 and 1.3.6 | SonarQube 9.8 (LTS) up to 10.8 | 
 | 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |      
