@@ -265,11 +265,11 @@ SonarQube instance.
 <details>
 <summary><strong>Adding packages to sonar-go-to-slang (Go support)</strong></summary>
 
-Go cryptographic detection relies on [sonar-go-to-slang](https://github.com/SonarSource/sonar-go/tree/master/sonar-go-to-slang) for type resolution. The default binary includes common packages, but some cryptographic packages may require you to rebuild it with additional package export data.
+Go cryptographic detection relies on [sonar-go-to-slang](https://github.com/SonarSource/sonar-go/tree/master/sonar-go-to-slang) for type resolution. The Go-enabled plugin and Go tests use the executable bundled in the Maven analyzer dependency. SonarGo 1.49 includes the crypto packages used by our test fixtures.
 
 ### When is this needed?
 
-If you see "undefined: \<identifier\>" errors during type checking for packages like `crypto/hmac`, `crypto/elliptic`, or `crypto/ecdsa`, you need to add the missing package export data.
+For local experiments with a package missing from the shipped executable, build a custom converter from the matching SonarGo source and generate the extra export data with that revision's Go toolchain.
 
 ### Steps to add a package
 
@@ -363,10 +363,10 @@ The independently authored code in this repository is licensed under the
 subject to its individual-file licence notices. These JARs include
 `META-INF/THIRD-PARTY-NOTICES.txt`, the analyzer's original legal files under
 `META-INF/third-party/analyzers/`, and its matching Maven source JAR under
-`META-INF/third-party/analyzer-sources/`. A pinned sonar-go release source ZIP in the same
-directory also provides the native Go bridge, shaded Go modules and build scripts. Its
-public commit maps to the plugin's build revision through `GitOrigin-RevId`.
-The notices describe the versions, source locations and packaging transformations.
+`META-INF/third-party/analyzer-sources/`. A pinned public sonar-go source ZIP in the
+same directory also provides the native Go bridge, shaded Go modules and build
+scripts. The notices record the Maven and native build revisions, the public
+source snapshot, and how the sources were matched to the published binaries.
 
 These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of

@@ -112,7 +112,7 @@
                               <configuration>
                                   <target>
                                       <!-- The Maven Go sources omit the native bridge and shaded
-                                           modules. Include the complete, pinned release tree. -->
+                                           modules. Include the verified public source tree. -->
                                       <mkdir dir="${redistribution.directory}/META-INF/third-party/analyzer-sources"/>
                                       <get src="https://codeload.github.com/SonarSource/sonar-go/zip/${sonar.go.source.revision}"
                                            dest="${redistribution.directory}/META-INF/third-party/analyzer-sources/sonar-go-${sonar.go.version}-${sonar.go.source.revision}-source.zip"

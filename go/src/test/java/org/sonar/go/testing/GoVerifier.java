@@ -37,6 +37,8 @@ import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
+import org.sonar.go.converter.GoConverter;
+import org.sonar.go.converter.GoServerProcess;
 import org.sonar.go.visitors.SymbolVisitor;
 import org.sonar.go.visitors.TreeContext;
 import org.sonar.go.visitors.TreeVisitor;
@@ -60,9 +62,7 @@ import org.sonarsource.analyzer.commons.checks.verifier.SingleFileVerifier;
  *
  * <p>Modifications have been made to work with this project's testing infrastructure.
  *
- * <p>This version works without the native Go parser by using mock-based testing or integration
- * with the detection engine. For full AST-based testing, use TestBase with the detection rules
- * infrastructure.
+ * <p>The verifier parses fixtures with the native executable bundled in the Maven dependency.
  *
  * <p>Usage with expected issues in comments:
  *
@@ -76,17 +76,10 @@ import org.sonarsource.analyzer.commons.checks.verifier.SingleFileVerifier;
  */
 public class GoVerifier {
     private static final Path BASE_DIR = Paths.get("src", "test", "files");
-    public static final File CONVERTER_DIR = Paths.get("build", "test-tmp").toFile();
-
-    public static final GoConverter GO_CONVERTER_DEBUG_TYPE_CHECK = createConverter();
+    private static final File CONVERTER_DIR = Paths.get("target", "go-verifier").toFile();
 
     private GoVerifier() {
         // Utility class
-    }
-
-    private static GoConverter createConverter() {
-        return new GoConverter(
-                new GoParseWithExistingBinaryCommand(CONVERTER_DIR, "-debug_type_check"));
     }
 
     /**
@@ -104,21 +97,30 @@ public class GoVerifier {
         verifier.assertNoIssues();
     }
 
-    /**
-     * Creates a verifier for the given path and check. Since we don't have access to GoConverter,
-     * this uses a mock-based approach that focuses on validating the comment-based issue
-     * expectations.
-     */
+    /** Parses a fixture and compares the reported issues with its comments. */
     protected static @Nonnull SingleFileVerifier createVerifier(Path path, GoCheck check) {
-        SingleFileVerifier verifier = SingleFileVerifier.create(path, UTF_8);
-
+        // Parse with the same converter as the sensor so the fixture uses real Go types.
         String testFileContent = readFile(path);
-        GoModFileData goModFileData = GoModFileData.UNKNOWN_DATA;
-        Tree root =
-                GO_CONVERTER_DEBUG_TYPE_CHECK
-                        .parse(Map.of("foo.go", testFileContent), goModFileData.moduleName())
-                        .get("foo.go")
-                        .tree();
+        String filename = path.getFileName().toString();
+        Tree root;
+        try (var process = new GoServerProcess(CONVERTER_DIR)) {
+            process.start();
+            var converter = new GoConverter(CONVERTER_DIR, process);
+            converter.debugTypeCheck();
+            var parsed =
+                    converter
+                            .parse(
+                                    Map.of(filename, testFileContent),
+                                    GoModFileData.UNKNOWN_DATA.moduleName())
+                            .get(filename);
+            if (parsed == null || !parsed.isTree()) {
+                throw new IllegalStateException("Cannot parse " + path + ": " + parsed);
+            }
+            root = parsed.tree();
+        }
+
+        // Give the verifier the fixture comments that describe expected issues.
+        SingleFileVerifier verifier = SingleFileVerifier.create(path, UTF_8);
         if (root instanceof TopLevelTree topLevelTree) {
             topLevelTree
                     .allComments()
@@ -129,12 +131,9 @@ public class GoVerifier {
                     });
         }
 
+        // Resolve local symbols before running the rule.
         TestContext ctx =
-                new TestContext(
-                        verifier,
-                        createMockInputFile(path),
-                        path.getFileName().toString(),
-                        testFileContent);
+                new TestContext(verifier, createMockInputFile(path), filename, testFileContent);
         new SymbolVisitor<>().scan(ctx, root);
         check.initialize(ctx);
         ctx.scan(root);
@@ -212,6 +211,11 @@ public class GoVerifier {
                 @Nonnull String message,
                 @Nonnull SecondaryLocation secondaryLocation) {
             reportIssue(toHighlight, message, Collections.singletonList(secondaryLocation));
+        }
+
+        @Override
+        public boolean isTestFile() {
+            return filename.endsWith("_test.go");
         }
 
         @Override
