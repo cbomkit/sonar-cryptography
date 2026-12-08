@@ -34,7 +34,6 @@ public final class MethodMatcher<T> {
     private final boolean anyArguments;
     private final String[] argumentSignature;
 
-    // Keep the rule's original values available to MethodMatcherSerializer.
     @Nonnull private final List<String> invokedObjectTypeStringsSerializable;
     @Nonnull private final List<String> methodNamesSerializable;
     @Nonnull private final List<String> parameterTypesSerializable;
