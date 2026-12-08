@@ -85,12 +85,9 @@ In SonarQube, enable the rules you want to run in each language's active quality
 
 | Rule | Languages | Result |
 | --- | --- | --- |
-| Cryptographic Inventory (CBOM) | Java, Python, C#, Go | Writes detected cryptographic assets to a CycloneDX `cbom.json` in the scan directory. |
-| <a name="review-nist-p256"></a>Review NIST P-256 use for post-quantum migration | Java, Python, C#, Go | Raises issues for uses of P-256 (`secp256r1` or `prime256v1`). |
-| Do not use MD5 for cryptographic purposes like hashing | Java, Python | Raises issues for cryptographic uses of MD5. |
-
-The P-256 review rule is available in development builds from `main`.
-Search for `ReviewNistP256` in the quality profile to enable it.
+| Cryptographic Inventory (CBOM) | `java`, `python`, `csharp`, `go` | Writes detected cryptographic assets to a CycloneDX `cbom.json` in the scan directory. |
+| <a name="review-nist-p256"></a>Review NIST P-256 use for post-quantum migration | `java`, `python`, `csharp`, `go` | Raises issues for uses of P-256 (`secp256r1` or `prime256v1`). |
+| Do not use MD5 for cryptographic purposes like hashing | `java`, `python` | Raises issues for cryptographic uses of MD5. |
 
 ### Scan Source Code
 
