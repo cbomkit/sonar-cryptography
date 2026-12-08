@@ -11,7 +11,7 @@ which modules the JAR contains, which checks SonarQube registers, and which
 findings reach the cryptography bill of materials (CBOM).
 
 The default plugin and the standalone library support Java, Python, and C#.
-Go is available only in plugin builds that explicitly select it. The standalone
+Both offer a source build that explicitly selects Go. The standalone
 `sonar-cryptography-lib` replaces `cbomkit-lib`.
 
 ## How does one plugin POM select the languages?
@@ -373,13 +373,14 @@ Add a `sonar-cryptography-lib/` Maven JAR module and publish it as
 `com.ibm:sonar-cryptography-lib:${project.version}`. Move the standalone indexing
 and scanning code for Java, Python, and C# from `org.pqca:cbomkit-lib`, along with
 its shared models, progress types, errors, tests, and fixtures. Keep the public
-`org.pqca` packages and signatures for the migrated API. Exclude the standalone
-Go indexer and scanner, Go fixtures, and the Go detector and analyzer dependencies.
+`org.pqca` packages and signatures for the migrated API. The `go` profile selects
+the standalone Go indexer, scanner, tests, and analyzer dependencies together.
 [CBOMkit library sources](https://github.com/cbomkit/cbomkit-lib/tree/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src)
 
 After the language modules own their detection code, build the library against
-`com.ibm:java`, `com.ibm:python`, `com.ibm:csharp`, and the shared modules in the
-same reactor. Let the standalone scanner reset the aggregators through those
+`com.ibm:java`, `com.ibm:python`, `com.ibm:csharp`, or `com.ibm:go` according to
+the selected profiles, plus the shared modules in the same reactor. Let each
+standalone scanner reset its aggregator through those
 modules so it can drop its dependency on the plugin's `ScannerManager`.
 [Current reset call](https://github.com/cbomkit/cbomkit-lib/blob/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src/main/java/org/pqca/scanning/ScannerService.java#L134-L144)
 
@@ -393,6 +394,12 @@ Adapt the standalone Java scanner to the six-argument `JavaFrontend` constructor
 in sonar-java 8.6, which predates the telemetry argument.
 [Maven profile inheritance](https://maven.apache.org/guides/introduction/introduction-to-profiles.html#profile-inheritance) ·
 [Java frontend in sonar-java 8.6](https://github.com/SonarSource/sonar-java/blob/8.6.0.37351/java-frontend/src/main/java/org/sonar/java/JavaFrontend.java)
+
+The library uses the default `library` profile or explicit
+`assemble,java,python,csharp,go` selections. Each language contributes its
+indexer, scanner, tests, and analyzer dependencies. The assembly script filters
+the standard Java source directories and appends the selected language IDs to
+the custom JAR filename. Custom library profiles skip Maven deployment.
 
 In `sonar-cryptography-lib/pom.xml`, include the pinned analyzer frontends in
 the dependencies that Shade bundles. Disable minimization so the parsers and
@@ -420,8 +427,15 @@ indexing and scanning tests for Java, Python, and C#.
 mvn clean verify -Psonar-cryptography-lib -pl sonar-cryptography-lib -am
 ```
 
-Check that the shaded JAR contains the migrated `org.pqca` API and that the JAR
-and its runtime dependency tree exclude Go and the installable SonarQube plugin.
-Run both builds in the release workflow. The library profile deploys the shaded
-library with its consumer POM. The default reactor deploys the shared modules
-with their normal analyzer versions.
+Check that the default shaded JAR contains the migrated `org.pqca` API and that
+the JAR and its runtime dependency tree exclude Go and the installable
+SonarQube plugin. Use the following command to verify the Go-only build.
+
+```sh
+mvn clean verify -Psonar-cryptography-lib,assemble,go -pl sonar-cryptography-lib -am
+```
+
+The Go build exercises standalone indexing and package scanning and includes
+the SonarGo redistribution notices and sources. The release workflow deploys
+the standard library with its consumer POM. The default reactor deploys the
+shared modules with their normal analyzer versions.

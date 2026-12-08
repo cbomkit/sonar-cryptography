@@ -33,7 +33,7 @@ import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
-import org.pqca.scanning.java.JavaScannerService;
+import org.pqca.indexing.ProjectModule;
 
 public class ScannerServiceTest {
     @Test
@@ -59,7 +59,14 @@ public class ScannerServiceTest {
         e.setOccurrences(List.of(o1, o1));
         c.setEvidence(e);
 
-        ScannerService scannerService = new JavaScannerService(new File("."));
+        // Exercise the shared scanner state in every language selection.
+        ScannerService scannerService =
+                new ScannerService(null, new File(".")) {
+                    @Override
+                    public ScanResultDTO scan(List<ProjectModule> index) {
+                        throw new UnsupportedOperationException();
+                    }
+                };
         Optional<Component> deduplicated = scannerService.deduplicateFindings(c);
         // Deduplicating this component should produce a component with only one
         // finding.

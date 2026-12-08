@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.scanning;
+package org.pqca.scanning.python;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -28,7 +28,7 @@ import org.junit.jupiter.api.Test;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
 import org.pqca.indexing.python.PythonIndexService;
-import org.pqca.scanning.python.PythonScannerService;
+import org.pqca.scanning.ScanResultDTO;
 import org.pqca.utils.AssertableCBOM;
 
 class PythonScannerServiceTest {

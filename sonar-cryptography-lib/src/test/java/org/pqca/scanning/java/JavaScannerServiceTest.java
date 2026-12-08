@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.scanning;
+package org.pqca.scanning.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
@@ -31,7 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
 import org.pqca.indexing.java.JavaIndexService;
-import org.pqca.scanning.java.JavaScannerService;
+import org.pqca.scanning.ScanResultDTO;
 import org.pqca.utils.AssertableCBOM;
 
 class JavaScannerServiceTest {

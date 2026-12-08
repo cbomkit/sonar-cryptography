@@ -28,6 +28,7 @@ build/
 !**/src/main/**/build/
 !**/src/test/**/build/
 !/sonar-cryptography-plugin/src/build/
+!/sonar-cryptography-lib/src/build/
 
 ### VS Code ###
 .vscode/

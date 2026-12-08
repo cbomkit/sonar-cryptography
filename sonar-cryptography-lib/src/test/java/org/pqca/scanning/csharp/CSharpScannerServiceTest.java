@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.scanning;
+package org.pqca.scanning.csharp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,7 +32,7 @@ import org.pqca.indexing.ProjectModule;
 import org.pqca.indexing.csharp.CSharpIndexService;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
-import org.pqca.scanning.csharp.CSharpScannerService;
+import org.pqca.scanning.ScanResultDTO;
 import org.pqca.utils.AssertableCBOM;
 import org.sonar.api.batch.fs.InputFile;
 

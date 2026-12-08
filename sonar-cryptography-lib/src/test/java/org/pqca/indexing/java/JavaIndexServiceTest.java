@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing;
+package org.pqca.indexing.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -29,8 +29,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.java.JavaBuildType;
-import org.pqca.indexing.java.JavaIndexService;
+import org.pqca.indexing.ProjectModule;
 import org.sonar.api.batch.fs.InputFile;
 
 class JavaIndexServiceTest {

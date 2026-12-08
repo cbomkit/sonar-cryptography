@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing;
+package org.pqca.indexing.python;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -25,7 +25,7 @@ import java.io.File;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.python.PythonIndexService;
+import org.pqca.indexing.ProjectModule;
 
 class PythonIndexServiceTest {
     @Test
