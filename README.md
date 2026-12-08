@@ -23,7 +23,6 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 - [Supported languages and libraries](#supported-languages-and-libraries)
 - [Installation](#installation)
 - [Using](#using)
-  - [Available rules](#available-rules)
 - [Example Output](#example-output)
 - [Build](#build)
 - [Help and troubleshooting](#help-and-troubleshooting)
@@ -84,28 +83,14 @@ A build with Go support includes the `sonar-go-crypto` repository.
 
 In SonarQube, enable the rules you want to run in each language's active quality profile.
 
-![SonarQube rule activation](docs/images/rules.png)
+| Rule | Languages | Result |
+| --- | --- | --- |
+| Cryptographic Inventory (CBOM) | Java, Python, C#, Go | Writes detected cryptographic assets to a CycloneDX `cbom.json` in the scan directory. |
+| <a name="review-nist-p256"></a>Review NIST P-256 use for post-quantum migration | Java, Python, C#, Go | Raises issues for uses of P-256 (`secp256r1` or `prime256v1`). |
+| Do not use MD5 for cryptographic purposes like hashing | Java, Python | Raises issues for cryptographic uses of MD5. |
 
-### Available rules
-
-#### Inventory
-
-- **Cryptographic Inventory (CBOM)** · Java, Python, C#, Go
-
-  Writes the detected cryptographic assets to a CycloneDX `cbom.json` in the scan directory.
-
-#### Source code checks
-
-These rules raise SonarQube issues at the detected source locations.
-
-- <a name="review-nist-p256"></a>**Review NIST P-256 use for post-quantum migration** · Java, Python, C#, Go
-
-  Flags uses of NIST P-256, also known as `secp256r1` and `prime256v1`. In development builds
-  from `main`, search for `ReviewNistP256` in the quality profile to activate the rule.
-
-- **Do not use MD5 for cryptographic purposes like hashing** · Java, Python
-
-  Flags cryptographic uses of MD5.
+The P-256 review rule is available in development builds from `main`.
+Search for `ReviewNistP256` in the quality profile to enable it.
 
 ### Scan Source Code
 
