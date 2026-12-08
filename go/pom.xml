@@ -46,6 +46,11 @@
           <artifactId>sonar-analyzer-test-commons</artifactId>
           <scope>test</scope>
       </dependency>
+      <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>sensor-test-fixtures</artifactId>
+          <scope>test</scope>
+      </dependency>
   </dependencies>
 
   <profiles>

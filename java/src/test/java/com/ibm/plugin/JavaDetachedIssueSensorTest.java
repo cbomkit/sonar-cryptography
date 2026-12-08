@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.language.java.DetachedSyntaxToken;
 import com.ibm.engine.language.java.JavaDetachedIssueReporter;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import java.io.File;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -31,12 +33,10 @@ import org.junit.jupiter.api.Test;
 import org.sonar.api.batch.DependsUpon;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.batch.fs.TextRange;
-import org.sonar.api.batch.fs.internal.TestInputFileBuilder;
-import org.sonar.api.batch.sensor.internal.DefaultSensorDescriptor;
-import org.sonar.api.batch.sensor.internal.SensorContextTester;
 import org.sonar.api.batch.sensor.issue.Issue;
 import org.sonar.check.Rule;
 import org.sonar.plugins.java.api.JavaCheck;
+import org.sonar.scanner.plugin.api.impl.sensor.DefaultSensorDescriptor;
 
 class JavaDetachedIssueSensorTest {
 

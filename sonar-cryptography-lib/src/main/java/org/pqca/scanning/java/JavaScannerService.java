@@ -20,6 +20,7 @@
 package org.pqca.scanning.java;
 
 import com.ibm.plugin.JavaAggregator;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
@@ -36,11 +37,9 @@ import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.CBOM;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
+import org.sonar.api.batch.fs.FileSystem;
 import org.sonar.api.batch.fs.InputFile;
-import org.sonar.api.batch.fs.internal.DefaultFileSystem;
 import org.sonar.api.batch.sensor.SensorContext;
-import org.sonar.api.batch.sensor.internal.SensorContextTester;
-import org.sonar.api.config.internal.MapSettings;
 import org.sonar.api.issue.NoSonarFilter;
 import org.sonar.api.measures.FileLinesContext;
 import org.sonar.api.measures.FileLinesContextFactory;
@@ -53,6 +52,7 @@ import org.sonar.java.classpath.ClasspathForTest;
 import org.sonar.java.model.JavaVersionImpl;
 import org.sonar.plugins.java.api.JavaResourceLocator;
 import org.sonar.plugins.java.api.JavaVersion;
+import org.sonar.scanner.plugin.api.impl.config.MapSettings;
 
 public final class JavaScannerService extends ScannerService {
 
@@ -155,7 +155,7 @@ public final class JavaScannerService extends ScannerService {
                         .setProperty("sonar.java.binaries", String.join(",", javaClassDirectories))
                         .setProperty(SonarComponents.SONAR_AUTOSCAN, false)
                         .setProperty(SonarComponents.SONAR_BATCH_SIZE_KEY, 8 * 1024 * 1024));
-        final DefaultFileSystem fileSystem = sensorContext.fileSystem();
+        final FileSystem fileSystem = sensorContext.fileSystem();
         final ClasspathForMain classpathForMain =
                 new ClasspathForMain(sensorContext.config(), fileSystem);
         final ClasspathForTest classpathForTest =
@@ -210,7 +210,7 @@ public final class JavaScannerService extends ScannerService {
 
     @Nonnull
     private static SonarComponents getSonarComponents(
-            DefaultFileSystem fileSystem,
+            FileSystem fileSystem,
             ClasspathForMain classpathForMain,
             ClasspathForTest classpathForTest) {
         final FileLinesContextFactory fileLinesContextFactory =
