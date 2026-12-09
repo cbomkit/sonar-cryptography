@@ -98,7 +98,7 @@
                  AuthInterfaceJars); kept only to enable IDE linting in auth detection test files -->
             <groupId>io.jsonwebtoken</groupId>
             <artifactId>jjwt-api</artifactId>
-            <version>0.12.6</version>
+            <version>0.13.0</version>
             <scope>test</scope>
         </dependency>
         <dependency>
