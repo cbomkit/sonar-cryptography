@@ -57,8 +57,10 @@ import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.ReturnStatement;
 import org.sonar.plugins.python.api.tree.SetLiteral;
 import org.sonar.plugins.python.api.tree.Statement;
+import org.sonar.plugins.python.api.tree.StringElement;
 import org.sonar.plugins.python.api.tree.StringLiteral;
 import org.sonar.plugins.python.api.tree.SubscriptionExpression;
+import org.sonar.plugins.python.api.tree.Token;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.plugins.python.api.tree.Tuple;
 
@@ -86,6 +88,77 @@ public final class PythonSemantic {
                 false,
                 detectionEngine,
                 new LinkedList<>());
+    }
+
+    @Nonnull
+    static Optional<Usage> singleBinding(@Nonnull Name name) {
+        Symbol symbol = name.symbol();
+        if (symbol == null) {
+            return Optional.empty();
+        }
+        List<Usage> bindings =
+                symbol.usages().stream().filter(Usage::isBindingUsage).limit(2).toList();
+        return bindings.size() == 1 ? Optional.of(bindings.getFirst()) : Optional.empty();
+    }
+
+    @Nonnull
+    static Optional<Integer> resolveByteLength(
+            @Nonnull Tree expression, @Nonnull List<ResolvedValue<Object, Tree>> values) {
+        // Size a complete literal. The general resolver can also return parts of expressions.
+        if (values.size() != 1
+                || !(values.getFirst().tree() instanceof StringLiteral literal)
+                || (expression != literal && !isAssignedLiteral(expression, literal))) {
+            return Optional.empty();
+        }
+
+        // Plain ASCII bytes have one byte per character. Leave escapes unresolved.
+        List<StringElement> elements = literal.stringElements();
+        if (elements.size() != 1 || !"b".equalsIgnoreCase(elements.getFirst().prefix())) {
+            return Optional.empty();
+        }
+        String content = elements.getFirst().trimmedQuotesValue();
+        return content.chars().allMatch(character -> character <= 0x7f && character != '\\')
+                ? Optional.of(content.length())
+                : Optional.empty();
+    }
+
+    private static boolean isAssignedLiteral(
+            @Nonnull Tree expression, @Nonnull StringLiteral literal) {
+        // Require an assignment that binds this key directly to the whole literal.
+        if (!(expression instanceof Name name)
+                || !(literal.parent() instanceof AssignmentStatement assignment)
+                || assignment.assignedValue() != literal
+                || assignment.lhsExpressions().size() != 1) {
+            return false;
+        }
+        List<Expression> targets = assignment.lhsExpressions().getFirst().expressions();
+        if (targets.size() != 1
+                || singleBinding(name)
+                        .filter(usage -> usage.tree() == targets.getFirst())
+                        .isEmpty()) {
+            return false;
+        }
+
+        // Use the binding only if its assignment precedes the reference in a containing block.
+        Token end = assignment.lastToken();
+        Token reference = name.firstToken();
+        if (end == null
+                || reference == null
+                || end.line() > reference.line()
+                || (end.line() == reference.line() && end.column() >= reference.column())) {
+            return false;
+        }
+        Tree block = assignment.parent();
+        while (block != null && !block.is(Tree.Kind.STATEMENT_LIST, Tree.Kind.FILE_INPUT)) {
+            block = block.parent();
+        }
+
+        for (Tree ancestor = name.parent(); ancestor != null; ancestor = ancestor.parent()) {
+            if (ancestor == block) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

@@ -36,6 +36,8 @@ import org.sonar.plugins.python.api.tree.Tree;
 
 public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
 
+    static final String CONSTRUCTOR_NAME = "<init>";
+
     @Nonnull
     @Override
     public Optional<String> getMethodName(
