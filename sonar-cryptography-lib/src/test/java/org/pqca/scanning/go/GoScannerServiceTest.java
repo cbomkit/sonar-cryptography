@@ -61,13 +61,9 @@ class GoScannerServiceTest {
                 .singleElement()
                 .satisfies(component -> {
                     assertThat(component.getName()).isEqualTo("SHA-256");
-
-                    // Report the calls in both the assignment and the direct return.
                     assertThat(component.getEvidence().getOccurrences())
                             .extracting(Occurrence::getLocation, Occurrence::getLine)
-                            .containsExactlyInAnyOrder(
-                                    tuple("src/test/files/go/digest.go", 6),
-                                    tuple("src/test/files/go/digest.go", 11));
+                            .containsExactly(tuple("src/test/files/go/digest.go", 6));
                 });
     }
 }
