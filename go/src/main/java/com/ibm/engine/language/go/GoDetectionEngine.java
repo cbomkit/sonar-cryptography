@@ -53,6 +53,7 @@ import org.sonar.plugins.go.api.IdentifierTree;
 import org.sonar.plugins.go.api.LiteralTree;
 import org.sonar.plugins.go.api.MemberSelectTree;
 import org.sonar.plugins.go.api.ParameterTree;
+import org.sonar.plugins.go.api.ReturnTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.UnaryExpressionTree;
 import org.sonar.plugins.go.api.VariableDeclarationTree;
@@ -130,6 +131,13 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                                 .getDetectionRule()
                                 .match(wrappedTree, handler.getLanguageSupport().translation())) {
                             this.analyseCompositeLiteral(wrappedTree);
+                        }
+                    }
+                } else if (item instanceof ReturnTree returnTree) {
+                    // Visit returned calls in block scope without binding an assigned identifier.
+                    for (Tree expression : returnTree.expressions()) {
+                        if (expression instanceof FunctionInvocationTree functionInvocation) {
+                            analyseInvocationChain(functionInvocation, List.of(), blockTree);
                         }
                     }
                 }
