@@ -1,0 +1,74 @@
+/*
+ * Sonar Cryptography Plugin
+ * Copyright (C) 2026 PQCA
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.mapper.utils;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+
+import com.ibm.engine.rule.IBundle;
+import com.ibm.mapper.model.algorithms.RSA;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class DetectionLocationTest {
+    @Test
+    void bundleIsPresentOnlyWhenSupplied(@TempDir Path sourceRoot) {
+        // Source scanners can supply an absolute path and their rule bundle.
+        IBundle bundle = () -> "Jca";
+        String sourcePath = sourceRoot.resolve("Keys.java").toString();
+        DetectionLocation source = new DetectionLocation(sourcePath, 1, 0, List.of("RSA"), bundle);
+        assertThat(source.filePath()).isEqualTo(sourcePath);
+        assertThat(new RSA(source).getBundle()).containsSame(bundle);
+
+        // A file-backed node carries its evidence without requiring rule metadata.
+        DetectionLocation file = new DetectionLocation("data/input.bin");
+        assertThat(file.keywords()).isEmpty();
+        assertThat(new RSA(file).getBundle()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", ".", "..", "../input.bin", "data/../../input.bin"})
+    void rejectsPathsOutsideTheScanOrWithoutAFile(String path) {
+        assertThatIllegalArgumentException().isThrownBy(() -> new DetectionLocation(path));
+    }
+
+    @Test
+    void rejectsAnAbsoluteFilePath(@TempDir Path scanRoot) {
+        String absolutePath = scanRoot.resolve("input.bin").toString();
+        assertThatIllegalArgumentException().isThrownBy(() -> new DetectionLocation(absolutePath));
+    }
+
+    @Test
+    void rejectsInvalidCoordinates() {
+        // File evidence uses one-based lines and zero-based offsets.
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DetectionLocation("input.txt", 0));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DetectionLocation("input.txt", 1, -1));
+
+        // The full constructor enforces the same invariant when coordinates are nullable.
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new DetectionLocation("input.txt", null, 0, List.of(), null));
+    }
+}
