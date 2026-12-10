@@ -19,11 +19,4 @@
  */
 package com.ibm.mapper.model;
 
-import com.ibm.mapper.utils.DetectionLocation;
-import javax.annotation.Nonnull;
-
-public interface IAsset extends INode {
-
-    @Nonnull
-    DetectionLocation getDetectionContext();
-}
+public interface IAsset extends ILocatedNode {}
