@@ -11,7 +11,7 @@ public class ResolveFunctionCallBeforeAndAfterDefinitionTestFile {
     private static final String MERCHANT_KEY = "0123456789abcdef";
 
     public void genCipherBeforeDefinitionTest() {
-        Cipher c = genCipher("RSA/ECB/PKCS1Padding", Cipher.ENCRYPT_MODE); // Noncompliant {{(PublicKeyEncryption) RSA-2048}}
+        Cipher c = genCipher("RSA/ECB/PKCS1Padding", Cipher.ENCRYPT_MODE); // Noncompliant {{(PublicKeyEncryption) RSA}}
     }
 
     public Cipher genCipher(String cipher, int mode) {

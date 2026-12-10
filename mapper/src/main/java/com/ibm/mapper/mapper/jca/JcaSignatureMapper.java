@@ -92,8 +92,9 @@ public class JcaSignatureMapper implements IMapper {
             case "ECDSA" -> Optional.of(new ECDSA(detectionLocation));
             case "DSA" -> Optional.of(new DSA(detectionLocation));
             case "RSA" -> Optional.of(new RSA(Signature.class, detectionLocation));
-            case "ML-DSA", "ML-DSA-65" -> Optional.of(new MLDSA(65, detectionLocation));
+            case "ML-DSA" -> Optional.of(new MLDSA(detectionLocation));
             case "ML-DSA-44" -> Optional.of(new MLDSA(44, detectionLocation));
+            case "ML-DSA-65" -> Optional.of(new MLDSA(65, detectionLocation));
             case "ML-DSA-87" -> Optional.of(new MLDSA(87, detectionLocation));
             case "HSS" -> Optional.of(new HSS(detectionLocation));
             case "LMS" -> Optional.of(new LMS(detectionLocation));

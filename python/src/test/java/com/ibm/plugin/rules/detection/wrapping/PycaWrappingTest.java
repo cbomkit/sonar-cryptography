@@ -69,14 +69,15 @@ class PycaWrappingTest extends TestBase {
         // BlockCipher
         INode blockCipherNode = nodes.get(0);
         assertThat(blockCipherNode.getKind()).isEqualTo(KeyWrap.class);
-        assertThat(blockCipherNode.getChildren()).hasSize(4);
-        assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
-
-        // KeyLength under BlockCipher
-        INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-        assertThat(keyLengthNode).isNotNull();
-        assertThat(keyLengthNode.getChildren()).isEmpty();
-        assertThat(keyLengthNode.asString()).isEqualTo("128");
+        // Only the literal wrapping key provides a known length.
+        if (findingId == 0) {
+            assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class).orElseThrow().asString())
+                    .isEqualTo("128");
+        } else {
+            assertThat(blockCipherNode.asString()).isEqualTo("AES");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
+        }
 
         // Encapsulate under BlockCipher
         INode encapsulateNode = blockCipherNode.getChildren().get(Encapsulate.class);

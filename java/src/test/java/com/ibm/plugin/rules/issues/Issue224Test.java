@@ -304,14 +304,11 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(4);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+            assertThat(blockCipherNode.getChildren()).hasSize(3);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // BlockSize under BlockCipher under SecretKey
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
@@ -373,8 +370,8 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(6);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128-CBC-PKCS5");
+            assertThat(blockCipherNode.getChildren()).hasSize(5);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES-CBC-PKCS5");
 
             // Encrypt under BlockCipher under SecretKey
             INode encryptNode = blockCipherNode.getChildren().get(Encrypt.class);
@@ -401,10 +398,7 @@ class Issue224Test extends TestBase {
             assertThat(blockSizeNode.asString()).isEqualTo("128");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // Mode under BlockCipher under SecretKey
             INode modeNode = blockCipherNode.getChildren().get(Mode.class);
@@ -438,8 +432,8 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(4);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+            assertThat(blockCipherNode.getChildren()).hasSize(3);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES");
 
             // Oid under BlockCipher under SecretKey
             INode oidNode = blockCipherNode.getChildren().get(Oid.class);
@@ -454,10 +448,7 @@ class Issue224Test extends TestBase {
             assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // BlockSize under BlockCipher under SecretKey
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
@@ -507,8 +498,8 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(6);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128-CBC-PKCS5");
+            assertThat(blockCipherNode.getChildren()).hasSize(5);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES-CBC-PKCS5");
 
             // Oid under BlockCipher under SecretKey
             INode oidNode = blockCipherNode.getChildren().get(Oid.class);
@@ -535,10 +526,7 @@ class Issue224Test extends TestBase {
             assertThat(blockSizeNode.asString()).isEqualTo("128");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // Mode under BlockCipher under SecretKey
             INode modeNode = blockCipherNode.getChildren().get(Mode.class);

@@ -25,6 +25,9 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.DH;
+import com.ibm.mapper.model.algorithms.DSA;
+import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -94,16 +97,21 @@ class EnricherTest {
     }
 
     @Test
-    void appliesSharedEnrichmentForUnregisteredBundles() {
-        // Supply a JCA AES finding without a key length or a registered library enricher.
+    void leavesUnknownJcaKeyLengthsUnset() {
+        // Supply JCA findings without any key length evidence.
         final DetectionLocation location = location("Jca");
         final AES aes = new AES(new CBC(location), location);
         final Enricher enricher = new Enricher();
 
-        // Preserve the existing default size and the OID produced for the original finding.
-        final INode enriched = enricher.enrich(() -> "Jca", List.of(aes)).getFirst();
-        assertThat(enriched.asString()).isEqualTo("AES-128-CBC");
-        assertThat(enriched.hasChildOfType(Oid.class).orElseThrow().asString())
+        // Verify that shared AES enrichment still emits the base OID.
+        final List<INode> enriched =
+                enricher.enrich(
+                        () -> "Jca",
+                        List.of(aes, new RSA(location), new DH(location), new DSA(location)));
+        assertThat(enriched)
+                .allSatisfy(node -> assertThat(node.hasChildOfType(KeyLength.class)).isEmpty());
+        assertThat(enriched.getFirst().asString()).isEqualTo("AES-CBC");
+        assertThat(enriched.getFirst().hasChildOfType(Oid.class).orElseThrow().asString())
                 .isEqualTo("2.16.840.1.101.3.4.1");
     }
 

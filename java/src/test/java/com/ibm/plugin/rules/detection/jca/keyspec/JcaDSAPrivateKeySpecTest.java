@@ -95,14 +95,11 @@ class JcaDSAPrivateKeySpecTest extends TestBase {
         // Signature under SecretKey
         INode signatureNode = secretKeyNode.getChildren().get(Signature.class);
         assertThat(signatureNode).isNotNull();
-        assertThat(signatureNode.getChildren()).hasSize(3);
-        assertThat(signatureNode.asString()).isEqualTo("DSA-2048");
+        assertThat(signatureNode.getChildren()).hasSize(2);
+        assertThat(signatureNode.asString()).isEqualTo("DSA");
 
         // KeyLength under Signature under SecretKey
-        INode keyLengthNode1 = signatureNode.getChildren().get(KeyLength.class);
-        assertThat(keyLengthNode1).isNotNull();
-        assertThat(keyLengthNode1.getChildren()).isEmpty();
-        assertThat(keyLengthNode1.asString()).isEqualTo("2048");
+        assertThat(signatureNode.hasChildOfType(KeyLength.class)).isEmpty();
 
         // KeyGeneration under Signature under SecretKey
         INode keyGenerationNode = signatureNode.getChildren().get(KeyGeneration.class);

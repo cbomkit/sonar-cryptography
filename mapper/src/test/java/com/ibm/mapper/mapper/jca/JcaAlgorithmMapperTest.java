@@ -26,6 +26,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordBasedEncryption;
 import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.model.PseudorandomNumberGenerator;
@@ -35,8 +36,24 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class JcaAlgorithmMapperTest {
+
+    @ParameterizedTest
+    @CsvSource({"ML-KEM,", "ML-KEM-768,768", "ML-DSA,", "ML-DSA-65,65"})
+    void usesOnlyTheParameterSetNamedInTheAlgorithm(String name, String parameterSet) {
+        // Parse the family name or an explicit parameter set.
+        final DetectionLocation location =
+                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+        final INode algorithm = new JcaAlgorithmMapper().parse(name, location).orElseThrow();
+
+        // A bare family name leaves the parameter set open.
+        assertThat(algorithm.asString()).isEqualTo(name);
+        assertThat(algorithm.hasChildOfType(ParameterSetIdentifier.class).map(INode::asString))
+                .isEqualTo(Optional.ofNullable(parameterSet));
+    }
 
     @Test
     void blockCipher() {

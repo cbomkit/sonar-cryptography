@@ -239,8 +239,8 @@ class JcaGCMParameterSpecTest extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(4);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+            assertThat(blockCipherNode.getChildren()).hasSize(3);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES");
 
             // BlockSize under BlockCipher under SecretKey
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
@@ -249,10 +249,7 @@ class JcaGCMParameterSpecTest extends TestBase {
             assertThat(blockSizeNode.asString()).isEqualTo("128");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // Oid under BlockCipher under SecretKey
             INode oidNode = blockCipherNode.getChildren().get(Oid.class);
@@ -323,8 +320,8 @@ class JcaGCMParameterSpecTest extends TestBase {
             INode authenticatedEncryptionNode =
                     secretKeyNode.getChildren().get(AuthenticatedEncryption.class);
             assertThat(authenticatedEncryptionNode).isNotNull();
-            assertThat(authenticatedEncryptionNode.getChildren()).hasSize(6);
-            assertThat(authenticatedEncryptionNode.asString()).isEqualTo("AES-128-GCM");
+            assertThat(authenticatedEncryptionNode.getChildren()).hasSize(5);
+            assertThat(authenticatedEncryptionNode.asString()).isEqualTo("AES-GCM");
 
             // TagLength under AuthenticatedEncryption under SecretKey
             INode tagLengthNode = authenticatedEncryptionNode.getChildren().get(TagLength.class);
@@ -351,10 +348,7 @@ class JcaGCMParameterSpecTest extends TestBase {
             assertThat(decryptNode.asString()).isEqualTo("DECRYPT");
 
             // KeyLength under AuthenticatedEncryption under SecretKey
-            INode keyLengthNode = authenticatedEncryptionNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(authenticatedEncryptionNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // Oid under AuthenticatedEncryption under SecretKey
             INode oidNode = authenticatedEncryptionNode.getChildren().get(Oid.class);

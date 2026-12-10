@@ -70,13 +70,13 @@ class PycaWrappingWithPaddingTest extends TestBase {
         INode blockCipherNode = nodes.get(0);
         assertThat(blockCipherNode.getKind()).isEqualTo(KeyWrap.class);
         assertThat(blockCipherNode.getChildren()).hasSize(4);
-        assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+        assertThat(blockCipherNode.asString()).isEqualTo("AES-256");
 
         // KeyLength under BlockCipher
         INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
         assertThat(keyLengthNode).isNotNull();
         assertThat(keyLengthNode.getChildren()).isEmpty();
-        assertThat(keyLengthNode.asString()).isEqualTo("128");
+        assertThat(keyLengthNode.asString()).isEqualTo("256");
 
         // Encapsulate under BlockCipher
         INode encapsulateNode = blockCipherNode.getChildren().get(Encapsulate.class);

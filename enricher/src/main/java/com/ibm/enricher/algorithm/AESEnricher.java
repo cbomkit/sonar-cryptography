@@ -38,7 +38,7 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
+public class AESEnricher implements IEnricher {
     private static final String BASE_OID = "2.16.840.1.101.3.4.1";
 
     private static final Map<Class<? extends Mode>, Integer> MODE_OID_MAP =
@@ -70,7 +70,6 @@ public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
     private INode enrich(@Nonnull AES aes) {
         @Nullable KeyLength keyLength = aes.getKeyLength().orElse(null);
         @Nullable final Mode mode = aes.getMode().orElse(null);
-        this.applyDefaultKeySizeForJca(aes, 128);
         // add oid
         final Oid oid = new Oid(buildOid(keyLength, mode), aes.getDetectionContext());
         aes.put(oid);

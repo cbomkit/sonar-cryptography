@@ -12,6 +12,6 @@ public class JcaCipherGetInstanceCyclicAssignmentTestFile {
     }
 
     public void cipher() throws Exception {
-        Cipher c = Cipher.getInstance(copy); // Noncompliant {{(BlockCipher) AES-128-ECB-PKCS5}}
+        Cipher c = Cipher.getInstance(copy); // Noncompliant {{(BlockCipher) AES-ECB-PKCS5}}
     }
 }

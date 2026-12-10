@@ -88,14 +88,11 @@ class JcaSignatureActionVerifyTest extends TestBase {
         // Signature
         INode signatureNode = nodes.get(0);
         assertThat(signatureNode.getKind()).isEqualTo(Signature.class);
-        assertThat(signatureNode.getChildren()).hasSize(4);
-        assertThat(signatureNode.asString()).isEqualTo("DSA-2048-SHA-384");
+        assertThat(signatureNode.getChildren()).hasSize(3);
+        assertThat(signatureNode.asString()).isEqualTo("DSA-SHA-384");
 
         // KeyLength under Signature
-        INode keyLengthNode = signatureNode.getChildren().get(KeyLength.class);
-        assertThat(keyLengthNode).isNotNull();
-        assertThat(keyLengthNode.getChildren()).isEmpty();
-        assertThat(keyLengthNode.asString()).isEqualTo("2048");
+        assertThat(signatureNode.hasChildOfType(KeyLength.class)).isEmpty();
 
         // MessageDigest under Signature
         INode messageDigestNode = signatureNode.getChildren().get(MessageDigest.class);

@@ -23,3 +23,9 @@ def aes_key_wrap_example():
 
 if __name__ == "__main__":
     aes_key_wrap_example()
+
+def wrap_with_caller_key(wrapping_key):
+    return aes_key_wrap(wrapping_key, b'Sixteen byte key') # Noncompliant {{(KeyWrap) AES}}
+
+def wrap_with_forwarded_arguments(*arguments):
+    return aes_key_wrap(*arguments) # Noncompliant {{(KeyWrap) AES}}

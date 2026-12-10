@@ -87,10 +87,9 @@ class JcaKeyGeneratorInitTest extends TestBase {
 
         INode blockCipher = node.getChildren().get(BlockCipher.class);
         assertThat(blockCipher).isNotNull();
-        assertThat(blockCipher.asString()).isEqualTo("AES-128");
+        assertThat(blockCipher.asString()).isEqualTo("AES");
 
         keyLength = blockCipher.getChildren().get(KeyLength.class);
-        assertThat(keyLength).isNotNull();
-        assertThat(keyLength.asString()).isEqualTo("128");
+        assertThat(keyLength).isNull();
     }
 }
