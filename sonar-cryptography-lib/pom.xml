@@ -254,6 +254,14 @@
                                     <excludes>
                                         <!-- The redistribution artifact preserves the analyzer's license. -->
                                         <exclude>META-INF/LICENSE.txt</exclude>
+
+                                        <!-- Leave XML provider discovery to the consuming application.
+                                             SonarGo advertises XML providers missing from its shaded JAR. -->
+                                        <exclude>META-INF/services/javax.xml.*</exclude>
+                                        <exclude>META-INF/services/org.w3c.dom.DOMImplementationSourceList</exclude>
+                                        <exclude>META-INF/services/org.xml.sax.driver</exclude>
+                                        <exclude>META-INF/services/org.codehaus.stax2.validation.XMLValidationSchemaFactory*</exclude>
+                                        <exclude>META-INF/services/com.ctc.wstx.shaded.msv.relaxng_datatype.DatatypeLibraryFactory</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
