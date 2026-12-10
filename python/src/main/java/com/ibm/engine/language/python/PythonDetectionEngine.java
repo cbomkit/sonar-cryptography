@@ -23,6 +23,7 @@ import com.ibm.engine.detection.*;
 import com.ibm.engine.hooks.MethodInvocationHookWithParameterResolvement;
 import com.ibm.engine.hooks.MethodInvocationHookWithReturnResolvement;
 import com.ibm.engine.model.factory.IValueFactory;
+import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.*;
 import com.ibm.engine.rule.Parameter;
 import java.util.Collections;
@@ -60,14 +61,57 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
-        if (tree instanceof CallExpression callExpressionTree) {
-            handler.addCallToCallStack(callExpressionTree, detectionStore.getScanContext());
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(callExpressionTree, handler.getLanguageSupport().translation())) {
-                this.analyseExpression(traceSymbol, callExpressionTree);
-            }
+        if (!(tree instanceof CallExpression call)) {
+            return;
         }
+
+        // Record calls for parameter and return-value hooks.
+        handler.addCallToCallStack(call, detectionStore.getScanContext());
+
+        // Both calls have the same tree kind in Python, so the rule determines the branch.
+        IDetectionRule<Tree> rule = detectionStore.getDetectionRule();
+        MethodMatcher<Tree> constructor = constructorMatcher(rule);
+        if (constructor == null) {
+            if (rule.match(call, handler.getLanguageSupport().translation())) {
+                analyseExpression(traceSymbol, call);
+            }
+        } else if (matchesConstructorTrace(call, traceSymbol)
+                && matchesConstructor(call, rule, constructor)) {
+            analyseExpression(traceSymbol, call);
+        }
+    }
+
+    @Nullable private static MethodMatcher<Tree> constructorMatcher(@Nonnull IDetectionRule<Tree> rule) {
+        MethodMatcher<Tree> matcher =
+                switch (rule) {
+                    case DetectionRule<Tree> detection -> detection.matchers();
+                    case MethodDetectionRule<Tree> detection -> detection.matchers();
+                    default -> null;
+                };
+        return matcher != null
+                        && matcher.getMethodNamesSerializable()
+                                .contains(PythonLanguageTranslation.CONSTRUCTOR_NAME)
+                ? matcher
+                : null;
+    }
+
+    private boolean matchesConstructor(
+            @Nonnull CallExpression call,
+            @Nonnull IDetectionRule<Tree> rule,
+            @Nonnull MethodMatcher<Tree> matcher) {
+        // Constructor rules match the full type name of the callee.
+        Symbol callee = call.calleeSymbol();
+        String qualifiedName = callee == null ? null : callee.fullyQualifiedName();
+        if (qualifiedName == null) {
+            return false;
+        }
+
+        // Use the ordinary Python argument type lookup for the constructor signature.
+        MatchContext context = MatchContext.build(false, rule);
+        List<IType> parameterTypes =
+                handler.getLanguageSupport().translation().getMethodParameterTypes(context, call);
+        return matcher.matchKeys(
+                qualifiedName::equals, PythonLanguageTranslation.CONSTRUCTOR_NAME, parameterTypes);
     }
 
     // @SuppressWarnings("java:S3776")
@@ -422,6 +466,21 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         return symbol.name().equals(variable.name());
     }
 
+    private boolean matchesConstructorTrace(
+            @Nonnull CallExpression call, @Nonnull TraceSymbol<Symbol> traceSymbol) {
+        // Inline constructor rules run directly on the argument expression.
+        if (traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)) {
+            return true;
+        }
+        if (!traceSymbol.is(TraceSymbol.State.SYMBOL)) {
+            return false;
+        }
+
+        // A constructor found in the enclosing function must initialize the traced variable.
+        Symbol assigned = getAssignedSymbol(call).map(TraceSymbol::getSymbol).orElse(null);
+        return assigned != null && assigned.equals(traceSymbol.getSymbol());
+    }
+
     private void analyseExpression(
             @Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull CallExpression expressionTree) {
         if (detectionStore.getDetectionRule().is(MethodDetectionRule.class)) {
@@ -486,19 +545,34 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             @Nonnull CallExpression expressionTree) {
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<Tree> detectableParameter = (DetectableParameter<Tree>) parameter;
-            // try to resolve value in inner scope
+            // Resolve bytes to lengths before passing them to the shared key size factory.
+            boolean measuresBytes =
+                    detectableParameter.getiValueFactory() instanceof KeySizeFactory<?>
+                            && "bytes".equals(detectableParameter.getParameterType());
             List<ResolvedValue<Object, Tree>> resolvedValues =
                     resolveValuesInInnerScope(
                             Object.class, expression, detectableParameter.getiValueFactory());
+            if (measuresBytes) {
+                resolvedValues =
+                        PythonSemantic.resolveByteLength(expression, resolvedValues)
+                                .map(length -> new ResolvedValue<Object, Tree>(length, expression))
+                                .stream()
+                                .toList();
+            }
+
+            // Capture local values and use outer scope resolution for other parameter types.
             if (resolvedValues.isEmpty()) {
-                // goto outer scope
-                resolveValuesInOuterScope(expression, detectableParameter);
+                if (!measuresBytes) {
+                    resolveValuesInOuterScope(expression, detectableParameter);
+                }
             } else {
+                final DetectableParameter<Tree> capturedParameter =
+                        followConstructorDependencies(detectableParameter, expression);
                 resolvedValues.stream()
                         .map(resolvedValue ->
                                 new ValueDetection<>(
                                         resolvedValue,
-                                        detectableParameter,
+                                        capturedParameter,
                                         expressionTree,
                                         expressionTree))
                         .forEach(detectionStore::onReceivingNewDetection);
@@ -514,6 +588,52 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             detectionStore.onDetectedDependingParameter(
                     parameter, expression, DetectionStore.Scope.EXPRESSION);
         }
+    }
+
+    @Nonnull
+    private DetectableParameter<Tree> followConstructorDependencies(
+            @Nonnull DetectableParameter<Tree> parameter, @Nonnull Tree argument) {
+        // Keep the TraceSymbol path when exactly one binding can supply the argument.
+        if (parameter.getDetectionRules().isEmpty()
+                || (argument instanceof Name name
+                        && PythonSemantic.singleBinding(name).isPresent())) {
+            return parameter;
+        }
+
+        // An inline argument has no variable symbol. Run constructor rules on the exact call.
+        List<IDetectionRule<Tree>> constructors = new LinkedList<>();
+        List<IDetectionRule<Tree>> otherRules = new LinkedList<>();
+        for (IDetectionRule<Tree> rule : parameter.getDetectionRules()) {
+            if (constructorMatcher(rule) != null) {
+                constructors.add(rule);
+            } else {
+                otherRules.add(rule);
+            }
+        }
+        if (constructors.isEmpty()) {
+            return parameter;
+        }
+        if (argument instanceof CallExpression call) {
+            Parameter<Tree> constructorParameter =
+                    new Parameter<>(
+                            parameter.getParameterType(),
+                            parameter.getIndex(),
+                            parameter.shouldMatchExactTypes(),
+                            constructors);
+            detectionStore.onDetectedDependingParameter(
+                    constructorParameter, call, DetectionStore.Scope.EXPRESSION);
+        }
+
+        // Keep the value capture and the remaining dependent rules on the normal path.
+        return new DetectableParameter<>(
+                parameter.getParameterType(),
+                parameter.getIndex(),
+                parameter.shouldMatchExactTypes(),
+                parameter.getiValueFactory(),
+                otherRules,
+                parameter.getShouldBeMovedUnder().orElse(null),
+                parameter.getKeywordName().orElse(null),
+                parameter.isKeywordOptional());
     }
 
     private boolean checkCurrentIndexState(
