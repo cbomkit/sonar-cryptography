@@ -63,7 +63,6 @@ import org.sonar.plugins.python.api.tree.SubscriptionExpression;
 import org.sonar.plugins.python.api.tree.Token;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.plugins.python.api.tree.Tuple;
-import org.sonar.python.tree.TreeUtils;
 
 public final class PythonSemantic {
     private static final Logger LOGGER = LoggerFactory.getLogger(PythonSemantic.class);
@@ -149,10 +148,17 @@ public final class PythonSemantic {
                 || (end.line() == reference.line() && end.column() >= reference.column())) {
             return false;
         }
-        Tree block =
-                TreeUtils.firstAncestorOfKind(
-                        assignment, Tree.Kind.STATEMENT_LIST, Tree.Kind.FILE_INPUT);
-        return block != null && TreeUtils.firstAncestor(name, tree -> tree == block) != null;
+        Tree block = assignment.parent();
+        while (block != null && !block.is(Tree.Kind.STATEMENT_LIST, Tree.Kind.FILE_INPUT)) {
+            block = block.parent();
+        }
+
+        for (Tree ancestor = name.parent(); ancestor != null; ancestor = ancestor.parent()) {
+            if (ancestor == block) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

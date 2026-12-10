@@ -477,8 +477,15 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         }
 
         // A constructor found in the enclosing function must initialize the traced variable.
-        Symbol assigned = getAssignedSymbol(call).map(TraceSymbol::getSymbol).orElse(null);
-        return assigned != null && assigned.equals(traceSymbol.getSymbol());
+        if (!(call.parent() instanceof AssignmentStatement assignment)
+                || assignment.lhsExpressions().size() != 1) {
+            return false;
+        }
+        List<Expression> targets = assignment.lhsExpressions().getFirst().expressions();
+        return targets.size() == 1
+                && targets.getFirst() instanceof Name name
+                && name.symbol() != null
+                && Objects.equals(name.symbol(), traceSymbol.getSymbol());
     }
 
     private void analyseExpression(
@@ -545,7 +552,7 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             @Nonnull CallExpression expressionTree) {
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<Tree> detectableParameter = (DetectableParameter<Tree>) parameter;
-            // Resolve bytes to lengths before passing them to the shared key size factory.
+            // A bytes-typed KeySizeFactory measures a literal in the current scope.
             boolean measuresBytes =
                     detectableParameter.getiValueFactory() instanceof KeySizeFactory<?>
                             && "bytes".equals(detectableParameter.getParameterType());
