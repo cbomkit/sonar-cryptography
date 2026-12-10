@@ -26,3 +26,23 @@ func main() {
 	sum224Direct := sha256.Sum224([]byte("data")) // Noncompliant {{(MessageDigest) SHA-224}}
 	_ = sum224Direct
 }
+
+func getDigestDirectly(data []byte) [32]byte {
+	return sha256.Sum256(data) // Noncompliant {{(MessageDigest) SHA-256}}
+}
+
+func getDigests(data []byte) ([32]byte, int, [28]byte) {
+	return sha256.Sum256(data), // Noncompliant {{(MessageDigest) SHA-256}}
+		len(data),
+		sha256.Sum224(data) // Noncompliant {{(MessageDigest) SHA-224}}
+}
+
+func getDigestWithNamedResult(data []byte) (digest [32]byte) {
+	digest = sha256.Sum256(data) // Noncompliant {{(MessageDigest) SHA-256}}
+
+	if len(data) == 0 {
+		return
+	}
+
+	return digest
+}
