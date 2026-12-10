@@ -22,14 +22,10 @@ package com.ibm.enricher;
 import com.ibm.engine.rule.IBundle;
 import com.ibm.enricher.algorithm.AESEnricher;
 import com.ibm.enricher.algorithm.AbstractAssetCollectionEnricher;
-import com.ibm.enricher.algorithm.DESEnricher;
-import com.ibm.enricher.algorithm.DHEnricher;
-import com.ibm.enricher.algorithm.DSAEnricher;
 import com.ibm.enricher.algorithm.HMACEnricher;
 import com.ibm.enricher.algorithm.KEMEnricher;
 import com.ibm.enricher.algorithm.PBES1Enricher;
 import com.ibm.enricher.algorithm.PBKDF2Enricher;
-import com.ibm.enricher.algorithm.RSAEnricher;
 import com.ibm.enricher.algorithm.RSAoaepEnricher;
 import com.ibm.enricher.algorithm.RSAssaPSSEnricher;
 import com.ibm.enricher.algorithm.SHA2Enricher;
@@ -52,10 +48,6 @@ public final class Enricher {
     private static final List<IEnricher> SHARED_ENRICHERS =
             List.of(
                     new AESEnricher(),
-                    new DESEnricher(),
-                    new RSAEnricher(),
-                    new DHEnricher(),
-                    new DSAEnricher(),
                     new SHA2Enricher(),
                     new SHA3Enricher(),
                     new HMACEnricher(),

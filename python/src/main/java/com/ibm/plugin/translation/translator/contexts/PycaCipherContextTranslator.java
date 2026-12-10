@@ -115,10 +115,7 @@ public final class PycaCipherContextTranslator implements IContextTranslation<Tr
                                 .get("algorithm")
                                 .map(str ->
                                         switch (str.toUpperCase().trim()) {
-                                            case "AES" ->
-                                                    new AES(
-                                                            KeyWrap.class,
-                                                            new AES(128, detectionLocation));
+                                            case "AES" -> new AES(KeyWrap.class, detectionLocation);
                                             default -> null;
                                         })
                                 .map(algo -> {

@@ -75,11 +75,9 @@ class ResolveCallFromOtherClassTest extends TestBase {
 
             INode blockCipher = node.getChildren().get(PublicKeyEncryption.class);
             assertThat(blockCipher).isNotNull();
-            assertThat(blockCipher.asString()).isEqualTo("RSA-2048");
+            assertThat(blockCipher.asString()).isEqualTo("RSA");
 
-            INode defaultKeyLength = blockCipher.getChildren().get(KeyLength.class);
-            assertThat(defaultKeyLength).isNotNull();
-            assertThat(defaultKeyLength.asString()).isEqualTo("2048");
+            assertThat(blockCipher.hasChildOfType(KeyLength.class)).isEmpty();
         } else if (value.asString().equals("AES")) {
             /*
              * Translation
@@ -91,11 +89,9 @@ class ResolveCallFromOtherClassTest extends TestBase {
 
             INode blockCipher = node.getChildren().get(BlockCipher.class);
             assertThat(blockCipher).isNotNull();
-            assertThat(blockCipher.asString()).isEqualTo("AES-128");
+            assertThat(blockCipher.asString()).isEqualTo("AES");
 
-            INode defaultKeyLength = blockCipher.getChildren().get(KeyLength.class);
-            assertThat(defaultKeyLength).isNotNull();
-            assertThat(defaultKeyLength.asString()).isEqualTo("128");
+            assertThat(blockCipher.hasChildOfType(KeyLength.class)).isEmpty();
         } else {
             // test fails
             assertThat(true).isFalse();

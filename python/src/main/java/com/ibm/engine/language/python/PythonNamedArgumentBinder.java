@@ -47,7 +47,10 @@ final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
         }
         List<Argument> arguments = expression.arguments();
         if (arguments.stream().anyMatch(arg -> !(arg instanceof RegularArgument))) {
-            return Optional.empty();
+            // A rule with only optional parameters can still report the call.
+            return rule.parameters().stream().allMatch(Parameter::isKeywordOptional)
+                    ? Optional.of(Map.of())
+                    : Optional.empty();
         }
 
         Map<Integer, Tree> bindings = new HashMap<>();

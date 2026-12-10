@@ -20,7 +20,6 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.DigestSize;
@@ -169,7 +168,6 @@ public class CBOMOutputFile implements IOutputFile {
                                 Utils.oneOf(
                                         children.get(KeyLength.class),
                                         children.get(DigestSize.class),
-                                        children.get(BlockSize.class),
                                         children.get(ParameterSetIdentifier.class)))
                         .padding(Utils.oneOf(children.get(OAEP.class), children.get(Padding.class)))
                         .cryptoFunctions(
