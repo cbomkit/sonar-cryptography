@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DH;
@@ -30,11 +31,14 @@ import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.mode.XTS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class EnricherTest {
     @Test
@@ -94,6 +98,34 @@ class EnricherTest {
                 .anyMatch(node -> node == collection)
                 .anyMatch(node -> node == registeredMember)
                 .noneMatch(node -> node == otherLibraryChild || node == otherMember);
+    }
+
+    @Test
+    void leavesOtherBundlesXtsKeyLengthsIntact() {
+        // Supply a finding whose library already reports the AES key length.
+        final DetectionLocation location = location("OtherLibrary");
+        final AES aes = new AES(256, new XTS(location), location);
+
+        // The finding's own bundle controls dispatch even under a PyCA root.
+        final INode enriched = new Enricher().enrich(() -> "Pyca", List.of(aes)).getFirst();
+        assertThat(enriched.asString()).isEqualTo("AES-256-XTS");
+        assertThat(aes.getKeyLength().orElseThrow().getOrigin()).isEqualTo(NodeOrigin.DETECTED);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"256, 128, 1.3.111.2.1619.0.1.1", "512, 256, 1.3.111.2.1619.0.1.2"})
+    void normalizesPycaXtsKeyLengthOnce(int combinedBits, int aesBits, String oid) {
+        // Feed PyCA's detected combined key length through the registered bundle rule.
+        final DetectionLocation location = location("Pyca");
+        final Enricher enricher = new Enricher();
+        final AES aes = new AES(combinedBits, new XTS(location), location);
+        final List<INode> enriched = enricher.enrich(location.bundle(), List.of(aes));
+        assertThat(aes.getKeyLength().map(KeyLength::getValue)).contains(aesBits);
+
+        // A second pass preserves both the normalized length and the variant OID.
+        enricher.enrich(location.bundle(), enriched);
+        assertThat(aes.getKeyLength().map(KeyLength::getValue)).contains(aesBits);
+        assertThat(aes.hasChildOfType(Oid.class).map(INode::asString)).contains(oid);
     }
 
     @Test
