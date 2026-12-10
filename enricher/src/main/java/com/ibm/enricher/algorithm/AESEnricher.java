@@ -34,6 +34,7 @@ import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.mode.KW;
 import com.ibm.mapper.model.mode.KWP;
 import com.ibm.mapper.model.mode.OFB;
+import com.ibm.mapper.model.mode.XTS;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -83,10 +84,21 @@ public class AESEnricher implements IEnricher {
 
     @Nonnull
     private String buildOid(@Nullable KeyLength keyLength, @Nullable Mode mode) {
-        StringBuilder builder = new StringBuilder(BASE_OID);
         if (keyLength == null) {
             return BASE_OID;
         }
+
+        // IEEE 1619 assigns XTS variant OIDs in a separate arc.
+        if (mode instanceof XTS) {
+            return switch (keyLength.getValue()) {
+                case 128 -> "1.3.111.2.1619.0.1.1";
+                case 256 -> "1.3.111.2.1619.0.1.2";
+                default -> BASE_OID;
+            };
+        }
+
+        // Derive the OID for other modes from the NIST AES arc.
+        StringBuilder builder = new StringBuilder(BASE_OID);
         Integer keySizeOidNumber = KEYSIZE_OID_MAP.get(keyLength.getValue());
         if (keySizeOidNumber != null) {
             builder.append(".").append(keySizeOidNumber);

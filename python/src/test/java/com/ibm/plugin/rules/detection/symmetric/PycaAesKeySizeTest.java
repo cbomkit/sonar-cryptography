@@ -22,12 +22,19 @@ package com.ibm.plugin.rules.detection.symmetric;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.model.Algorithm;
+import com.ibm.engine.model.IValue;
+import com.ibm.engine.model.KeySize;
+import com.ibm.engine.model.Size;
+import com.ibm.engine.model.context.CipherContext;
+import com.ibm.mapper.model.BlockCipher;
+import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
-import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.Oid;
 import com.ibm.plugin.TestBase;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -39,11 +46,8 @@ import org.sonar.python.checks.utils.PythonCheckVerifier;
 
 class PycaAesKeySizeTest extends TestBase {
 
-    private static final Map<String, Integer> KEY_LENGTHS =
-            Map.of("AES-128-CBC", 128, "AES-192-CBC", 192, "AES-256-CBC", 256);
-
     @Test
-    void reportsValidKeySizesAtTheirCipherCalls() {
+    void test() {
         PythonCheckVerifier.verify(
                 "src/test/files/rules/detection/symmetric/PycaAesKeySizeTestFile.py", this);
     }
@@ -53,14 +57,67 @@ class PycaAesKeySizeTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        assertThat(nodes)
-                .singleElement()
-                .isInstanceOfSatisfying(
-                        AES.class,
-                        aes -> {
-                            assertThat(aes.getKeyLength().map(KeyLength::getValue))
-                                    .isEqualTo(
-                                            Optional.ofNullable(KEY_LENGTHS.get(aes.asString())));
-                        });
+        final Integer expectedKeyLength =
+                switch (findingId) {
+                    case 0 -> 128;
+                    case 1 -> 192;
+                    case 2 -> 256;
+                    case 3 -> null;
+                    default -> throw new AssertionError("Unexpected finding " + findingId);
+                };
+
+        /*
+         * Detection Store
+         */
+        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(CipherContext.class);
+        assertThat(detectionStore.getDetectionValues()).hasSize(1);
+        final IValue<Tree> algorithm = detectionStore.getDetectionValues().getFirst();
+        assertThat(algorithm).isInstanceOf(Algorithm.class);
+        assertThat(algorithm.asString()).isEqualTo("AES");
+
+        final var modeStore =
+                getStoreOfValueType(com.ibm.engine.model.Mode.class, detectionStore.getChildren());
+        assertThat(modeStore).isNotNull();
+        assertThat(modeStore.getDetectionValueContext()).isInstanceOf(CipherContext.class);
+        assertThat(modeStore.getDetectionValues())
+                .extracting(IValue::asString)
+                .containsExactly("CBC");
+
+        final var keySizeStore = getStoreOfValueType(KeySize.class, detectionStore.getChildren());
+        if (expectedKeyLength == null) {
+            assertThat(keySizeStore).isNull();
+        } else {
+            assertThat(keySizeStore).isNotNull();
+            assertThat(keySizeStore.getDetectionValueContext()).isInstanceOf(CipherContext.class);
+            assertThat(keySizeStore.getDetectionValues())
+                    .singleElement()
+                    .isInstanceOfSatisfying(
+                            KeySize.class,
+                            keySize -> {
+                                assertThat(keySize.getValue()).isEqualTo(expectedKeyLength);
+                                assertThat(keySize.getUnitType()).isEqualTo(Size.UnitType.BIT);
+                            });
+        }
+
+        /*
+         * Translation
+         */
+        assertThat(nodes).hasSize(1);
+        final INode blockCipher = nodes.getFirst();
+        assertThat(blockCipher.getKind()).isEqualTo(BlockCipher.class);
+        assertThat(blockCipher.asString())
+                .isEqualTo(
+                        expectedKeyLength == null
+                                ? "AES-CBC"
+                                : "AES-" + expectedKeyLength + "-CBC");
+        assertThat(blockCipher.hasChildOfType(Mode.class).map(INode::asString)).contains("CBC");
+        assertThat(blockCipher.hasChildOfType(BlockSize.class).map(INode::asString))
+                .contains("128");
+        assertThat(blockCipher.hasChildOfType(Oid.class)).isPresent();
+        assertThat(
+                        blockCipher
+                                .hasChildOfType(KeyLength.class)
+                                .map(node -> ((KeyLength) node).getValue()))
+                .isEqualTo(Optional.ofNullable(expectedKeyLength));
     }
 }

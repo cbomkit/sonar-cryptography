@@ -32,6 +32,7 @@ import com.ibm.enricher.algorithm.SHA2Enricher;
 import com.ibm.enricher.algorithm.SHA3Enricher;
 import com.ibm.enricher.algorithm.SignatureEnricher;
 import com.ibm.enricher.algorithm.TagOrDigestEnricher;
+import com.ibm.enricher.algorithm.pyca.PycaAesXtsEnricher;
 import com.ibm.enricher.key.SecretKeyEnricher;
 import com.ibm.mapper.model.INode;
 import java.util.ArrayList;
@@ -42,7 +43,9 @@ import javax.annotation.Nonnull;
 
 /** Applies bundle-specific rules before shared enrichment. */
 public final class Enricher {
-    @Nonnull private static final Map<String, List<IEnricher>> BUNDLE_ENRICHERS = Map.of();
+    @Nonnull
+    private static final Map<String, List<IEnricher>> BUNDLE_ENRICHERS =
+            Map.of("Pyca", List.of(new PycaAesXtsEnricher()));
 
     @Nonnull
     private static final List<IEnricher> SHARED_ENRICHERS =
