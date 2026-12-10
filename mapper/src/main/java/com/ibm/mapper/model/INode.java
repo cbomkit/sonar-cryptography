@@ -35,7 +35,7 @@ public interface INode {
     @Nonnull
     NodeOrigin getOrigin();
 
-    /** Returns the bundle recorded on this node, if it has a detection location. */
+    /** Returns the rule bundle when one was recorded for this node. */
     @Nonnull
     default Optional<IBundle> getBundle() {
         return Optional.empty();

@@ -33,6 +33,6 @@ public interface ILocatedNode extends INode {
     @Nonnull
     @Override
     default Optional<IBundle> getBundle() {
-        return Optional.of(getDetectionContext().bundle());
+        return Optional.ofNullable(getDetectionContext().bundle());
     }
 }
