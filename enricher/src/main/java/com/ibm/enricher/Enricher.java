@@ -19,6 +19,7 @@
  */
 package com.ibm.enricher;
 
+import com.ibm.engine.rule.IBundle;
 import com.ibm.enricher.algorithm.AESEnricher;
 import com.ibm.enricher.algorithm.AbstractAssetCollectionEnricher;
 import com.ibm.enricher.algorithm.DESEnricher;
@@ -40,47 +41,15 @@ import com.ibm.mapper.model.INode;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import javax.annotation.Nonnull;
 
-/**
- * This enricher instance operates on a language-agnostic level, meaning it will enrich the given
- * list of nodes with general cryptographic knowledge, such as OIDs. This does not include
- * language-specific information like default key sizes. Therefore, create a library-specific
- * enricher instance as part of the language package.
- */
-public class Enricher implements IEnricher {
-    /**
-     * Enriches a list of nodes with additional information.
-     *
-     * @param nodes The list of nodes to enrich
-     */
-    @Nonnull
-    public static Collection<INode> enrich(@Nonnull final Collection<INode> nodes) {
-        return nodes.stream().map(Enricher::enrichTree).toList();
-    }
+/** Applies bundle-specific rules before shared enrichment. */
+public final class Enricher {
+    @Nonnull private static final Map<String, List<IEnricher>> BUNDLE_ENRICHERS = Map.of();
 
     @Nonnull
-    private static INode enrichTree(@Nonnull INode node) {
-        final Enricher enricher = new Enricher();
-        final INode enriched = enricher.enrich(node);
-
-        final Collection<INode> enrichedChildren = new ArrayList<>();
-        final Collection<INode> markForRemoval = new ArrayList<>();
-        for (final INode child : enriched.getChildren().values()) {
-            final INode enrichedChild = enrichTree(child);
-            if (!child.is(enrichedChild.getKind())) {
-                markForRemoval.add(child);
-            }
-            enrichedChildren.add(enrichedChild);
-        }
-
-        enrichedChildren.forEach(enriched::put);
-        markForRemoval.forEach(remove -> enriched.removeChildOfType(remove.getKind()));
-        return enriched;
-    }
-
-    @Nonnull
-    private static final List<IEnricher> enrichers =
+    private static final List<IEnricher> SHARED_ENRICHERS =
             List.of(
                     new AESEnricher(),
                     new DESEnricher(),
@@ -97,18 +66,64 @@ public class Enricher implements IEnricher {
                     new SignatureEnricher(),
                     new TagOrDigestEnricher(),
                     new KEMEnricher(),
-                    new SecretKeyEnricher(),
-                    new AbstractAssetCollectionEnricher());
+                    new SecretKeyEnricher());
 
-    /**
-     * Enriches the given node with additional information.
-     *
-     * @param node The node to enrich
-     */
+    /** Enriches each tree, falling back to the supplied bundle where no location is available. */
     @Nonnull
-    @Override
-    public INode enrich(@Nonnull INode node) {
-        for (final IEnricher enricher : enrichers) {
+    public List<INode> enrich(@Nonnull IBundle bundle, @Nonnull Collection<? extends INode> nodes) {
+        return enrich(bundle, nodes, BUNDLE_ENRICHERS);
+    }
+
+    @Nonnull
+    List<INode> enrich(
+            @Nonnull IBundle bundle,
+            @Nonnull Collection<? extends INode> nodes,
+            @Nonnull Map<String, List<IEnricher>> bundleEnrichers) {
+        return nodes.stream().map(node -> enrichTree(bundle, node, bundleEnrichers)).toList();
+    }
+
+    @Nonnull
+    private INode enrichTree(
+            @Nonnull IBundle inheritedBundle,
+            @Nonnull INode node,
+            @Nonnull Map<String, List<IEnricher>> bundleEnrichers) {
+        // Use the node's bundle when the tree combines findings from different libraries.
+        final IBundle bundle = node.getBundle().orElse(inheritedBundle);
+        final INode enriched = enrichNode(bundle, node, bundleEnrichers);
+
+        // Traverse collection members with the same bundle context.
+        AbstractAssetCollectionEnricher.enrichMembers(
+                enriched, member -> enrichTree(bundle, member, bundleEnrichers));
+
+        // Reattach ordinary children after enrichment, which may change their kinds.
+        final Collection<INode> enrichedChildren = new ArrayList<>();
+        final Collection<INode> markForRemoval = new ArrayList<>();
+        for (final INode child : enriched.getChildren().values()) {
+            final INode enrichedChild = enrichTree(bundle, child, bundleEnrichers);
+            if (!child.is(enrichedChild.getKind())) {
+                markForRemoval.add(child);
+            }
+            enrichedChildren.add(enrichedChild);
+        }
+
+        enrichedChildren.forEach(enriched::put);
+        markForRemoval.forEach(child -> enriched.removeChildOfType(child.getKind()));
+        return enriched;
+    }
+
+    @Nonnull
+    private INode enrichNode(
+            @Nonnull IBundle bundle,
+            @Nonnull INode node,
+            @Nonnull Map<String, List<IEnricher>> bundleEnrichers) {
+        // Apply library-specific corrections before deriving shared properties like OIDs.
+        for (final IEnricher enricher :
+                bundleEnrichers.getOrDefault(bundle.getIdentifier(), List.of())) {
+            node = enricher.enrich(node);
+        }
+
+        // Apply shared enrichment for every bundle.
+        for (final IEnricher enricher : SHARED_ENRICHERS) {
             node = enricher.enrich(node);
         }
         return node;
