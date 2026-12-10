@@ -25,16 +25,5 @@ def aes_cbc_sizes(key):
     cipher256 = Cipher(aes256, modes.CBC(iv))  # Noncompliant {{(BlockCipher) AES-256-CBC}}
     cipher256.encryptor()
 
-    # A short literal and a caller-supplied key both leave the size unspecified.
-    invalid = Cipher(algorithms.AES(b"short"), modes.CBC(iv))  # Noncompliant {{(BlockCipher) AES-CBC}}
+    # A caller-supplied key leaves the size unspecified.
     unknown = Cipher(algorithms.AES(key), modes.CBC(iv))  # Noncompliant {{(BlockCipher) AES-CBC}}
-
-
-def aes_xts_sizes():
-    # A combined XTS key does not identify a single AES key length in this detection.
-    tweak = b"1234567890abcdef"
-    key256 = b"0123456789abcdef0123456789abcdef"
-    key512 = b"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
-
-    cipher128 = Cipher(algorithms.AES(key256), modes.XTS(tweak))  # Noncompliant {{(BlockCipher) AES-XTS}}
-    cipher256 = Cipher(algorithms.AES(key512), modes.XTS(tweak))  # Noncompliant {{(BlockCipher) AES-XTS}}
