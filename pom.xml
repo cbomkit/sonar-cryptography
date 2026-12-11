@@ -50,7 +50,7 @@
         <sonar.scanner.engine.version>13.23.0.7057</sonar.scanner.engine.version>
         <!-- Minimum Plugin API supplied by SonarQube 26.1. -->
         <sonar.minVersion>13.4.3.4290</sonar.minVersion>
-        <sonar.plugin.api.version>13.11.0.4459</sonar.plugin.api.version>
+        <sonar.plugin.api.version>14.4.0.5671</sonar.plugin.api.version>
         <!-- Compile and test against the minimum Java and Python analyzers declared in the plugin manifest. -->
         <sonar.java.version>8.22.0.41895</sonar.java.version>
         <sonar.python.version>5.14.2.29072</sonar.python.version>
