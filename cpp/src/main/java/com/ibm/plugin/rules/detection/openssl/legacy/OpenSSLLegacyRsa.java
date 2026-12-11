@@ -560,6 +560,7 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .forMethods("RSA_generate_key_ex")
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withMethodParameter("*")
+                    .addDependingDetectionRules(KEY_OPERATIONS)
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
@@ -567,7 +568,7 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .buildForContext(new PrivateKeyContext(Map.of()))
                     .inBundle(() -> BUNDLE)
-                    .withDependingDetectionRules(KEY_OPERATIONS);
+                    .withoutDependingDetectionRules();
 
     private static final IDetectionRule<AstNode> RSA_GENERATE_MULTI_PRIME_KEY =
             new DetectionRuleBuilder<AstNode>()
@@ -576,6 +577,7 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .forMethods("RSA_generate_multi_prime_key")
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withMethodParameter("*")
+                    .addDependingDetectionRules(KEY_OPERATIONS)
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
@@ -584,7 +586,7 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .buildForContext(new PrivateKeyContext(Map.of()))
                     .inBundle(() -> BUNDLE)
-                    .withDependingDetectionRules(KEY_OPERATIONS);
+                    .withoutDependingDetectionRules();
 
     @Nonnull
     @Override

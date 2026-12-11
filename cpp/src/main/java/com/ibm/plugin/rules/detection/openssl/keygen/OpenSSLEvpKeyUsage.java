@@ -212,6 +212,7 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
             @Nonnull InitFunctions... initFunctions) {
         return Stream.of(initFunctions)
                 .map(functions -> {
+                    // Initialization configures the context argument and returns only a status.
                     IDetectionRule.ParametersFactoryBuilder<AstNode> parameters =
                             new DetectionRuleBuilder<AstNode>()
                                     .createDetectionRule()
@@ -219,13 +220,16 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
                                     .forMethods(functions.names().toArray(new String[0]))
                                     .shouldBeDetectedAs(operation)
                                     .withMethodParameter("*");
+                    parameters.addDependingDetectionRules(OPERATION_SETTINGS);
+
+                    // Preserve the remaining arguments of each initialization overload.
                     for (int i = 1; i < functions.parameterCount(); i++) {
                         parameters = parameters.withMethodParameter("*");
                     }
                     return parameters
                             .buildForContext(context.get())
                             .inBundle(() -> BUNDLE)
-                            .withDependingDetectionRules(OPERATION_SETTINGS);
+                            .withoutDependingDetectionRules();
                 })
                 .toList();
     }

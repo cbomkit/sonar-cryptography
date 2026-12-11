@@ -243,16 +243,15 @@ public final class OpenSSLLegacyEc extends DetectionRuleSet<AstNode> {
                             List.of(
                                     EC_KEY_NEW_BY_CURVE_NAME,
                                     EC_KEY_NEW_BY_CURVE_NAME_EX,
-                                    EC_KEY_SET_GROUP))
-                    .buildForContext(new PrivateKeyContext(Map.of()))
-                    .inBundle(() -> BUNDLE)
-                    .withDependingDetectionRules(
-                            List.of(
+                                    EC_KEY_SET_GROUP,
                                     ECDSA_SIGN,
                                     ECDSA_DO_SIGN,
                                     ECDSA_SIGN_EX,
                                     ECDSA_DO_SIGN_EX,
-                                    ECDH_COMPUTE_KEY));
+                                    ECDH_COMPUTE_KEY))
+                    .buildForContext(new PrivateKeyContext(Map.of()))
+                    .inBundle(() -> BUNDLE)
+                    .withoutDependingDetectionRules();
 
     @Nonnull
     @Override

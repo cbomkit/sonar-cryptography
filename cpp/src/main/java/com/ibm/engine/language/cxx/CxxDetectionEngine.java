@@ -498,26 +498,12 @@ public class CxxDetectionEngine implements IDetectionEngine<AstNode, CxxTraceTar
     }
 
     /**
-     * A C function that returns no object operates on the object it is given first, e.g. {@code
-     * RSA_generate_key_ex(rsa, bits, e, cb)} generates the key {@code rsa} and {@code
-     * EC_KEY_generate_key(key)} the key {@code key}: the rules depending on such a call follow that
-     * object, as they follow the variable a call returning an object is assigned to.
+     * Root dependencies follow the call result; parameter dependencies follow explicit arguments.
      */
     @Nonnull
     @Override
     public Optional<TraceSymbol<CxxTraceTarget>> getAssignedSymbol(@Nonnull AstNode expression) {
-        final Optional<TraceSymbol<CxxTraceTarget>> assigned = getResultSymbol(expression);
-        if (assigned.isPresent()
-                && assigned.get().is(TraceSymbol.State.DIFFERENT)
-                && CxxAstNodeHelper.isFunctionCall(expression)
-                && !CxxAstNodeHelper.isMemberAccess(expression)) {
-            final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(expression);
-            final Symbol object = arguments.isEmpty() ? null : handleSymbol(arguments.get(0));
-            if (object != null && !object.isUnknown()) {
-                return Optional.of(TraceSymbol.createFrom(new CxxTraceTarget.Named(object)));
-            }
-        }
-        return assigned;
+        return getResultSymbol(expression);
     }
 
     /** Whether a call is written as an argument of another call. */

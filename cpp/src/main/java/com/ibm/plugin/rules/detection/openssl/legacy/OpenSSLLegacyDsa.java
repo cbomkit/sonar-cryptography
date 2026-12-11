@@ -82,23 +82,42 @@ public final class OpenSSLLegacyDsa extends DetectionRuleSet<AstNode> {
     // h_ret, cb)
 
     private static final IDetectionRule<AstNode> DSA_GENERATE_PARAMETERS_EX =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("DSA_generate_parameters_ex")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
-                    .asChildOfParameterWithId(-1)
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .buildForContext(new KeyContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
+            parameterGeneration(true);
+
+    /** A parameter-generation call identifies DSA on its own, or supplies a known key's size. */
+    @Nonnull
+    private static IDetectionRule<AstNode> parameterGeneration(boolean standalone) {
+        final var builder =
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("DSA_generate_parameters_ex");
+
+        // A dependent rule contributes the size without introducing another DSA algorithm.
+        final var parameters =
+                standalone
+                        ? builder.shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
+                                .withMethodParameter("*")
+                        : builder.withMethodParameter("*");
+        final var size =
+                parameters
+                        .withMethodParameter("*")
+                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT));
+        final var remaining =
+                standalone
+                        ? size.asChildOfParameterWithId(-1).withMethodParameter("*")
+                        : size.withMethodParameter("*");
+
+        // Seed, counters and callback do not describe the generated key.
+        return remaining
+                .withMethodParameter("*")
+                .withMethodParameter("*")
+                .withMethodParameter("*")
+                .withMethodParameter("*")
+                .buildForContext(new KeyContext())
+                .inBundle(() -> BUNDLE)
+                .withoutDependingDetectionRules();
+    }
 
     // DSA_generate_key(dsa): a key is generated for the parameters of dsa, followed by the
     // signatures made with it
@@ -110,10 +129,11 @@ public final class OpenSSLLegacyDsa extends DetectionRuleSet<AstNode> {
                     .forMethods("DSA_generate_key")
                     .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
                     .withMethodParameter("*")
-                    .addDependingDetectionRules(List.of(DSA_GENERATE_PARAMETERS_EX))
+                    .addDependingDetectionRules(
+                            List.of(parameterGeneration(false), DSA_SIGN, DSA_DO_SIGN))
                     .buildForContext(new PrivateKeyContext(Map.of()))
                     .inBundle(() -> BUNDLE)
-                    .withDependingDetectionRules(List.of(DSA_SIGN, DSA_DO_SIGN));
+                    .withoutDependingDetectionRules();
 
     @Nonnull
     @Override

@@ -130,10 +130,11 @@ public final class OpenSSLLegacyDh extends DetectionRuleSet<AstNode> {
                                     DH_GET_1024_160,
                                     DH_GET_2048_224,
                                     DH_GET_2048_256,
-                                    DH_GENERATE_PARAMETERS_EX))
+                                    DH_GENERATE_PARAMETERS_EX,
+                                    DH_COMPUTE_KEY))
                     .buildForContext(new PrivateKeyContext(Map.of()))
                     .inBundle(() -> BUNDLE)
-                    .withDependingDetectionRules(List.of(DH_COMPUTE_KEY));
+                    .withoutDependingDetectionRules();
 
     @Nonnull
     @Override

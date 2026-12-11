@@ -48,7 +48,7 @@ class OpenSSLLegacyDsaTest extends TestBase {
                             "Signature:DSA-2048[KeyLength:2048, Oid:1.2.840.10040.4.1]"),
                     // 9: DSA_generate_key(dsa);
                     finding(
-                            "PrivateKeyContext{ValueAction:DSA}[KeyContext{ValueAction:DSA}[KeyContext{KeySize:2048}]]",
+                            "PrivateKeyContext{ValueAction:DSA}[KeyContext{KeySize:2048}]",
                             "PrivateKey:DSA[KeyLength:2048, "
                                     + "Signature:DSA-2048[KeyGeneration:KEYGENERATION, KeyLength:2048, "
                                     + "Oid:1.2.840.10040.4.1]]"),
