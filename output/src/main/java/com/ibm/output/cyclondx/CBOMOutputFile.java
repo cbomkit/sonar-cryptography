@@ -266,6 +266,7 @@ public class CBOMOutputFile implements IOutputFile {
                         .name(node)
                         .size(Utils.oneOf(children.get(KeyLength.class), node))
                         .type(node)
+                        .keyMetadata(node)
                         .occurrences(createOccurrenceForm(detectionLocation))
                         .build();
         final Optional<String> optionalId = getIdentifierFunction().apply(rcm);
@@ -420,8 +421,34 @@ public class CBOMOutputFile implements IOutputFile {
             }
         }
 
-        if (node.hasChildren()) {
+        if (node instanceof Key key) {
+            addKeyChildren(componentIdentify, key);
+        } else if (node.hasChildren()) {
             add(componentIdentify.getBomRef(), node.getChildren().values().stream().toList());
+        }
+    }
+
+    private void addKeyChildren(@Nonnull Component component, @Nonnull Key key) {
+        // Emit each child once and retain the canonical references used by the dependency graph.
+        List<String> algorithmRefs = new ArrayList<>();
+        for (INode child : key.getChildren().values()) {
+            if (child instanceof Algorithm algorithm) {
+                String ref = createAlgorithmComponent(component.getBomRef(), algorithm);
+                if (ref != null) {
+                    algorithmRefs.add(ref);
+                }
+            } else {
+                add(component.getBomRef(), List.of(child));
+            }
+        }
+
+        // Only a single direct key algorithm can identify the key; never infer one from its
+        // context.
+        if (algorithmRefs.size() == 1) {
+            component
+                    .getCryptoProperties()
+                    .getRelatedCryptoMaterialProperties()
+                    .setAlgorithmRef(algorithmRefs.getFirst());
         }
     }
 

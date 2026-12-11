@@ -24,45 +24,84 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
-public class Key implements IAsset {
-    @Nonnull protected final Map<Class<? extends INode>, INode> children;
+public class Key implements IAsset, Cloneable {
+    @Nonnull protected Map<Class<? extends INode>, INode> children;
     @Nonnull protected final Class<? extends Key> kind;
     @Nonnull protected final DetectionLocation detectionLocation;
     @Nonnull protected final String name;
+    @Nonnull private final UUID uuid;
+    @Nullable private final String keyFormat;
 
     public Key(@Nonnull IAlgorithm algorithm) {
-        this.name = algorithm.getName();
-        this.children = new HashMap<>();
-        this.children.put(algorithm.getKind(), algorithm);
-        this.detectionLocation = algorithm.getDetectionContext();
-        this.kind = Key.class;
+        this(algorithm, Key.class);
     }
 
     protected Key(
             @Nonnull Key key,
             @Nonnull DetectionLocation detectionLocation,
             @Nonnull final Class<? extends Key> asKind) {
-        this.name = key.name;
+        // Copies retain their identity; a different key kind needs its own output component.
+        if (key.is(asKind)) {
+            this.uuid = key.uuid;
+        } else {
+            this.uuid = UUID.randomUUID();
+        }
+
+        // Regenerate a fallback name when the recast receives a new identity.
+        if (key.name.equals("key@" + key.uuid)) {
+            this.name = "key@" + uuid;
+        } else {
+            this.name = key.name;
+        }
+
+        // Retain the original key's metadata and independently copy the child map.
         this.children = new HashMap<>(key.getChildren());
         this.detectionLocation = detectionLocation;
         this.kind = asKind;
+        this.keyFormat = key.keyFormat;
     }
 
     protected Key(@Nonnull IAlgorithm algorithm, @Nonnull final Class<? extends Key> asKind) {
-        this.name = algorithm.getName();
-        this.children = new HashMap<>();
-        this.children.put(algorithm.getKind(), algorithm);
-        this.detectionLocation = algorithm.getDetectionContext();
-        this.kind = asKind;
+        this(algorithm.getDetectionContext(), null, algorithm, asKind);
     }
 
-    private Key(@Nonnull Key key) {
+    protected Key(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm,
+            @Nonnull Class<? extends Key> asKind) {
+        // Give keys a stable identity even when their algorithm is unknown.
+        this.uuid = UUID.randomUUID();
+        if (algorithm == null) {
+            this.name = "key@" + uuid;
+        } else {
+            this.name = algorithm.getName();
+        }
+
+        // Record the key's type and occurrence independently of the algorithm.
         this.children = new HashMap<>();
-        this.kind = key.kind;
-        this.detectionLocation = key.detectionLocation;
-        this.name = key.name;
+        this.kind = asKind;
+        this.detectionLocation = detectionLocation;
+        this.keyFormat = keyFormat;
+
+        // Only the supplied key algorithm belongs here, never its envelope's encryption algorithm.
+        if (algorithm != null) {
+            this.children.put(algorithm.getKind(), algorithm);
+        }
+    }
+
+    @Nonnull
+    public Optional<String> getKeyFormat() {
+        return Optional.ofNullable(keyFormat);
+    }
+
+    @Nonnull
+    public UUID getUuid() {
+        return uuid;
     }
 
     @Nonnull
@@ -126,27 +165,42 @@ public class Key implements IAsset {
         this.children.remove(nodeType);
     }
 
+    /** Subclasses with mutable state outside the child tree must copy that state themselves. */
     @Nonnull
     @Override
     public INode deepCopy() {
-        Key copy = new Key(this);
-        for (INode child : this.children.values()) {
-            copy.children.put(child.getKind(), child.deepCopy());
+        try {
+            // Preserve the concrete key type and immutable metadata while isolating its children.
+            Key copy = (Key) super.clone();
+            copy.children = new HashMap<>();
+            for (INode child : this.children.values()) {
+                copy.children.put(child.getKind(), child.deepCopy());
+            }
+            return copy;
+        } catch (CloneNotSupportedException exception) {
+            throw new AssertionError(exception);
         }
-        return copy;
     }
 
     @Override
     public boolean equals(Object object) {
-        if (this == object) return true;
-        if (!(object instanceof Key key)) return false;
+        // Only another key needs a field comparison.
+        if (this == object) {
+            return true;
+        }
+        if (!(object instanceof Key key)) {
+            return false;
+        }
+
+        // Identity and metadata together distinguish keys at the same occurrence.
         return Objects.equals(kind, key.kind)
                 && Objects.equals(detectionLocation, key.detectionLocation)
-                && Objects.equals(name, key.name);
+                && Objects.equals(name, key.name)
+                && Objects.equals(keyFormat, key.keyFormat);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(kind, detectionLocation, name);
+        return Objects.hash(kind, detectionLocation, name, keyFormat);
     }
 }
