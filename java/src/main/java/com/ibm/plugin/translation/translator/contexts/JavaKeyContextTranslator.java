@@ -39,6 +39,7 @@ import com.ibm.mapper.mapper.bc.BcParameterMapper;
 import com.ibm.mapper.mapper.bc.BcPublicKeyEncryptionMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaCurveMapper;
+import com.ibm.mapper.mapper.jca.JcaKemMapper;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
@@ -47,6 +48,9 @@ import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.algorithms.MLKEM;
+import com.ibm.mapper.model.functionality.Decapsulate;
+import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -61,7 +65,15 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        if (value instanceof Algorithm<Tree> algorithm) {
+        if (value instanceof Algorithm<Tree> algorithm
+                && "KEM".equals(detectionContext.get("kind").orElse(null))) {
+            // KEM.getInstance("ML-KEM") takes its parameter set from the key, so the bare
+            // name gets no parameter set instead of JcaKemMapper's default of 768.
+            if ("ML-KEM".equalsIgnoreCase(algorithm.asString().trim())) {
+                return Optional.of(new MLKEM(detectionLocation));
+            }
+            return new JcaKemMapper().parse(algorithm.asString(), detectionLocation).map(n -> n);
+        } else if (value instanceof Algorithm<Tree> algorithm) {
             JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
             return jcaAlgorithmMapper
                     .parse(algorithm.asString(), detectionLocation)
@@ -110,6 +122,8 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
                         Optional.of(
                                 new KeyGeneration(
                                         KeyGeneration.Specification.SECRET_KEY, detectionLocation));
+                case ENCAPSULATION -> Optional.of(new Encapsulate(detectionLocation));
+                case DECAPSULATION -> Optional.of(new Decapsulate(detectionLocation));
                 default -> Optional.empty();
             };
         }
