@@ -22,6 +22,9 @@ package com.ibm.engine.rule;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ibm.engine.model.context.DigestContext;
+import com.ibm.engine.model.factory.ValueActionFactory;
+import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.annotation.Nonnull;
@@ -92,5 +95,100 @@ class RuleSetsTest {
         assertThatThrownBy(() -> RuleSets.rulesOf(NoDefaultConstructor.class))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no-argument constructor");
+    }
+
+    /** Declares one rule of its own. */
+    static final class OwnRule extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of(
+                    new DetectionRuleBuilder<Object>()
+                            .createDetectionRule()
+                            .forObjectTypes("test.Owned")
+                            .forMethods("own")
+                            .shouldBeDetectedAs(new ValueActionFactory<>("own"))
+                            .withoutParameters()
+                            .buildForContext(new DigestContext())
+                            .inBundle(() -> "Test")
+                            .withoutDependingDetectionRules());
+        }
+    }
+
+    /** Returns another set's rule as its own, the way aggregating sets do. */
+    static final class Aggregator extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return RuleSets.rulesOf(OwnRule.class);
+        }
+    }
+
+    @Test
+    void attributesARuleToTheSetThatBuiltItNotToOneThatReturnsIt() {
+        final IDetectionRule<Object> rule = RuleSets.rulesOf(Aggregator.class).get(0);
+        assertThat(RuleSets.declaringRuleSet(rule)).contains(OwnRule.class);
+    }
+
+    /** The rules another set depends on, e.g. the parameters a constructor rule follows. */
+    static final class Dependency extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of(rule("test.Dependency", List.of()));
+        }
+    }
+
+    /**
+     * Keeps a helper rule in a field instead of returning it, and makes it depend on {@link
+     * Dependency}, the way constructor rules attach their init rule.
+     */
+    static final class WithHelper extends DetectionRuleSet<Object> {
+        static final IDetectionRule<Object> HELPER =
+                rule("test.Helper", RuleSets.rulesOf(Dependency.class));
+
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of(rule("test.WithHelper", List.of(HELPER)));
+        }
+    }
+
+    @Test
+    void attributesAHelperRuleToTheSetThatHoldsIt() {
+        RuleSets.rulesOf(WithHelper.class);
+        assertThat(RuleSets.declaringRuleSet(WithHelper.HELPER)).contains(WithHelper.class);
+        // the helper's own dependency was built by its set first, and keeps that set
+        assertThat(RuleSets.declaringRuleSet(RuleSets.rulesOf(Dependency.class).get(0)))
+                .contains(Dependency.class);
+    }
+
+    @Nonnull
+    private static IDetectionRule<Object> rule(
+            @Nonnull String owner, @Nonnull List<IDetectionRule<Object>> next) {
+        return new DetectionRuleBuilder<Object>()
+                .createDetectionRule()
+                .forObjectTypes(owner)
+                .forMethods("call")
+                .shouldBeDetectedAs(new ValueActionFactory<>(owner))
+                .withoutParameters()
+                .buildForContext(new DigestContext())
+                .inBundle(() -> "Test")
+                .withDependingDetectionRules(next);
+    }
+
+    @Test
+    void knowsNoSetForARuleBuiltOutsideTheRegistry() {
+        final IDetectionRule<Object> rule =
+                new DetectionRuleBuilder<Object>()
+                        .createDetectionRule()
+                        .forObjectTypes("test.Loose")
+                        .forMethods("loose")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("loose"))
+                        .withoutParameters()
+                        .buildForContext(new DigestContext())
+                        .inBundle(() -> "Test")
+                        .withoutDependingDetectionRules();
+        assertThat(RuleSets.declaringRuleSet(rule)).isEmpty();
     }
 }

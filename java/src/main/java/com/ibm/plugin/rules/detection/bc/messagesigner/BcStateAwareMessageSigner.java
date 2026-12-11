@@ -25,71 +25,65 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.bc.BouncyCastleInfoMap;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.digest.BcDigests;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+/** Detects the construction of the Bouncy Castle {@code StateAwareMessageSigner}s. */
 public final class BcStateAwareMessageSigner extends DetectionRuleSet<Tree> {
-    private static BouncyCastleInfoMap infoMap = new BouncyCastleInfoMap();
 
-    static {
-        /*
-         * List of classes implementing StateAwareMessageSigner with an empty constructor
-         */
-        infoMap.putKey("XMSSMTSigner").putType("org.bouncycastle.pqc.crypto.xmss.");
-        infoMap.putKey("XMSSSigner").putType("org.bouncycastle.pqc.crypto.xmss.");
+    /** Signers in every release. */
+    static final class AllReleases extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return Stream.of("XMSSMTSigner", "XMSSSigner")
+                    .map(signer ->
+                            new DetectionRuleBuilder<Tree>()
+                                    .createDetectionRule()
+                                    .forObjectTypes("org.bouncycastle.pqc.crypto.xmss." + signer)
+                                    .forConstructor()
+                                    .shouldBeDetectedAs(new ValueActionFactory<>(signer))
+                                    .withoutParameters()
+                                    .buildForContext(
+                                            new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
+                                    .inBundle(() -> "Bc")
+                                    .withDependingDetectionRules(
+                                            RuleSets.rulesOf(BcMessageSignerInit.class)))
+                    .toList();
+        }
     }
 
-    private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {
-        List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
-
-        for (Map.Entry<String, BouncyCastleInfoMap.Info> entry : infoMap.entrySet()) {
-            String signer = entry.getKey();
-            String type = entry.getValue().getType();
-            constructorsList.add(
+    @LibraryVersions(library = "bcprov", until = "1.82", note = "pqc.legacy.crypto removed")
+    static final class Until182 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(
                     new DetectionRuleBuilder<Tree>()
                             .createDetectionRule()
-                            .forObjectTypes(type + signer)
+                            .forObjectTypes(
+                                    "org.bouncycastle.pqc.legacy.crypto.gmss.GMSSStateAwareSigner")
                             .forConstructor()
-                            .shouldBeDetectedAs(new ValueActionFactory<>(signer))
-                            .withoutParameters()
+                            .shouldBeDetectedAs(new ValueActionFactory<>("GMSSStateAwareSigner"))
+                            .withMethodParameter("org.bouncycastle.crypto.Digest")
+                            .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                             .buildForContext(new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
                             .inBundle(() -> "Bc")
                             .withDependingDetectionRules(
                                     RuleSets.rulesOf(BcMessageSignerInit.class)));
         }
-        return constructorsList;
-    }
-
-    private static @Nonnull List<IDetectionRule<Tree>> specialConstructors() {
-        List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
-
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes(
-                                "org.bouncycastle.pqc.legacy.crypto.gmss.GMSSStateAwareSigner")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("GMSSStateAwareSigner"))
-                        .withMethodParameter("org.bouncycastle.crypto.Digest")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
-                        .buildForContext(new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
-                        .inBundle(() -> "Bc")
-                        .withDependingDetectionRules(RuleSets.rulesOf(BcMessageSignerInit.class)));
-
-        return constructorsList;
     }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(simpleConstructors().stream(), specialConstructors().stream())
-                .flatMap(i -> i)
+        return Stream.of(AllReleases.class, Until182.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }
 }

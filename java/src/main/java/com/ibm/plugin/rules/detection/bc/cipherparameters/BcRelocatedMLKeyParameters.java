@@ -28,6 +28,7 @@ import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -35,7 +36,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 /**
- * Captures the parameter set of the ML-KEM and ML-DSA key parameters that Bouncy Castle 1.82 copied
+ * Captures the parameter set of the ML-KEM and ML-DSA key parameters that Bouncy Castle 1.84 copied
  * from {@code pqc.crypto.mlkem} and {@code pqc.crypto.mldsa} into {@code crypto.params}.
  *
  * <p>Each rule mirrors one for the {@code pqc.crypto} class ({@link BcMLKEMKeyParameters}, {@link
@@ -43,6 +44,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * {@link BcMLDSAPrivateKeyParameters}, {@link BcMLDSAPublicKeyParameters}), with the same context
  * and the same constructor arities.
  */
+@LibraryVersions(library = "bcprov", since = "1.84", note = "copied to crypto.params")
 public final class BcRelocatedMLKeyParameters extends DetectionRuleSet<Tree> {
 
     private static final String PARAMS = "org.bouncycastle.crypto.params.";

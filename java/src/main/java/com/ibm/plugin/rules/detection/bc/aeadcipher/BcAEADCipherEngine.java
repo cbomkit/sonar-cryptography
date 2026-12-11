@@ -42,7 +42,7 @@ public final class BcAEADCipherEngine extends DetectionRuleSet<Tree> {
         infoMap.putKey("AsconEngine").putParameterClass("AsconParameters");
         infoMap.putKey("ElephantEngine").putParameterClass("ElephantParameters");
         infoMap.putKey("Grain128AEADEngine");
-        infoMap.putKey("IsapEngine").putParameterClass("IsapType");
+        infoMap.putKey("ISAPEngine").putParameterClass("IsapType");
         infoMap.putKey("PhotonBeetleEngine").putParameterClass("PhotonBeetleParameters");
         infoMap.putKey("SparkleEngine").putParameterClass("SparkleParameters");
         infoMap.putKey("XoodyakEngine");

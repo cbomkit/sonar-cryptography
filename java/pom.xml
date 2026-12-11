@@ -13,15 +13,12 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- dcm4che publishes to its own repository; the whole org/dcm4che group is a 404 on
-             Maven Central. Declared as a plain URL for the antrun fetch below rather than as a
-             <repository>, so Maven's dependency resolution never depends on this host. The fetch
-             caches the jars in the local Maven repository; see the plugin below. -->
-        <dcm4che.version>5.35.2</dcm4che.version>
-        <dcm4che.repository>https://maven.dcm4che.org</dcm4che.repository>
-        <!-- SHA-256 of the published artifacts, the same pins as Dcm4cheJars.DIGESTS. -->
-        <dcm4che-net.sha256>40d17b06339e08a2341b2d9785014fdc047b79bb04d25f8f7267df58cff85bd6</dcm4che-net.sha256>
-        <dcm4che-core.sha256>f660d2aa8dbcabda1d0051431d9c39ff39453de9e7541b227de8aa1a900441a8</dcm4che-core.sha256>
+        <!-- Repositories the test-jar fetch below downloads from. Declared as plain URLs rather
+             than as <repository> entries, so Maven's dependency resolution never depends on these
+             hosts. dcm4che and OpenSAML publish only to their own repositories. -->
+        <test-jars.central>https://repo1.maven.org/maven2</test-jars.central>
+        <test-jars.dcm4che>https://maven.dcm4che.org</test-jars.dcm4che>
+        <test-jars.shibboleth>https://build.shibboleth.net/maven/releases</test-jars.shibboleth>
     </properties>
 
     <dependencies>
@@ -114,92 +111,140 @@
     <build>
         <plugins>
             <plugin>
-                <!-- The dcm4che jars the Dcm4che* tests need on the verifier classpath. They are
-                     fetched rather than checked in: dcm4che is MPL 1.1 / GPL 2.0 / LGPL 2.1, and
-                     carrying the binary in this Apache-2.0 repository would be redistributing it,
-                     which brings a source-availability obligation with it. Downloading it here
-                     means the developer and CI obtain it from dcm4che directly and this project
-                     redistributes nothing. The same pattern already fetches the pinned sonar-go
-                     release tree in sonar-cryptography-plugin/pom.xml.
+                <!-- The third-party jars the tests put on the analyzer's classpath. None is checked
+                     in: each is pinned by SHA-256 in src/test/resources/test-jars.properties and
+                     fetched here, so the repository carries no binaries and every version a test
+                     needs is stated in one place. TestJars reads the same manifest.
 
                      Each jar is cached in the local Maven repository at its standard path,
-                     ${settings.localRepository}/org/dcm4che/<artifactId>/<version>/, and copied
-                     from there into target/test-jars. It is downloaded only when the cached copy is
+                     ${settings.localRepository}/<group>/<artifact>/<version>/, and copied from
+                     there into target/test-jars. It is downloaded only when the cached copy is
                      missing or does not match its pinned SHA-256; a download goes to a .part file
                      and is moved into the cache only once its digest matches, so the cache never
                      holds a partial or substituted jar. After one online build, `mvn clean` and
-                     offline builds (-o) run the dcm4che tests instead of skipping them.
+                     offline builds (-o) need no network.
 
-                     This is antrun rather than dependency:get/copy on purpose. Declaring
-                     maven.dcm4che.org as a <repository> would make every dependency resolution of
-                     the build consult it; dependency:get can take the repository for one execution
-                     only, but it fails the build when it cannot download (offline, blocked host,
-                     a settings.xml mirror-of-* proxy that lacks dcm4che), and it checks only the
-                     repository's own .sha1, not a pinned digest.
+                     This is antrun rather than dependency:get/copy on purpose. Several releases of
+                     one artifact (bcprov 1.78.1 to 1.86) cannot all be test dependencies, since
+                     Maven resolves one version per artifact. dcm4che and OpenSAML publish only to
+                     their own repositories, and declaring those as <repository> entries would make
+                     every dependency resolution of the build consult them. dependency:get also
+                     checks only a repository's .sha1, not a pinned digest.
 
-                     ignoreerrors keeps an offline or blocked build green: with no cached copy the
-                     download is skipped, Dcm4cheJars.available() returns false, and the two
-                     dcm4che test classes report as skipped rather than failing. Dcm4cheJars checks
-                     the same digests again on the copies in target/test-jars. -->
+                    A jar that is neither cached nor downloadable, or does not match its pinned
+                     SHA-256, fails the build here with a message naming it, rather than failing the
+                     tests later with unresolved types or skipping them silently. dcm4che also stays
+                     out of the repository for licence reasons: it is MPL 1.1 / GPL 2.0 / LGPL 2.1. -->
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-antrun-plugin</artifactId>
                 <version>3.2.0</version>
                 <executions>
                     <execution>
-                        <id>fetch-dcm4che-test-jars</id>
+                        <id>fetch-test-jars</id>
                         <phase>generate-test-resources</phase>
                         <goals>
                             <goal>run</goal>
                         </goals>
                         <configuration>
                             <target xmlns:if="ant:if" xmlns:unless="ant:unless">
-                                <macrodef name="dcm4che-test-jar">
+                                <loadproperties srcFile="${project.basedir}/src/test/resources/test-jars.properties"
+                                                prefix="test-jar.sha256."/>
+                                <macrodef name="test-jar">
+                                    <attribute name="repository" default="${test-jars.central}"/>
+                                    <attribute name="group"/>
                                     <attribute name="artifact"/>
-                                    <attribute name="sha256"/>
+                                    <attribute name="version"/>
                                     <sequential>
-                                        <local name="dcm.dir"/>
-                                        <local name="dcm.jar"/>
-                                        <local name="dcm.cached"/>
-                                        <local name="dcm.fetched"/>
-                                        <property name="dcm.dir"
-                                                  value="${settings.localRepository}/org/dcm4che/@{artifact}/${dcm4che.version}"/>
-                                        <property name="dcm.jar"
-                                                  value="${dcm.dir}/@{artifact}-${dcm4che.version}.jar"/>
-                                        <condition property="dcm.cached">
+                                        <local name="tj.dir"/>
+                                        <local name="tj.jar"/>
+                                        <local name="tj.sha256"/>
+                                        <local name="tj.cached"/>
+                                        <local name="tj.fetched"/>
+                                        <fail message="@{artifact}-@{version}.jar has no SHA-256 in src/test/resources/test-jars.properties">
+                                            <condition>
+                                                <not><isset property="test-jar.sha256.@{artifact}-@{version}.jar"/></not>
+                                            </condition>
+                                        </fail>
+                                        <property name="tj.sha256"
+                                                  value="${test-jar.sha256.@{artifact}-@{version}.jar}"/>
+                                        <property name="tj.dir"
+                                                  value="${settings.localRepository}/@{group}/@{artifact}/@{version}"/>
+                                        <property name="tj.jar"
+                                                  value="${tj.dir}/@{artifact}-@{version}.jar"/>
+                                        <condition property="tj.cached">
                                             <and>
-                                                <available file="${dcm.jar}"/>
-                                                <checksum file="${dcm.jar}" algorithm="SHA-256"
-                                                          property="@{sha256}"/>
+                                                <available file="${tj.jar}"/>
+                                                <checksum file="${tj.jar}" algorithm="SHA-256"
+                                                          property="${tj.sha256}"/>
                                             </and>
                                         </condition>
-                                        <sequential unless:set="dcm.cached">
-                                            <mkdir dir="${dcm.dir}"/>
-                                            <delete file="${dcm.jar}.part" quiet="true"/>
-                                            <get src="${dcm4che.repository}/org/dcm4che/@{artifact}/${dcm4che.version}/@{artifact}-${dcm4che.version}.jar"
-                                                 dest="${dcm.jar}.part"
-                                                 ignoreerrors="true" maxtime="60" retries="3"/>
-                                            <condition property="dcm.fetched">
+                                        <sequential unless:set="tj.cached">
+                                            <mkdir dir="${tj.dir}"/>
+                                            <delete file="${tj.jar}.part" quiet="true"/>
+                                            <get src="@{repository}/@{group}/@{artifact}/@{version}/@{artifact}-@{version}.jar"
+                                                 dest="${tj.jar}.part"
+                                                 ignoreerrors="true" maxtime="120" retries="3"/>
+                                            <condition property="tj.fetched">
                                                 <and>
-                                                    <available file="${dcm.jar}.part"/>
-                                                    <checksum file="${dcm.jar}.part" algorithm="SHA-256"
-                                                              property="@{sha256}"/>
+                                                    <available file="${tj.jar}.part"/>
+                                                    <checksum file="${tj.jar}.part" algorithm="SHA-256"
+                                                              property="${tj.sha256}"/>
                                                 </and>
                                             </condition>
-                                            <move file="${dcm.jar}.part" tofile="${dcm.jar}"
-                                                  overwrite="true" if:set="dcm.fetched"/>
-                                            <delete file="${dcm.jar}.part" quiet="true"/>
-                                            <echo level="warning" unless:set="dcm.fetched"
-                                                  message="@{artifact} ${dcm4che.version} is not cached and could not be fetched; its tests will be skipped"/>
+                                            <move file="${tj.jar}.part" tofile="${tj.jar}"
+                                                  overwrite="true" if:set="tj.fetched"/>
+                                            <delete file="${tj.jar}.part" quiet="true"/>
+                                            <fail unless:set="tj.fetched"
+                                                  message="@{artifact}-@{version}.jar is not in the local Maven repository and could not be fetched from @{repository}, or did not match its SHA-256 in src/test/resources/test-jars.properties. Build once with network access."/>
                                         </sequential>
                                         <copy todir="${project.build.directory}/test-jars"
-                                              failonerror="false" quiet="true">
-                                            <fileset file="${dcm.jar}"/>
-                                        </copy>
+                                              file="${tj.jar}" preservelastmodified="true"/>
                                     </sequential>
                                 </macrodef>
                                 <mkdir dir="${project.build.directory}/test-jars"/>
-                                <dcm4che-test-jar artifact="dcm4che-net" sha256="${dcm4che-net.sha256}"/>
-                                <dcm4che-test-jar artifact="dcm4che-core" sha256="${dcm4che-core.sha256}"/>
+
+                                <!-- Bouncy Castle provider, every release the version-range test covers -->
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.78.1"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.79"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.80"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.81"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.82"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.83"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.84"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.85"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.86"/>
+
+                                <!-- Authentication APIs -->
+                                <test-jar group="io/jsonwebtoken" artifact="jjwt-api" version="0.12.6"/>
+                                <test-jar group="jakarta/servlet" artifact="jakarta.servlet-api" version="6.0.0"/>
+                                <test-jar group="javax/servlet" artifact="javax.servlet-api" version="4.0.1"/>
+                                <test-jar group="jakarta/ws/rs" artifact="jakarta.ws.rs-api" version="3.1.0"/>
+                                <test-jar group="javax/ws/rs" artifact="javax.ws.rs-api" version="2.1.1"/>
+                                <test-jar group="com/nimbusds" artifact="nimbus-jose-jwt" version="9.40"/>
+                                <test-jar group="com/nimbusds" artifact="oauth2-oidc-sdk" version="11.13"/>
+                                <test-jar group="com/auth0" artifact="java-jwt" version="4.4.0"/>
+                                <test-jar group="org/springframework/security" artifact="spring-security-core" version="6.3.3"/>
+                                <test-jar group="org/springframework/security" artifact="spring-security-web" version="6.3.3"/>
+                                <test-jar group="org/springframework/security" artifact="spring-security-oauth2-core" version="6.3.3"/>
+                                <test-jar group="org/springframework/security" artifact="spring-security-oauth2-jose" version="6.3.3"/>
+                                <test-jar group="org/springframework/security" artifact="spring-security-oauth2-resource-server" version="6.3.3"/>
+                                <test-jar group="org/springframework/security" artifact="spring-security-saml2-service-provider" version="6.3.3"/>
+                                <test-jar group="org/pac4j" artifact="pac4j-core" version="5.7.7"/>
+                                <test-jar group="org/pac4j" artifact="pac4j-http" version="5.7.7"/>
+                                <test-jar repository="${test-jars.shibboleth}"
+                                          group="org/opensaml" artifact="opensaml-core" version="4.3.2"/>
+                                <test-jar repository="${test-jars.shibboleth}"
+                                          group="org/opensaml" artifact="opensaml-security-api" version="4.3.2"/>
+                                <test-jar repository="${test-jars.shibboleth}"
+                                          group="org/opensaml" artifact="opensaml-xmlsec-api" version="4.3.2"/>
+                                <test-jar repository="${test-jars.shibboleth}"
+                                          group="org/opensaml" artifact="opensaml-saml-impl" version="4.3.2"/>
+
+                                <!-- dcm4che -->
+                                <test-jar repository="${test-jars.dcm4che}"
+                                          group="org/dcm4che" artifact="dcm4che-net" version="5.35.2"/>
+                                <test-jar repository="${test-jars.dcm4che}"
+                                          group="org/dcm4che" artifact="dcm4che-core" version="5.35.2"/>
                             </target>
                         </configuration>
                     </execution>

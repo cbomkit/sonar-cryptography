@@ -25,9 +25,10 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import java.util.LinkedHashMap;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -35,6 +36,10 @@ import org.sonar.plugins.java.api.tree.Tree;
  * Detects the construction of the Bouncy Castle {@code AsymmetricCipherKeyPairGenerator}
  * implementations, and follows the {@code init} call on each generator to capture its key size or
  * parameter set.
+ *
+ * <p>Each nested class lists the generators of one range of releases, which {@code
+ * BouncyCastleVersionRangeTest} checks against every release. A generator Bouncy Castle moved
+ * appears once per package, in the class of the range it lived there.
  *
  * <p>Types are matched exactly: {@code SM2KeyPairGenerator} and {@code DSTU4145KeyPairGenerator}
  * extend {@code ECKeyPairGenerator}, and matching subtypes would report them twice.
@@ -44,92 +49,242 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
     private static final String GENERATORS = "org.bouncycastle.crypto.generators.";
     private static final String PQC = "org.bouncycastle.pqc.crypto.";
     private static final String LEGACY = "org.bouncycastle.pqc.legacy.crypto.";
+    // from 1.84 on, Bouncy Castle moves withdrawn algorithms to pqc.legacy, without "crypto"
+    private static final String RELOCATED = "org.bouncycastle.pqc.legacy.";
 
-    /**
-     * Generator class names and every package each one lives in. Bouncy Castle has moved some
-     * generators between releases: GeMSS and Rainbow under {@code pqc.legacy}, and since 1.82
-     * copies of the ML-DSA, ML-KEM, SLH-DSA, FrodoKEM, Classic McEliece, LMS, HSS, XMSS and XMSS^MT
-     * ones under {@code crypto.generators}.
-     */
-    private static final Map<String, List<String>> GENERATOR_PACKAGES = new LinkedHashMap<>();
+    /** Generators in every release. */
+    static final class AllReleases extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    GENERATORS + "RSAKeyPairGenerator",
+                    GENERATORS + "DSAKeyPairGenerator",
+                    GENERATORS + "DHKeyPairGenerator",
+                    GENERATORS + "DHBasicKeyPairGenerator",
+                    GENERATORS + "ElGamalKeyPairGenerator",
+                    GENERATORS + "NaccacheSternKeyPairGenerator",
+                    GENERATORS + "ECKeyPairGenerator",
+                    GENERATORS + "SM2KeyPairGenerator",
+                    GENERATORS + "DSTU4145KeyPairGenerator",
+                    GENERATORS + "GOST3410KeyPairGenerator",
+                    GENERATORS + "CramerShoupKeyPairGenerator",
+                    GENERATORS + "Ed25519KeyPairGenerator",
+                    GENERATORS + "Ed448KeyPairGenerator",
+                    GENERATORS + "X25519KeyPairGenerator",
+                    GENERATORS + "X448KeyPairGenerator",
+                    PQC + "xwing.XWingKeyPairGenerator",
+                    PQC + "falcon.FalconKeyPairGenerator",
+                    PQC + "hqc.HQCKeyPairGenerator",
+                    PQC + "lms.HSSKeyPairGenerator",
+                    PQC + "lms.LMSKeyPairGenerator",
+                    PQC + "newhope.NHKeyPairGenerator",
+                    PQC + "ntru.NTRUKeyPairGenerator",
+                    PQC + "ntruprime.NTRULPRimeKeyPairGenerator",
+                    PQC + "ntruprime.SNTRUPrimeKeyPairGenerator",
+                    PQC + "saber.SABERKeyPairGenerator",
+                    PQC + "sphincs.SPHINCS256KeyPairGenerator",
+                    PQC + "xmss.XMSSKeyPairGenerator",
+                    PQC + "xmss.XMSSMTKeyPairGenerator");
+        }
+    }
 
-    static {
-        // classical
-        GENERATOR_PACKAGES.put("RSAKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("DSAKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("DHKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("DHBasicKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("ElGamalKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("NaccacheSternKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("ECKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("SM2KeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("DSTU4145KeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("GOST3410KeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("CramerShoupKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("ECCSIKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("Ed25519KeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("Ed448KeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("X25519KeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("X448KeyPairGenerator", List.of(GENERATORS));
-        // post-quantum
-        GENERATOR_PACKAGES.put("MLDSAKeyPairGenerator", List.of(PQC + "mldsa.", GENERATORS));
-        GENERATOR_PACKAGES.put("MLKEMKeyPairGenerator", List.of(PQC + "mlkem.", GENERATORS));
-        GENERATOR_PACKAGES.put("SLHDSAKeyPairGenerator", List.of(PQC + "slhdsa.", GENERATORS));
-        GENERATOR_PACKAGES.put("XWingKeyPairGenerator", List.of(PQC + "xwing."));
-        GENERATOR_PACKAGES.put("MayoKeyPairGenerator", List.of(PQC + "mayo."));
-        GENERATOR_PACKAGES.put("SnovaKeyPairGenerator", List.of(PQC + "snova."));
-        GENERATOR_PACKAGES.put("BIKEKeyPairGenerator", List.of(PQC + "bike."));
-        GENERATOR_PACKAGES.put("CMCEKeyPairGenerator", List.of(PQC + "cmce.", GENERATORS));
-        GENERATOR_PACKAGES.put("DilithiumKeyPairGenerator", List.of(PQC + "crystals.dilithium."));
-        GENERATOR_PACKAGES.put("KyberKeyPairGenerator", List.of(PQC + "crystals.kyber."));
-        GENERATOR_PACKAGES.put("FalconKeyPairGenerator", List.of(PQC + "falcon."));
-        GENERATOR_PACKAGES.put("FrodoKeyPairGenerator", List.of(PQC + "frodo."));
-        GENERATOR_PACKAGES.put("FrodoKEMKeyPairGenerator", List.of(GENERATORS));
-        GENERATOR_PACKAGES.put("HQCKeyPairGenerator", List.of(PQC + "hqc."));
-        GENERATOR_PACKAGES.put("HSSKeyPairGenerator", List.of(PQC + "lms.", GENERATORS));
-        GENERATOR_PACKAGES.put("LMSKeyPairGenerator", List.of(PQC + "lms.", GENERATORS));
-        GENERATOR_PACKAGES.put("NHKeyPairGenerator", List.of(PQC + "newhope."));
-        GENERATOR_PACKAGES.put("NTRUKeyPairGenerator", List.of(PQC + "ntru."));
-        GENERATOR_PACKAGES.put("NTRULPRimeKeyPairGenerator", List.of(PQC + "ntruprime."));
-        GENERATOR_PACKAGES.put("SNTRUPrimeKeyPairGenerator", List.of(PQC + "ntruprime."));
-        GENERATOR_PACKAGES.put("PicnicKeyPairGenerator", List.of(PQC + "picnic."));
-        GENERATOR_PACKAGES.put("SABERKeyPairGenerator", List.of(PQC + "saber."));
-        GENERATOR_PACKAGES.put("SPHINCS256KeyPairGenerator", List.of(PQC + "sphincs."));
-        GENERATOR_PACKAGES.put("SPHINCSPlusKeyPairGenerator", List.of(PQC + "sphincsplus."));
-        GENERATOR_PACKAGES.put("XMSSKeyPairGenerator", List.of(PQC + "xmss.", GENERATORS));
-        GENERATOR_PACKAGES.put("XMSSMTKeyPairGenerator", List.of(PQC + "xmss.", GENERATORS));
-        GENERATOR_PACKAGES.put("GeMSSKeyPairGenerator", List.of(PQC + "gemss.", LEGACY + "gemss."));
-        GENERATOR_PACKAGES.put(
-                "RainbowKeyPairGenerator",
-                List.of(
-                        PQC + "rainbow.",
-                        LEGACY + "rainbow.",
-                        "org.bouncycastle.pqc.legacy.rainbow."));
-        GENERATOR_PACKAGES.put("GMSSKeyPairGenerator", List.of(LEGACY + "gmss."));
-        GENERATOR_PACKAGES.put("QTESLAKeyPairGenerator", List.of(LEGACY + "qtesla."));
-        GENERATOR_PACKAGES.put("NTRUEncryptionKeyPairGenerator", List.of(LEGACY + "ntru."));
-        GENERATOR_PACKAGES.put("NTRUSigningKeyPairGenerator", List.of(LEGACY + "ntru."));
-        GENERATOR_PACKAGES.put("McElieceKeyPairGenerator", List.of(LEGACY + "mceliece."));
-        GENERATOR_PACKAGES.put("McElieceCCA2KeyPairGenerator", List.of(LEGACY + "mceliece."));
+    @LibraryVersions(library = "bcprov", until = "1.79", note = "Kyber, replaced by ML-KEM")
+    static final class Until179 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "crystals.kyber.KyberKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", until = "1.81", note = "moved to pqc.legacy")
+    static final class Until181 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    PQC + "gemss.GeMSSKeyPairGenerator",
+                    LEGACY + "rainbow.RainbowKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", until = "1.82", note = "pqc.legacy.crypto removed")
+    static final class Until182 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    LEGACY + "gmss.GMSSKeyPairGenerator",
+                    LEGACY + "qtesla.QTESLAKeyPairGenerator",
+                    LEGACY + "ntru.NTRUEncryptionKeyPairGenerator",
+                    LEGACY + "ntru.NTRUSigningKeyPairGenerator",
+                    LEGACY + "mceliece.McElieceKeyPairGenerator",
+                    LEGACY + "mceliece.McElieceCCA2KeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", until = "1.84", note = "moved to pqc.legacy")
+    static final class Until184 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    PQC + "bike.BIKEKeyPairGenerator",
+                    PQC + "picnic.PicnicKeyPairGenerator",
+                    PQC + "rainbow.RainbowKeyPairGenerator",
+                    PQC + "sphincsplus.SPHINCSPlusKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", until = "1.86", note = "removed from pqc.crypto")
+    static final class Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    PQC + "cmce.CMCEKeyPairGenerator",
+                    PQC + "crystals.dilithium.DilithiumKeyPairGenerator",
+                    PQC + "frodo.FrodoKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.79",
+            until = "1.86",
+            note = "pqc.crypto copies, superseded by crypto.generators")
+    static final class From179Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    PQC + "mldsa.MLDSAKeyPairGenerator",
+                    PQC + "mlkem.MLKEMKeyPairGenerator",
+                    PQC + "slhdsa.SLHDSAKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", since = "1.81", note = "added")
+    static final class Since181 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    GENERATORS + "ECCSIKeyPairGenerator",
+                    PQC + "mayo.MayoKeyPairGenerator",
+                    PQC + "snova.SnovaKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.81",
+            until = "1.82",
+            note = "GeMSS in pqc.legacy")
+    static final class From181Until182 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(LEGACY + "gemss.GeMSSKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.84",
+            note = "copied to crypto.generators, or moved to pqc.legacy")
+    static final class Since184 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    GENERATORS + "MLDSAKeyPairGenerator",
+                    GENERATORS + "MLKEMKeyPairGenerator",
+                    GENERATORS + "SLHDSAKeyPairGenerator",
+                    RELOCATED + "bike.BIKEKeyPairGenerator",
+                    RELOCATED + "sphincsplus.SPHINCSPlusKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.84",
+            until = "1.86",
+            note = "Picnic and Rainbow in pqc.legacy")
+    static final class From184Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    RELOCATED + "picnic.PicnicKeyPairGenerator",
+                    RELOCATED + "rainbow.RainbowKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", since = "1.85", note = "copied to crypto.generators")
+    static final class Since185 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    GENERATORS + "CMCEKeyPairGenerator", GENERATORS + "FrodoKEMKeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.86",
+            note = "copied to crypto.generators, or moved to pqc.legacy")
+    static final class Since186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    RELOCATED + "crystals.dilithium.DilithiumKeyPairGenerator",
+                    GENERATORS + "HSSKeyPairGenerator",
+                    GENERATORS + "LMSKeyPairGenerator",
+                    GENERATORS + "XMSSKeyPairGenerator",
+                    GENERATORS + "XMSSMTKeyPairGenerator");
+        }
     }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return GENERATOR_PACKAGES.entrySet().stream()
-                .map(entry -> constructor(entry.getKey(), entry.getValue()))
+        return Stream.of(
+                        AllReleases.class,
+                        Until179.class,
+                        Until181.class,
+                        Until182.class,
+                        Until184.class,
+                        Until186.class,
+                        From179Until186.class,
+                        Since181.class,
+                        From181Until182.class,
+                        Since184.class,
+                        From184Until186.class,
+                        Since185.class,
+                        Since186.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }
 
+    /** One constructor rule per generator, reported under its simple class name. */
     @Nonnull
-    private static IDetectionRule<Tree> constructor(
-            @Nonnull String generator, @Nonnull List<String> packages) {
+    private static List<IDetectionRule<Tree>> constructors(@Nonnull String... generators) {
+        return Stream.of(generators).map(BcAsymmetricCipherKeyPairGenerators::constructor).toList();
+    }
+
+    @Nonnull
+    private static IDetectionRule<Tree> constructor(@Nonnull String generator) {
         return new DetectionRuleBuilder<Tree>()
                 .createDetectionRule()
-                .forObjectExactTypes(
-                        packages.stream().map(p -> p + generator).toArray(String[]::new))
+                .forObjectExactTypes(generator)
                 .forConstructor()
-                .shouldBeDetectedAs(new ValueActionFactory<>(generator))
+                .shouldBeDetectedAs(
+                        new ValueActionFactory<>(
+                                generator.substring(generator.lastIndexOf('.') + 1)))
                 .withAnyParameters()
                 .buildForContext(new KeyContext(Map.of("kind", "KEY_PAIR_GENERATOR")))
                 .inBundle(() -> "Bc")

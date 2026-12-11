@@ -241,6 +241,38 @@ You can also use `withAnyParameters()` at the same place, this time to indicate 
 With these two special steps, you cannot capture any information related to the parameters.
 This is why these steps are available **only** when you specify a top level detection (using `shouldBeDetectedAs(IActionFactory<T> actionFactory)`).
 
+### Rules for APIs that only some library releases have
+
+Libraries add, move and remove classes between releases. Bouncy Castle 1.84, for example, copied `MLDSASigner` from `org.bouncycastle.pqc.crypto.mldsa` to `org.bouncycastle.crypto.signers`, and 1.86 removed the original. Keep the rules for older releases, because the scanned code may still use one; mark instead which releases each rule set targets, with [`@LibraryVersions`](../engine/src/main/java/com/ibm/engine/rule/version/LibraryVersions.java):
+
+```java
+public final class BcMLDSASigner extends DetectionRuleSet<Tree> {
+
+    @LibraryVersions(library = "bcprov", since = "1.79", until = "1.86", note = "removed from pqc.crypto.mldsa")
+    static final class From179Until186 extends DetectionRuleSet<Tree> { /* rules for pqc.crypto.mldsa.MLDSASigner */ }
+
+    @LibraryVersions(library = "bcprov", since = "1.84", note = "copied to crypto.signers")
+    static final class Since184 extends DetectionRuleSet<Tree> { /* rules for crypto.signers.MLDSASigner */ }
+
+    @Override
+    protected List<IDetectionRule<Tree>> buildRules() {
+        return Stream.of(From179Until186.class, Since184.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+}
+```
+
+- The range is half-open, `[since, until)`: `since` is the first release with the API, `until` the first one without it. Leave a bound out for an open range. Versions are dot-separated numbers.
+- Set `until` only once a release has removed or moved the API, to that release. While the newest release still has the API, leave `until` out. Each bound then records a past change, so a new library release never requires raising one; it only requires adding an `until` where it removes something.
+- A rule set without the annotation targets every release. Use that for APIs that never changed.
+- Each rule set carries one range. When a role mixes ranges, give each range a nested class, named after its bounds (`AllReleases`, `Until184`, `Since181`, `From179Until186`), and let the enclosing set list them all. A class that moved appears once per package, each in the nested class of the range it lived there.
+- Build nested sets through `RuleSets.rulesOf` (or `RuleSet.of(...).withOverrides(...)` for a `ContextualDetectionRuleSet`), so each rule stays attributed to the set that declares it: `RuleSets.declaringRuleSet(rule)` then returns that set, and `RuleSets.versionsOf(set)` its range.
+
+For Bouncy Castle, [`BouncyCastleVersionRangeTest`](../java/src/test/java/com/ibm/plugin/rules/detection/bc/BouncyCastleVersionRangeTest.java) checks every range against the classes each release in `BouncyCastleJars.RELEASES` ships. A rule applies to the releases that ship every Bouncy Castle type it names; a set's range must cover exactly those releases, and a set without a range may only name classes every release ships. Each bound must be one of the releases the test checks, so a guessed `until` beyond the newest one fails. To add a release, pin its jar's SHA-256 in [`java/src/test/resources/test-jars.properties`](../java/src/test/resources/test-jars.properties), add a matching `<test-jar>` call to the `fetch-test-jars` execution in [`java/pom.xml`](../java/pom.xml), and append the version to `BouncyCastleJars.RELEASES`; the test then lists every rule set the release affects.
+
+The ranges do not change detection yet: every rule runs whatever library version the scanned project uses.
+
 ## Translating findings of a detection rule
 
 Once you have written your detection rule, and once this rule detects findings when scanning some source code, you will obtain a tree of captured values.

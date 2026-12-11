@@ -20,7 +20,6 @@
 package com.ibm.plugin.rules.detection.dcm4che;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.rule.RuleSets;
@@ -55,9 +54,6 @@ class Dcm4cheDicomTest extends TestBase {
 
     @Test
     void test() {
-        // The dcm4che jars are fetched, not checked in, so a build without network access has
-        // none and this test is skipped rather than asserting against an empty classpath.
-        assumeTrue(Dcm4cheJars.available(), Dcm4cheJars.unavailableReason());
         CheckVerifier.newVerifier()
                 .onFile("src/test/files/rules/detection/dcm4che/Dcm4cheDicomTestFile.java")
                 .withChecks(this)

@@ -19,42 +19,40 @@
  */
 package com.ibm.plugin.rules.detection.bc;
 
+import com.ibm.plugin.TestJars;
 import java.io.File;
-import java.net.URISyntaxException;
 import java.util.Collection;
-import java.util.Collections;
+import java.util.List;
+import javax.annotation.Nonnull;
 
-public class BouncyCastleJars {
-    // From https://www.bouncycastle.org/latest_releases.html
-    public static Collection<File> bcprov178Jar =
-            Collections.singletonList(
-                    new File("src/test/resources/test-jars/bcprov-jdk18on-1.78.1.jar"));
-    public static Collection<File> bcprov180Jar =
-            Collections.singletonList(
-                    new File("src/test/resources/test-jars/bcprov-jdk18on-1.80.jar"));
-    // MAYO and SNOVA were added in 1.81
-    public static Collection<File> bcprov181Jar =
-            Collections.singletonList(
-                    new File("src/test/resources/test-jars/bcprov-jdk18on-1.81.jar"));
+/**
+ * The Bouncy Castle provider releases tests run against. Every release from 1.78.1 to 1.86 is
+ * pinned in {@code test-jars.properties} and fetched at build time; see {@link TestJars}.
+ */
+public final class BouncyCastleJars {
 
-    public static Collection<File> latestJar = bcprov180Jar;
-
-    /**
-     * The {@code bcprov} test dependency of this module. From 1.82 on, Bouncy Castle copies
-     * post-quantum classes from {@code org.bouncycastle.pqc.crypto} into {@code
-     * org.bouncycastle.crypto}; the hash-based signers arrived there in 1.86.
-     */
-    public static Collection<File> testDependencyJar() {
-        try {
-            return Collections.singletonList(
-                    new File(
-                            org.bouncycastle.crypto.signers.SLHDSASigner.class
-                                    .getProtectionDomain()
-                                    .getCodeSource()
-                                    .getLocation()
-                                    .toURI()));
-        } catch (URISyntaxException e) {
-            throw new IllegalStateException(e);
-        }
+    private BouncyCastleJars() {
+        // utility
     }
+
+    /** Releases in order, oldest first. */
+    public static final List<String> RELEASES =
+            List.of("1.78.1", "1.79", "1.80", "1.81", "1.82", "1.83", "1.84", "1.85", "1.86");
+
+    /** The jar of one release, e.g. {@code release("1.81")}. */
+    @Nonnull
+    public static Collection<File> release(@Nonnull String version) {
+        return List.of(TestJars.jar("bcprov-jdk18on-" + version + ".jar"));
+    }
+
+    // Kyber was removed in 1.79 in favour of ML-KEM
+    public static final Collection<File> bcprov178Jar = release("1.78.1");
+    public static final Collection<File> bcprov180Jar = release("1.80");
+    // MAYO and SNOVA were added in 1.81
+    public static final Collection<File> bcprov181Jar = release("1.81");
+    // the hash-based signer copies under crypto.signers were added in 1.86
+    public static final Collection<File> bcprov186Jar = release("1.86");
+
+    /** The release most tests run against. */
+    public static final Collection<File> latestJar = bcprov180Jar;
 }

@@ -25,6 +25,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -38,6 +39,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * <p>They are reported with the same names as the {@code pqc.crypto} signers, so that both map to
  * the same algorithm.
  */
+@LibraryVersions(library = "bcprov", since = "1.86", note = "copied to crypto.signers")
 public final class BcHashBasedSigner extends DetectionRuleSet<Tree> {
 
     private static final List<String> SIGNERS =
