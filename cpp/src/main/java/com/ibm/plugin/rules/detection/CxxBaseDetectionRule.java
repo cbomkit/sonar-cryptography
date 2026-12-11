@@ -23,6 +23,7 @@ import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.cxx.CxxConstructorCalls;
+import com.ibm.engine.language.cxx.CxxDetachedAstNode;
 import com.ibm.engine.language.cxx.CxxScanContext;
 import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.engine.rule.IDetectionRule;
@@ -39,6 +40,7 @@ import com.ibm.rules.issue.Issue;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.AstNodeType;
 import com.sonar.cxx.sslr.api.Grammar;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -258,6 +260,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                     new Detection(
                             DerivedDetectionRules.origin(store.getDetectionRule()),
                             position(
+                                    store,
                                     store.getDetectedExpression()
                                             .orElse(findings.get(i).getMarkerTree()))));
             final Set<Detection> nested = new HashSet<>();
@@ -305,10 +308,11 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
             @Nonnull DetectionStore<?, AstNode, ?, ?> store, @Nonnull Set<Detection> detections) {
         final IDetectionRule<AstNode> rule = DerivedDetectionRules.origin(store.getDetectionRule());
         store.getDetectedExpressions()
-                .forEach(expression -> detections.add(new Detection(rule, position(expression))));
+                .forEach(expression ->
+                        detections.add(new Detection(rule, position(store, expression))));
         store.getDetectionValues()
                 .forEach(value ->
-                        detections.add(new Detection(rule, position(value.getLocation()))));
+                        detections.add(new Detection(rule, position(store, value.getLocation()))));
         store.getChildren().forEach(child -> collectDetections(child, detections));
     }
 
@@ -316,7 +320,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
      * A detection rule matched on the call at a position; the rule is compared by identity, a rule
      * derived from another one as the rule it is derived from (see {@link DerivedDetectionRules}).
      */
-    private record Detection(@Nonnull IDetectionRule<?> rule, @Nonnull String position) {
+    private record Detection(@Nonnull IDetectionRule<?> rule, @Nonnull SourcePosition position) {
         @Override
         public boolean equals(Object other) {
             return other instanceof Detection detection
@@ -339,10 +343,18 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                                 || describesAnAsset(List.copyOf(node.getChildren().values())));
     }
 
-    /** A node's position, by its first token: the matched calls may be detached copies. */
+    private record SourcePosition(@Nonnull URI file, int line, int column) {}
+
+    /** Identifies a source position across live scans and detached callbacks from other files. */
     @Nonnull
-    private static String position(@Nonnull AstNode node) {
-        return node.getToken().getLine() + ":" + node.getToken().getColumn();
+    private static SourcePosition position(
+            @Nonnull DetectionStore<?, AstNode, ?, ?> store, @Nonnull AstNode node) {
+        // Detached nodes carry their original URI; live parser tokens may use an in-memory URI.
+        final URI file =
+                node instanceof CxxDetachedAstNode
+                        ? node.getToken().getURI()
+                        : store.getScanContext().getInputFile().uri();
+        return new SourcePosition(file, node.getToken().getLine(), node.getToken().getColumn());
     }
 
     /**

@@ -45,6 +45,7 @@ import com.ibm.engine.rule.Parameter;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.GenericTokenType;
 import com.sonar.cxx.sslr.api.Grammar;
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.LinkedList;
 import java.util.List;
@@ -166,7 +167,10 @@ public class CxxDetectionEngine implements IDetectionEngine<AstNode, CxxTraceTar
                     new ArrayList<>();
             for (ResolvedValue<Object, AstNode> resolvedValue : resolved) {
                 final CxxDetachedAstNode location =
-                        captureLocation(resolvedValue.tree(), resolvedValue.value().toString());
+                        captureLocation(
+                                resolvedValue.tree(),
+                                resolvedValue.value().toString(),
+                                scanContext.getInputFile().uri());
                 if (location == null) {
                     return null; // cannot faithfully snapshot -> fall back to retaining the tree
                 }
@@ -210,7 +214,8 @@ public class CxxDetectionEngine implements IDetectionEngine<AstNode, CxxTraceTar
      * CxxTranslator.getDetectionContextFrom} so a detached detection's CBOM occurrence is identical
      * to a non-detached one.
      */
-    @Nullable private CxxDetachedAstNode captureLocation(@Nonnull AstNode location, @Nonnull String text) {
+    @Nullable private CxxDetachedAstNode captureLocation(
+            @Nonnull AstNode location, @Nonnull String text, @Nonnull URI sourceFile) {
         final com.sonar.cxx.sslr.api.Token token = location.getToken();
         if (token == null) {
             return null;
@@ -222,7 +227,8 @@ public class CxxDetectionEngine implements IDetectionEngine<AstNode, CxxTraceTar
         } else {
             keywords = List.of();
         }
-        return new CxxDetachedAstNode(token.getLine(), token.getColumn(), text, keywords);
+        return new CxxDetachedAstNode(
+                sourceFile, token.getLine(), token.getColumn(), text, keywords);
     }
 
     @Nullable @Override

@@ -41,16 +41,21 @@ import javax.annotation.Nonnull;
  * and, via {@code extractKeywords}, falls through to {@link AstNode#getToken()}'s value since this
  * node's type never matches {@code postfixExpression}/{@code newExpression} — {@link #keywords()}
  * carries the richer, pre-extracted keyword list for callers that want it directly.
+ *
+ * <p>The token retains the original input file URI, so equal line and column offsets in different
+ * files remain distinct after their ASTs are released.
  */
 public final class CxxDetachedAstNode extends AstNode implements DetachedLocation {
-
-    @Nonnull private static final URI DETACHED_URI = URI.create("detached:///cross-file");
 
     @Nonnull private final List<String> keywords;
 
     public CxxDetachedAstNode(
-            int line, int column, @Nonnull String text, @Nonnull List<String> keywords) {
-        super(buildToken(line, column, text));
+            @Nonnull URI sourceFile,
+            int line,
+            int column,
+            @Nonnull String text,
+            @Nonnull List<String> keywords) {
+        super(buildToken(sourceFile, line, column, text));
         this.keywords = List.copyOf(keywords);
     }
 
@@ -60,13 +65,14 @@ public final class CxxDetachedAstNode extends AstNode implements DetachedLocatio
     }
 
     @Nonnull
-    private static Token buildToken(int line, int column, @Nonnull String text) {
+    private static Token buildToken(
+            @Nonnull URI sourceFile, int line, int column, @Nonnull String text) {
         return Token.builder()
                 .setType(GenericTokenType.LITERAL)
                 .setValueAndOriginalValue(text)
                 .setLine(Math.max(line, 1))
                 .setColumn(Math.max(column, 0))
-                .setURI(DETACHED_URI)
+                .setURI(sourceFile)
                 .build();
     }
 }
