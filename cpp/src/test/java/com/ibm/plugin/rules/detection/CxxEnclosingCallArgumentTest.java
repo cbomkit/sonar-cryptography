@@ -38,8 +38,8 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
  * A call passed as an argument to a detected call that reports it, such as {@code
- * EVP_aes_256_gcm()} in {@code EVP_EncryptInit_ex}, is reported once, with that call. A call used
- * on its own, or passed to a call no rule detects, is reported on its own.
+ * EVP_aes_256_gcm()} in {@code EVP_EncryptInit_ex}, contributes to that call's finding and is also
+ * reported independently. Calls used on their own or passed to unknown functions still report.
  */
 class CxxEnclosingCallArgumentTest extends TestBase {
 
@@ -51,6 +51,7 @@ class CxxEnclosingCallArgumentTest extends TestBase {
         assertThat(findings)
                 .containsExactly(
                         "AuthenticatedEncryption:AES-256-GCM [Encrypt]",
+                        "AuthenticatedEncryption:AES-256-GCM",
                         "MessageDigest:SHA-256",
                         "MessageDigest:SHA-384");
     }

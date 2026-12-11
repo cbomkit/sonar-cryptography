@@ -42,6 +42,10 @@ class OpenSSLLegacyDsaTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
+                    // Standalone finding at line 8.
+                    finding(
+                            "KeyContext{ValueAction:DSA}[KeyContext{KeySize:2048}]",
+                            "Signature:DSA-2048[KeyLength:2048, Oid:1.2.840.10040.4.1]"),
                     // 9: DSA_generate_key(dsa);
                     finding(
                             "PrivateKeyContext{ValueAction:DSA}[KeyContext{ValueAction:DSA}[KeyContext{KeySize:2048}]]",

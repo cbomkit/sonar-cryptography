@@ -54,6 +54,15 @@ class OpenSSLPkcs12Test extends TestBase {
                             "PasswordBasedEncryption:PKCS12-DESede168-CBC-SHA-1[BlockCipher:DESede168-CBC[BlockSize:64, "
                                     + "KeyLength:168, Mode:CBC], MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:160, Oid:1.3.14.3.2.26]]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{ValueAction:DESede3-CBC}",
+                            "BlockCipher:DESede168-CBC[BlockSize:64, KeyLength:168, Mode:CBC]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "DigestContext{ValueAction:SHA-1}",
+                            "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
+                                    + "Oid:1.3.14.3.2.26]"),
                     // 9: PKCS5_PBE_keyivgen_ex(ctx, "password", 8, param, EVP_rc2_cbc(), EVP_md5(),
                     // 1, NULL, NULL);
                     finding(
@@ -62,6 +71,14 @@ class OpenSSLPkcs12Test extends TestBase {
                             "PasswordBasedEncryption:PBES1-RC2-128-CBC-MD5[BlockCipher:RC2-128-CBC[KeyLength:128, "
                                     + "Mode:CBC], MessageDigest:MD5[BlockSize:512, Digest:DIGEST, DigestSize:128], "
                                     + "Oid:1.2.840.113549.1.5.6]"),
+                    // Standalone finding at line 9.
+                    finding(
+                            "CipherContext{ValueAction:RC2-CBC}",
+                            "BlockCipher:RC2-128-CBC[KeyLength:128, Mode:CBC]"),
+                    // Standalone finding at line 9.
+                    finding(
+                            "DigestContext{ValueAction:MD5}",
+                            "MessageDigest:MD5[BlockSize:512, Digest:DIGEST, DigestSize:128]"),
                     // 13: PKCS12_key_gen_utf8_ex("password", 8, salt, 8, 1, 2048, 32, out,
                     // EVP_sha256(), NULL, NULL);
                     finding(
@@ -69,12 +86,22 @@ class OpenSSLPkcs12Test extends TestBase {
                             "PasswordBasedKeyDerivationFunction:PKCS12KDF-SHA-256[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
                                     + "Oid:2.16.840.1.101.3.4.2.1]]"),
+                    // Standalone finding at line 13.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 17: PKCS12_set_mac(p12, "password", 8, salt, 8, 2048, EVP_sha256());
                     finding(
                             "MacContext{ValueAction:HMAC}[DigestContext{ValueAction:SHA-256}]",
                             "Mac:HMAC-SHA-256[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.2.9, "
                                     + "Tag:TAG]"),
+                    // Standalone finding at line 17.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 21: PKCS12_create("password", "key", pkey, cert, NULL,
                     // NID_pbe_WithSHA1And3_Key_TripleDES_CBC,
                     finding(
@@ -110,6 +137,16 @@ class OpenSSLPkcs12Test extends TestBase {
                                     + "KeyLength:128, Mode:CBC, Oid:2.16.840.1.101.3.4.1.2], "
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
                                     + "Oid:2.16.840.1.101.3.4.2.1]]"),
+                    // Standalone finding at line 30.
+                    finding(
+                            "CipherContext{ValueAction:AES-128-CBC}",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Standalone finding at line 30.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 32: PKCS5_PBE_keyivgen(ctx, "password", 8, param, EVP_des_cbc(), EVP_md5(),
                     // 0);
                     finding(
@@ -118,12 +155,25 @@ class OpenSSLPkcs12Test extends TestBase {
                             "PasswordBasedEncryption:PBES1-DES-56-CBC-MD5[BlockCipher:DES-56-CBC[BlockSize:64, "
                                     + "KeyLength:56, Mode:CBC], MessageDigest:MD5[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:128], Oid:1.2.840.113549.1.5.3]"),
+                    // Standalone finding at line 32.
+                    finding(
+                            "CipherContext{ValueAction:DES-CBC}",
+                            "BlockCipher:DES-56-CBC[BlockSize:64, KeyLength:56, Mode:CBC]"),
+                    // Standalone finding at line 32.
+                    finding(
+                            "DigestContext{ValueAction:MD5}",
+                            "MessageDigest:MD5[BlockSize:512, Digest:DIGEST, DigestSize:128]"),
                     // 33: PKCS12_key_gen_asc("password", 8, salt, 8, 1, 2048, 24, out, EVP_sha1());
                     finding(
                             "KeyDerivationFunctionContext{ValueAction:PKCS12KDF}[DigestContext{ValueAction:SHA-1}]",
                             "PasswordBasedKeyDerivationFunction:PKCS12KDF-SHA-1[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
                                     + "Oid:1.3.14.3.2.26]]"),
+                    // Standalone finding at line 33.
+                    finding(
+                            "DigestContext{ValueAction:SHA-1}",
+                            "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
+                                    + "Oid:1.3.14.3.2.26]"),
                     // 34: PKCS12_key_gen_asc_ex("password", 8, salt, 8, 2, 2048, 8, out,
                     // EVP_sha1(), NULL, NULL);
                     finding(
@@ -131,12 +181,22 @@ class OpenSSLPkcs12Test extends TestBase {
                             "PasswordBasedKeyDerivationFunction:PKCS12KDF-SHA-1[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
                                     + "Oid:1.3.14.3.2.26]]"),
+                    // Standalone finding at line 34.
+                    finding(
+                            "DigestContext{ValueAction:SHA-1}",
+                            "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
+                                    + "Oid:1.3.14.3.2.26]"),
                     // 35: PKCS12_key_gen_uni(uni_pass, 18, salt, 8, 3, 2048, 20, out, EVP_sha1());
                     finding(
                             "KeyDerivationFunctionContext{ValueAction:PKCS12KDF}[DigestContext{ValueAction:SHA-1}]",
                             "PasswordBasedKeyDerivationFunction:PKCS12KDF-SHA-1[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
                                     + "Oid:1.3.14.3.2.26]]"),
+                    // Standalone finding at line 35.
+                    finding(
+                            "DigestContext{ValueAction:SHA-1}",
+                            "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
+                                    + "Oid:1.3.14.3.2.26]"),
                     // 36: PKCS12_key_gen_uni_ex(uni_pass, 18, salt, 8, 3, 2048, 20, out,
                     // EVP_sha1(), NULL, NULL);
                     finding(
@@ -144,6 +204,11 @@ class OpenSSLPkcs12Test extends TestBase {
                             "PasswordBasedKeyDerivationFunction:PKCS12KDF-SHA-1[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
                                     + "Oid:1.3.14.3.2.26]]"),
+                    // Standalone finding at line 36.
+                    finding(
+                            "DigestContext{ValueAction:SHA-1}",
+                            "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
+                                    + "Oid:1.3.14.3.2.26]"),
                     // 37: PKCS12_key_gen_utf8("password", 8, salt, 8, 1, 2048, 32, out,
                     // EVP_sha512());
                     finding(
@@ -151,6 +216,11 @@ class OpenSSLPkcs12Test extends TestBase {
                             "PasswordBasedKeyDerivationFunction:PKCS12KDF-SHA-512[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, DigestSize:512, "
                                     + "Oid:2.16.840.1.101.3.4.2.3]]"),
+                    // Standalone finding at line 37.
+                    finding(
+                            "DigestContext{ValueAction:SHA-512}",
+                            "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, DigestSize:512, "
+                                    + "Oid:2.16.840.1.101.3.4.2.3]"),
                     // 38: PKCS12_create_ex2("password", "key", pkey, cert, NULL,
                     // NID_pbe_WithSHA1And128BitRC4,
                     finding(

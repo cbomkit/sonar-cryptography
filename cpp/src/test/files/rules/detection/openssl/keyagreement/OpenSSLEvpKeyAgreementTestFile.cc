@@ -13,12 +13,12 @@ void test_evp_key_agreement() {
 
     // DH CTX setters
     EVP_PKEY_CTX_set_dh_kdf_type(ctx, 1);
-    const EVP_MD* dh_kdf_md = EVP_sha256();
+    const EVP_MD* dh_kdf_md = EVP_sha256(); // Noncompliant {{(MessageDigest) SHA-256}}
     EVP_PKEY_CTX_set_dh_kdf_md(ctx, dh_kdf_md);
 
     // ECDH CTX setters
     EVP_PKEY_CTX_set_ecdh_kdf_type(ctx, 1);
-    const EVP_MD* ecdh_kdf_md = EVP_sha256();
+    const EVP_MD* ecdh_kdf_md = EVP_sha256(); // Noncompliant {{(MessageDigest) SHA-256}}
     EVP_PKEY_CTX_set_ecdh_kdf_md(ctx, ecdh_kdf_md);
 
     // fetch

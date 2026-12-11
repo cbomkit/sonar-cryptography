@@ -15,8 +15,8 @@ void test_legacy_cipher_aes() {
     int num = 0;
     AES_KEY ak;
     AES_KEY dk;
-    AES_set_encrypt_key(buf, 256, &ak);
-    AES_set_decrypt_key(buf, 192, &dk);
+    AES_set_encrypt_key(buf, 256, &ak); // Noncompliant {{(BlockCipher) AES-256}}
+    AES_set_decrypt_key(buf, 192, &dk); // Noncompliant {{(BlockCipher) AES-192}}
     AES_ecb_encrypt(buf, buf, &ak, 1); // Noncompliant {{(BlockCipher) AES-256-ECB}}
     AES_cbc_encrypt(buf, buf, 64, &ak, iv, 1); // Noncompliant {{(BlockCipher) AES-256-CBC}}
     AES_cfb128_encrypt(buf, buf, 64, &ak, iv, &num, 1); // Noncompliant {{(BlockCipher) AES-256-CFB128}}
@@ -33,8 +33,8 @@ void test_legacy_cipher_aes() {
 void test_legacy_cipher_aes_key_set_up_twice() {
     unsigned char buf[64];
     AES_KEY k;
-    AES_set_encrypt_key(buf, 128, &k);
-    AES_set_encrypt_key(buf, 256, &k);
+    AES_set_encrypt_key(buf, 128, &k); // Noncompliant {{(BlockCipher) AES-128}}
+    AES_set_encrypt_key(buf, 256, &k); // Noncompliant {{(BlockCipher) AES-256}}
     // both setups reach the call: the encryption is reported as a cipher with the first key
     // length and as a cipher with the second
     AES_ecb_encrypt(buf, buf, &k, 1); // Noncompliant {{(BlockCipher) AES-128-ECB}}
@@ -56,14 +56,14 @@ void test_legacy_cipher_des() {
     int num = 0;
     DES_key_schedule ds;
     DES_cblock dc;
-    DES_set_key(&dc, &ds);
+    DES_set_key(&dc, &ds); // Noncompliant {{(BlockCipher) DES-56}}
     DES_ecb_encrypt(&dc, &dc, &ds, 1); // Noncompliant {{(BlockCipher) DES-56-ECB}}
     DES_ede3_cbc_encrypt(buf, buf, 64, &ds, &ds, &ds, &dc, 1); // Noncompliant {{(BlockCipher) DESede168-CBC}}
     DES_ecb3_encrypt(&dc, &dc, &ds, &ds, &ds, 1); // Noncompliant {{(BlockCipher) DESede168-ECB}}
     DES_ede3_cfb64_encrypt(buf, buf, 64, &ds, &ds, &ds, &dc, &num, 1); // Noncompliant {{(BlockCipher) DESede168-CFB}}
     DES_ofb64_encrypt(buf, buf, 64, &ds, &dc, &num); // Noncompliant {{(BlockCipher) DES-56-OFB}}
-    DES_set_key_checked(&dc, &ds);
-    DES_set_key_unchecked(&dc, &ds);
+    DES_set_key_checked(&dc, &ds); // Noncompliant {{(BlockCipher) DES-56}}
+    DES_set_key_unchecked(&dc, &ds); // Noncompliant {{(BlockCipher) DES-56}}
     DES_ncbc_encrypt(buf, buf, 64, &ds, &dc, 1); // Noncompliant {{(BlockCipher) DES-56-CBC}}
     DES_cbc_encrypt(buf, buf, 64, &ds, &dc, 1); // Noncompliant {{(BlockCipher) DES-56-CBC}}
     DES_cfb64_encrypt(buf, buf, 64, &ds, &dc, &num, 1); // Noncompliant {{(BlockCipher) DES-56-CFB}}
@@ -78,7 +78,7 @@ void test_legacy_cipher_bf() {
     unsigned char iv[8];
     int num = 0;
     BF_KEY bk;
-    BF_set_key(&bk, 20, buf);
+    BF_set_key(&bk, 20, buf); // Noncompliant {{(BlockCipher) Blowfish-160}}
     BF_ecb_encrypt(buf, buf, &bk, 1); // Noncompliant {{(BlockCipher) Blowfish-160-ECB}}
     BF_cbc_encrypt(buf, buf, 64, &bk, iv, 1); // Noncompliant {{(BlockCipher) Blowfish-160-CBC}}
     BF_cfb64_encrypt(buf, buf, 64, &bk, iv, &num, 1); // Noncompliant {{(BlockCipher) Blowfish-160-CFB}}
@@ -92,14 +92,14 @@ void test_legacy_cipher_rc() {
     RC4_KEY r4;
     RC2_KEY r2;
     RC5_32_KEY r5;
-    RC4_set_key(&r4, 16, buf);
+    RC4_set_key(&r4, 16, buf); // Noncompliant {{(StreamCipher) RC4-128}}
     RC4(&r4, 64, buf, buf); // Noncompliant {{(StreamCipher) RC4-128}}
-    RC2_set_key(&r2, 8, buf, 64);
+    RC2_set_key(&r2, 8, buf, 64); // Noncompliant {{(BlockCipher) RC2-64}}
     RC2_ecb_encrypt(buf, buf, &r2, 1); // Noncompliant {{(BlockCipher) RC2-64-ECB}}
     RC2_cbc_encrypt(buf, buf, 64, &r2, iv, 1); // Noncompliant {{(BlockCipher) RC2-64-CBC}}
     RC2_cfb64_encrypt(buf, buf, 64, &r2, iv, &num, 1); // Noncompliant {{(BlockCipher) RC2-64-CFB}}
     RC2_ofb64_encrypt(buf, buf, 64, &r2, iv, &num); // Noncompliant {{(BlockCipher) RC2-64-OFB}}
-    RC5_32_set_key(&r5, 10, buf, 12);
+    RC5_32_set_key(&r5, 10, buf, 12); // Noncompliant {{(BlockCipher) RC5-80}}
     RC5_32_ecb_encrypt(buf, buf, &r5, 1); // Noncompliant {{(BlockCipher) RC5-80-ECB}}
     RC5_32_cbc_encrypt(buf, buf, 64, &r5, iv, 1); // Noncompliant {{(BlockCipher) RC5-80-CBC}}
     RC5_32_cfb64_encrypt(buf, buf, 64, &r5, iv, &num, 1); // Noncompliant {{(BlockCipher) RC5-80-CFB}}
@@ -111,7 +111,7 @@ void test_legacy_cipher_cast() {
     unsigned char iv[8];
     int num = 0;
     CAST_KEY ck;
-    CAST_set_key(&ck, 10, buf);
+    CAST_set_key(&ck, 10, buf); // Noncompliant {{(BlockCipher) CAST5-80}}
     CAST_ecb_encrypt(buf, buf, &ck, 1); // Noncompliant {{(BlockCipher) CAST5-80-ECB}}
     CAST_cbc_encrypt(buf, buf, 64, &ck, iv, 1); // Noncompliant {{(BlockCipher) CAST5-80-CBC}}
     CAST_cfb64_encrypt(buf, buf, 64, &ck, iv, &num, 1); // Noncompliant {{(BlockCipher) CAST5-80-CFB}}
@@ -123,8 +123,8 @@ void test_legacy_cipher_idea() {
     unsigned char iv[8];
     int num = 0;
     IDEA_KEY_SCHEDULE ik;
-    IDEA_set_encrypt_key(buf, &ik);
-    IDEA_set_decrypt_key(&ik, &ik);
+    IDEA_set_encrypt_key(buf, &ik); // Noncompliant {{(BlockCipher) IDEA}}
+    IDEA_set_decrypt_key(&ik, &ik); // Noncompliant {{(BlockCipher) IDEA}}
     IDEA_ecb_encrypt(buf, buf, &ik); // Noncompliant {{(BlockCipher) IDEA-ECB}}
     IDEA_cbc_encrypt(buf, buf, 64, &ik, iv, 1); // Noncompliant {{(BlockCipher) IDEA-CBC}}
     IDEA_cfb64_encrypt(buf, buf, 64, &ik, iv, &num, 1); // Noncompliant {{(BlockCipher) IDEA-CFB}}
@@ -137,7 +137,7 @@ void test_legacy_cipher_camellia() {
     int num = 0;
     unsigned int unum = 0;
     CAMELLIA_KEY cam;
-    Camellia_set_key(buf, 256, &cam);
+    Camellia_set_key(buf, 256, &cam); // Noncompliant {{(BlockCipher) CAMELLIA-256}}
     Camellia_ecb_encrypt(buf, buf, &cam, 1); // Noncompliant {{(BlockCipher) CAMELLIA-256-ECB}}
     Camellia_cbc_encrypt(buf, buf, 64, &cam, iv, 1); // Noncompliant {{(BlockCipher) CAMELLIA-256-CBC}}
     Camellia_cfb128_encrypt(buf, buf, 64, &cam, iv, &num, 1); // Noncompliant {{(BlockCipher) CAMELLIA-256-CFB128}}
@@ -152,7 +152,7 @@ void test_legacy_cipher_seed() {
     unsigned char iv[16];
     int num = 0;
     SEED_KEY_SCHEDULE sk;
-    SEED_set_key(buf, &sk);
+    SEED_set_key(buf, &sk); // Noncompliant {{(BlockCipher) SEED-128}}
     SEED_ecb_encrypt(buf, buf, &sk, 1); // Noncompliant {{(BlockCipher) SEED-128-ECB}}
     SEED_cbc_encrypt(buf, buf, 64, &sk, iv, 1); // Noncompliant {{(BlockCipher) SEED-128-CBC}}
     SEED_cfb128_encrypt(buf, buf, 64, &sk, iv, &num, 1); // Noncompliant {{(BlockCipher) SEED-128-CFB}}

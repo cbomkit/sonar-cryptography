@@ -55,6 +55,16 @@ class OpenSSLRawKeyTest extends TestBase {
                                     + "Mac:HMAC-SHA-256[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.2.9, "
                                     + "Tag:TAG]]"),
+                    // Standalone finding at line 6.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]",
+                            "Signature:unknown[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Sign:SIGN]"),
+                    // Standalone finding at line 6.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 11: EVP_PKEY *pkey = EVP_PKEY_new_raw_private_key(EVP_PKEY_HMAC, NULL, key,
                     // 64);
                     finding(
@@ -64,6 +74,16 @@ class OpenSSLRawKeyTest extends TestBase {
                                     + "Mac:HMAC-SHA-512[MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, "
                                     + "DigestSize:512, Oid:2.16.840.1.101.3.4.2.3], Oid:1.2.840.113549.2.11, "
                                     + "Tag:TAG]]"),
+                    // Standalone finding at line 12.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-512}]",
+                            "Signature:unknown[MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, "
+                                    + "DigestSize:512, Oid:2.16.840.1.101.3.4.2.3], Sign:SIGN]"),
+                    // Standalone finding at line 12.
+                    finding(
+                            "DigestContext{ValueAction:SHA-512}",
+                            "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, DigestSize:512, "
+                                    + "Oid:2.16.840.1.101.3.4.2.3]"),
                     // 16: EVP_PKEY *pkey = EVP_PKEY_new_CMAC_key(NULL, key, 16, EVP_aes_128_cbc());
                     finding(
                             "KeyContext{ValueAction:CMAC}[SignatureContext{SignatureAction:SIGN}, "
@@ -71,6 +91,15 @@ class OpenSSLRawKeyTest extends TestBase {
                             "SecretKey:CMAC[KeyLength:128, "
                                     + "Mac:CMAC-AES[BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.2], Tag:TAG]]"),
+                    // Standalone finding at line 16.
+                    finding(
+                            "CipherContext{ValueAction:AES-128-CBC}",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Standalone finding at line 17.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}",
+                            "Signature:unknown[Sign:SIGN]"),
                     // 21: EVP_PKEY *pkey = EVP_PKEY_new_raw_private_key_ex(NULL, "SIPHASH", NULL,
                     // key, 16);
                     finding(
@@ -86,6 +115,10 @@ class OpenSSLRawKeyTest extends TestBase {
                                     + "Signature:Ed25519[EllipticCurve:Edwards25519, "
                                     + "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, DigestSize:512, "
                                     + "Oid:2.16.840.1.101.3.4.2.3], Oid:1.3.101.112, Sign:SIGN]]"),
+                    // Standalone finding at line 26.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}",
+                            "Signature:unknown[Sign:SIGN]"),
                     // 30: EVP_PKEY *pkey = EVP_PKEY_new_raw_public_key(EVP_PKEY_ED25519, NULL,
                     // pub, 32);
                     finding(
@@ -95,6 +128,10 @@ class OpenSSLRawKeyTest extends TestBase {
                                     + "Signature:Ed25519[EllipticCurve:Edwards25519, "
                                     + "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, DigestSize:512, "
                                     + "Oid:2.16.840.1.101.3.4.2.3], Oid:1.3.101.112, Verify:VERIFY]]"),
+                    // Standalone finding at line 31.
+                    finding(
+                            "SignatureContext{SignatureAction:VERIFY}",
+                            "Signature:unknown[Verify:VERIFY]"),
                     // 35: EVP_PKEY *pkey = EVP_PKEY_new_raw_public_key_ex(NULL, "X25519", NULL,
                     // pub, 32);
                     finding(

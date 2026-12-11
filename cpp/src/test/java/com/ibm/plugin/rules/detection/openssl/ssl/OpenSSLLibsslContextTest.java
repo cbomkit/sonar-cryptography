@@ -64,9 +64,34 @@ class OpenSSLLibsslContextTest extends TestBase {
                                     + "MergeableCollection:[KeyAgreement:x25519[EllipticCurve:Curve25519, "
                                     + "Oid:1.3.101.110], KeyAgreement:ECDH[EllipticCurve:secp256r1, "
                                     + "Oid:1.3.132.1.12]], Version:1.2]"),
+                    // 24: SSL_set_ssl_method(ssl, TLS_client_method());
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // 28: SSL_CONF_cmd(cctx, "MinProtocol", "TLSv1.2");
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 6.
+                    finding(
+                            "ProtocolContext{CipherSuite:ECDHE-RSA-AES256-GCM-SHA384}",
+                            "TLS:TLS[CipherSuiteCollection:[CipherSuite:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384[A"
+                                    + "ssetCollection:[KeyAgreement:ECDH[Oid:1.3.132.1.12], "
+                                    + "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.46], "
+                                    + "PublicKeyEncryption:RSA[MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, "
+                                    + "DigestSize:384, Oid:2.16.840.1.101.3.4.2.2], Oid:1.2.840.113549.1.1.1]], "
+                                    + "IdentifierCollection:[Identifier:0xC0, Identifier:0x30]]]]"),
+                    // Standalone finding at line 7.
+                    finding(
+                            "ProtocolContext{Algorithm:X25519:P-256}",
+                            "MergeableCollection:[KeyAgreement:x25519[EllipticCurve:Curve25519, "
+                                    + "Oid:1.3.101.110], KeyAgreement:ECDH[EllipticCurve:secp256r1, Oid:1.3.132.1.12]]"),
+                    // Standalone finding at line 11.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
                     // 12: SSL_CTX *ctx = SSL_CTX_new(method);
                     finding("ProtocolContext{}[ProtocolContext{ValueAction:TLS}]", "TLS:TLS"),
                     // 16: DH *dh = DH_get_2048_256();
+                    finding(
+                            "KeyContext{ValueAction:DH-2048-256}",
+                            "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
+                    // Standalone finding at line 16.
                     finding(
                             "KeyContext{ValueAction:DH-2048-256}",
                             "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
@@ -75,11 +100,19 @@ class OpenSSLLibsslContextTest extends TestBase {
                             "KeyContext{ValueAction:EC-prime256v1}",
                             "PublicKeyEncryption:EC-secp256r1[EllipticCurve:secp256r1, "
                                     + "Oid:1.2.840.10045.2.1]"),
+                    // Standalone finding at line 18.
+                    finding(
+                            "KeyContext{ValueAction:EC-prime256v1}",
+                            "PublicKeyEncryption:EC-secp256r1[EllipticCurve:secp256r1, Oid:1.2.840.10045.2.1]"),
                     // 23: SSL_CTX_set_ssl_version(ctx, TLSv1_2_method());
                     finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
-                    // 24: SSL_set_ssl_method(ssl, TLS_client_method());
+                    // Standalone finding at line 23.
+                    finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 24.
                     finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
-                    // 28: SSL_CONF_cmd(cctx, "MinProtocol", "TLSv1.2");
+                    // Standalone finding at line 24.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 28.
                     finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
                     // 29: SSL_CONF_cmd(cctx, "CipherString", "AES256-GCM-SHA384");
                     finding(

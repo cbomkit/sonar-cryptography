@@ -40,7 +40,7 @@ void zero(void) {
 }
 
 void derived_key_length_from_macro(const char *pass, const unsigned char *salt, unsigned char *out) {
-    PKCS5_PBKDF2_HMAC(pass, 8, salt, 16, 10000, EVP_sha256(), APP_KEY_BYTES, out); // Noncompliant {{(PasswordBasedKeyDerivationFunction) PBKDF2-SHA-256}}
+    PKCS5_PBKDF2_HMAC(pass, 8, salt, 16, 10000, EVP_sha256(), APP_KEY_BYTES, out); // Noncompliant {{(MessageDigest) SHA-256}} {{(PasswordBasedKeyDerivationFunction) PBKDF2-SHA-256}}
 }
 
 void generated_with_undeclared_macro(void) {
@@ -63,6 +63,6 @@ void signed_overflow(void) {
 
 void legacy_key_set_up_with_undeclared_macro(const unsigned char *k, const unsigned char *in, unsigned char *out) {
     AES_KEY key;
-    AES_set_encrypt_key(k, APP_AES_BITS, &key);
+    AES_set_encrypt_key(k, APP_AES_BITS, &key); // Noncompliant {{(BlockCipher) AES}}
     AES_ecb_encrypt(in, out, &key, AES_ENCRYPT); // Noncompliant {{(BlockCipher) AES-ECB}}
 }

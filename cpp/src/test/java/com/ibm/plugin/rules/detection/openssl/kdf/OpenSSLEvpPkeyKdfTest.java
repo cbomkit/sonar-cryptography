@@ -48,12 +48,22 @@ class OpenSSLEvpPkeyKdfTest extends TestBase {
                             "KeyDerivationFunction:HKDF-SHA-256[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
                                     + "Oid:2.16.840.1.101.3.4.2.1]]"),
+                    // Standalone finding at line 7.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 13: EVP_PKEY_CTX *pctx = EVP_PKEY_CTX_new_id(EVP_PKEY_TLS1_PRF, NULL);
                     finding(
                             "KeyDerivationFunctionContext{ValueAction:TLS1-PRF}[KeyDerivationFunctionContext{}[DigestContext{ValueAction:SHA-384}]]",
                             "KeyDerivationFunction:TLS-PRF-SHA-384[KeyDerivation:KEYDERIVATION, "
                                     + "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
                                     + "Oid:2.16.840.1.101.3.4.2.2]]"),
+                    // Standalone finding at line 15.
+                    finding(
+                            "DigestContext{ValueAction:SHA-384}",
+                            "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
+                                    + "Oid:2.16.840.1.101.3.4.2.2]"),
                     // 20: EVP_PKEY_CTX *pctx = EVP_PKEY_CTX_new_from_name(NULL, "scrypt", NULL);
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:SCRYPT}",

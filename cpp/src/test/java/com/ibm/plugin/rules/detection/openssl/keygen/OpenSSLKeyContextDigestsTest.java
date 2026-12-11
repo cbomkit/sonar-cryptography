@@ -25,6 +25,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MaskGenerationFunction;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Padding;
+import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
@@ -56,7 +57,31 @@ class OpenSSLKeyContextDigestsTest {
                 "rules/detection/openssl/keygen/OpenSSLKeyContextDigestsTestFile.cc",
                 new CxxInventoryRule());
 
-        final List<INode> keys = CxxAggregator.getDetectedNodes();
+        // Independent entries add five digest findings and five operation findings.
+        final List<INode> findings = CxxAggregator.getDetectedNodes();
+        assertThat(findings).hasSize(14);
+        assertThat(findings)
+                .filteredOn(node -> !node.is(PrivateKey.class))
+                .extracting(node -> node.getKind().getSimpleName())
+                .containsExactly(
+                        "MessageDigest",
+                        "PublicKeyEncryption",
+                        "MessageDigest",
+                        "MessageDigest",
+                        "PublicKeyEncryption",
+                        "PublicKeyEncryption",
+                        "ProbabilisticSignatureScheme",
+                        "MessageDigest",
+                        "ProbabilisticSignatureScheme",
+                        "MessageDigest");
+        assertThat(findings)
+                .filteredOn(node -> node.is(MessageDigest.class))
+                .extracting(INode::asString)
+                .containsExactly("SHA-384", "SHA-256", "SHA-1", "SHA-256", "SHA-384");
+
+        // The four key findings must still contain their complete operation and digest trees.
+        final List<INode> keys =
+                findings.stream().filter(node -> node.is(PrivateKey.class)).toList();
         assertThat(keys).hasSize(4);
         assertThat(child(keys.get(0), Signature.class).flatMap(s -> digest(s))).contains("SHA-384");
 

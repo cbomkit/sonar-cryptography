@@ -62,6 +62,16 @@ class OpenSSLKeyUsageTest extends TestBase {
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.10045.4.3.2, Sign:SIGN]]"),
+                    // Standalone finding at line 7.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]",
+                            "Signature:unknown[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Sign:SIGN]"),
+                    // Standalone finding at line 7.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 13: EVP_PKEY_CTX *kctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);
                     finding(
                             "KeyContext{ValueAction:RSA}[KeyContext{KeySize:3072}, "
@@ -77,6 +87,34 @@ class OpenSSLKeyUsageTest extends TestBase {
                                     + "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, "
                                     + "DigestSize:384, Oid:2.16.840.1.101.3.4.2.2], "
                                     + "Oid:1.2.840.113549.1.1.10, SaltLength:256, Verify:VERIFY]]"),
+                    // Standalone finding at line 19.
+                    finding(
+                            "SignatureContext{SignatureAction:VERIFY}[CipherContext{ValueAction:RSA-PSS}, "
+                                    + "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:256}], "
+                                    + "DigestContext{Algorithm:SHA-256}, DigestContext{ValueAction:SHA-384}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[MaskGenerationFunction:MGF1[MessageDigest:SHA"
+                                    + "-256[BlockSize:512, Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
+                                    + "Oid:1.2.840.113549.1.1.8], MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, "
+                                    + "DigestSize:384, Oid:2.16.840.1.101.3.4.2.2], Oid:1.2.840.113549.1.1.10, "
+                                    + "SaltLength:256, Verify:VERIFY]"),
+                    // Standalone finding at line 19.
+                    finding(
+                            "DigestContext{ValueAction:SHA-384}",
+                            "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
+                                    + "Oid:2.16.840.1.101.3.4.2.2]"),
+                    // Standalone finding at line 20.
+                    finding(
+                            "CipherContext{ValueAction:RSA-PSS}",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10]"),
+                    // Standalone finding at line 21.
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:256}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:256]"),
+                    // Standalone finding at line 22.
+                    finding(
+                            "DigestContext{Algorithm:SHA-256}",
+                            "MaskGenerationFunction:MGF1[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.1.1.8]"),
                     // 27: EVP_PKEY *pkey = EVP_PKEY_Q_keygen(NULL, NULL, "X25519");
                     finding(
                             "PrivateKeyContext{Algorithm:X25519}[KeyContext{}[KeyContext{KeyAction:KDF}]]",
@@ -99,6 +137,10 @@ class OpenSSLKeyUsageTest extends TestBase {
                                     + "PublicKeyEncryption:RSA-OAEP[Encrypt:ENCRYPT, "
                                     + "KeyGeneration:KEYGENERATION, KeyLength:2048, "
                                     + "Oid:1.2.840.113549.1.1.7, Padding:OAEP]]"),
+                    // Standalone finding at line 46.
+                    finding(
+                            "CipherContext{ValueAction:RSA-OAEP}",
+                            "PublicKeyEncryption:RSA-OAEP[Oid:1.2.840.113549.1.1.7, Padding:OAEP]"),
                     // 51: EVP_PKEY *pkey = EVP_PKEY_Q_keygen(NULL, NULL, "ML-KEM-768");
                     finding(
                             "PrivateKeyContext{Algorithm:ML-KEM-768}[KeyContext{}[KeyContext{KeyAction:ENCAPSULATION}]]",
@@ -113,12 +155,21 @@ class OpenSSLKeyUsageTest extends TestBase {
                                     + "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, "
                                     + "DigestSize:512, Oid:2.16.840.1.101.3.4.2.3], Oid:1.3.101.112, "
                                     + "Sign:SIGN]]"),
+                    // Standalone finding at line 60.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}",
+                            "Signature:unknown[Sign:SIGN]"),
                     // 65: EVP_DigestSignInit(mdctx, NULL, EVP_sha512(), NULL, other);
                     finding(
                             "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-512}]",
                             "Signature:unknown[MessageDigest:SHA-512[BlockSize:1024, "
                                     + "Digest:DIGEST, DigestSize:512, Oid:2.16.840.1.101.3.4.2.3], "
                                     + "Sign:SIGN]"),
+                    // Standalone finding at line 65.
+                    finding(
+                            "DigestContext{ValueAction:SHA-512}",
+                            "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, DigestSize:512, "
+                                    + "Oid:2.16.840.1.101.3.4.2.3]"),
                     // 66: return EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t) 4096);
                     finding(
                             "PrivateKeyContext{Algorithm:RSA}[PrivateKeyContext{KeySize:4096}]",
@@ -144,8 +195,42 @@ class OpenSSLKeyUsageTest extends TestBase {
                             "PrivateKey:x25519[KeyEncapsulationMechanism:DHKEM[Encapsulate:ENCAPSULATE, "
                                     + "KeyAgreement:x25519[EllipticCurve:Curve25519, "
                                     + "Oid:1.3.101.110]], KeyGeneration:KEYGENERATION]"),
-                    GENERATED_RSA_SIGNING_KEY,
-                    GENERATED_RSA_SIGNING_KEY);
+                    // Standalone finding at line 96.
+                    finding(
+                            "KeyContext{ValueAction:RSA}[KeyContext{KeyAction:PRIVATE_KEY_GENERATION}[Signature"
+                                    + "Context{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]]]",
+                            "PrivateKey:RSA[KeyGeneration:KEYGENERATION, "
+                                    + "Signature:RSA-PKCS1-1.5-SHA-256[MessageDigest:SHA-256[BlockSize:512, "
+                                    + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
+                                    + "Oid:1.2.840.113549.1.1.11, Sign:SIGN]]"),
+                    // Standalone finding at line 99.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]",
+                            "Signature:unknown[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Sign:SIGN]"),
+                    // Standalone finding at line 99.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
+                    // Standalone finding at line 104.
+                    finding(
+                            "KeyContext{ValueAction:RSA}[KeyContext{KeyAction:PRIVATE_KEY_GENERATION}[Signature"
+                                    + "Context{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]]]",
+                            "PrivateKey:RSA[KeyGeneration:KEYGENERATION, "
+                                    + "Signature:RSA-PKCS1-1.5-SHA-256[MessageDigest:SHA-256[BlockSize:512, "
+                                    + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
+                                    + "Oid:1.2.840.113549.1.1.11, Sign:SIGN]]"),
+                    // Standalone finding at line 107.
+                    finding(
+                            "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]",
+                            "Signature:unknown[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Sign:SIGN]"),
+                    // Standalone finding at line 107.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"));
 
     private int findings = 0;
 

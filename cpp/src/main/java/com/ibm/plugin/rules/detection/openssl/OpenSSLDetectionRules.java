@@ -21,6 +21,7 @@ package com.ibm.plugin.rules.detection.openssl;
 
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipherFetch;
@@ -73,7 +74,9 @@ public final class OpenSSLDetectionRules extends DetectionRuleSet<AstNode> {
                         RuleSets.rulesOf(OpenSSLEvpKeyGen.class).stream(),
                         // signatures with a key given to them, e.g. loaded from a file
                         RuleSets.rulesOf(OpenSSLEvpKeyUsage.Signatures.class).stream(),
-                        RuleSets.rulesOf(OpenSSLEvpKeyGenRsa.KeyGenerationSettings.class).stream(),
+                        RuleSet.of(OpenSSLEvpKeyGenRsa.class)
+                                .withOverrides(OpenSSLEvpKeyGenRsa.Reporting.STANDALONE)
+                                .stream(),
                         RuleSets.rulesOf(OpenSSLEvpKdf.class).stream(),
                         RuleSets.rulesOf(OpenSSLEvpKeyAgreement.class).stream(),
                         RuleSets.rulesOf(OpenSSLRand.class).stream(),

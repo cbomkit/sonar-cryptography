@@ -84,6 +84,11 @@ class OpenSSLEvpKeyGenBitsUnknownTest extends TestBase {
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], NumberOfIterations:10000, "
                                     + "SaltLength:128]"),
+                    // Standalone finding at line 43.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 46: EVP_RSA_gen(APP_RSA_BITS);
                     finding(
                             "PrivateKeyContext{ValueAction:RSA}",
@@ -102,6 +107,10 @@ class OpenSSLEvpKeyGenBitsUnknownTest extends TestBase {
                     finding(
                             "KeyContext{ValueAction:RSA}",
                             "PublicKeyEncryption:RSA[Oid:1.2.840.113549.1.1.1]"),
+                    // Standalone finding at line 66.
+                    finding(
+                            "CipherContext{ValueAction:AES}",
+                            "BlockCipher:AES[BlockSize:128, Oid:2.16.840.1.101.3.4.1]"),
                     // 66: AES_ecb_encrypt(in, out, &key, AES_ENCRYPT);
                     finding(
                             "CipherContext{ValueAction:AES-ECB}[CipherContext{ValueAction:AES}]",

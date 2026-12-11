@@ -53,6 +53,16 @@ class OpenSSLCmsTest extends TestBase {
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-CBC}]",
                             "BlockCipher:AES-256-CBC[BlockSize:128, Encrypt:ENCRYPT, "
                                     + "KeyLength:256, Mode:CBC, Oid:2.16.840.1.101.3.4.1.42]"),
+                    // Standalone finding at line 8.
+                    finding(
+                            "CipherContext{ValueAction:AES-256-CBC}",
+                            "BlockCipher:AES-256-CBC[BlockSize:128, KeyLength:256, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.42]"),
+                    // Standalone finding at line 12.
+                    finding(
+                            "CipherContext{Algorithm:AES-128-GCM}",
+                            "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, KeyLength:128, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.6]"),
                     // 13: CMS_EncryptedData_encrypt_ex(in, cipher, key, 16, 0, NULL, NULL);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{Algorithm:AES-128-GCM}]",
@@ -69,6 +79,10 @@ class OpenSSLCmsTest extends TestBase {
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:DESede3-CBC}]",
                             "BlockCipher:DESede168-CBC[BlockSize:64, Encrypt:ENCRYPT, "
                                     + "KeyLength:168, Mode:CBC]"),
+                    // Standalone finding at line 21.
+                    finding(
+                            "CipherContext{ValueAction:DESede3-CBC}",
+                            "BlockCipher:DESede168-CBC[BlockSize:64, KeyLength:168, Mode:CBC]"),
                     // 33: CMS_sign(cert, pkey, NULL, data, CMS_PARTIAL);
                     finding(
                             "SignatureContext{SignatureAction:SIGN}",
@@ -79,16 +93,32 @@ class OpenSSLCmsTest extends TestBase {
                             "Signature:unknown[MessageDigest:SHA-384[BlockSize:1024, "
                                     + "Digest:DIGEST, DigestSize:384, Oid:2.16.840.1.101.3.4.2.2], "
                                     + "Sign:SIGN]"),
+                    // Standalone finding at line 34.
+                    finding(
+                            "DigestContext{ValueAction:SHA-384}",
+                            "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
+                                    + "Oid:2.16.840.1.101.3.4.2.2]"),
                     // 35: PKCS7_sign_add_signer(p7, cert, pkey, EVP_sha256(), 0);
                     finding(
                             "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]",
                             "Signature:unknown[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Sign:SIGN]"),
+                    // 50: OSSL_CRMF_PBMPARAMETER *pbm = OSSL_CRMF_pbmp_new(NULL, 16, NID_sha256,
+                    // 500, NID_hmac_sha1);
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 36: OCSP_basic_sign(resp, cert, pkey, EVP_sha1(), NULL, 0);
                     finding(
                             "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-1}]",
                             "Signature:unknown[MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:160, Oid:1.3.14.3.2.26], Sign:SIGN]"),
+                    // Standalone finding at line 36.
+                    finding(
+                            "DigestContext{ValueAction:SHA-1}",
+                            "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
+                                    + "Oid:1.3.14.3.2.26]"),
                     // 40: EVP_PKEY_CTX_set_rsa_pss_saltlen(pctx, 32);
                     finding(
                             "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:256}]",
@@ -115,8 +145,7 @@ class OpenSSLCmsTest extends TestBase {
                             "Mac:HMAC-SHA-1[MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:160, Oid:1.3.14.3.2.26], Oid:1.2.840.113549.2.7, "
                                     + "Tag:TAG]"),
-                    // 50: OSSL_CRMF_PBMPARAMETER *pbm = OSSL_CRMF_pbmp_new(NULL, 16, NID_sha256,
-                    // 500, NID_hmac_sha1);
+                    // Standalone finding at line 50.
                     finding(
                             "DigestContext{ValueAction:SHA-256}",
                             "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "

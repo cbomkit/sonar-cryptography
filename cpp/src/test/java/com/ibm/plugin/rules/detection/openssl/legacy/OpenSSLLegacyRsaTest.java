@@ -105,6 +105,11 @@ class OpenSSLLegacyRsaTest extends TestBase {
                             "ProbabilisticSignatureScheme:RSA-PSS[MessageDigest:SHA-256[BlockSize:512, "
                                     + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.113549.1.1.10, SaltLength:256]"),
+                    // Standalone finding at line 35.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 36: RSA_padding_add_PKCS1_PSS_mgf1(key, em, mhash, NULL, NULL, 32);
                     finding(
                             "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:256}]",
@@ -117,6 +122,11 @@ class OpenSSLLegacyRsaTest extends TestBase {
                             "ProbabilisticSignatureScheme:RSA-PSS[MessageDigest:SHA-256[BlockSize:512, "
                                     + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.113549.1.1.10, SaltLength:256]"),
+                    // Standalone finding at line 37.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 38: RSA_verify_PKCS1_PSS_mgf1(key, mhash, NULL, NULL, em, 32);
                     finding(
                             "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:256}]",
@@ -133,6 +143,11 @@ class OpenSSLLegacyRsaTest extends TestBase {
                             "PublicKeyEncryption:RSA-OAEP[Oid:1.2.840.113549.1.1.7, "
                                     + "Padding:OAEP[MessageDigest:SHA-384[BlockSize:1024, "
                                     + "Digest:DIGEST, DigestSize:384, Oid:2.16.840.1.101.3.4.2.2]]]"),
+                    // Standalone finding at line 41.
+                    finding(
+                            "DigestContext{ValueAction:SHA-384}",
+                            "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
+                                    + "Oid:2.16.840.1.101.3.4.2.2]"),
                     // 43: RSA_padding_add_PKCS1_type_1(buf, 256, buf, 32);
                     finding(
                             "CipherContext{ValueAction:RSA-PKCS1}",

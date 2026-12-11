@@ -50,11 +50,24 @@ class OpenSSLEvpCipherInitTest extends TestBase {
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, "
                                     + "KeyLength:256, Mode:GCM, Oid:2.16.840.1.101.3.4.1.46]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{ValueAction:AES-256-GCM}",
+                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.46]"),
+                    // Standalone finding at line 10.
+                    finding(
+                            "CipherContext{Algorithm:ChaCha20-Poly1305}",
+                            "AuthenticatedEncryption:ChaCha20-Poly1305[MessageDigest:Poly1305[Digest:DIGEST]]"),
                     // 11: EVP_DecryptInit_ex2(ctx, cipher, key, iv, NULL);
                     finding(
                             "CipherContext{CipherAction:DECRYPT}[CipherContext{Algorithm:ChaCha20-Poly1305}]",
                             "AuthenticatedEncryption:ChaCha20-Poly1305[Decrypt:DECRYPT, "
                                     + "MessageDigest:Poly1305[Digest:DIGEST]]"),
+                    // Standalone finding at line 16.
+                    finding(
+                            "CipherContext{ValueAction:DESede3-CBC}",
+                            "BlockCipher:DESede168-CBC[BlockSize:64, KeyLength:168, Mode:CBC]"),
                     // 17: EVP_CipherInit_ex(ctx, cipher, NULL, key, iv, 1);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:DESede3-CBC}]",

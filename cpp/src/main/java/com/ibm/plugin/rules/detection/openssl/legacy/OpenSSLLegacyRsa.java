@@ -24,6 +24,7 @@ import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.SignatureAction;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.CipherContext;
+import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.CipherActionFactory;
@@ -33,9 +34,11 @@ import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
+import com.ibm.plugin.translation.translator.contexts.CxxDigestContextTranslator;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
@@ -152,7 +155,12 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
-                            RuleSets.rulesOf(OpenSSLEvpMessageDigest.Mgf1.class))
+                            RuleSet.of(OpenSSLEvpMessageDigest.class)
+                                    .withOverrides(
+                                            new DigestContext(
+                                                    Map.of(
+                                                            CxxDigestContextTranslator.KIND,
+                                                            CxxDigestContextTranslator.MGF1_KIND))))
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
@@ -190,7 +198,12 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
-                            RuleSets.rulesOf(OpenSSLEvpMessageDigest.Mgf1.class))
+                            RuleSet.of(OpenSSLEvpMessageDigest.class)
+                                    .withOverrides(
+                                            new DigestContext(
+                                                    Map.of(
+                                                            CxxDigestContextTranslator.KIND,
+                                                            CxxDigestContextTranslator.MGF1_KIND))))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
@@ -456,10 +469,20 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
-                            RuleSets.rulesOf(OpenSSLEvpMessageDigest.Oaep.class))
+                            RuleSet.of(OpenSSLEvpMessageDigest.class)
+                                    .withOverrides(
+                                            new DigestContext(
+                                                    Map.of(
+                                                            CxxDigestContextTranslator.KIND,
+                                                            CxxDigestContextTranslator.OAEP_KIND))))
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
-                            RuleSets.rulesOf(OpenSSLEvpMessageDigest.Mgf1.class))
+                            RuleSet.of(OpenSSLEvpMessageDigest.class)
+                                    .withOverrides(
+                                            new DigestContext(
+                                                    Map.of(
+                                                            CxxDigestContextTranslator.KIND,
+                                                            CxxDigestContextTranslator.MGF1_KIND))))
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
@@ -479,10 +502,20 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
-                            RuleSets.rulesOf(OpenSSLEvpMessageDigest.Oaep.class))
+                            RuleSet.of(OpenSSLEvpMessageDigest.class)
+                                    .withOverrides(
+                                            new DigestContext(
+                                                    Map.of(
+                                                            CxxDigestContextTranslator.KIND,
+                                                            CxxDigestContextTranslator.OAEP_KIND))))
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
-                            RuleSets.rulesOf(OpenSSLEvpMessageDigest.Mgf1.class))
+                            RuleSet.of(OpenSSLEvpMessageDigest.class)
+                                    .withOverrides(
+                                            new DigestContext(
+                                                    Map.of(
+                                                            CxxDigestContextTranslator.KIND,
+                                                            CxxDigestContextTranslator.MGF1_KIND))))
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();

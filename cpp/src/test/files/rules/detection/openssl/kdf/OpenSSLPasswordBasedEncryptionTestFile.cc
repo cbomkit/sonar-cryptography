@@ -5,7 +5,7 @@
 #include <openssl/x509.h>
 
 void pbes2_with_a_cipher(PKCS8_PRIV_KEY_INFO *p8inf, const char *pass, unsigned char *salt) {
-    PKCS8_encrypt(-1, EVP_aes_256_cbc(), pass, 8, salt, 16, 600000, p8inf); // Noncompliant {{(PasswordBasedEncryption) PBES2-AES-256-CBC}}
+    PKCS8_encrypt(-1, EVP_aes_256_cbc(), pass, 8, salt, 16, 600000, p8inf); // Noncompliant {{(BlockCipher) AES-256-CBC}} {{(PasswordBasedEncryption) PBES2-AES-256-CBC}}
 }
 
 void pkcs12_scheme(PKCS8_PRIV_KEY_INFO *p8inf, const char *pass) {

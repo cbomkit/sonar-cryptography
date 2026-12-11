@@ -5,7 +5,7 @@ void dsa_parameters(void) {
     EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_DSA, NULL); // Noncompliant {{(Signature) DSA-2048-SHA-256}}
     EVP_PKEY_paramgen_init(ctx);
     EVP_PKEY_CTX_set_dsa_paramgen_bits(ctx, 2048);
-    const EVP_MD *md = EVP_sha256();
+    const EVP_MD *md = EVP_sha256(); // Noncompliant {{(MessageDigest) SHA-256}}
     EVP_PKEY_CTX_set_dsa_paramgen_md(ctx, md);
     EVP_PKEY_paramgen(ctx, &params);
 }

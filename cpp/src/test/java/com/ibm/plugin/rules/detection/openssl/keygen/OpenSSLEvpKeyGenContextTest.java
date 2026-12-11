@@ -81,6 +81,21 @@ class OpenSSLEvpKeyGenContextTest extends TestBase {
                             "ProbabilisticSignatureScheme:RSA-PSS[KeyLength:2048, "
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
                                     + "Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.1.1.10, SaltLength:256]"),
+                    // Standalone finding at line 40.
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}[DigestContext{ValueAction:SHA-256}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[MessageDigest:SHA-256[BlockSize:512, "
+                                    + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
+                                    + "Oid:1.2.840.113549.1.1.10]"),
+                    // Standalone finding at line 40.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
+                    // Standalone finding at line 41.
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:256}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:256]"),
                     // 45: EVP_PKEY *rsa = EVP_PKEY_Q_keygen(NULL, NULL, "RSA", (size_t) 4096);
                     finding(
                             "PrivateKeyContext{Algorithm:RSA}[PrivateKeyContext{KeySize:4096}]",

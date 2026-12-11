@@ -47,6 +47,16 @@ class OpenSSLEvpKeyAgreementTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
+                    // Standalone finding at line 16.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
+                    // Standalone finding at line 21.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 25: EVP_KEYEXCH_fetch(NULL, "ECDH", NULL);
                     finding(
                             "KeyAgreementContext{Algorithm:ECDH}",

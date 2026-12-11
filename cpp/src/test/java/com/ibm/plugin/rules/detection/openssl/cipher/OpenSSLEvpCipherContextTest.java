@@ -55,20 +55,43 @@ class OpenSSLEvpCipherContextTest extends TestBase {
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, "
                                     + "InitializationVectorLength:96, KeyLength:256, Mode:GCM, "
                                     + "Oid:2.16.840.1.101.3.4.1.46, TagLength:128]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
+                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
+                                    + "Mode:GCM, Oid:2.16.840.1.101.3.4.1.46]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{ValueAction:AES-256-GCM}",
+                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.46]"),
                     // 14: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
                     finding(
                             "CipherContext{}[CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:RC4}], "
                                     + "AlgorithmParameterContext{KeySize:256}]",
                             "StreamCipher:RC4-256[Decrypt:DECRYPT, KeyLength:256]"),
+                    // Standalone finding at line 15.
+                    finding(
+                            "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:RC4}]",
+                            "StreamCipher:RC4[Decrypt:DECRYPT]"),
+                    // Standalone finding at line 15.
+                    finding("CipherContext{ValueAction:RC4}", "StreamCipher:RC4"),
                     // 22: EVP_EncryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, NULL, NULL);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
                             "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Standalone finding at line 22.
+                    finding(
+                            "CipherContext{ValueAction:AES-128-CBC}",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
                     // 32: EVP_EncryptInit_ex(ctx, EVP_chacha20(), NULL, NULL, NULL);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:ChaCha20}]",
-                            "StreamCipher:ChaCha20[Encrypt:ENCRYPT]"));
+                            "StreamCipher:ChaCha20[Encrypt:ENCRYPT]"),
+                    // Standalone finding at line 32.
+                    finding("CipherContext{ValueAction:ChaCha20}", "StreamCipher:ChaCha20"));
 
     private int findings = 0;
 

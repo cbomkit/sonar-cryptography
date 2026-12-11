@@ -47,11 +47,21 @@ class OpenSSLEvpSignatureTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
+                    // 51: const EVP_MD* mgf1_md = EVP_sha256();
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 12: EVP_DigestSignInit(ctx, NULL, sign_md, NULL, NULL);
                     finding(
                             "SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]",
                             "Signature:unknown[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Sign:SIGN]"),
+                    // 55: const EVP_MD* signature_md = EVP_sha256();
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 14: EVP_DigestVerifyInit(ctx, NULL, verify_md, NULL, NULL);
                     finding(
                             "SignatureContext{SignatureAction:VERIFY}[DigestContext{ValueAction:SHA-256}]",
@@ -71,7 +81,7 @@ class OpenSSLEvpSignatureTest extends TestBase {
                     finding(
                             "SignatureContext{Algorithm:RSA}",
                             "Signature:RSA-PKCS1-1.5[Oid:1.2.840.113549.1.1.1]"),
-                    // 51: const EVP_MD* mgf1_md = EVP_sha256();
+                    // Standalone finding at line 51.
                     finding(
                             "DigestContext{ValueAction:SHA-256}",
                             "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
@@ -87,7 +97,12 @@ class OpenSSLEvpSignatureTest extends TestBase {
                             "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:256}]",
                             "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, "
                                     + "SaltLength:256]"),
-                    // 55: const EVP_MD* signature_md = EVP_sha256();
+                    // Standalone finding at line 55.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
+                    // Standalone finding at line 57.
                     finding(
                             "DigestContext{ValueAction:SHA-256}",
                             "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
@@ -104,6 +119,11 @@ class OpenSSLEvpSignatureTest extends TestBase {
                             "ProbabilisticSignatureScheme:RSA-PSS[MessageDigest:SHA-256[BlockSize:512, "
                                     + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.113549.1.1.10]"),
+                    // Standalone finding at line 60.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 61: EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md(pctx, pss_keygen_mgf1_md);
                     finding(
                             "SignatureContext{ValueAction:RSA-PSS}[DigestContext{ValueAction:SHA-256}]",

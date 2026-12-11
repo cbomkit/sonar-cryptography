@@ -32,13 +32,13 @@ void test_legacy_rsa(RSA *key)
     RSA_private_encrypt(32, buf, buf, key, 1); // Noncompliant {{(Signature) RSA-PKCS1-1.5}}
     RSA_public_decrypt(32, buf, buf, key, 1); // Noncompliant {{(Signature) RSA-PKCS1-1.5}}
 
-    RSA_padding_add_PKCS1_PSS(key, em, mhash, EVP_sha256(), 32); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
+    RSA_padding_add_PKCS1_PSS(key, em, mhash, EVP_sha256(), 32); // Noncompliant {{(MessageDigest) SHA-256}} {{(ProbabilisticSignatureScheme) RSA-PSS}}
     RSA_padding_add_PKCS1_PSS_mgf1(key, em, mhash, NULL, NULL, 32); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
-    RSA_verify_PKCS1_PSS(key, mhash, EVP_sha256(), em, 32); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
+    RSA_verify_PKCS1_PSS(key, mhash, EVP_sha256(), em, 32); // Noncompliant {{(MessageDigest) SHA-256}} {{(ProbabilisticSignatureScheme) RSA-PSS}}
     RSA_verify_PKCS1_PSS_mgf1(key, mhash, NULL, NULL, em, 32); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
 
     RSA_padding_add_PKCS1_OAEP(buf, 256, buf, 32, buf, 16); // Noncompliant {{(PublicKeyEncryption) RSA-OAEP}}
-    RSA_padding_add_PKCS1_OAEP_mgf1(buf, 256, buf, 32, buf, 16, EVP_sha384(), NULL); // Noncompliant {{(PublicKeyEncryption) RSA-OAEP}}
+    RSA_padding_add_PKCS1_OAEP_mgf1(buf, 256, buf, 32, buf, 16, EVP_sha384(), NULL); // Noncompliant {{(MessageDigest) SHA-384}} {{(PublicKeyEncryption) RSA-OAEP}}
 
     RSA_padding_add_PKCS1_type_1(buf, 256, buf, 32); // Noncompliant {{(Signature) RSA-PKCS1-1.5}}
     RSA_padding_add_PKCS1_type_2(buf, 256, buf, 32); // Noncompliant {{(PublicKeyEncryption) RSA}}

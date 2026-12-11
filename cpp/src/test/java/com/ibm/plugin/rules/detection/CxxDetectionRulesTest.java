@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipherFetch;
@@ -72,7 +73,9 @@ class CxxDetectionRulesTest {
                         + RuleSets.rulesOf(OpenSSLEvpSignature.class).size()
                         + RuleSets.rulesOf(OpenSSLEvpKeyGen.class).size()
                         + RuleSets.rulesOf(OpenSSLEvpKeyUsage.Signatures.class).size()
-                        + RuleSets.rulesOf(OpenSSLEvpKeyGenRsa.KeyGenerationSettings.class).size()
+                        + RuleSet.of(OpenSSLEvpKeyGenRsa.class)
+                                .withOverrides(OpenSSLEvpKeyGenRsa.Reporting.STANDALONE)
+                                .size()
                         + RuleSets.rulesOf(OpenSSLEvpKdf.class).size()
                         + RuleSets.rulesOf(OpenSSLEvpKeyAgreement.class).size()
                         + RuleSets.rulesOf(OpenSSLRand.class).size()

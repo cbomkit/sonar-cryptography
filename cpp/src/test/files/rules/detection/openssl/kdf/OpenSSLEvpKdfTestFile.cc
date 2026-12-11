@@ -29,7 +29,7 @@ void test_evp_kdf() {
 
     // PBKDF2 direct - the digest argument is traced back to its EVP_sha256() constructing call,
     // separate from the "PBKDF2-HMAC" family finding.
-    const EVP_MD* pbkdf2_md = EVP_sha256();
+    const EVP_MD* pbkdf2_md = EVP_sha256(); // Noncompliant {{(MessageDigest) SHA-256}}
     PKCS5_PBKDF2_HMAC((char*)buf, 8, buf, 16, 1000, pbkdf2_md, 32, buf); // Noncompliant {{(PasswordBasedKeyDerivationFunction) PBKDF2-SHA-256}}
     PKCS5_PBKDF2_HMAC_SHA1((char*)buf, 8, buf, 16, 1000, 32, buf); // Noncompliant {{(PasswordBasedKeyDerivationFunction) PBKDF2-SHA-1}}
 }

@@ -60,17 +60,27 @@ class OpenSSLSignatureWithKeyFromElsewhereTest {
                 .extracting(OpenSSLSignatureWithKeyFromElsewhereTest::describe)
                 .containsExactly(
                         "Signature:SIGN:SHA-256",
+                        "MessageDigest:SHA-256",
                         "Signature:VERIFY:SHA-384",
+                        "MessageDigest:SHA-384",
                         "ProbabilisticSignatureScheme:RSA-PSS:SIGN:SHA-256",
+                        "MessageDigest:SHA-256",
+                        "ProbabilisticSignatureScheme:RSA-PSS::",
                         "Signature:SIGN:SHA-256",
+                        "MessageDigest:SHA-256",
                         "Signature:SIGN:SHA-1",
+                        "MessageDigest:SHA-1",
                         "Signature:SIGN:SHA-512",
+                        "MessageDigest:SHA-512",
                         "Signature:SIGN:SHA-1",
+                        "MessageDigest:SHA-1",
                         "Signature:SIGN:",
                         "Signature:SIGN:",
                         "Signature:SIGN:SHA-384",
                         "Signature:SIGN:SHA-512",
-                        "Signature:SIGN:SHA-224");
+                        "MessageDigest:SHA-512",
+                        "Signature:SIGN:SHA-224",
+                        "MessageDigest:SHA-224");
     }
 
     /**
@@ -78,6 +88,12 @@ class OpenSSLSignatureWithKeyFromElsewhereTest {
      */
     @Nonnull
     private static String describe(@Nonnull INode node) {
+        // Independent digest entries must retain their own algorithm name.
+        if (node.is(MessageDigest.class)) {
+            return "MessageDigest:" + node.asString();
+        }
+
+        // Signature findings still carry their operation and nested digest.
         final String kind = node.is(Signature.class) ? "Signature" : node.getKind().getSimpleName();
         final String scheme = "RSA-PSS".equals(node.asString()) ? "RSA-PSS:" : "";
         final String operation =

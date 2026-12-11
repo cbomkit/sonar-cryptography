@@ -12,38 +12,38 @@ void rsa_keys(BIGNUM *e) {
 }
 
 void dh_key_on_named_group(void) {
-    DH *dh = DH_get_2048_256();
+    DH *dh = DH_get_2048_256(); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}}
     DH_generate_key(dh); // Noncompliant {{(PrivateKey) FFDH}}
 }
 
 void dh_key_next_to_unrelated_groups(void) {
     DH *unrelated = DH_get_1024_160(); // Noncompliant {{(PublicKeyEncryption) FFDH-1024}}
     DH *dh = DH_new();
-    DH_generate_parameters_ex(dh, 3072, DH_GENERATOR_2, NULL);
+    DH_generate_parameters_ex(dh, 3072, DH_GENERATOR_2, NULL); // Noncompliant {{(PublicKeyEncryption) FFDH-3072}}
     DH_get_2048_224(); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}}
     DH_generate_key(dh); // Noncompliant {{(PrivateKey) FFDH}}
 }
 
 void dh_key_on_generated_parameters(void) {
     DH *dh = DH_new();
-    DH_generate_parameters_ex(dh, 2048, DH_GENERATOR_2, NULL);
+    DH_generate_parameters_ex(dh, 2048, DH_GENERATOR_2, NULL); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}}
     DH_generate_key(dh); // Noncompliant {{(PrivateKey) FFDH}}
 }
 
 void dsa_key(void) {
     DSA *dsa = DSA_new();
-    DSA_generate_parameters_ex(dsa, 2048, NULL, 0, NULL, NULL, NULL);
+    DSA_generate_parameters_ex(dsa, 2048, NULL, 0, NULL, NULL, NULL); // Noncompliant {{(Signature) DSA-2048}}
     DSA_generate_key(dsa); // Noncompliant {{(PrivateKey) DSA}}
 }
 
 void ec_key_on_named_curve(void) {
-    EC_KEY *key = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
+    EC_KEY *key = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1); // Noncompliant {{(PublicKeyEncryption) EC-secp256r1}}
     EC_KEY_generate_key(key); // Noncompliant {{(PrivateKey) EC-secp256r1}}
 }
 
 void ec_key_on_group(void) {
     EC_KEY *key = EC_KEY_new();
-    EC_GROUP *group = EC_GROUP_new_by_curve_name(NID_secp384r1);
+    EC_GROUP *group = EC_GROUP_new_by_curve_name(NID_secp384r1); // Noncompliant {{(PublicKeyEncryption) EC-secp384r1}}
     EC_KEY_set_group(key, group);
     EC_KEY_generate_key(key); // Noncompliant {{(PrivateKey) EC-secp384r1}}
 }

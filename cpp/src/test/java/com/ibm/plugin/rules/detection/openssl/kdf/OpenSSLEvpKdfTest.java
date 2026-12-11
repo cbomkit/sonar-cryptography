@@ -122,6 +122,11 @@ class OpenSSLEvpKdfTest extends TestBase {
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:HMAC-DRBG-KDF}",
                             "KeyDerivationFunction:HMAC-DRBG-KDF[KeyDerivation:KEYDERIVATION]"),
+                    // Standalone finding at line 32.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 33: PKCS5_PBKDF2_HMAC((char*)buf, 8, buf, 16, 1000, pbkdf2_md, 32, buf);
                     finding(
                             "KeyDerivationFunctionContext{ValueAction:PBKDF2-HMAC}[KeyDerivationFunctionContext{SaltSize:128}, "

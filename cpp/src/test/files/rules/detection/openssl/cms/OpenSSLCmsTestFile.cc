@@ -5,11 +5,11 @@
 #include <openssl/ts.h>
 
 void cms_envelope(struct stack_st_X509 *certs, BIO *in) {
-    CMS_encrypt(certs, in, EVP_aes_256_cbc(), CMS_BINARY); // Noncompliant {{(BlockCipher) AES-256-CBC}}
+    CMS_encrypt(certs, in, EVP_aes_256_cbc(), CMS_BINARY); // Noncompliant {{(BlockCipher) AES-256-CBC}} {{(BlockCipher) AES-256-CBC}}
 }
 
 void cms_encrypted_data_with_fetched_cipher(BIO *in, const unsigned char *key) {
-    EVP_CIPHER *cipher = EVP_CIPHER_fetch(NULL, "AES-128-GCM", NULL);
+    EVP_CIPHER *cipher = EVP_CIPHER_fetch(NULL, "AES-128-GCM", NULL); // Noncompliant {{(AuthenticatedEncryption) AES-128-GCM}}
     CMS_EncryptedData_encrypt_ex(in, cipher, key, 16, 0, NULL, NULL); // Noncompliant {{(AuthenticatedEncryption) AES-128-GCM}}
 }
 
@@ -18,7 +18,7 @@ void cms_kek_recipient(CMS_ContentInfo *cms, unsigned char *key, unsigned char *
 }
 
 void pkcs7_envelope(struct stack_st_X509 *certs, BIO *in) {
-    PKCS7_encrypt(certs, in, EVP_des_ede3_cbc(), PKCS7_BINARY); // Noncompliant {{(BlockCipher) DESede168-CBC}}
+    PKCS7_encrypt(certs, in, EVP_des_ede3_cbc(), PKCS7_BINARY); // Noncompliant {{(BlockCipher) DESede168-CBC}} {{(BlockCipher) DESede168-CBC}}
 }
 
 void decrypting_with_a_given_key(CMS_ContentInfo *cms, PKCS7 *p7, EVP_PKEY *pkey, X509 *cert,
@@ -31,9 +31,9 @@ void decrypting_with_a_given_key(CMS_ContentInfo *cms, PKCS7 *p7, EVP_PKEY *pkey
 void signing(X509 *cert, EVP_PKEY *pkey, BIO *data, CMS_ContentInfo *cms, PKCS7 *p7,
              OCSP_BASICRESP *resp) {
     CMS_sign(cert, pkey, NULL, data, CMS_PARTIAL); // Noncompliant {{(Signature) unknown}}
-    CMS_add1_signer(cms, cert, pkey, EVP_sha384(), 0); // Noncompliant {{(Signature) unknown}}
-    PKCS7_sign_add_signer(p7, cert, pkey, EVP_sha256(), 0); // Noncompliant {{(Signature) unknown}}
-    OCSP_basic_sign(resp, cert, pkey, EVP_sha1(), NULL, 0); // Noncompliant {{(Signature) unknown}}
+    CMS_add1_signer(cms, cert, pkey, EVP_sha384(), 0); // Noncompliant {{(MessageDigest) SHA-384}} {{(Signature) unknown}}
+    PKCS7_sign_add_signer(p7, cert, pkey, EVP_sha256(), 0); // Noncompliant {{(MessageDigest) SHA-256}} {{(Signature) unknown}}
+    OCSP_basic_sign(resp, cert, pkey, EVP_sha1(), NULL, 0); // Noncompliant {{(MessageDigest) SHA-1}} {{(Signature) unknown}}
 }
 
 void rsa_pss_signing(EVP_PKEY_CTX *pctx) {

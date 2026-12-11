@@ -33,8 +33,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * A value found through a hook for a depending rule, the digest name given to the function that
- * signs, is reported with the operation it is used by and not again on its own, although the rule
- * it was found for is also a rule of its own.
+ * signs, remains attached to the signature. Independent digest entry rules also report their
+ * findings, including values delivered through hooks.
  */
 class CxxHookValueTest {
 
@@ -48,7 +48,10 @@ class CxxHookValueTest {
         CxxVerifier.verifyFiles(
                 List.of("rules/detection/CxxHookValueTestFile.cc"), new CxxInventoryRule());
 
+        // Independent entry rules report the signature and the two resolved digest findings.
+        assertThat(CxxAggregator.getDetectedNodes()).hasSize(3);
         assertThat(CxxAggregator.getDetectedNodes())
+                .filteredOn(node -> node.is(Signature.class))
                 .singleElement()
                 .satisfies(signature -> {
                     assertThat(signature.is(Signature.class)).isTrue();
@@ -56,5 +59,11 @@ class CxxHookValueTest {
                             .map(INode::asString)
                             .contains("SHA-256");
                 });
+
+        // Both digest findings retain the value supplied at the caller.
+        assertThat(CxxAggregator.getDetectedNodes())
+                .filteredOn(node -> node.is(MessageDigest.class))
+                .extracting(INode::asString)
+                .containsExactly("SHA-256", "SHA-256");
     }
 }

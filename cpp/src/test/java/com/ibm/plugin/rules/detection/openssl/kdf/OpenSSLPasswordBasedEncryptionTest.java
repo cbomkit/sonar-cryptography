@@ -55,6 +55,11 @@ class OpenSSLPasswordBasedEncryptionTest extends TestBase {
                             "PasswordBasedEncryption:PBES2-AES-256-CBC[BlockCipher:AES-256-CBC[BlockSize:128, "
                                     + "KeyLength:256, Mode:CBC, Oid:2.16.840.1.101.3.4.1.42], "
                                     + "NumberOfIterations:600000, Oid:1.2.840.113549.1.5, SaltLength:128]"),
+                    // Standalone finding at line 8.
+                    finding(
+                            "CipherContext{ValueAction:AES-256-CBC}",
+                            "BlockCipher:AES-256-CBC[BlockSize:128, KeyLength:256, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.42]"),
                     // 12: PKCS8_encrypt(NID_pbe_WithSHA1And3_Key_TripleDES_CBC, NULL, pass, 8,
                     // NULL, 8, 2048, p8inf);
                     finding(

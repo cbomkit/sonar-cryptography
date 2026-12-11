@@ -52,6 +52,16 @@ class OpenSSLPrivateKeyEncryptionTest extends TestBase {
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-CBC}]",
                             "BlockCipher:AES-256-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.42]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{ValueAction:AES-256-CBC}",
+                            "BlockCipher:AES-256-CBC[BlockSize:128, KeyLength:256, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.42]"),
+                    // Standalone finding at line 9.
+                    finding(
+                            "CipherContext{ValueAction:AES-128-CBC}",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
                     // 10: PEM_write_bio_PKCS8PrivateKey(out, pkey, cipher, NULL, 0, NULL, (void *)
                     // pass);
                     finding(
@@ -64,36 +74,65 @@ class OpenSSLPrivateKeyEncryptionTest extends TestBase {
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:DESede3-CBC}]",
                             "BlockCipher:DESede168-CBC[BlockSize:64, Encrypt:ENCRYPT, KeyLength:168, "
                                     + "Mode:CBC]"),
+                    // Standalone finding at line 14.
+                    finding(
+                            "CipherContext{ValueAction:DESede3-CBC}",
+                            "BlockCipher:DESede168-CBC[BlockSize:64, KeyLength:168, Mode:CBC]"),
                     // 18: PEM_write_bio_PrivateKey_traditional(fp, pkey, EVP_aes_192_cbc(), NULL,
                     // 0, NULL, (void *) pass);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-192-CBC}]",
                             "BlockCipher:AES-192-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:192, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.22]"),
+                    // Standalone finding at line 18.
+                    finding(
+                            "CipherContext{ValueAction:AES-192-CBC}",
+                            "BlockCipher:AES-192-CBC[BlockSize:128, KeyLength:192, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.22]"),
                     // 26: PEM_write_PrivateKey(fp, pkey, EVP_aes_256_cbc(), NULL, 0, NULL, (void *)
                     // pass);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-CBC}]",
                             "BlockCipher:AES-256-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.42]"),
+                    // Standalone finding at line 26.
+                    finding(
+                            "CipherContext{ValueAction:AES-256-CBC}",
+                            "BlockCipher:AES-256-CBC[BlockSize:128, KeyLength:256, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.42]"),
                     // 27: PEM_write_PKCS8PrivateKey(fp, pkey, EVP_aes_128_cbc(), NULL, 0, NULL,
                     // (void *) pass);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
                             "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Standalone finding at line 27.
+                    finding(
+                            "CipherContext{ValueAction:AES-128-CBC}",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
                     // 28: i2d_PKCS8PrivateKey_fp(fp, pkey, EVP_aes_192_cbc(), NULL, 0, NULL, (void
                     // *) pass);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-192-CBC}]",
                             "BlockCipher:AES-192-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:192, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.22]"),
+                    // Standalone finding at line 28.
+                    finding(
+                            "CipherContext{ValueAction:AES-192-CBC}",
+                            "BlockCipher:AES-192-CBC[BlockSize:128, KeyLength:192, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.22]"),
                     // 32: PEM_write_bio_PrivateKey_ex(out, pkey, EVP_aes_256_cbc(), NULL, 0, NULL,
                     // NULL, libctx, NULL);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-CBC}]",
                             "BlockCipher:AES-256-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
-                                    + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.42]"));
+                                    + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.42]"),
+                    // Standalone finding at line 32.
+                    finding(
+                            "CipherContext{ValueAction:AES-256-CBC}",
+                            "BlockCipher:AES-256-CBC[BlockSize:128, KeyLength:256, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.42]"));
 
     private int findings = 0;
 

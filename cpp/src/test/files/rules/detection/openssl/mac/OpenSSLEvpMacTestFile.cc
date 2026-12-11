@@ -20,10 +20,10 @@ void test_evp_mac() {
 
     // Legacy HMAC()/HMAC_Init_ex()/CMAC_Init(): the digest/cipher argument is traced back to
     // its EVP_sha256()/EVP_aes_128_cbc() constructing call
-    const EVP_MD* legacy_hmac_md = EVP_sha256();
+    const EVP_MD* legacy_hmac_md = EVP_sha256(); // Noncompliant {{(MessageDigest) SHA-256}}
     HMAC(legacy_hmac_md, NULL, 0, NULL, 0, NULL, NULL); // Noncompliant {{(Mac) HMAC-SHA-256}}
-    const EVP_MD* legacy_hmac_init_md = EVP_sha256();
+    const EVP_MD* legacy_hmac_init_md = EVP_sha256(); // Noncompliant {{(MessageDigest) SHA-256}}
     HMAC_Init_ex(NULL, NULL, 0, legacy_hmac_init_md, NULL); // Noncompliant {{(Mac) HMAC-SHA-256}}
-    const EVP_CIPHER* legacy_cmac_cipher = EVP_aes_128_cbc();
+    const EVP_CIPHER* legacy_cmac_cipher = EVP_aes_128_cbc(); // Noncompliant {{(BlockCipher) AES-128-CBC}}
     CMAC_Init(NULL, NULL, 0, legacy_cmac_cipher, NULL); // Noncompliant {{(Mac) CMAC-AES}}
 }

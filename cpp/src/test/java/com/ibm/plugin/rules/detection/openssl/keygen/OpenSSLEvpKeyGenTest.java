@@ -50,6 +50,11 @@ class OpenSSLEvpKeyGenTest extends TestBase {
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:2.16.840.1.101.3.4.3.2]"),
+                    // Standalone finding at line 8.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 14: EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_from_name(NULL, "DSA", NULL);
                     finding(
                             "KeyContext{Algorithm:DSA}[DigestContext{Algorithm:SHA-256}]",

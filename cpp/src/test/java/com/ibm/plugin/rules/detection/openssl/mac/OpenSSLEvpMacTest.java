@@ -98,18 +98,33 @@ class OpenSSLEvpMacTest extends TestBase {
                             "MacContext{Algorithm:CMAC}[MacContext{AlgorithmParameter:AES-128-CBC}]",
                             "Mac:CMAC-AES[BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, "
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.2], Tag:TAG]"),
+                    // Standalone finding at line 23.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 24: HMAC(legacy_hmac_md, NULL, 0, NULL, 0, NULL, NULL);
                     finding(
                             "MacContext{ValueAction:HMAC}[DigestContext{ValueAction:SHA-256}]",
                             "Mac:HMAC-SHA-256[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.113549.2.9, Tag:TAG]"),
+                    // Standalone finding at line 25.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 26: HMAC_Init_ex(NULL, NULL, 0, legacy_hmac_init_md, NULL);
                     finding(
                             "MacContext{ValueAction:HMAC}[DigestContext{ValueAction:SHA-256}]",
                             "Mac:HMAC-SHA-256[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.113549.2.9, Tag:TAG]"),
+                    // Standalone finding at line 27.
+                    finding(
+                            "CipherContext{ValueAction:AES-128-CBC}",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
                     // 28: CMAC_Init(NULL, NULL, 0, legacy_cmac_cipher, NULL);
                     finding(
                             "MacContext{ValueAction:CMAC}[CipherContext{ValueAction:AES-128-CBC}]",

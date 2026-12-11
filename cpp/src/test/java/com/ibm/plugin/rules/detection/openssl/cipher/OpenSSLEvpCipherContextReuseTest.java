@@ -53,11 +53,35 @@ class OpenSSLEvpCipherContextReuseTest extends TestBase {
                                     + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.2]",
                             "BlockCipher:DESede168-CBC[BlockSize:64, Decrypt:DECRYPT, KeyLength:168, "
                                     + "Mode:CBC]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{ValueAction:AES-128-CBC}",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Standalone finding at line 7.
+                    finding(
+                            "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:DESede3-CBC}]",
+                            "BlockCipher:DESede168-CBC[BlockSize:64, Decrypt:DECRYPT, KeyLength:168, Mode:CBC]"),
+                    // Standalone finding at line 7.
+                    finding(
+                            "CipherContext{ValueAction:DESede3-CBC}",
+                            "BlockCipher:DESede168-CBC[BlockSize:64, KeyLength:168, Mode:CBC]"),
                     // 11: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
                     finding(
                             "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC4}], "
                                     + "AlgorithmParameterContext{KeySize:128}]",
                             "StreamCipher:RC4-128[Encrypt:ENCRYPT, KeyLength:128]"),
+                    // Standalone finding at line 12.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC4}]",
+                            "StreamCipher:RC4[Encrypt:ENCRYPT]"),
+                    // Standalone finding at line 12.
+                    finding("CipherContext{ValueAction:RC4}", "StreamCipher:RC4"),
                     // 19: EVP_DigestInit_ex(ctx, EVP_sha1(), NULL);
                     finding(
                             "DigestContext{ValueAction:SHA-1}",

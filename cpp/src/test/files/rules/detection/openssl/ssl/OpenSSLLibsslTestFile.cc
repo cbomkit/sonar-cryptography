@@ -43,20 +43,20 @@ void test_ssl() {
 
     SSL_CTX_new(NULL);
     // the method passed to SSL_CTX_new is reported once, with the context
-    const SSL_METHOD* tls12_method = TLSv1_2_method();
+    const SSL_METHOD* tls12_method = TLSv1_2_method(); // Noncompliant {{(TLS) TLSv1.2}}
     SSL_CTX_new(tls12_method); // Noncompliant {{(TLS) TLSv1.2}}
     SSL_CTX_set_cipher_list(ctx, "HIGH");
     SSL_set_cipher_list(s, "HIGH");
     SSL_CTX_set_ciphersuites(ctx, "TLS_AES_128_GCM_SHA256"); // Noncompliant {{(TLS) TLS}}
     SSL_set_ciphersuites(s, "TLS_AES_128_GCM_SHA256"); // Noncompliant {{(TLS) TLS}}
 
-    DH* dh1 = DH_get_2048_256(); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}}
+    DH* dh1 = DH_get_2048_256(); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}} {{(PublicKeyEncryption) FFDH-2048}}
     SSL_CTX_set_tmp_dh(ctx, dh1);
-    DH* dh2 = DH_get_2048_256(); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}}
+    DH* dh2 = DH_get_2048_256(); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}} {{(PublicKeyEncryption) FFDH-2048}}
     SSL_set_tmp_dh(s, dh2);
-    EC_KEY* ecdh1 = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1); // Noncompliant {{(PublicKeyEncryption) EC-secp256r1}}
+    EC_KEY* ecdh1 = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1); // Noncompliant {{(PublicKeyEncryption) EC-secp256r1}} {{(PublicKeyEncryption) EC-secp256r1}}
     SSL_CTX_set_tmp_ecdh(ctx, ecdh1);
-    EC_KEY* ecdh2 = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1); // Noncompliant {{(PublicKeyEncryption) EC-secp256r1}}
+    EC_KEY* ecdh2 = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1); // Noncompliant {{(PublicKeyEncryption) EC-secp256r1}} {{(PublicKeyEncryption) EC-secp256r1}}
     SSL_set_tmp_ecdh(s, ecdh2);
     SSL_CTX_set0_tmp_dh_pkey(ctx, NULL);
     SSL_set0_tmp_dh_pkey(s, NULL);

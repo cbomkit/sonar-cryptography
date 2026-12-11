@@ -475,7 +475,7 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
     /**
      * The signatures and their verifications made with a key given as an argument: detection rules
      * on their own as well, for a key that is not generated in the analyzed code, e.g. loaded from
-     * a file. A signature reported with the generation of its key is not reported again.
+     * a file. Signatures also report independently of the key-generation finding.
      */
     public static final class Signatures extends DetectionRuleSet<AstNode> {
         @Nonnull

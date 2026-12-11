@@ -53,37 +53,77 @@ class OpenSSLLibsslOptionsContextTest extends TestBase {
                             "ProtocolContext{}[ProtocolContext{Protocol:TLSv1.0, Protocol:TLSv1.1}, "
                                     + "ProtocolContext{ValueAction:TLS}]",
                             "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 4.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 6.
+                    finding("ProtocolContext{Protocol:TLSv1.0}", "TLS:TLSv1.1[Version:1.1]"),
+                    // Standalone finding at line 7.
+                    finding("ProtocolContext{Protocol:TLSv1.1}", "TLS:TLSv1.0[Version:1.0]"),
                     // 12: SSL_CTX *ctx = SSL_CTX_new(TLS_server_method());
                     finding(
                             "ProtocolContext{}[ProtocolContext{Protocol:TLSv1.0, Protocol:TLSv1.3}, "
                                     + "ProtocolContext{ValueAction:TLS}]",
                             "TLS:TLSv1.1[Version:1.1]",
                             "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 12.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 13.
+                    finding("ProtocolContext{Protocol:TLSv1.0}", "TLS:TLSv1.1[Version:1.1]"),
+                    // Standalone finding at line 14.
+                    finding("ProtocolContext{Protocol:TLSv1.3}", "TLS:TLSv1.2[Version:1.2]"),
                     // 19: SSL_CTX *ctx = SSL_CTX_new(TLS_client_method());
                     finding(
                             "ProtocolContext{}[ProtocolContext{Protocol:TLSv1.0:TLSv1.1}, "
                                     + "ProtocolContext{}[ProtocolContext{Protocol:TLSv1.2}], "
                                     + "ProtocolContext{ValueAction:TLS}]",
                             "TLS:TLSv1.3[Version:1.3]"),
+                    // Standalone finding at line 19.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 20.
+                    finding(
+                            "ProtocolContext{Protocol:TLSv1.0:TLSv1.1}",
+                            "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 22.
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.1[Version:1.1]"),
                     // 27: SSL_CTX *ctx = SSL_CTX_new(TLS_method());
                     finding(
                             "ProtocolContext{}[ProtocolContext{Protocol:TLSv1.2}, "
                                     + "ProtocolContext{Protocol:TLSv1.0, Protocol:TLSv1.1}, "
                                     + "ProtocolContext{ValueAction:TLS}]",
                             "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 27.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 28.
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 29.
+                    finding("ProtocolContext{Protocol:TLSv1.0}", "TLS:TLSv1.1[Version:1.1]"),
+                    // Standalone finding at line 30.
+                    finding("ProtocolContext{Protocol:TLSv1.1}", "TLS:TLSv1.0[Version:1.0]"),
                     // 35: SSL_CTX *ctx = SSL_CTX_new(TLS_method());
                     finding("ProtocolContext{}[ProtocolContext{ValueAction:TLS}]", "TLS:TLS"),
+                    // Standalone finding at line 35.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
                     // 41: SSL_CTX *ctx = SSL_CTX_new(TLS_method());
                     finding(
                             "ProtocolContext{}[ProtocolContext{Protocol:TLSv1.2}, "
                                     + "ProtocolContext{Protocol:TLSv1.0}, "
                                     + "ProtocolContext{ValueAction:TLS}]",
                             "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 41.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 42.
+                    finding("ProtocolContext{Protocol:TLSv1.0}", "TLS:TLSv1.1[Version:1.1]"),
+                    // Standalone finding at line 43.
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
                     // 48: SSL_CTX *ctx = SSL_CTX_new(TLSv1_2_method());
                     finding(
                             "ProtocolContext{}[ProtocolContext{Protocol:TLSv1.0}, "
                                     + "ProtocolContext{ValueAction:TLSv1.2}]",
-                            "TLS:TLSv1.2[Version:1.2]"));
+                            "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 48.
+                    finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 49.
+                    finding("ProtocolContext{Protocol:TLSv1.0}", "TLS:TLSv1.1[Version:1.1]"));
 
     private int findings = 0;
 

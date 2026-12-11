@@ -41,8 +41,8 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
  * The RSA-PSS key generation settings, which are only accepted on an RSA-PSS key generation
  * context, report RSA-PSS with the digest, MGF1 digest or salt length they restrict the key to when
  * the context is created elsewhere, as {@code EVP_PKEY_CTX_set_rsa_pss_saltlen} does for a signing
- * context. On a context created in the analyzed code they are reported with the key, and not again
- * on their own.
+ * context. On a context created in the analyzed code they also contribute to the key finding.
+ * Standalone setter and digest findings are reported independently.
  */
 class OpenSSLRsaPssKeyGenSettingsTest extends TestBase {
 
@@ -54,12 +54,22 @@ class OpenSSLRsaPssKeyGenSettingsTest extends TestBase {
                             "ProbabilisticSignatureScheme:RSA-PSS[MessageDigest:SHA-256[BlockSize:512, "
                                     + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.113549.1.1.10]"),
+                    // Standalone finding at line 5.
+                    finding(
+                            "DigestContext{ValueAction:SHA-256}",
+                            "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
+                                    + "Oid:2.16.840.1.101.3.4.2.1]"),
                     // 6: EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md(ctx, EVP_sha384());
                     finding(
                             "SignatureContext{ValueAction:RSA-PSS}[DigestContext{ValueAction:SHA-384}]",
                             "ProbabilisticSignatureScheme:RSA-PSS[MaskGenerationFunction:MGF1[MessageDigest:SHA-384[BlockSize:1024, "
                                     + "Digest:DIGEST, DigestSize:384, Oid:2.16.840.1.101.3.4.2.2], "
                                     + "Oid:1.2.840.113549.1.1.8], Oid:1.2.840.113549.1.1.10]"),
+                    // Standalone finding at line 6.
+                    finding(
+                            "DigestContext{ValueAction:SHA-384}",
+                            "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
+                                    + "Oid:2.16.840.1.101.3.4.2.2]"),
                     // 7: EVP_PKEY_CTX_set_rsa_pss_keygen_md_name(ctx, "SHA512", NULL);
                     finding(
                             "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{Algorithm:SHA-512}]",
@@ -86,6 +96,21 @@ class OpenSSLRsaPssKeyGenSettingsTest extends TestBase {
                                     + "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, "
                                     + "DigestSize:512, Oid:2.16.840.1.101.3.4.2.3], "
                                     + "Oid:1.2.840.113549.1.1.10, SaltLength:512]"),
+                    // Standalone finding at line 15.
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}[DigestContext{ValueAction:SHA-512}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[MessageDigest:SHA-512[BlockSize:1024, "
+                                    + "Digest:DIGEST, DigestSize:512, Oid:2.16.840.1.101.3.4.2.3], "
+                                    + "Oid:1.2.840.113549.1.1.10]"),
+                    // Standalone finding at line 15.
+                    finding(
+                            "DigestContext{ValueAction:SHA-512}",
+                            "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, DigestSize:512, "
+                                    + "Oid:2.16.840.1.101.3.4.2.3]"),
+                    // Standalone finding at line 16.
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:512}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:512]"),
                     finding(
                             "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:0}]",
                             "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:0]"),
@@ -94,6 +119,10 @@ class OpenSSLRsaPssKeyGenSettingsTest extends TestBase {
                             "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10]"),
                     finding(
                             "KeyContext{ValueAction:RSA-PSS}[KeyContext{SaltSize:0}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:0]"),
+                    // Standalone finding at line 26.
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:0}]",
                             "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:0]"));
 
     private int findings = 0;

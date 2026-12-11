@@ -37,8 +37,8 @@ void dh_named_groups(void) {
 void rsa_pss_key(void) {
     EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA_PSS, NULL); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
     EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, 2048);
-    EVP_PKEY_CTX_set_rsa_pss_keygen_md(ctx, EVP_sha256());
-    EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen(ctx, 32);
+    EVP_PKEY_CTX_set_rsa_pss_keygen_md(ctx, EVP_sha256()); // Noncompliant {{(MessageDigest) SHA-256}} {{(ProbabilisticSignatureScheme) RSA-PSS}}
+    EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen(ctx, 32); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
 }
 
 void quick_keys(void) {

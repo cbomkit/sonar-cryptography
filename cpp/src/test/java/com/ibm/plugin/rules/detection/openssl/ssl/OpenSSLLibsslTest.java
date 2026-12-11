@@ -113,6 +113,8 @@ class OpenSSLLibsslTest extends TestBase {
                     finding("ProtocolContext{ValueAction:QUIC}", "Protocol:QUIC"),
                     // 42: OSSL_QUIC_server_method();
                     finding("ProtocolContext{ValueAction:QUIC}", "Protocol:QUIC"),
+                    // Standalone finding at line 46.
+                    finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
                     // 47: SSL_CTX_new(tls12_method);
                     finding(
                             "ProtocolContext{}[ProtocolContext{ValueAction:TLSv1.2}]",
@@ -141,6 +143,14 @@ class OpenSSLLibsslTest extends TestBase {
                     finding(
                             "KeyContext{ValueAction:DH-2048-256}",
                             "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
+                    // Standalone finding at line 55.
+                    finding(
+                            "KeyContext{ValueAction:DH-2048-256}",
+                            "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
+                    // Standalone finding at line 55.
+                    finding(
+                            "KeyContext{ValueAction:DH-2048-256}",
+                            "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
                     // 57: EC_KEY* ecdh1 = EC_KEY_new_by_curve_name(NID_X9_62_prime256v1);
                     finding(
                             "KeyContext{ValueAction:EC-prime256v1}",
@@ -151,6 +161,14 @@ class OpenSSLLibsslTest extends TestBase {
                             "KeyContext{ValueAction:EC-prime256v1}",
                             "PublicKeyEncryption:EC-secp256r1[EllipticCurve:secp256r1, "
                                     + "Oid:1.2.840.10045.2.1]"),
+                    // Standalone finding at line 59.
+                    finding(
+                            "KeyContext{ValueAction:EC-prime256v1}",
+                            "PublicKeyEncryption:EC-secp256r1[EllipticCurve:secp256r1, Oid:1.2.840.10045.2.1]"),
+                    // Standalone finding at line 59.
+                    finding(
+                            "KeyContext{ValueAction:EC-prime256v1}",
+                            "PublicKeyEncryption:EC-secp256r1[EllipticCurve:secp256r1, Oid:1.2.840.10045.2.1]"),
                     // 66: SSL_CTX_set_tlsext_use_srtp(ctx, "SRTP_AES128_CM_SHA1_80");
                     finding(
                             "ProtocolContext{Algorithm:SRTP_AES128_CM_SHA1_80}",

@@ -5,7 +5,7 @@ void ecdh_with_x963_kdf(EVP_PKEY *key, EVP_PKEY *peer, unsigned char *out, size_
     EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new(key, NULL);
     EVP_PKEY_derive_init(ctx);
     EVP_PKEY_CTX_set_ecdh_kdf_type(ctx, EVP_PKEY_ECDH_KDF_X9_63); // Noncompliant {{(KeyDerivationFunction) ANSI-KDF-X9.63}}
-    EVP_PKEY_CTX_set_ecdh_kdf_md(ctx, EVP_sha256());
+    EVP_PKEY_CTX_set_ecdh_kdf_md(ctx, EVP_sha256()); // Noncompliant {{(MessageDigest) SHA-256}}
     EVP_PKEY_derive_set_peer(ctx, peer);
     EVP_PKEY_derive(ctx, out, outlen);
 }
@@ -14,7 +14,7 @@ void dh_with_x942_kdf(EVP_PKEY *key, EVP_PKEY *peer, unsigned char *out, size_t 
     EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new(key, NULL);
     EVP_PKEY_derive_init(ctx);
     EVP_PKEY_CTX_set_dh_kdf_type(ctx, EVP_PKEY_DH_KDF_X9_42); // Noncompliant {{(KeyDerivationFunction) ANSI-KDF-X9.42-SHA-384-ASN1}}
-    EVP_PKEY_CTX_set_dh_kdf_md(ctx, EVP_sha384());
+    EVP_PKEY_CTX_set_dh_kdf_md(ctx, EVP_sha384()); // Noncompliant {{(MessageDigest) SHA-384}}
     EVP_PKEY_derive(ctx, out, outlen);
 }
 

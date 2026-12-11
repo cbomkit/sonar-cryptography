@@ -42,6 +42,10 @@ class OpenSSLLegacyDhTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
+                    // Standalone finding at line 8.
+                    finding(
+                            "KeyContext{ValueAction:DH}[KeyContext{KeySize:2048}]",
+                            "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
                     // 9: DH_generate_key(dh);
                     finding(
                             "PrivateKeyContext{ValueAction:DH}[KeyContext{ValueAction:DH}[KeyContext{KeySize:2048}]]",

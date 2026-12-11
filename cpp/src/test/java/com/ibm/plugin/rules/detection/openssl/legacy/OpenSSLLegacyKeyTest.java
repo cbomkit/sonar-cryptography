@@ -64,6 +64,10 @@ class OpenSSLLegacyKeyTest extends TestBase {
                             "PrivateKey:RSA[KeyLength:4096, "
                                     + "PublicKeyEncryption:RSA-4096[KeyGeneration:KEYGENERATION, "
                                     + "KeyLength:4096, Oid:1.2.840.113549.1.1.1]]"),
+                    // Standalone finding at line 15.
+                    finding(
+                            "KeyContext{ValueAction:DH-2048-256}",
+                            "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
                     // 16: DH_generate_key(dh);
                     finding(
                             "PrivateKeyContext{ValueAction:DH}[KeyContext{ValueAction:DH-2048-256}]",
@@ -74,6 +78,10 @@ class OpenSSLLegacyKeyTest extends TestBase {
                     finding(
                             "KeyContext{ValueAction:DH-1024-160}",
                             "PublicKeyEncryption:FFDH-1024[KeyLength:1024, Oid:1.2.840.113549.1.3.1]"),
+                    // Standalone finding at line 22.
+                    finding(
+                            "KeyContext{ValueAction:DH}[KeyContext{KeySize:3072}]",
+                            "PublicKeyEncryption:FFDH-3072[KeyLength:3072, Oid:1.2.840.113549.1.3.1]"),
                     // 23: DH_get_2048_224();
                     finding(
                             "KeyContext{ValueAction:DH-2048-224}",
@@ -84,23 +92,39 @@ class OpenSSLLegacyKeyTest extends TestBase {
                             "PrivateKey:FFDH[KeyLength:3072, "
                                     + "PublicKeyEncryption:FFDH-3072[KeyGeneration:KEYGENERATION, "
                                     + "KeyLength:3072, Oid:1.2.840.113549.1.3.1]]"),
+                    // Standalone finding at line 29.
+                    finding(
+                            "KeyContext{ValueAction:DH}[KeyContext{KeySize:2048}]",
+                            "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
                     // 30: DH_generate_key(dh);
                     finding(
                             "PrivateKeyContext{ValueAction:DH}[KeyContext{ValueAction:DH}[KeyContext{KeySize:2048}]]",
                             "PrivateKey:FFDH[KeyLength:2048, "
                                     + "PublicKeyEncryption:FFDH-2048[KeyGeneration:KEYGENERATION, "
                                     + "KeyLength:2048, Oid:1.2.840.113549.1.3.1]]"),
+                    // Standalone finding at line 35.
+                    finding(
+                            "KeyContext{ValueAction:DSA}[KeyContext{KeySize:2048}]",
+                            "Signature:DSA-2048[KeyLength:2048, Oid:1.2.840.10040.4.1]"),
                     // 36: DSA_generate_key(dsa);
                     finding(
                             "PrivateKeyContext{ValueAction:DSA}[KeyContext{ValueAction:DSA}[KeyContext{KeySize:2048}]]",
                             "PrivateKey:DSA[KeyLength:2048, "
                                     + "Signature:DSA-2048[KeyGeneration:KEYGENERATION, KeyLength:2048, "
                                     + "Oid:1.2.840.10040.4.1]]"),
+                    // Standalone finding at line 40.
+                    finding(
+                            "KeyContext{ValueAction:EC-prime256v1}",
+                            "PublicKeyEncryption:EC-secp256r1[EllipticCurve:secp256r1, Oid:1.2.840.10045.2.1]"),
                     // 41: EC_KEY_generate_key(key);
                     finding(
                             "PrivateKeyContext{ValueAction:EC}[KeyContext{ValueAction:EC-prime256v1}]",
                             "PrivateKey:EC-secp256r1[PublicKeyEncryption:EC-secp256r1[EllipticCurve:secp256r1, "
                                     + "KeyGeneration:KEYGENERATION, Oid:1.2.840.10045.2.1]]"),
+                    // Standalone finding at line 46.
+                    finding(
+                            "KeyContext{ValueAction:EC-secp384r1}",
+                            "PublicKeyEncryption:EC-secp384r1[EllipticCurve:secp384r1, Oid:1.2.840.10045.2.1]"),
                     // 48: EC_KEY_generate_key(key);
                     finding(
                             "PrivateKeyContext{ValueAction:EC}[KeyContext{}[KeyContext{ValueAction:EC-secp384r1}]]",

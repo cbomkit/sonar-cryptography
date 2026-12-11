@@ -22,66 +22,63 @@ package com.ibm.plugin.rules.detection.openssl.digest;
 import com.ibm.engine.language.cxx.CxxLanguageTranslation;
 import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
-import com.ibm.engine.rule.DetectionRuleSet;
+import com.ibm.engine.rule.ContextualDetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /** Detection rules for OpenSSL EVP MD2/MD4/MD5/MDC2 message digest algorithm specifiers. */
 @SuppressWarnings("java:S1192")
-public final class OpenSSLEvpMessageDigestMd extends DetectionRuleSet<AstNode> {
+public final class OpenSSLEvpMessageDigestMd
+        extends ContextualDetectionRuleSet<AstNode, DigestContext> {
 
     private static final String BUNDLE = "OpenSSL";
 
-    private static final IDetectionRule<AstNode> EVP_MD2 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_md2")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("MD2"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_MD4 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_md4")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("MD4"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_MD5 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_md5")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("MD5"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_MDC2 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_mdc2")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("MDC2"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
     @Nonnull
     @Override
-    protected List<IDetectionRule<AstNode>> buildRules() {
-        return List.of(EVP_MD2, EVP_MD4, EVP_MD5, EVP_MDC2);
+    protected List<IDetectionRule<AstNode>> buildRules(@Nullable DigestContext override) {
+        final DigestContext context = override == null ? new DigestContext() : override;
+
+        // Build each digest directly in the requested role, without copying a completed rule.
+        return List.of(
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_md2")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("MD2"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_md4")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("MD4"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_md5")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("MD5"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_mdc2")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("MDC2"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules());
     }
 }

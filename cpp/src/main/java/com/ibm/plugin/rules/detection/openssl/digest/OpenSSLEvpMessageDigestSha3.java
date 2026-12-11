@@ -22,12 +22,13 @@ package com.ibm.plugin.rules.detection.openssl.digest;
 import com.ibm.engine.language.cxx.CxxLanguageTranslation;
 import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
-import com.ibm.engine.rule.DetectionRuleSet;
+import com.ibm.engine.rule.ContextualDetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
  * Detection rules for OpenSSL EVP SHA-3 family message digest algorithm specifiers.
@@ -36,80 +37,71 @@ import javax.annotation.Nonnull;
  * on the same Keccak sponge construction).
  */
 @SuppressWarnings("java:S1192")
-public final class OpenSSLEvpMessageDigestSha3 extends DetectionRuleSet<AstNode> {
+public final class OpenSSLEvpMessageDigestSha3
+        extends ContextualDetectionRuleSet<AstNode, DigestContext> {
 
     private static final String BUNDLE = "OpenSSL";
 
-    private static final IDetectionRule<AstNode> EVP_SHA3_224 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_sha3_224")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-224"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_SHA3_256 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_sha3_256")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-256"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_SHA3_384 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_sha3_384")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-384"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_SHA3_512 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_sha3_512")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-512"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_SHAKE128 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_shake128")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE128"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_SHAKE256 =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_shake256")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE256"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
     @Nonnull
     @Override
-    protected List<IDetectionRule<AstNode>> buildRules() {
+    protected List<IDetectionRule<AstNode>> buildRules(@Nullable DigestContext override) {
+        final DigestContext context = override == null ? new DigestContext() : override;
+
+        // Build each digest directly in the requested role, without copying a completed rule.
         return List.of(
-                EVP_SHA3_224, EVP_SHA3_256, EVP_SHA3_384, EVP_SHA3_512, EVP_SHAKE128, EVP_SHAKE256);
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_sha3_224")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-224"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_sha3_256")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-256"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_sha3_384")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-384"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_sha3_512")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-512"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_shake128")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE128"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules(),
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods("EVP_shake256")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE256"))
+                        .withoutParameters()
+                        .buildForContext(context)
+                        .inBundle(() -> BUNDLE)
+                        .withoutDependingDetectionRules());
     }
 }

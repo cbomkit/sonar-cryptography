@@ -21,17 +21,17 @@ package com.ibm.plugin.rules.detection.openssl.keygen;
 
 import com.ibm.engine.language.cxx.CxxLanguageTranslation;
 import com.ibm.engine.model.Size;
+import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
-import com.ibm.engine.rule.DetectionRuleSet;
+import com.ibm.engine.rule.ContextualDetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
-import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.DerivedDetectionRules;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLNameCanonicalizerFactory;
 import com.ibm.plugin.translation.translator.contexts.CxxDigestContextTranslator;
@@ -39,16 +39,25 @@ import com.ibm.plugin.translation.translator.contexts.CxxSignatureContextTransla
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
- * Detection rules for the RSA settings of an OpenSSL key generation context: the size of the key
- * and, for an RSA-PSS key, the digests and salt length it is restricted to. They apply to the calls
- * made on a context created by one of the rules of {@link OpenSSLEvpKeyGen}.
+ * RSA key-generation settings, built either as children of a known key context or as independent
+ * RSA-PSS findings. The standalone rules also cover contexts whose creation is outside the analyzed
+ * code. A null override uses the dependent settings for {@link OpenSSLEvpKeyGen}.
  */
-public final class OpenSSLEvpKeyGenRsa extends DetectionRuleSet<AstNode> {
+public final class OpenSSLEvpKeyGenRsa
+        extends ContextualDetectionRuleSet<AstNode, OpenSSLEvpKeyGenRsa.Reporting> {
 
     private static final String BUNDLE = "OpenSSL";
+
+    /** Whether the settings contribute to a parent key finding or identify RSA-PSS themselves. */
+    public enum Reporting {
+        KEY_CONTEXT,
+        STANDALONE
+    }
 
     private static final IDetectionRule<AstNode> EVP_RSA_KEYGEN_BITS =
             new DetectionRuleBuilder<AstNode>()
@@ -62,123 +71,122 @@ public final class OpenSSLEvpKeyGenRsa extends DetectionRuleSet<AstNode> {
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
-    // RSA-PSS keys: the digest, MGF1 digest and salt length the key is restricted to; the MGF1
-    // digest is reported as MGF1 with that digest
-
-    private static final IDetectionRule<AstNode> EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MD =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_PKEY_CTX_set_rsa_pss_keygen_md")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
-                    .buildForContext(new KeyContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MGF1_MD =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .addDependingDetectionRules(
-                            RuleSets.rulesOf(OpenSSLEvpMessageDigest.Mgf1.class))
-                    .buildForContext(new KeyContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MD_NAME =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_PKEY_CTX_set_rsa_pss_keygen_md_name")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new OpenSSLNameCanonicalizerFactory(
-                                    OpenSSLNameCanonicalizerFactory.DIGEST_NAMES))
-                    .withMethodParameter("*")
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MGF1_MD_NAME =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md_name")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new OpenSSLNameCanonicalizerFactory(
-                                    OpenSSLNameCanonicalizerFactory.DIGEST_NAMES))
-                    .buildForContext(
-                            new DigestContext(
-                                    Map.of(
-                                            CxxDigestContextTranslator.KIND,
-                                            CxxDigestContextTranslator.MGF1_KIND)))
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<AstNode> EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_SALTLEN =
-            new DetectionRuleBuilder<AstNode>()
-                    .createDetectionRule()
-                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                    .forMethods("EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen")
-                    .withMethodParameter("*")
-                    .withMethodParameter("*")
-                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
-                    .buildForContext(new KeyContext())
-                    .inBundle(() -> BUNDLE)
-                    .withoutDependingDetectionRules();
-
-    /**
-     * The RSA-PSS key generation settings as detections of their own, for a key generation context
-     * created elsewhere: each setting is only accepted on an RSA-PSS key generation context, so it
-     * reports RSA-PSS with the digest, MGF1 digest or salt length it restricts the key to. A
-     * setting reported with the key generated in the analyzed code is not reported again (see
-     * {@link DerivedDetectionRules}).
-     */
-    public static final class KeyGenerationSettings extends DetectionRuleSet<AstNode> {
-        @Nonnull
-        @Override
-        protected List<IDetectionRule<AstNode>> buildRules() {
-            return List.of(
-                    rsaPss(EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MD, Map.of()),
-                    rsaPss(EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MGF1_MD, Map.of()),
-                    rsaPss(
-                            EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MD_NAME,
-                            Map.of(
-                                    CxxSignatureContextTranslator.KIND,
-                                    CxxSignatureContextTranslator.DIGEST_NAME_KIND)),
-                    rsaPss(
-                            EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MGF1_MD_NAME,
-                            Map.of(
-                                    CxxSignatureContextTranslator.KIND,
-                                    CxxSignatureContextTranslator.MGF1_DIGEST_NAME_KIND)),
-                    rsaPss(EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_SALTLEN, Map.of()));
-        }
-    }
-
-    @Nonnull
-    private static IDetectionRule<AstNode> rsaPss(
-            @Nonnull IDetectionRule<AstNode> setting, @Nonnull Map<String, String> properties) {
-        return DerivedDetectionRules.withAction(
-                setting, new ValueActionFactory<>("RSA-PSS"), new SignatureContext(properties));
-    }
-
     @Nonnull
     @Override
-    protected List<IDetectionRule<AstNode>> buildRules() {
-        return List.of(
-                EVP_RSA_KEYGEN_BITS,
-                EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MD,
-                EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MGF1_MD,
-                EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MD_NAME,
-                EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_MGF1_MD_NAME,
-                EVP_PKEY_CTX_SET_RSA_PSS_KEYGEN_SALTLEN);
+    protected List<IDetectionRule<AstNode>> buildRules(@Nullable Reporting reporting) {
+        final boolean standalone = reporting == Reporting.STANDALONE;
+
+        // Both entry points declare the same arguments and choose their nesting during
+        // construction.
+        final List<IDetectionRule<AstNode>> pssSettings =
+                List.of(
+                        digestSetting(
+                                "EVP_PKEY_CTX_set_rsa_pss_keygen_md",
+                                new DigestContext(),
+                                standalone),
+                        digestSetting(
+                                "EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md",
+                                new DigestContext(
+                                        Map.of(
+                                                CxxDigestContextTranslator.KIND,
+                                                CxxDigestContextTranslator.MGF1_KIND)),
+                                standalone),
+                        namedDigestSetting(
+                                "EVP_PKEY_CTX_set_rsa_pss_keygen_md_name", false, standalone),
+                        namedDigestSetting(
+                                "EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md_name", true, standalone),
+                        saltLengthSetting(standalone));
+
+        // A size alone cannot identify an RSA-PSS scheme, so it belongs only to a known key
+        // context.
+        return standalone
+                ? pssSettings
+                : Stream.concat(Stream.of(EVP_RSA_KEYGEN_BITS), pssSettings.stream()).toList();
+    }
+
+    @Nonnull
+    private static IDetectionRule.ParametersFactoryBuilder<AstNode> setting(
+            @Nonnull String method, boolean standalone) {
+        final var builder =
+                new DetectionRuleBuilder<AstNode>()
+                        .createDetectionRule()
+                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                        .forMethods(method);
+
+        // RSA-PSS-specific setters identify the scheme even when no context creation was detected.
+        return standalone
+                ? builder.shouldBeDetectedAs(new ValueActionFactory<>("RSA-PSS"))
+                        .withMethodParameter("*")
+                : builder.withMethodParameter("*");
+    }
+
+    @Nonnull
+    private static IDetectionRule<AstNode> digestSetting(
+            @Nonnull String method, @Nonnull DigestContext digestContext, boolean standalone) {
+        return setting(method, standalone)
+                .withMethodParameter("*")
+                .addDependingDetectionRules(
+                        RuleSet.of(OpenSSLEvpMessageDigest.class).withOverrides(digestContext))
+                .buildForContext(standalone ? new SignatureContext() : new KeyContext())
+                .inBundle(() -> BUNDLE)
+                .withoutDependingDetectionRules();
+    }
+
+    @Nonnull
+    private static IDetectionRule<AstNode> namedDigestSetting(
+            @Nonnull String method, boolean mgf1, boolean standalone) {
+        // The standalone action denotes RSA-PSS; its algorithm parameter denotes the digest.
+        final DetectionContext context =
+                standalone
+                        ? new SignatureContext(
+                                Map.of(
+                                        CxxSignatureContextTranslator.KIND,
+                                        mgf1
+                                                ? CxxSignatureContextTranslator
+                                                        .MGF1_DIGEST_NAME_KIND
+                                                : CxxSignatureContextTranslator.DIGEST_NAME_KIND))
+                        : new DigestContext(
+                                mgf1
+                                        ? Map.of(
+                                                CxxDigestContextTranslator.KIND,
+                                                CxxDigestContextTranslator.MGF1_KIND)
+                                        : Map.of());
+        final var value =
+                setting(method, standalone)
+                        .withMethodParameter("*")
+                        .shouldBeDetectedAs(
+                                new OpenSSLNameCanonicalizerFactory(
+                                        OpenSSLNameCanonicalizerFactory.DIGEST_NAMES));
+
+        // Place a named digest below its standalone action. Only the md_name API takes properties.
+        final IDetectionRule.AddBundleDetectionRuleBuilder<AstNode> rule;
+        if (standalone) {
+            final var child = value.asChildOfParameterWithId(-1);
+            rule =
+                    mgf1
+                            ? child.buildForContext(context)
+                            : child.withMethodParameter("*").buildForContext(context);
+        } else {
+            rule =
+                    mgf1
+                            ? value.buildForContext(context)
+                            : value.withMethodParameter("*").buildForContext(context);
+        }
+        return rule.inBundle(() -> BUNDLE).withoutDependingDetectionRules();
+    }
+
+    @Nonnull
+    private static IDetectionRule<AstNode> saltLengthSetting(boolean standalone) {
+        final var value =
+                setting("EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen", standalone)
+                        .withMethodParameter("*")
+                        .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE));
+
+        // A dependent salt length attaches to its key; a standalone one attaches to its scheme.
+        final var rule =
+                standalone
+                        ? value.asChildOfParameterWithId(-1).buildForContext(new SignatureContext())
+                        : value.buildForContext(new KeyContext());
+        return rule.inBundle(() -> BUNDLE).withoutDependingDetectionRules();
     }
 }

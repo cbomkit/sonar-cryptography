@@ -54,16 +54,29 @@ class OpenSSLLegacyKeyUsageTest {
                 "rules/detection/openssl/legacy/OpenSSLLegacyKeyUsageTestFile.cc",
                 new CxxInventoryRule());
 
+        // Standalone operations are additional roots; the key findings retain their nested
+        // operations.
         assertThat(CxxAggregator.getDetectedNodes())
                 .extracting(OpenSSLLegacyKeyUsageTest::operationsOf)
                 .containsExactly(
+                        List.of("KeyLength:56"),
                         List.of("Mode:ECB", "KeyLength:56"),
+                        List.of("KeyLength:128"),
                         List.of("Mode:ECB", "KeyLength:128"),
+                        List.of(),
                         List.of("Signature:ECDSA-secp256r1"),
+                        List.of(),
+                        List.of(),
                         List.of("KeyAgreement:ECDH[EllipticCurve:secp384r1]"),
+                        List.of(),
                         List.of("Signature:RSA-PKCS1-1.5-SHA-256"),
+                        List.of(),
+                        List.of(),
                         List.of("Signature:DSA-2048"),
-                        List.of("KeyAgreement:FFDH[KeyLength:2048]"));
+                        List.of(),
+                        List.of(),
+                        List.of("KeyAgreement:FFDH[KeyLength:2048]"),
+                        List.of());
     }
 
     /** A key agreement with the curve or the key length of its key, any other node by name. */

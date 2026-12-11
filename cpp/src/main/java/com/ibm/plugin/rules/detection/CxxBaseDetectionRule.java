@@ -19,11 +19,9 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.cxx.CxxConstructorCalls;
-import com.ibm.engine.language.cxx.CxxDetachedAstNode;
 import com.ibm.engine.language.cxx.CxxScanContext;
 import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.engine.rule.IDetectionRule;
@@ -40,15 +38,9 @@ import com.ibm.rules.issue.Issue;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.AstNodeType;
 import com.sonar.cxx.sslr.api.Grammar;
-import java.net.URI;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.IntStream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.slf4j.Logger;
@@ -74,9 +66,8 @@ import org.sonar.cxx.utils.CxxAstNodeHelper;
  *       and calls {@link #leaveFile(AstNode)}
  *   <li>We traverse the AST looking for function calls and constructor invocations
  *   <li>For each relevant node, we create a {@link DetectionExecutive} and start detection
- *   <li>The executive collects each finding in the current file
- *   <li>Once the file is traversed, each finding that no other finding reports (see {@link
- *       #leaveFile}) is translated, reorganized, enriched, and optionally reported
+ *   <li>After all calls in the file are recorded, each emitted finding is translated and enriched
+ *   <li>Findings describing cryptographic assets are optionally reported
  * </ol>
  */
 public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
@@ -96,7 +87,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
     @Nonnull protected final CxxTranslationProcess cxxTranslationProcess;
     @Nonnull protected final List<IDetectionRule<AstNode>> detectionRules;
 
-    /** The findings of the file, handled once the file is traversed, see {@link #leaveFile}. */
+    /** Wait for later calls in this file to supply values to already registered hooks. */
     @Nonnull
     private final List<
                     Finding<
@@ -141,12 +132,8 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
      * entries are removed by {@link CxxSymbolExtensionRelease} once every rule of the scan has left
      * the file.
      *
-     * <p>A call can be detected on its own and also be reported by the finding of another call,
-     * e.g. {@code EVP_aes_256_gcm()} passed to {@code EVP_EncryptInit_ex}, a cipher fetched into a
-     * variable that is passed to it, or {@code EVP_EncryptInit_ex} made on a context created by
-     * {@code EVP_CIPHER_CTX_new()}. The findings of the file are therefore collected first, and a
-     * finding is handled only if its call is not reported by another finding of the file, and if it
-     * describes a cryptographic asset.
+     * <p>Each entry rule reports independently, as in the other language integrations. A call
+     * detected on its own may also appear as a child of another finding.
      *
      * @param astNode the root AST node of the file that finished analysis, or {@code null} on a
      *     parse error
@@ -155,7 +142,14 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
     public void leaveFile(@Nullable AstNode astNode) {
         try {
             if (astNode != null) {
-                detectIn(astNode);
+                // Record every call before translating stores that hooks can still update.
+                fileFindings.clear();
+                AstNodeTraversal.traverse(astNode, DETECTION_NODE_TYPES, this::processNode);
+
+                // Report every emitted finding independently, preserving its completed contents.
+                final var findings = List.copyOf(fileFindings);
+                fileFindings.clear();
+                findings.forEach(this::translateFinding);
             }
         } catch (RuntimeException e) {
             // the other files of the scan are analyzed regardless, as sonar-java and the Go
@@ -173,30 +167,20 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
         }
     }
 
-    /** Detects, translates and reports the findings of the file rooted at {@code astNode}. */
-    private void detectIn(@Nonnull AstNode astNode) {
-        fileFindings.clear();
-        AstNodeTraversal.traverse(astNode, DETECTION_NODE_TYPES, this::processNode);
-        final List<
-                        Finding<
-                                SquidCheck<?>,
-                                AstNode,
-                                CxxTraceTarget,
-                                SquidAstVisitorContext<? extends Grammar>>>
-                findings = List.copyOf(fileFindings);
-        fileFindings.clear();
-        for (Finding<
-                        SquidCheck<?>,
-                        AstNode,
-                        CxxTraceTarget,
-                        SquidAstVisitorContext<? extends Grammar>>
-                finding : withoutFindingsReportedByOthers(findings)) {
-            final List<INode> nodes = cxxTranslationProcess.initiate(finding.detectionStore());
-            // an operation whose algorithm is not known, e.g. the key set on a cipher context
-            // initialized elsewhere, describes no cryptographic asset
-            if (describesAnAsset(nodes)) {
-                onFinding(finding, nodes);
-            }
+    /** Translates each emitted finding without comparing it with other entry rules' findings. */
+    private void translateFinding(
+            @Nonnull
+                    Finding<
+                                    SquidCheck<?>,
+                                    AstNode,
+                                    CxxTraceTarget,
+                                    SquidAstVisitorContext<? extends Grammar>>
+                            finding) {
+        final List<INode> nodes = cxxTranslationProcess.initiate(finding.detectionStore());
+
+        // Partial values without an algorithm still follow the existing inventory policy.
+        if (describesAnAsset(nodes)) {
+            onFinding(finding, nodes);
         }
     }
 
@@ -215,6 +199,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
             }
         }
 
+        // Let the shared executive determine the findings for each entry rule.
         detectionRules.forEach(rule -> {
             DetectionExecutive<
                             SquidCheck<?>,
@@ -230,110 +215,6 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
         });
     }
 
-    /**
-     * The findings whose detection (a rule matched on a call) is not reported below the root of
-     * another finding. A finding is kept when every finding reporting its detection is itself
-     * reported by it, so that two findings never remove each other. A finding with the same
-     * detection as a kept one, reached through another call (e.g. a key passed to a setter of a
-     * context created elsewhere), is the same finding and is not kept again. A call reported below
-     * another finding by another rule is another detection, e.g. {@code EVP_SealInit} is both the
-     * encryption with its cipher and the encryption of the session key with the key given to it.
-     *
-     * <p>A finding of a rule derived from another one (see {@link DerivedDetectionRules}) is also
-     * reported by another finding when everything detected below it is detected below that finding:
-     * the rule it is derived from detects no call of its own when it has no action, e.g. a setting
-     * of a key generation context reported with the key.
-     */
-    @Nonnull
-    private static <F extends Finding<?, AstNode, ?, ?>> List<F> withoutFindingsReportedByOthers(
-            @Nonnull List<F> findings) {
-        final List<Detection> roots = new ArrayList<>(findings.size());
-        final List<Boolean> derived = new ArrayList<>(findings.size());
-        final List<Set<Detection>> nestedDetections = new ArrayList<>(findings.size());
-        final Map<Detection, List<Integer>> reportedBy = new HashMap<>();
-        for (int i = 0; i < findings.size(); i++) {
-            final DetectionStore<?, AstNode, ?, ?> store = findings.get(i).detectionStore();
-            derived.add(
-                    DerivedDetectionRules.origin(store.getDetectionRule())
-                            != store.getDetectionRule());
-            roots.add(
-                    new Detection(
-                            DerivedDetectionRules.origin(store.getDetectionRule()),
-                            position(
-                                    store,
-                                    store.getDetectedExpression()
-                                            .orElse(findings.get(i).getMarkerTree()))));
-            final Set<Detection> nested = new HashSet<>();
-            store.getChildren().forEach(child -> collectDetections(child, nested));
-            nestedDetections.add(nested);
-            for (Detection detection : nested) {
-                reportedBy.computeIfAbsent(detection, d -> new ArrayList<>()).add(i);
-            }
-        }
-        final List<F> kept = new ArrayList<>(findings.size());
-        final Set<Detection> keptRoots = new HashSet<>();
-        for (int i = 0; i < findings.size(); i++) {
-            final int finding = i;
-            final boolean reportedByAnother =
-                    reportedBy.getOrDefault(roots.get(i), List.of()).stream()
-                            .anyMatch(other ->
-                                    other != finding
-                                            && !nestedDetections
-                                                    .get(finding)
-                                                    .contains(roots.get(other)));
-            final boolean derivedAndReportedByAnother =
-                    derived.get(i)
-                            && !nestedDetections.get(i).isEmpty()
-                            && IntStream.range(0, findings.size())
-                                    .anyMatch(other ->
-                                            other != finding
-                                                    && nestedDetections
-                                                            .get(other)
-                                                            .containsAll(
-                                                                    nestedDetections.get(finding)));
-            if (!reportedByAnother && !derivedAndReportedByAnother && keptRoots.add(roots.get(i))) {
-                kept.add(findings.get(i));
-            }
-        }
-        return kept;
-    }
-
-    /**
-     * The detections of a detection store and of the stores below it: the calls the rules matched,
-     * and the values they found, which stand for a value found through a hook at the call of the
-     * function it is passed to, e.g. {@code "SHA256"} in {@code sign("SHA256", key)} for the digest
-     * of a signature made in {@code sign}, as no call of the store's rule is there.
-     */
-    private static void collectDetections(
-            @Nonnull DetectionStore<?, AstNode, ?, ?> store, @Nonnull Set<Detection> detections) {
-        final IDetectionRule<AstNode> rule = DerivedDetectionRules.origin(store.getDetectionRule());
-        store.getDetectedExpressions()
-                .forEach(expression ->
-                        detections.add(new Detection(rule, position(store, expression))));
-        store.getDetectionValues()
-                .forEach(value ->
-                        detections.add(new Detection(rule, position(store, value.getLocation()))));
-        store.getChildren().forEach(child -> collectDetections(child, detections));
-    }
-
-    /**
-     * A detection rule matched on the call at a position; the rule is compared by identity, a rule
-     * derived from another one as the rule it is derived from (see {@link DerivedDetectionRules}).
-     */
-    private record Detection(@Nonnull IDetectionRule<?> rule, @Nonnull SourcePosition position) {
-        @Override
-        public boolean equals(Object other) {
-            return other instanceof Detection detection
-                    && detection.rule == rule
-                    && detection.position.equals(position);
-        }
-
-        @Override
-        public int hashCode() {
-            return 31 * System.identityHashCode(rule) + position.hashCode();
-        }
-    }
-
     /** Whether the translated nodes hold an asset (an algorithm, key, protocol or cipher suite). */
     private static boolean describesAnAsset(@Nonnull List<INode> nodes) {
         return nodes.stream()
@@ -341,20 +222,6 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                         node instanceof IAsset
                                 || node instanceof IAssetCollection<?>
                                 || describesAnAsset(List.copyOf(node.getChildren().values())));
-    }
-
-    private record SourcePosition(@Nonnull URI file, int line, int column) {}
-
-    /** Identifies a source position across live scans and detached callbacks from other files. */
-    @Nonnull
-    private static SourcePosition position(
-            @Nonnull DetectionStore<?, AstNode, ?, ?> store, @Nonnull AstNode node) {
-        // Detached nodes carry their original URI; live parser tokens may use an in-memory URI.
-        final URI file =
-                node instanceof CxxDetachedAstNode
-                        ? node.getToken().getURI()
-                        : store.getScanContext().getInputFile().uri();
-        return new SourcePosition(file, node.getToken().getLine(), node.getToken().getColumn());
     }
 
     /**
