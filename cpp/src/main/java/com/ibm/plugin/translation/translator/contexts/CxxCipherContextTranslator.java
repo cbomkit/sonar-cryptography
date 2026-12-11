@@ -33,6 +33,7 @@ import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -63,7 +64,9 @@ public final class CxxCipherContextTranslator implements IContextTranslation<Ast
             // a legacy cipher function takes its key length from the key setup of its key
             final boolean legacy =
                     detectionContext instanceof DetectionContext context
-                            && context.get("kind").filter("LEGACY"::equals).isPresent();
+                            && context.get(OpenSSLDetectionMetadata.KIND)
+                                    .filter(OpenSSLDetectionMetadata.LEGACY_CIPHER_KIND::equals)
+                                    .isPresent();
             final OpenSslCipherMapper mapper = new OpenSslCipherMapper();
             return (legacy
                             ? mapper.parseLegacy(value.asString(), detectionLocation)

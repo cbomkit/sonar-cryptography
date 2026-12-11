@@ -32,10 +32,9 @@ import com.ibm.engine.rule.ContextualDetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLNameCanonicalizerFactory;
-import com.ibm.plugin.translation.translator.contexts.CxxDigestContextTranslator;
-import com.ibm.plugin.translation.translator.contexts.CxxSignatureContextTranslator;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
@@ -88,8 +87,8 @@ public final class OpenSSLEvpKeyGenRsa
                                 "EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md",
                                 new DigestContext(
                                         Map.of(
-                                                CxxDigestContextTranslator.KIND,
-                                                CxxDigestContextTranslator.MGF1_KIND)),
+                                                OpenSSLDetectionMetadata.KIND,
+                                                OpenSSLDetectionMetadata.MGF1_KIND)),
                                 standalone),
                         namedDigestSetting(
                                 "EVP_PKEY_CTX_set_rsa_pss_keygen_md_name", false, standalone),
@@ -140,16 +139,15 @@ public final class OpenSSLEvpKeyGenRsa
                 standalone
                         ? new SignatureContext(
                                 Map.of(
-                                        CxxSignatureContextTranslator.KIND,
+                                        OpenSSLDetectionMetadata.KIND,
                                         mgf1
-                                                ? CxxSignatureContextTranslator
-                                                        .MGF1_DIGEST_NAME_KIND
-                                                : CxxSignatureContextTranslator.DIGEST_NAME_KIND))
+                                                ? OpenSSLDetectionMetadata.MGF1_DIGEST_NAME_KIND
+                                                : OpenSSLDetectionMetadata.DIGEST_NAME_KIND))
                         : new DigestContext(
                                 mgf1
                                         ? Map.of(
-                                                CxxDigestContextTranslator.KIND,
-                                                CxxDigestContextTranslator.MGF1_KIND)
+                                                OpenSSLDetectionMetadata.KIND,
+                                                OpenSSLDetectionMetadata.MGF1_KIND)
                                         : Map.of());
         final var value =
                 setting(method, standalone)

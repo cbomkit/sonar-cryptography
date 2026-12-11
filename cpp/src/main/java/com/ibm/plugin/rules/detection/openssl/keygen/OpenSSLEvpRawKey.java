@@ -29,6 +29,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLNameCanonicalizerFactory;
 import com.ibm.plugin.rules.detection.openssl.legacy.OpenSSLNidLookupFactory;
@@ -48,7 +49,8 @@ public final class OpenSSLEvpRawKey extends DetectionRuleSet<AstNode> {
     private static final String BUNDLE = "OpenSSL";
 
     /** The context of a key created from raw bytes, a secret key or a private key by its type. */
-    private static final Map<String, String> RAW_KEY = Map.of("kind", "RAW_KEY");
+    private static final Map<String, String> RAW_KEY =
+            Map.of(OpenSSLDetectionMetadata.KIND, OpenSSLDetectionMetadata.RAW_KEY_KIND);
 
     private static final OpenSSLNidLookupFactory RAW_KEY_TYPE =
             new OpenSSLNidLookupFactory(

@@ -31,20 +31,12 @@ import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
 public final class CxxDigestContextTranslator implements IContextTranslation<AstNode> {
-
-    /** The property of a digest context that tells what the digest is used for. */
-    public static final String KIND = "kind";
-
-    /** The kind of the digest of a mask generation function. */
-    public static final String MGF1_KIND = "MGF1";
-
-    /** The kind of the digest of RSA-OAEP. */
-    public static final String OAEP_KIND = "OAEP";
 
     @Override
     public @Nonnull Optional<INode> translate(
@@ -61,13 +53,17 @@ public final class CxxDigestContextTranslator implements IContextTranslation<Ast
             // the digest of a mask generation function, e.g. the MGF1 digest of RSA-PSS or
             // RSA-OAEP, is reported as that function
             if (detectionContext instanceof DetectionContext context
-                    && context.get(KIND).filter(MGF1_KIND::equals).isPresent()) {
+                    && context.get(OpenSSLDetectionMetadata.KIND)
+                            .filter(OpenSSLDetectionMetadata.MGF1_KIND::equals)
+                            .isPresent()) {
                 return digest.filter(MessageDigest.class::isInstance)
                         .map(node -> new MGF1((MessageDigest) node));
             }
             // the digest of RSA-OAEP, given by name to EVP_PKEY_CTX_set_rsa_oaep_md_name
             if (detectionContext instanceof DetectionContext context
-                    && context.get(KIND).filter(OAEP_KIND::equals).isPresent()) {
+                    && context.get(OpenSSLDetectionMetadata.KIND)
+                            .filter(OpenSSLDetectionMetadata.OAEP_KIND::equals)
+                            .isPresent()) {
                 return digest.filter(MessageDigest.class::isInstance)
                         .map(node -> new OAEP((MessageDigest) node, detectionLocation));
             }

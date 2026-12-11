@@ -36,6 +36,7 @@ import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -47,18 +48,6 @@ import javax.annotation.Nonnull;
  * model nodes. Supports RSA, DSA, ECDSA, EdDSA, post-quantum, and SM2 signatures.
  */
 public final class CxxSignatureContextTranslator implements IContextTranslation<AstNode> {
-
-    /** The property of a signature context that tells what its values are. */
-    public static final String KIND = "kind";
-
-    /** The kind of a signature context whose algorithm values are the digest names it uses. */
-    public static final String DIGEST_NAME_KIND = "DIGEST_NAME";
-
-    /**
-     * The kind of a signature context whose algorithm values are the names of the digests of the
-     * MGF1 mask generation function it uses.
-     */
-    public static final String MGF1_DIGEST_NAME_KIND = "MGF1_DIGEST_NAME";
 
     @Override
     public @Nonnull Optional<INode> translate(
@@ -85,7 +74,9 @@ public final class CxxSignatureContextTranslator implements IContextTranslation<
         // EVP_DigestSignInit_ex
         if (value instanceof Algorithm<AstNode>
                 && detectionContext instanceof DetectionContext context
-                && context.get(KIND).filter(DIGEST_NAME_KIND::equals).isPresent()) {
+                && context.get(OpenSSLDetectionMetadata.KIND)
+                        .filter(OpenSSLDetectionMetadata.DIGEST_NAME_KIND::equals)
+                        .isPresent()) {
             return new OpenSslMessageDigestMapper()
                     .parse(value.asString(), detectionLocation)
                     .map(node -> node);
@@ -95,7 +86,9 @@ public final class CxxSignatureContextTranslator implements IContextTranslation<
         // EVP_PKEY_CTX_set_rsa_pss_keygen_mgf1_md_name
         if (value instanceof Algorithm<AstNode>
                 && detectionContext instanceof DetectionContext context
-                && context.get(KIND).filter(MGF1_DIGEST_NAME_KIND::equals).isPresent()) {
+                && context.get(OpenSSLDetectionMetadata.KIND)
+                        .filter(OpenSSLDetectionMetadata.MGF1_DIGEST_NAME_KIND::equals)
+                        .isPresent()) {
             return new OpenSslMessageDigestMapper()
                     .parse(value.asString(), detectionLocation)
                     .filter(MessageDigest.class::isInstance)

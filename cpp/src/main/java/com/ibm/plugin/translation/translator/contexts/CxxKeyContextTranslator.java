@@ -46,6 +46,7 @@ import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -86,7 +87,9 @@ public final class CxxKeyContextTranslator implements IContextTranslation<AstNod
     /** Whether the value is the type of a key created from raw bytes (see OpenSSLEvpRawKey). */
     private static boolean isRawKey(@Nonnull DetectionContext detectionContext) {
         return detectionContext instanceof DetectionContext context
-                && context.get("kind").filter("RAW_KEY"::equals).isPresent();
+                && context.get(OpenSSLDetectionMetadata.KIND)
+                        .filter(OpenSSLDetectionMetadata.RAW_KEY_KIND::equals)
+                        .isPresent();
     }
 
     /**

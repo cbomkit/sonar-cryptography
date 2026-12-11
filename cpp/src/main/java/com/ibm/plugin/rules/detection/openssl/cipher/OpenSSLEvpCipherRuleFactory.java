@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -67,12 +68,6 @@ public abstract class OpenSSLEvpCipherRuleFactory extends DetectionRuleSet<AstNo
         }
         return rules;
     }
-
-    /**
-     * The context kind of the legacy cipher rules: their labels name a cipher and its mode, while
-     * the key length is set by the key setup function of the key they use.
-     */
-    public static final String LEGACY = "LEGACY";
 
     /**
      * One {@code functionNames -> label} entry for a legacy (pre-EVP) cipher call, e.g. {@code
@@ -196,7 +191,11 @@ public abstract class OpenSSLEvpCipherRuleFactory extends DetectionRuleSet<AstNo
                         .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
                         .forMethods(entry.functionNames().toArray(new String[0]))
                         .shouldBeDetectedAs(new ValueActionFactory<>(entry.label()));
-        final CipherContext context = new CipherContext(Map.of("kind", LEGACY));
+        final CipherContext context =
+                new CipherContext(
+                        Map.of(
+                                OpenSSLDetectionMetadata.KIND,
+                                OpenSSLDetectionMetadata.LEGACY_CIPHER_KIND));
         if (entry.parameterCount() == 0) {
             return call.withoutParameters()
                     .buildForContext(context)

@@ -37,8 +37,8 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
-import com.ibm.plugin.translation.translator.contexts.CxxDigestContextTranslator;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
@@ -159,8 +159,8 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                                     .withOverrides(
                                             new DigestContext(
                                                     Map.of(
-                                                            CxxDigestContextTranslator.KIND,
-                                                            CxxDigestContextTranslator.MGF1_KIND))))
+                                                            OpenSSLDetectionMetadata.KIND,
+                                                            OpenSSLDetectionMetadata.MGF1_KIND))))
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
@@ -202,8 +202,8 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                                     .withOverrides(
                                             new DigestContext(
                                                     Map.of(
-                                                            CxxDigestContextTranslator.KIND,
-                                                            CxxDigestContextTranslator.MGF1_KIND))))
+                                                            OpenSSLDetectionMetadata.KIND,
+                                                            OpenSSLDetectionMetadata.MGF1_KIND))))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
@@ -473,16 +473,16 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                                     .withOverrides(
                                             new DigestContext(
                                                     Map.of(
-                                                            CxxDigestContextTranslator.KIND,
-                                                            CxxDigestContextTranslator.OAEP_KIND))))
+                                                            OpenSSLDetectionMetadata.KIND,
+                                                            OpenSSLDetectionMetadata.OAEP_KIND))))
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
                             RuleSet.of(OpenSSLEvpMessageDigest.class)
                                     .withOverrides(
                                             new DigestContext(
                                                     Map.of(
-                                                            CxxDigestContextTranslator.KIND,
-                                                            CxxDigestContextTranslator.MGF1_KIND))))
+                                                            OpenSSLDetectionMetadata.KIND,
+                                                            OpenSSLDetectionMetadata.MGF1_KIND))))
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
@@ -506,16 +506,16 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                                     .withOverrides(
                                             new DigestContext(
                                                     Map.of(
-                                                            CxxDigestContextTranslator.KIND,
-                                                            CxxDigestContextTranslator.OAEP_KIND))))
+                                                            OpenSSLDetectionMetadata.KIND,
+                                                            OpenSSLDetectionMetadata.OAEP_KIND))))
                     .withMethodParameter("*")
                     .addDependingDetectionRules(
                             RuleSet.of(OpenSSLEvpMessageDigest.class)
                                     .withOverrides(
                                             new DigestContext(
                                                     Map.of(
-                                                            CxxDigestContextTranslator.KIND,
-                                                            CxxDigestContextTranslator.MGF1_KIND))))
+                                                            OpenSSLDetectionMetadata.KIND,
+                                                            OpenSSLDetectionMetadata.MGF1_KIND))))
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();

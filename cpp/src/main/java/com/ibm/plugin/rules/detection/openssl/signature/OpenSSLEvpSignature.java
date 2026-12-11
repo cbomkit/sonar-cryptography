@@ -29,8 +29,8 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLNameCanonicalizerFactory;
-import com.ibm.plugin.translation.translator.contexts.CxxDigestContextTranslator;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
@@ -81,8 +81,8 @@ public final class OpenSSLEvpSignature extends DetectionRuleSet<AstNode> {
                     .buildForContext(
                             new DigestContext(
                                     Map.of(
-                                            CxxDigestContextTranslator.KIND,
-                                            CxxDigestContextTranslator.MGF1_KIND)))
+                                            OpenSSLDetectionMetadata.KIND,
+                                            OpenSSLDetectionMetadata.MGF1_KIND)))
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 

@@ -37,12 +37,11 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLNameCanonicalizerFactory;
 import com.ibm.plugin.rules.detection.openssl.signature.OpenSSLEvpSignature;
-import com.ibm.plugin.translation.translator.contexts.CxxAlgorithmParameterContextTranslator;
-import com.ibm.plugin.translation.translator.contexts.CxxSignatureContextTranslator;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
@@ -101,14 +100,10 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<AstNode> EVP_PKEY_CTX_SET_RSA_OAEP_MD =
-            digestSetting(
-                    "EVP_PKEY_CTX_set_rsa_oaep_md",
-                    CxxAlgorithmParameterContextTranslator.OAEP_SETTING);
+            digestSetting("EVP_PKEY_CTX_set_rsa_oaep_md", OpenSSLDetectionMetadata.OAEP_SETTING);
 
     private static final IDetectionRule<AstNode> EVP_PKEY_CTX_SET_RSA_MGF1_MD =
-            digestSetting(
-                    "EVP_PKEY_CTX_set_rsa_mgf1_md",
-                    CxxAlgorithmParameterContextTranslator.MGF1_SETTING);
+            digestSetting("EVP_PKEY_CTX_set_rsa_mgf1_md", OpenSSLDetectionMetadata.MGF1_SETTING);
 
     /** The setting {@code setting} of a digest given as the argument of {@code function}. */
     @Nonnull
@@ -345,8 +340,8 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
                 .buildForContext(
                         new SignatureContext(
                                 Map.of(
-                                        CxxSignatureContextTranslator.KIND,
-                                        CxxSignatureContextTranslator.DIGEST_NAME_KIND)))
+                                        OpenSSLDetectionMetadata.KIND,
+                                        OpenSSLDetectionMetadata.DIGEST_NAME_KIND)))
                 .inBundle(() -> BUNDLE)
                 .withoutDependingDetectionRules();
     }

@@ -36,17 +36,12 @@ import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS7;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
 public final class CxxAlgorithmParameterContextTranslator implements IContextTranslation<AstNode> {
-
-    /** The setting of the digest of RSA-OAEP. */
-    public static final String OAEP_SETTING = "OAEP";
-
-    /** The setting of the digest of the MGF1 mask generation function. */
-    public static final String MGF1_SETTING = "MGF1";
 
     @Override
     public @Nonnull Optional<INode> translate(
@@ -71,8 +66,10 @@ public final class CxxAlgorithmParameterContextTranslator implements IContextTra
             // the setting of an RSA padding whose digest is given as the argument of the setter,
             // e.g. EVP_PKEY_CTX_set_rsa_oaep_md(ctx, md) and EVP_PKEY_CTX_set_rsa_mgf1_md(ctx, md)
             return switch (setting.asString()) {
-                case OAEP_SETTING -> Optional.of(new OAEP(detectionLocation));
-                case MGF1_SETTING -> Optional.of(new MGF1(detectionLocation));
+                case OpenSSLDetectionMetadata.OAEP_SETTING ->
+                        Optional.of(new OAEP(detectionLocation));
+                case OpenSSLDetectionMetadata.MGF1_SETTING ->
+                        Optional.of(new MGF1(detectionLocation));
                 default -> Optional.empty();
             };
         }

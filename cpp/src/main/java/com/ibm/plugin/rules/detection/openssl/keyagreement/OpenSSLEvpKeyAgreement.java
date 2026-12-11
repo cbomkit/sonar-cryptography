@@ -27,6 +27,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
 import com.ibm.plugin.rules.detection.openssl.legacy.OpenSSLNidLookupFactory;
 import com.sonar.cxx.sslr.api.AstNode;
@@ -85,7 +86,11 @@ public final class OpenSSLEvpKeyAgreement extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter("*")
-                    .buildForContext(new KeyAgreementContext(Map.of("kind", "KEM")))
+                    .buildForContext(
+                            new KeyAgreementContext(
+                                    Map.of(
+                                            OpenSSLDetectionMetadata.KIND,
+                                            OpenSSLDetectionMetadata.KEM_KIND)))
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
@@ -158,7 +163,11 @@ public final class OpenSSLEvpKeyAgreement extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(new OpenSSLHpkeSuiteFactory())
                     .withMethodParameter("*")
-                    .buildForContext(new KeyAgreementContext(Map.of("kind", "HPKE")))
+                    .buildForContext(
+                            new KeyAgreementContext(
+                                    Map.of(
+                                            OpenSSLDetectionMetadata.KIND,
+                                            OpenSSLDetectionMetadata.HPKE_KIND)))
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
@@ -174,7 +183,11 @@ public final class OpenSSLEvpKeyAgreement extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .buildForContext(new KeyAgreementContext(Map.of("kind", "HPKE")))
+                    .buildForContext(
+                            new KeyAgreementContext(
+                                    Map.of(
+                                            OpenSSLDetectionMetadata.KIND,
+                                            OpenSSLDetectionMetadata.HPKE_KIND)))
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
@@ -193,7 +206,11 @@ public final class OpenSSLEvpKeyAgreement extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .buildForContext(new KeyAgreementContext(Map.of("kind", "HPKE")))
+                    .buildForContext(
+                            new KeyAgreementContext(
+                                    Map.of(
+                                            OpenSSLDetectionMetadata.KIND,
+                                            OpenSSLDetectionMetadata.HPKE_KIND)))
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 

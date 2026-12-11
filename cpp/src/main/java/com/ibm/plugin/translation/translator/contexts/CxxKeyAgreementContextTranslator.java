@@ -28,6 +28,7 @@ import com.ibm.mapper.mapper.openssl.OpenSslKemMapper;
 import com.ibm.mapper.mapper.openssl.OpenSslKeyAgreementMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -53,14 +54,14 @@ public final class CxxKeyAgreementContextTranslator implements IContextTranslati
                 || value instanceof com.ibm.engine.model.Algorithm<AstNode>) {
             final String kind =
                     detectionContext instanceof DetectionContext context
-                            ? context.get("kind").orElse("")
+                            ? context.get(OpenSSLDetectionMetadata.KIND).orElse("")
                             : "";
             return switch (kind) {
-                case "KEM" ->
+                case OpenSSLDetectionMetadata.KEM_KIND ->
                         new OpenSslKemMapper()
                                 .parse(value.asString(), detectionLocation)
                                 .map(node -> node);
-                case "HPKE" ->
+                case OpenSSLDetectionMetadata.HPKE_KIND ->
                         new OpenSslKemMapper()
                                 .parseHpkeSuite(value.asString(), detectionLocation)
                                 .map(node -> node);
