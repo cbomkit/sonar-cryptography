@@ -26,7 +26,7 @@ import org.bouncycastle.crypto.signers.SLHDSASigner;
 import org.bouncycastle.crypto.signers.XMSSMTSigner;
 import org.bouncycastle.crypto.signers.XMSSSigner;
 
-/** The copies Bouncy Castle 1.82 to 1.86 added under org.bouncycastle.crypto. */
+/** The copies Bouncy Castle 1.84 to 1.86 added under org.bouncycastle.crypto. */
 public class BcRelocatedPQCTestFile {
 
     void keyPairs(SecureRandom random) {

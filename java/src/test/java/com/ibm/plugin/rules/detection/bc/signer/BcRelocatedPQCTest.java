@@ -46,7 +46,7 @@ import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Tree;
 
 /**
- * Bouncy Castle 1.82 to 1.86 copied post-quantum classes from {@code pqc.crypto} into {@code
+ * Bouncy Castle 1.84 to 1.86 copied post-quantum classes from {@code pqc.crypto} into {@code
  * crypto.generators}, {@code crypto.signers}, {@code crypto.kems} and {@code crypto.params}. Each
  * copy is detected, and maps to the same algorithm as the class it copies.
  */
@@ -59,7 +59,7 @@ class BcRelocatedPQCTest extends TestBase {
         CheckVerifier.newVerifier()
                 .onFile("src/test/files/rules/detection/bc/signer/BcRelocatedPQCTestFile.java")
                 .withChecks(this)
-                .withClassPath(BouncyCastleJars.testDependencyJar())
+                .withClassPath(BouncyCastleJars.bcprov186Jar)
                 .verifyIssues();
         assertThat(seen)
                 .containsExactlyInAnyOrder(

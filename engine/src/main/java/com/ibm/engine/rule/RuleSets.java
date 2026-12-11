@@ -19,8 +19,15 @@
  */
 package com.ibm.engine.rule;
 
+import com.ibm.engine.rule.version.RuleSetVersions;
 import java.lang.reflect.Constructor;
+import java.util.ArrayDeque;
+import java.util.Collections;
+import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import javax.annotation.Nonnull;
@@ -43,9 +50,62 @@ public final class RuleSets {
             new ClassValue<>() {
                 @Override
                 protected List<? extends IDetectionRule<?>> computeValue(Class<?> type) {
-                    return List.copyOf(instantiate(type).buildRules());
+                    final List<? extends IDetectionRule<?>> rules =
+                            List.copyOf(instantiate(type).buildRules());
+                    recordOrigin(type, rules);
+                    return rules;
                 }
             };
+
+    /**
+     * The rule set each rule belongs to. A set may return rules it got from another set, so the
+     * first set to return a rule is not necessarily the one that built it: sets are built depth
+     * first, so a set that delegates is recorded after the set it delegates to, and {@code
+     * putIfAbsent} keeps the inner one.
+     */
+    private static final Map<IDetectionRule<?>, Class<?>> ORIGINS =
+            Collections.synchronizedMap(new IdentityHashMap<>());
+
+    private static void recordOrigin(
+            @Nonnull Class<?> type, @Nonnull List<? extends IDetectionRule<?>> rules) {
+        // A set may keep helper rules (e.g. the init call that follows a constructor) in its
+        // own fields and attach them to its rules directly, so they are never returned from any
+        // buildRules(). They belong to this set too: record everything reachable from its rules
+        // that no set claimed before. Rules taken from another set were built, and recorded, by
+        // that set before this one, so they keep their origin.
+        final Deque<IDetectionRule<?>> pending = new ArrayDeque<>(rules);
+        while (!pending.isEmpty()) {
+            final IDetectionRule<?> rule = pending.pop();
+            if (ORIGINS.putIfAbsent(rule, type) != null) {
+                continue;
+            }
+            pending.addAll(rule.nextDetectionRules());
+            if (rule instanceof DetectionRule<?> detectionRule) {
+                for (Parameter<?> parameter : detectionRule.parameters()) {
+                    pending.addAll(parameter.getDetectionRules());
+                }
+            }
+        }
+    }
+
+    /**
+     * Returns the rule set that declares this rule, if the rule was built through {@link
+     * #rulesOf(Class)}. Rules are shared by reference, so this identifies the set even when the
+     * rule is reached through another set.
+     */
+    @Nonnull
+    public static Optional<Class<?>> declaringRuleSet(@Nonnull IDetectionRule<?> rule) {
+        return Optional.ofNullable(ORIGINS.get(rule));
+    }
+
+    /**
+     * Returns the version range a rule set declares with {@link
+     * com.ibm.engine.rule.version.LibraryVersions}, or an unbounded range if it declares none.
+     */
+    @Nonnull
+    public static RuleSetVersions versionsOf(@Nonnull Class<?> type) {
+        return RuleSetVersions.of(type);
+    }
 
     @Nonnull
     @SuppressWarnings("unchecked")
@@ -77,6 +137,7 @@ public final class RuleSets {
             ContextualDetectionRuleSet<T, O> set =
                     (ContextualDetectionRuleSet<T, O>) instantiate(type);
             cached = List.copyOf(set.buildRules(overrides));
+            recordOrigin(type, cached);
             List<? extends IDetectionRule<?>> raced = CONTEXTUAL.putIfAbsent(cacheKey, cached);
             if (raced != null) {
                 cached = raced;

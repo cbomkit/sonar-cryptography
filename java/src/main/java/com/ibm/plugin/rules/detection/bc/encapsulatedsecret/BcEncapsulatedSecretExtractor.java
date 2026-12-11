@@ -27,163 +27,209 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.bc.BouncyCastleInfoMap;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.cipherparameters.BcCipherParameters;
 import com.ibm.plugin.rules.detection.bc.derivationfunction.BcDerivationFunction;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+/**
+ * Detects the construction of the Bouncy Castle {@code EncapsulatedSecretExtractor}s.
+ *
+ * <p>Each nested class lists the extractors of one range of releases, which {@code
+ * BouncyCastleVersionRangeTest} checks against every release. An extractor Bouncy Castle moved
+ * appears once per package, in the class of the range it lived there.
+ */
 public final class BcEncapsulatedSecretExtractor extends DetectionRuleSet<Tree> {
 
-    private static final BouncyCastleInfoMap infoMap = new BouncyCastleInfoMap();
+    private static final String PQC = "org.bouncycastle.pqc.crypto.";
+    private static final String KEMS = "org.bouncycastle.crypto.kems.";
 
-    static {
-        infoMap.putKey("BIKEKEMExtractor").putType("org.bouncycastle.pqc.crypto.bike.");
-        infoMap.putKey("CMCEKEMExtractor").putType("org.bouncycastle.pqc.crypto.cmce.");
-        infoMap.putKey("FrodoKEMExtractor").putType("org.bouncycastle.pqc.crypto.frodo.");
-        infoMap.putKey("HQCKEMExtractor").putType("org.bouncycastle.pqc.crypto.hqc.");
-        infoMap.putKey("KyberKEMExtractor")
-                .putType("org.bouncycastle.pqc.crypto.crystals.kyber."); // deprecated since bc 1.79
-        infoMap.putKey("NTRUKEMExtractor").putType("org.bouncycastle.pqc.crypto.ntru.");
-        infoMap.putKey("NTRULPRimeKEMExtractor").putType("org.bouncycastle.pqc.crypto.ntruprime.");
-        infoMap.putKey("SABERKEMExtractor").putType("org.bouncycastle.pqc.crypto.saber.");
-        infoMap.putKey("SNTRUPrimeKEMExtractor").putType("org.bouncycastle.pqc.crypto.ntruprime.");
-        infoMap.putKey("XWingKEMExtractor").putType("org.bouncycastle.pqc.crypto.xwing.");
+    /** Extractors in every release. */
+    static final class AllReleases extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return Stream.concat(
+                            constructors(
+                                    PQC + "hqc.HQCKEMExtractor",
+                                    PQC + "ntru.NTRUKEMExtractor",
+                                    PQC + "ntruprime.NTRULPRimeKEMExtractor",
+                                    PQC + "ntruprime.SNTRUPrimeKEMExtractor",
+                                    PQC + "saber.SABERKEMExtractor",
+                                    PQC + "xwing.XWingKEMExtractor")
+                                    .stream(),
+                            Stream.of(
+                                    kdfConstructor(
+                                            "RSAKEMExtractor",
+                                            "org.bouncycastle.crypto.params.RSAKeyParameters",
+                                            false),
+                                    kdfConstructor(
+                                            "ECIESKEMExtractor",
+                                            "org.bouncycastle.crypto.params.ECPrivateKeyParameters",
+                                            false),
+                                    kdfConstructor(
+                                            "ECIESKEMExtractor",
+                                            "org.bouncycastle.crypto.params.ECPrivateKeyParameters",
+                                            true)))
+                    .toList();
+        }
     }
 
-    private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {
-        List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
-
-        for (Map.Entry<String, BouncyCastleInfoMap.Info> entry : infoMap.entrySet()) {
-            String extractor = entry.getKey();
-            String type = entry.getValue().getType();
-            constructorsList.add(
-                    new DetectionRuleBuilder<Tree>()
-                            .createDetectionRule()
-                            .forObjectTypes(type + extractor)
-                            .forConstructor()
-                            .shouldBeDetectedAs(new ValueActionFactory<>(extractor))
-                            // We want to capture all possible constructors (some have arguments)
-                            .withAnyParameters()
-                            .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                            .inBundle(() -> "Bc")
-                            .withoutDependingDetectionRules());
+    @LibraryVersions(library = "bcprov", until = "1.79", note = "Kyber, replaced by ML-KEM")
+    static final class Until179 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "crystals.kyber.KyberKEMExtractor");
         }
-        return constructorsList;
     }
 
-    private static @Nonnull List<IDetectionRule<Tree>> specialConstructors() {
-        List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
-
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.crypto.kems.RSAKEMExtractor")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("RSAKEMExtractor"))
-                        .withMethodParameter("org.bouncycastle.crypto.params.RSAKeyParameters")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
-                        .withMethodParameter("int")
-                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
-                        .asChildOfParameterWithId(-1)
-                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
-
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.crypto.kems.ECIESKEMExtractor")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("ECIESKEMExtractor"))
-                        .withMethodParameter(
-                                "org.bouncycastle.crypto.params.ECPrivateKeyParameters")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
-                        .withMethodParameter("int")
-                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
-                        .asChildOfParameterWithId(-1)
-                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
-
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.crypto.kems.ECIESKEMExtractor")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("ECIESKEMExtractor"))
-                        .withMethodParameter(
-                                "org.bouncycastle.crypto.params.ECPrivateKeyParameters")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
-                        .withMethodParameter("int")
-                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
-                        .asChildOfParameterWithId(-1)
-                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
-                        .withMethodParameter("boolean")
-                        .withMethodParameter("boolean")
-                        .withMethodParameter("boolean")
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
-
-        // new since bc 1.79; bc 1.82 added a copy under crypto.kems
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.pqc.crypto.mlkem.MLKEMExtractor")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("MLKEMExtractor"))
-                        .withMethodParameter(
-                                "org.bouncycastle.pqc.crypto.mlkem.MLKEMPrivateKeyParameters")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
-
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.crypto.kems.MLKEMExtractor")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("MLKEMExtractor"))
-                        .withMethodParameter(
-                                "org.bouncycastle.crypto.params.MLKEMPrivateKeyParameters")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
-
-        // copies bc 1.82 added under crypto.kems
-        for (String extractor : List.of("CMCEKEMExtractor", "FrodoKEMExtractor")) {
-            constructorsList.add(
-                    new DetectionRuleBuilder<Tree>()
-                            .createDetectionRule()
-                            .forObjectTypes("org.bouncycastle.crypto.kems." + extractor)
-                            .forConstructor()
-                            .shouldBeDetectedAs(new ValueActionFactory<>(extractor))
-                            .withAnyParameters()
-                            .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                            .inBundle(() -> "Bc")
-                            .withoutDependingDetectionRules());
+    @LibraryVersions(library = "bcprov", until = "1.84", note = "moved to pqc.legacy")
+    static final class Until184 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "bike.BIKEKEMExtractor");
         }
+    }
 
-        return constructorsList;
+    @LibraryVersions(library = "bcprov", until = "1.86", note = "removed from pqc.crypto")
+    static final class Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "cmce.CMCEKEMExtractor", PQC + "frodo.FrodoKEMExtractor");
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.79",
+            until = "1.86",
+            note = "removed from pqc.crypto.mlkem")
+    static final class From179Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(
+                    mlKemConstructor(
+                            PQC + "mlkem.MLKEMExtractor", PQC + "mlkem.MLKEMPrivateKeyParameters"));
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.84",
+            note = "ML-KEM copied to crypto.kems, BIKE moved to pqc.legacy")
+    static final class Since184 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return Stream.concat(
+                            Stream.of(
+                                    mlKemConstructor(
+                                            KEMS + "MLKEMExtractor",
+                                            "org.bouncycastle.crypto.params.MLKEMPrivateKeyParameters")),
+                            constructors("org.bouncycastle.pqc.legacy.bike.BIKEKEMExtractor")
+                                    .stream())
+                    .toList();
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", since = "1.85", note = "copied to crypto.kems")
+    static final class Since185 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(KEMS + "CMCEKEMExtractor", KEMS + "FrodoKEMExtractor");
+        }
     }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(simpleConstructors().stream(), specialConstructors().stream())
-                .flatMap(i -> i)
+        return Stream.of(
+                        AllReleases.class,
+                        Until179.class,
+                        Until184.class,
+                        Until186.class,
+                        From179Until186.class,
+                        Since184.class,
+                        Since185.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
+    }
+
+    /**
+     * One rule per extractor, reported under its simple class name. Any constructor matches,
+     * because some take arguments that do not matter here.
+     */
+    @Nonnull
+    private static List<IDetectionRule<Tree>> constructors(@Nonnull String... extractors) {
+        return Stream.of(extractors)
+                .map(extractor ->
+                        new DetectionRuleBuilder<Tree>()
+                                .createDetectionRule()
+                                .forObjectTypes(extractor)
+                                .forConstructor()
+                                .shouldBeDetectedAs(
+                                        new ValueActionFactory<>(
+                                                extractor.substring(
+                                                        extractor.lastIndexOf('.') + 1)))
+                                .withAnyParameters()
+                                .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                                .inBundle(() -> "Bc")
+                                .withoutDependingDetectionRules())
+                .toList();
+    }
+
+    /** The ML-KEM extractor, which follows its private key to capture the parameter set. */
+    @Nonnull
+    private static IDetectionRule<Tree> mlKemConstructor(
+            @Nonnull String extractor, @Nonnull String privateKey) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes(extractor)
+                .forConstructor()
+                .shouldBeDetectedAs(new ValueActionFactory<>("MLKEMExtractor"))
+                .withMethodParameter(privateKey)
+                .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
+                .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                .inBundle(() -> "Bc")
+                .withoutDependingDetectionRules();
+    }
+
+    /**
+     * The {@code crypto.kems} extractor built from a private key, a key size and a {@code
+     * DerivationFunction}, optionally followed by three boolean options.
+     */
+    @Nonnull
+    private static IDetectionRule<Tree> kdfConstructor(
+            @Nonnull String extractor, @Nonnull String privateKey, boolean withOptions) {
+        final IDetectionRule.ParametersFinalDetectionRuleBuilder<Tree> builder =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes(KEMS + extractor)
+                        .forConstructor()
+                        .shouldBeDetectedAs(new ValueActionFactory<>(extractor))
+                        .withMethodParameter(privateKey)
+                        .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
+                        .withMethodParameter("int")
+                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                        .asChildOfParameterWithId(-1)
+                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
+                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class));
+        final IDetectionRule.AddBundleDetectionRuleBuilder<Tree> built =
+                withOptions
+                        ? builder.withMethodParameter("boolean")
+                                .withMethodParameter("boolean")
+                                .withMethodParameter("boolean")
+                                .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                        : builder.buildForContext(new KeyContext(Map.of("kind", "KEM")));
+        return built.inBundle(() -> "Bc").withoutDependingDetectionRules();
     }
 }

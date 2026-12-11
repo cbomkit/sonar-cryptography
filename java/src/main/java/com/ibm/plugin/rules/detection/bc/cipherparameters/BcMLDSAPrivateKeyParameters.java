@@ -26,12 +26,18 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(
+        library = "bcprov",
+        since = "1.79",
+        until = "1.86",
+        note = "copied to crypto.params in 1.84, removed from pqc.crypto in 1.86")
 public final class BcMLDSAPrivateKeyParameters extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> MLDSA_PRIVATE_KEY_PARAMETERS_1 =

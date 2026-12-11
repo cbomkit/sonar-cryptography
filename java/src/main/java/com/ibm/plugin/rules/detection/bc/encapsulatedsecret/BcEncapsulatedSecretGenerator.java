@@ -27,128 +27,173 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.bc.BouncyCastleInfoMap;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.derivationfunction.BcDerivationFunction;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+/**
+ * Detects the construction of the Bouncy Castle {@code EncapsulatedSecretGenerator}s, and follows
+ * the {@code generateEncapsulated} call on each.
+ *
+ * <p>Each nested class lists the generators of one range of releases, which {@code
+ * BouncyCastleVersionRangeTest} checks against every release. A generator Bouncy Castle moved
+ * appears once per package, in the class of the range it lived there.
+ */
 public final class BcEncapsulatedSecretGenerator extends DetectionRuleSet<Tree> {
 
-    private static final BouncyCastleInfoMap infoMap = new BouncyCastleInfoMap();
+    private static final String PQC = "org.bouncycastle.pqc.crypto.";
+    private static final String KEMS = "org.bouncycastle.crypto.kems.";
 
-    static {
-        infoMap.putKey("BIKEKEMGenerator").putType("org.bouncycastle.pqc.crypto.bike.");
-        infoMap.putKey("CMCEKEMGenerator").putType("org.bouncycastle.pqc.crypto.cmce.");
-        infoMap.putKey("FrodoKEMGenerator").putType("org.bouncycastle.pqc.crypto.frodo.");
-        infoMap.putKey("HQCKEMGenerator").putType("org.bouncycastle.pqc.crypto.hqc.");
-        infoMap.putKey("KyberKEMGenerator")
-                .putType("org.bouncycastle.pqc.crypto.crystals.kyber."); // deprecated since bc 1.79
-        infoMap.putKey("MLKEMGenerator")
-                .putType("org.bouncycastle.pqc.crypto.mlkem."); // new since bc 1.79
-        infoMap.putKey("NTRUKEMGenerator").putType("org.bouncycastle.pqc.crypto.ntru.");
-        infoMap.putKey("NTRULPRimeKEMGenerator").putType("org.bouncycastle.pqc.crypto.ntruprime.");
-        infoMap.putKey("SABERKEMGenerator").putType("org.bouncycastle.pqc.crypto.saber.");
-        infoMap.putKey("SNTRUPrimeKEMGenerator").putType("org.bouncycastle.pqc.crypto.ntruprime.");
-        infoMap.putKey("XWingKEMGenerator").putType("org.bouncycastle.pqc.crypto.xwing.");
-    }
-
-    // Bouncy Castle 1.82 added copies of these generators under crypto.kems
-    private static final List<String> COPIED_TO_CRYPTO_KEMS =
-            List.of("MLKEMGenerator", "CMCEKEMGenerator", "FrodoKEMGenerator");
-
-    private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {
-        List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
-
-        for (Map.Entry<String, BouncyCastleInfoMap.Info> entry : infoMap.entrySet()) {
-            String generator = entry.getKey();
-            String type = entry.getValue().getType();
-            final String[] types =
-                    COPIED_TO_CRYPTO_KEMS.contains(generator)
-                            ? new String[] {
-                                type + generator, "org.bouncycastle.crypto.kems." + generator
-                            }
-                            : new String[] {type + generator};
-            constructorsList.add(
-                    new DetectionRuleBuilder<Tree>()
-                            .createDetectionRule()
-                            .forObjectTypes(types)
-                            .forConstructor()
-                            .shouldBeDetectedAs(new ValueActionFactory<>(generator))
-                            .withMethodParameter("java.security.SecureRandom")
-                            .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                            .inBundle(() -> "Bc")
-                            .withDependingDetectionRules(
-                                    RuleSets.rulesOf(BcGenerateEncapsulatedSecret.class)));
+    /** Generators in every release. */
+    static final class AllReleases extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return Stream.concat(
+                            constructors(
+                                    PQC + "hqc.HQCKEMGenerator",
+                                    PQC + "ntru.NTRUKEMGenerator",
+                                    PQC + "ntruprime.NTRULPRimeKEMGenerator",
+                                    PQC + "ntruprime.SNTRUPrimeKEMGenerator",
+                                    PQC + "saber.SABERKEMGenerator",
+                                    PQC + "xwing.XWingKEMGenerator")
+                                    .stream(),
+                            Stream.of(
+                                    kdfConstructor("RSAKEMGenerator", false),
+                                    kdfConstructor("ECIESKEMGenerator", false),
+                                    kdfConstructor("ECIESKEMGenerator", true)))
+                    .toList();
         }
-        return constructorsList;
     }
 
-    private static @Nonnull List<IDetectionRule<Tree>> specialConstructors() {
-        List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
+    @LibraryVersions(library = "bcprov", until = "1.79", note = "Kyber, replaced by ML-KEM")
+    static final class Until179 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "crystals.kyber.KyberKEMGenerator");
+        }
+    }
 
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.crypto.kems.RSAKEMGenerator")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("RSAKEMGenerator"))
-                        .withMethodParameter("int")
-                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
-                        .asChildOfParameterWithId(-1)
-                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
-                        .withMethodParameter("java.security.SecureRandom")
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
+    @LibraryVersions(library = "bcprov", until = "1.84", note = "moved to pqc.legacy")
+    static final class Until184 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "bike.BIKEKEMGenerator");
+        }
+    }
 
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.crypto.kems.ECIESKEMGenerator")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("ECIESKEMGenerator"))
-                        .withMethodParameter("int")
-                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
-                        .asChildOfParameterWithId(-1)
-                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
-                        .withMethodParameter("java.security.SecureRandom")
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
+    @LibraryVersions(library = "bcprov", until = "1.86", note = "removed from pqc.crypto")
+    static final class Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "cmce.CMCEKEMGenerator", PQC + "frodo.FrodoKEMGenerator");
+        }
+    }
 
-        constructorsList.add(
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectTypes("org.bouncycastle.crypto.kems.ECIESKEMGenerator")
-                        .forConstructor()
-                        .shouldBeDetectedAs(new ValueActionFactory<>("ECIESKEMGenerator"))
-                        .withMethodParameter("int")
-                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
-                        .asChildOfParameterWithId(-1)
-                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
-                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
-                        .withMethodParameter("java.security.SecureRandom")
-                        .withMethodParameter("boolean")
-                        .withMethodParameter("boolean")
-                        .withMethodParameter("boolean")
-                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                        .inBundle(() -> "Bc")
-                        .withoutDependingDetectionRules());
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.79",
+            until = "1.86",
+            note = "removed from pqc.crypto.mlkem")
+    static final class From179Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "mlkem.MLKEMGenerator");
+        }
+    }
 
-        return constructorsList;
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.84",
+            note = "ML-KEM copied to crypto.kems, BIKE moved to pqc.legacy")
+    static final class Since184 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    KEMS + "MLKEMGenerator", "org.bouncycastle.pqc.legacy.bike.BIKEKEMGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", since = "1.85", note = "copied to crypto.kems")
+    static final class Since185 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(KEMS + "CMCEKEMGenerator", KEMS + "FrodoKEMGenerator");
+        }
     }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(simpleConstructors().stream(), specialConstructors().stream())
-                .flatMap(i -> i)
+        return Stream.of(
+                        AllReleases.class,
+                        Until179.class,
+                        Until184.class,
+                        Until186.class,
+                        From179Until186.class,
+                        Since184.class,
+                        Since185.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
+    }
+
+    /** One rule per generator built from a {@code SecureRandom}, under its simple class name. */
+    @Nonnull
+    private static List<IDetectionRule<Tree>> constructors(@Nonnull String... generators) {
+        return Stream.of(generators)
+                .map(generator ->
+                        new DetectionRuleBuilder<Tree>()
+                                .createDetectionRule()
+                                .forObjectTypes(generator)
+                                .forConstructor()
+                                .shouldBeDetectedAs(
+                                        new ValueActionFactory<>(
+                                                generator.substring(
+                                                        generator.lastIndexOf('.') + 1)))
+                                .withMethodParameter("java.security.SecureRandom")
+                                .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                                .inBundle(() -> "Bc")
+                                .withDependingDetectionRules(
+                                        RuleSets.rulesOf(BcGenerateEncapsulatedSecret.class)))
+                .toList();
+    }
+
+    /**
+     * The {@code crypto.kems} generator built from a key size, a {@code DerivationFunction} and a
+     * {@code SecureRandom}, optionally followed by three boolean options.
+     */
+    @Nonnull
+    private static IDetectionRule<Tree> kdfConstructor(
+            @Nonnull String generator, boolean withOptions) {
+        final IDetectionRule.ParametersFactoryBuilder<Tree> builder =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes(KEMS + generator)
+                        .forConstructor()
+                        .shouldBeDetectedAs(new ValueActionFactory<>(generator))
+                        .withMethodParameter("int")
+                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                        .asChildOfParameterWithId(-1)
+                        .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
+                        .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
+                        .withMethodParameter("java.security.SecureRandom");
+        final IDetectionRule.AddBundleDetectionRuleBuilder<Tree> built =
+                withOptions
+                        ? builder.withMethodParameter("boolean")
+                                .withMethodParameter("boolean")
+                                .withMethodParameter("boolean")
+                                .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                        : builder.buildForContext(new KeyContext(Map.of("kind", "KEM")));
+        return built.inBundle(() -> "Bc").withoutDependingDetectionRules();
     }
 }

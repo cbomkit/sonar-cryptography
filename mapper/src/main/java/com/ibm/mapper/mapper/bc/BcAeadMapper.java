@@ -64,7 +64,7 @@ public class BcAeadMapper implements IMapper {
             case "AsconEngine" -> Optional.of(new Ascon(detectionLocation));
             case "ElephantEngine" -> Optional.of(new Elephant(detectionLocation));
             case "Grain128AEADEngine" -> Optional.of(new Grain128AEAD(detectionLocation));
-            case "IsapEngine" -> Optional.of(new Isap(detectionLocation));
+            case "ISAPEngine" -> Optional.of(new Isap(detectionLocation));
             case "PhotonBeetleEngine" -> Optional.of(new PhotonBeetleAEAD(detectionLocation));
             case "SparkleEngine" -> Optional.of(new Schwaemm(detectionLocation));
             case "XoodyakEngine" ->

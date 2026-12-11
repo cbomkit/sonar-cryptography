@@ -25,10 +25,16 @@ import com.ibm.engine.model.factory.AlgorithmParameterFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(
+        library = "bcprov",
+        since = "1.79",
+        until = "1.86",
+        note = "copied to crypto.params in 1.84, removed from pqc.crypto in 1.86")
 public final class BcMLKEMKeyParameters extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> MLKEM_KEY_PARAMETERS =

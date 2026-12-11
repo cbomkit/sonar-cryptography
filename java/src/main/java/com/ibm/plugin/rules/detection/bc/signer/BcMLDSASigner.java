@@ -25,29 +25,58 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+/**
+ * Detects the construction of the Bouncy Castle {@code MLDSASigner}, in {@code pqc.crypto.mldsa}
+ * and in the copy Bouncy Castle 1.84 added under {@code crypto.signers}.
+ */
 public final class BcMLDSASigner extends DetectionRuleSet<Tree> {
 
-    // Bouncy Castle 1.82 added a copy of the signer under crypto.signers
-    private static final IDetectionRule<Tree> CONSTRUCTOR_1 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes(
-                            "org.bouncycastle.pqc.crypto.mldsa.MLDSASigner",
-                            "org.bouncycastle.crypto.signers.MLDSASigner")
-                    .forConstructor()
-                    .shouldBeDetectedAs(new ValueActionFactory<>("MLDSASigner"))
-                    .withoutParameters()
-                    .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
-                    .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
+    @LibraryVersions(
+            library = "bcprov",
+            since = "1.79",
+            until = "1.86",
+            note = "removed from pqc.crypto.mldsa")
+    static final class From179Until186 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(constructor("org.bouncycastle.pqc.crypto.mldsa.MLDSASigner"));
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", since = "1.84", note = "copied to crypto.signers")
+    static final class Since184 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(constructor("org.bouncycastle.crypto.signers.MLDSASigner"));
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(CONSTRUCTOR_1);
+        return Stream.of(From179Until186.class, Since184.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+
+    @Nonnull
+    private static IDetectionRule<Tree> constructor(@Nonnull String type) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes(type)
+                .forConstructor()
+                .shouldBeDetectedAs(new ValueActionFactory<>("MLDSASigner"))
+                .withoutParameters()
+                .buildForContext(new SignatureContext())
+                .inBundle(() -> "Bc")
+                .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
     }
 }
