@@ -36,12 +36,12 @@ class DetachedCallTest {
         IType owner = mock(IType.class);
 
         DetachedCall<Object, Object> call =
-                new DetachedCall<>(owner, "make", List.of(), List.of(), ctx);
+                new DetachedCall<>(owner, List.of("make"), List.of(), List.of(), ctx);
 
         assertThat(call.tree()).isNull();
         assertThat(call.publisher()).isSameAs(ctx);
         assertThat(call.invokedObjectType()).isSameAs(owner);
-        assertThat(call.methodName()).isEqualTo("make");
+        assertThat(call.methodNames()).containsExactly("make");
         assertThat(call.arguments()).isEmpty();
     }
 }

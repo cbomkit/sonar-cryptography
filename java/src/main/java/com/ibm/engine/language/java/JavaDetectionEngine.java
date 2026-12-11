@@ -157,8 +157,8 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         final ILanguageTranslation<Tree> translation = handler.getLanguageSupport().translation();
         final Optional<IType> invokedType =
                 translation.getInvokedObjectTypeString(matchContext, invocation);
-        final Optional<String> name = translation.getMethodName(matchContext, invocation);
-        if (invokedType.isEmpty() || name.isEmpty()) {
+        final List<String> names = translation.getMethodNames(matchContext, invocation);
+        if (invokedType.isEmpty() || names.isEmpty()) {
             return null;
         }
         final List<IType> parameterTypes =
@@ -191,7 +191,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                         scanContext.getFilePath(),
                         new JavaDetachedIssueReporter(inputFile));
         return new DetachedCall<>(
-                invokedType.get(), name.get(), parameterTypes, arguments, detachedScanContext);
+                invokedType.get(), names, parameterTypes, arguments, detachedScanContext);
     }
 
     /**

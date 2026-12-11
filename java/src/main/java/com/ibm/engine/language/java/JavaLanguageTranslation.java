@@ -45,14 +45,14 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
 
     @Nonnull
     @Override
-    public Optional<String> getMethodName(
+    public List<String> getMethodNames(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         if (methodInvocation instanceof MethodInvocationTree methodInvocationTree) {
-            return Optional.of(JavaTreeUtils.methodName(methodInvocationTree).name());
+            return List.of(JavaTreeUtils.methodName(methodInvocationTree).name());
         } else if (methodInvocation instanceof NewClassTree) {
-            return Optional.of("<init>");
+            return List.of("<init>");
         }
-        return Optional.empty();
+        return List.of();
     }
 
     @SuppressWarnings("java:S3776")

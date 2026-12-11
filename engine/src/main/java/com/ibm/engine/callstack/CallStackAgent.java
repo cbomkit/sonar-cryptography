@@ -29,7 +29,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
@@ -38,8 +38,11 @@ import org.sonar.api.batch.fs.InputFile;
 
 public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S, P> {
     @Nonnull
-    private final ConcurrentMap<Integer, List<CallContext<R, T>>> invokedCallStack =
+    private final ConcurrentMap<String, List<CallContext<R, T>>> invokedCallStack =
             new ConcurrentHashMap<>();
+
+    // Secondary names point to the primary buckets so each call is detached and replayed once.
+    private final ConcurrentMap<String, Set<String>> secondaryTargets = new ConcurrentHashMap<>();
 
     @Nonnull private final List<Consumer<CallContext<R, T>>> listeners = new ArrayList<>();
     @Nonnull private final ILanguageSupport<R, T, S, P> languageSupport;
@@ -79,22 +82,45 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
 
     /** Records a call (retained or detached) and notifies live hook subscriptions. */
     public void add(@Nonnull CallContext<R, T> callContext) {
-        final Optional<Integer> keyOptional = keyOf(callContext);
-        if (keyOptional.isEmpty()) {
+        // Store each call once under its first resolved target.
+        final List<String> names = targetNames(callContext);
+        if (names.isEmpty() || !addedToCallContext(names.getFirst(), callContext)) {
             return;
         }
-        if (addedToCallContext(keyOptional.get(), callContext)) {
-            this.notify(callContext);
+
+        // Index the other targets before notifying listeners that may install a hook immediately.
+        final String primary = names.getFirst();
+        for (int i = 1; i < names.size(); i++) {
+            String name = names.get(i);
+            if (!primary.equals(name)) {
+                secondaryTargets
+                        .computeIfAbsent(name, ignored -> ConcurrentHashMap.newKeySet())
+                        .add(primary);
+            }
         }
+        this.notify(callContext);
     }
 
-    @Nonnull
-    private Optional<Integer> keyOf(@Nonnull CallContext<R, T> callContext) {
-        if (callContext instanceof DetachedCall<R, T> detached) {
-            return Optional.of(detached.methodName().hashCode());
+    private List<String> targetNames(@Nonnull CallContext<R, T> call) {
+        // A prepared snapshot already contains the names that will survive detachment.
+        if (call instanceof DetachedCall<R, T> detached) {
+            return detached.methodNames();
         }
-        final T tree = callContext.tree();
-        return tree == null ? Optional.empty() : getKeyFormT(tree);
+        RetainedCall<R, T> retained = (RetainedCall<R, T>) call;
+        if (retained.detachedForm() != null) {
+            return retained.detachedForm().methodNames();
+        }
+
+        // Retained calls without a snapshot use the live translation, including enum references.
+        var context = MatchContext.createForHookContext();
+        var translation = languageSupport.translation();
+        var names = translation.getMethodNames(context, retained.tree());
+        return names.isEmpty()
+                ? translation
+                        .getEnumClassName(context, retained.tree())
+                        .map(List::of)
+                        .orElseGet(List::of)
+                : names;
     }
 
     public void subscribe(@Nonnull Consumer<CallContext<R, T>> listener) {
@@ -147,21 +173,29 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
         }
     }
 
-    /**
-     * The call-stack buckets a hook's matcher could match. Recorded calls are keyed by their
-     * invoked method name's hash, so a single-name matcher only needs that one bucket; {@code
-     * ANY}/multi-name matchers fall back to scanning every bucket.
-     */
     @Nonnull
-    private Collection<List<CallContext<R, T>>> bucketsToScan(
-            @Nonnull MethodMatcher<T> methodMatcher) {
-        final List<String> methodNames = methodMatcher.getMethodNamesSerializable();
-        if (methodNames.size() == 1 && !MethodMatcher.ANY.equals(methodNames.get(0))) {
-            final List<CallContext<R, T>> bucket =
-                    invokedCallStack.get(methodNames.get(0).hashCode());
-            return bucket == null ? List.of() : List.of(bucket);
+    private Collection<List<CallContext<R, T>>> bucketsToScan(@Nonnull MethodMatcher<T> matcher) {
+        // A broad matcher visits each primary bucket exactly once.
+        List<String> names = matcher.getMethodNamesSerializable();
+        if (names.size() != 1 || MethodMatcher.ANY.equals(names.getFirst())) {
+            return invokedCallStack.values();
         }
-        return invokedCallStack.values();
+
+        // A named hook checks direct calls and any buckets containing indirect calls to it.
+        String name = names.getFirst();
+        var direct = invokedCallStack.get(name);
+        var primaryNames = secondaryTargets.get(name);
+        if (primaryNames == null) {
+            return direct == null ? List.of() : List.of(direct);
+        }
+        List<List<CallContext<R, T>>> buckets = new ArrayList<>();
+        if (direct != null) {
+            buckets.add(direct);
+        }
+        for (String primary : primaryNames) {
+            buckets.add(invokedCallStack.get(primary));
+        }
+        return buckets;
     }
 
     private boolean matches(
@@ -169,15 +203,14 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
             @Nonnull CallContext<R, T> callContext,
             @Nonnull IHook<R, T, S, P> hook) {
         if (callContext instanceof DetachedCall<R, T> detached) {
-            return methodMatcher.matchKeys(
-                    detached.invokedObjectType(), detached.methodName(), detached.parameterTypes());
+            return detached.isMatchedBy(methodMatcher);
         }
         final T tree = callContext.tree();
         return tree != null
                 && methodMatcher.match(tree, languageSupport.translation(), hook.matchContext());
     }
 
-    private boolean addedToCallContext(int key, @Nonnull CallContext<R, T> callContext) {
+    private boolean addedToCallContext(String key, @Nonnull CallContext<R, T> callContext) {
         final T tree = callContext.tree();
         final boolean[] added = {true};
         invokedCallStack.compute(
@@ -197,24 +230,5 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
                     return callContexts;
                 });
         return added[0];
-    }
-
-    @Nonnull
-    private Optional<Integer> getKeyFormT(@Nonnull T tree) {
-        final String identifierString =
-                languageSupport
-                        .translation()
-                        .getMethodName(MatchContext.createForHookContext(), tree)
-                        .orElse(
-                                languageSupport
-                                        .translation()
-                                        .getEnumClassName(MatchContext.createForHookContext(), tree)
-                                        .orElse(null));
-
-        if (identifierString == null) {
-            return Optional.empty();
-        }
-        int key = identifierString.hashCode();
-        return Optional.of(key);
     }
 }
