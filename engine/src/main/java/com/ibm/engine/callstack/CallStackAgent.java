@@ -46,8 +46,21 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
     // Secondary names point to the primary buckets so each call is detached and replayed once.
     private final ConcurrentMap<String, Set<String>> secondaryTargets = new ConcurrentHashMap<>();
 
+    private final ConcurrentMap<InputFile, List<PendingDetachment<R, T>>> pendingByFile =
+            new ConcurrentHashMap<>();
+
     @Nonnull private final List<Consumer<CallContext<R, T>>> listeners = new ArrayList<>();
     @Nonnull private final ILanguageSupport<R, T, S, P> languageSupport;
+
+    // Each bucket grows by appending calls, so a recorded slot stays valid until file cleanup.
+    private record PendingDetachment<R, T>(
+            List<CallContext<R, T>> bucket, int index, DetachedCall<R, T> snapshot) {
+        void detach() {
+            synchronized (bucket) {
+                bucket.set(index, snapshot);
+            }
+        }
+    }
 
     public CallStackAgent(@Nonnull ILanguageSupport<R, T, S, P> languageSupport) {
         this.languageSupport = languageSupport;
@@ -78,6 +91,20 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
             var snapshot = prepareSnapshot == null ? null : prepareSnapshot.apply(callTargetNames);
             callContext = new RetainedCall<>(tree, scanContext, snapshot);
             bucket.add(callContext);
+
+            // Only calls with a prepared snapshot need work when their source file finishes.
+            if (snapshot != null) {
+                var pending = new PendingDetachment<>(bucket, bucket.size() - 1, snapshot);
+                pendingByFile.compute(
+                        scanContext.getInputFile(),
+                        (file, entries) -> {
+                            if (entries == null) {
+                                entries = new ArrayList<>();
+                            }
+                            entries.add(pending);
+                            return entries;
+                        });
+            }
         }
 
         // Index the other targets before notifying listeners that may install a hook immediately.
@@ -97,17 +124,20 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
      * inputFile} that carries a pre-built {@link RetainedCall#detachedForm()} is replaced by that
      * tree-free form, so the file's AST becomes garbage-collectable while cross-file matching
      * continues from the snapshot. Same-file detections have already fired (with the live context)
-     * before this runs, so their SonarQube issues are unaffected.
+     * before this runs, so their SonarQube issues are unaffected. Only the slots indexed for this
+     * file are visited. A repeated cleanup has no work until another detachable call is recorded
+     * for the file.
      */
     public void detachCallsForFile(@Nonnull InputFile inputFile) {
-        for (List<CallContext<R, T>> bucket : invokedCallStack.values()) {
-            for (int i = 0; i < bucket.size(); i++) {
-                if (bucket.get(i) instanceof RetainedCall<R, T> retained
-                        && retained.detachedForm() != null
-                        && inputFile.equals(retained.publisher().getInputFile())) {
-                    bucket.set(i, retained.detachedForm());
-                }
-            }
+        // Claim this file's entries once, including when several rules signal file completion.
+        var pending = pendingByFile.remove(inputFile);
+        if (pending == null) {
+            return;
+        }
+
+        // Replace each live call in its original slot so existing hook indexes still find it.
+        for (var entry : pending) {
+            entry.detach();
         }
     }
 
