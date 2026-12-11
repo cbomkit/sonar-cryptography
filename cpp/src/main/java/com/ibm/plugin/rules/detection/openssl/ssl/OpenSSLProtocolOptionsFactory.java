@@ -20,6 +20,7 @@
 package com.ibm.plugin.rules.detection.openssl.ssl;
 
 import com.ibm.engine.detection.ResolvedValue;
+import com.ibm.engine.language.cxx.CxxSymbolicValue;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.Protocol;
 import com.ibm.engine.model.factory.IValueFactory;
@@ -62,7 +63,12 @@ public final class OpenSSLProtocolOptionsFactory implements IValueFactory<AstNod
     @Nonnull
     @Override
     public Optional<IValue<AstNode>> apply(@Nonnull ResolvedValue<Object, AstNode> resolvedValue) {
-        if (!(resolvedValue.value() instanceof String options)) {
+        // This OpenSSL mapping can interpret the name of a recognized symbolic constant.
+        final Object value =
+                resolvedValue.value() instanceof CxxSymbolicValue symbol
+                        ? symbol.name()
+                        : resolvedValue.value();
+        if (!(value instanceof String options)) {
             return Optional.empty();
         }
         final Set<String> flags =

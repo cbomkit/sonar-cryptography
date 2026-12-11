@@ -54,8 +54,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // passlen
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
-                    .shouldBeDetectedAs(
-                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // N
                     .withMethodParameter("*") // r
@@ -63,8 +62,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // maxmem
                     .withMethodParameter("*") // key
                     .withMethodParameter("*") // keylen
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyDerivationFunctionContext())
                     .inBundle(() -> BUNDLE)
@@ -81,8 +79,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // passlen
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
-                    .shouldBeDetectedAs(
-                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // N
                     .withMethodParameter("*") // r
@@ -90,8 +87,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // maxmem
                     .withMethodParameter("*") // key
                     .withMethodParameter("*") // keylen
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // ctx
                     .withMethodParameter("*") // propq

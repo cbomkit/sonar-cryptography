@@ -45,3 +45,13 @@ void values(int condition, struct Settings settings, const char *parameter) {
     v(settings.name);
     v(parameter);
 }
+
+void size_values() {
+    v("APP_KEY_BYTES");
+    v(APP_KEY_BYTES);
+    const int KEY_BYTES = 32;
+    int length = KEY_BYTES;
+    v(length);
+    enum { UNKNOWN_SIZE = APP_KEY_BYTES };
+    v(UNKNOWN_SIZE);
+}

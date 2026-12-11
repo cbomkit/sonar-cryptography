@@ -66,8 +66,7 @@ public final class OpenSSLEvpKeyGenDh extends DetectionRuleSet<AstNode> {
                     .forMethods("EVP_PKEY_CTX_set_dh_paramgen_prime_len")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();

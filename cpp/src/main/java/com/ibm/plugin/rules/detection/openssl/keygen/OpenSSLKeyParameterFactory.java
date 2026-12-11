@@ -20,6 +20,7 @@
 package com.ibm.plugin.rules.detection.openssl.keygen;
 
 import com.ibm.engine.detection.ResolvedValue;
+import com.ibm.engine.language.cxx.CxxSymbolicValue;
 import com.ibm.engine.model.Curve;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeySize;
@@ -46,7 +47,11 @@ public final class OpenSSLKeyParameterFactory implements IValueFactory<AstNode> 
     @Override
     @Nonnull
     public Optional<IValue<AstNode>> apply(@Nonnull ResolvedValue<Object, AstNode> resolvedValue) {
-        final Object value = resolvedValue.value();
+        // This OpenSSL mapping can interpret the name of a recognized symbolic constant.
+        final Object value =
+                resolvedValue.value() instanceof CxxSymbolicValue symbol
+                        ? symbol.name()
+                        : resolvedValue.value();
         if (value instanceof Number) {
             // only a positive integer is a key size
             return value instanceof Integer bits && bits > 0

@@ -57,8 +57,7 @@ public final class OpenSSLEvpKeyGenRsa extends DetectionRuleSet<AstNode> {
                     .forMethods("EVP_PKEY_CTX_set_rsa_keygen_bits")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
@@ -131,9 +130,7 @@ public final class OpenSSLEvpKeyGenRsa extends DetectionRuleSet<AstNode> {
                     .forMethods("EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
-                                    ::fromNonNegativeInteger)
+                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .buildForContext(new KeyContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();

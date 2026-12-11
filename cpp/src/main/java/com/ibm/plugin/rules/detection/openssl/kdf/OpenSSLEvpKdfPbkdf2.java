@@ -57,8 +57,7 @@ public final class OpenSSLEvpKdfPbkdf2 extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // passlen
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
-                    .shouldBeDetectedAs(
-                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // iter
                     .shouldBeDetectedAs(new IterationCountFactory<>())
@@ -66,8 +65,7 @@ public final class OpenSSLEvpKdfPbkdf2 extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // digest
                     .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
                     .withMethodParameter("*") // keylen
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // out
                     .buildForContext(new KeyDerivationFunctionContext())
@@ -85,15 +83,13 @@ public final class OpenSSLEvpKdfPbkdf2 extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // passlen
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
-                    .shouldBeDetectedAs(
-                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // iter
                     .shouldBeDetectedAs(new IterationCountFactory<>())
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // keylen
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // out
                     .buildForContext(new KeyDerivationFunctionContext())

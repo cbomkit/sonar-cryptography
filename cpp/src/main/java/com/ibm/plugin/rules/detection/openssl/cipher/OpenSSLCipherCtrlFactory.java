@@ -21,6 +21,7 @@ package com.ibm.plugin.rules.detection.openssl.cipher;
 
 import com.ibm.engine.detection.ResolvedValue;
 import com.ibm.engine.language.cxx.CxxSemantic;
+import com.ibm.engine.language.cxx.CxxSymbolicValue;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.factory.IValueFactory;
@@ -94,7 +95,11 @@ public final class OpenSSLCipherCtrlFactory implements IValueFactory<AstNode> {
                         null,
                         false,
                         null)) {
-            final Parameter parameter = COMMANDS.get(type.value());
+            final Parameter parameter =
+                    COMMANDS.get(
+                            type.value() instanceof CxxSymbolicValue symbol
+                                    ? symbol.name()
+                                    : type.value());
             if (parameter != null) {
                 return factoryOf(parameter).apply(resolvedValue);
             }
@@ -105,13 +110,10 @@ public final class OpenSSLCipherCtrlFactory implements IValueFactory<AstNode> {
     @Nonnull
     private static IValueFactory<AstNode> factoryOf(@Nonnull Parameter parameter) {
         return switch (parameter) {
-            case KEY_LENGTH -> new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger;
-            case RC2_KEY_BITS ->
-                    new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger;
-            case IV_LENGTH ->
-                    new InitializationVectorSizeFactory<AstNode>(Size.UnitType.BYTE)
-                            ::fromPositiveInteger;
-            case TAG_LENGTH -> new TagSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger;
+            case KEY_LENGTH -> new KeySizeFactory<>(Size.UnitType.BYTE);
+            case RC2_KEY_BITS -> new KeySizeFactory<>(Size.UnitType.BIT);
+            case IV_LENGTH -> new InitializationVectorSizeFactory<>(Size.UnitType.BYTE);
+            case TAG_LENGTH -> new TagSizeFactory<>(Size.UnitType.BYTE);
         };
     }
 

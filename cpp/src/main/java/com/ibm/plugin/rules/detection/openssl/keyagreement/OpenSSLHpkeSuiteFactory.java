@@ -20,6 +20,7 @@
 package com.ibm.plugin.rules.detection.openssl.keyagreement;
 
 import com.ibm.engine.detection.ResolvedValue;
+import com.ibm.engine.language.cxx.CxxSymbolicValue;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.factory.IValueFactory;
@@ -103,11 +104,16 @@ public final class OpenSSLHpkeSuiteFactory implements IValueFactory<AstNode> {
     @Override
     @Nonnull
     public Optional<IValue<AstNode>> apply(@Nonnull ResolvedValue<Object, AstNode> resolvedValue) {
+        // This OpenSSL mapping can interpret the name of a recognized symbolic constant.
+        final Object value =
+                resolvedValue.value() instanceof CxxSymbolicValue symbol
+                        ? symbol.name()
+                        : resolvedValue.value();
         final List<String> parts;
-        if (resolvedValue.value() instanceof List<?> elements) {
+        if (value instanceof List<?> elements) {
             // a brace initializer, resolved to the source text of each of its elements
             parts = elements.stream().map(String::valueOf).toList();
-        } else if (resolvedValue.value() instanceof String str) {
+        } else if (value instanceof String str) {
             if ("OSSL_HPKE_SUITE_DEFAULT".equals(str.trim())) {
                 return Optional.of(new ValueAction<>(DEFAULT_SUITE, resolvedValue.tree()));
             }

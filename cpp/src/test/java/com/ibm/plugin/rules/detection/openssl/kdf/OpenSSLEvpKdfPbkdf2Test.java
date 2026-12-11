@@ -40,18 +40,21 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 class OpenSSLEvpKdfPbkdf2Test extends TestBase {
 
+    private static final ExpectedFinding SHA256_WITH_256_BIT_KEY =
+            finding(
+                    "KeyDerivationFunctionContext{ValueAction:PBKDF2-HMAC}[KeyDerivationFunctionContext{SaltSize:128}, "
+                            + "KeyDerivationFunctionContext{IterationCount:10000}, "
+                            + "KeyDerivationFunctionContext{KeySize:256}, "
+                            + "DigestContext{ValueAction:SHA-256}]",
+                    "PasswordBasedKeyDerivationFunction:PBKDF2-SHA-256[KeyDerivation:KEYDERIVATION, "
+                            + "KeyLength:256, MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                            + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], NumberOfIterations:10000, "
+                            + "SaltLength:128]");
+
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
                     // 4: PKCS5_PBKDF2_HMAC(pass, 8, salt, 16, 10000, EVP_sha256(), 32, out);
-                    finding(
-                            "KeyDerivationFunctionContext{ValueAction:PBKDF2-HMAC}[KeyDerivationFunctionContext{SaltSize:128}, "
-                                    + "KeyDerivationFunctionContext{IterationCount:10000}, "
-                                    + "KeyDerivationFunctionContext{KeySize:256}, "
-                                    + "DigestContext{ValueAction:SHA-256}]",
-                            "PasswordBasedKeyDerivationFunction:PBKDF2-SHA-256[KeyDerivation:KEYDERIVATION, "
-                                    + "KeyLength:256, MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
-                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], NumberOfIterations:10000, "
-                                    + "SaltLength:128]"),
+                    SHA256_WITH_256_BIT_KEY,
                     // 8: PKCS5_PBKDF2_HMAC_SHA1(pass, 8, salt, 16, 2048, 20, out);
                     finding(
                             "KeyDerivationFunctionContext{ValueAction:PBKDF2-HMAC-SHA1}[KeyDerivationFunctionContext{SaltSize:128}, "
@@ -59,7 +62,8 @@ class OpenSSLEvpKdfPbkdf2Test extends TestBase {
                                     + "KeyDerivationFunctionContext{KeySize:160}]",
                             "PasswordBasedKeyDerivationFunction:PBKDF2-SHA-1[KeyDerivation:KEYDERIVATION, "
                                     + "KeyLength:160, MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, "
-                                    + "DigestSize:160, Oid:1.3.14.3.2.26], NumberOfIterations:2048, SaltLength:128]"));
+                                    + "DigestSize:160, Oid:1.3.14.3.2.26], NumberOfIterations:2048, SaltLength:128]"),
+                    SHA256_WITH_256_BIT_KEY);
 
     private int findings = 0;
 

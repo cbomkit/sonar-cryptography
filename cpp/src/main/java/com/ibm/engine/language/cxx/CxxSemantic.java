@@ -275,10 +275,9 @@ public final class CxxSemantic {
         } else if (tree.is(OPERATOR_EXPRESSIONS)) {
             // an operator expression has a value only when it is a compile-time constant, or when
             // it combines flags named by macros of a header that is not part of the analyzed code,
-            // e.g. SSL_OP_NO_SSLv3 | SSL_OP_NO_TLSv1, whose value is the flags it combines, as a
-            // macro's name is its value
+            // e.g. SSL_OP_NO_SSLv3 | SSL_OP_NO_TLSv1, retained as a symbolic expression
             final Object constant = CxxConstantUtils.resolveAsConstant(tree);
-            return castValue(clazz, constant != null ? constant : combinedFlags(tree))
+            return castValue(clazz, constant != null ? constant : symbolicFlags(tree))
                     .map(value -> List.of(new ResolvedValue<>(value, tree)))
                     .orElse(Collections.emptyList());
         } else {
@@ -397,6 +396,7 @@ public final class CxxSemantic {
         }
         return values.stream()
                 .map(ResolvedValue::value)
+                .map(value -> value instanceof CxxSymbolicValue symbol ? symbol.name() : value)
                 .filter(String.class::isInstance)
                 .map(String.class::cast)
                 .filter(function -> FUNCTION_NAME.matcher(function).matches())
@@ -611,9 +611,11 @@ public final class CxxSemantic {
      * SSL_OP_NO_SSLv3|SSL_OP_NO_TLSv1} in the order they are written, or null when an operand is
      * not the name of a macro that is not declared in the analyzed code.
      */
-    @Nullable private static String combinedFlags(@Nonnull AstNode tree) {
+    @Nullable private static CxxSymbolicValue symbolicFlags(@Nonnull AstNode tree) {
         final List<String> flags = new ArrayList<>();
-        return collectFlags(tree, flags) && flags.size() > 1 ? String.join("|", flags) : null;
+        return collectFlags(tree, flags) && flags.size() > 1
+                ? new CxxSymbolicValue(String.join("|", flags))
+                : null;
     }
 
     private static boolean collectFlags(@Nonnull AstNode operand, @Nonnull List<String> flags) {
@@ -897,11 +899,9 @@ public final class CxxSemantic {
                     .orElse(Collections.emptyList());
         }
 
-        // An undeclared name written in constant style (e.g. TLS1_2_VERSION, NID_sha256) is a macro
-        // or constant defined in a header that is not part of the analyzed code; its name is its
-        // value, which library rules map to what it stands for, as for an unresolved Python name.
+        // Preserve an unavailable constant as a symbolic reference for library-specific mappings.
         if (symbol == null && !isMemberAccessName(tree) && MACRO_NAME.matcher(name).matches()) {
-            return castValue(clazz, name)
+            return castValue(clazz, new CxxSymbolicValue(name))
                     .map(value -> List.of(new ResolvedValue<>(value, tree)))
                     .orElse(Collections.emptyList());
         }
@@ -1040,7 +1040,7 @@ public final class CxxSemantic {
      * Resolves an enum constant to its explicit {@code = constantExpression} value when present,
      * and otherwise to its implicit value: the value of the enumerator before it plus one, or 0 for
      * the first enumerator. When that value is not known, e.g. an enumerator before it is given an
-     * undeclared macro, the constant resolves to its own declared name.
+     * undeclared macro, the constant retains a symbolic reference to its declared name.
      */
     @Nonnull
     private static <O> List<ResolvedValue<O, AstNode>> resolveEnumConstant(
@@ -1081,7 +1081,7 @@ public final class CxxSemantic {
                 }
             }
         }
-        Optional<O> nameValue = castValue(clazz, constantSymbol.name());
+        Optional<O> nameValue = castValue(clazz, new CxxSymbolicValue(constantSymbol.name()));
         return nameValue
                 .map(v -> List.of(new ResolvedValue<>(v, enumeratorNode)))
                 .orElse(Collections.emptyList());
@@ -1377,7 +1377,7 @@ public final class CxxSemantic {
         try {
             return Optional.of(clazz.cast(value));
         } catch (ClassCastException e) {
-            if (clazz == String.class) {
+            if (clazz == String.class && !(value instanceof CxxSymbolicValue)) {
                 @SuppressWarnings("unchecked")
                 O stringValue = (O) value.toString();
                 return Optional.of(stringValue);

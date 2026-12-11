@@ -35,7 +35,7 @@ void negative(void) {
 }
 
 void zero(void) {
-    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); // Noncompliant {{(PublicKeyEncryption) RSA}}
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); // Noncompliant {{(PublicKeyEncryption) RSA-0}}
     EVP_PKEY_CTX_set_rsa_keygen_bits(ctx, 0);
 }
 

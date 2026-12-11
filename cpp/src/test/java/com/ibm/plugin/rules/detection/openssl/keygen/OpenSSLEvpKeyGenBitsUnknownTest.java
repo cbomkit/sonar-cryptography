@@ -38,9 +38,9 @@ import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
- * A size argument has a value only when it is a positive integer: an undeclared macro, a number
- * literal that is out of range or invalid, an enum constant whose value is not known, a constant
- * expression that overflows or shifts out of range, and a size that is not positive give no size.
+ * Unresolved size arguments stay unknown: an undeclared macro, a number literal that is out of
+ * range or invalid, an enum constant whose value is not known, a constant expression that overflows
+ * or shifts out of range, and negative sizes give no size. An explicit zero remains a known length.
  */
 class OpenSSLEvpKeyGenBitsUnknownTest extends TestBase {
 
@@ -72,8 +72,8 @@ class OpenSSLEvpKeyGenBitsUnknownTest extends TestBase {
                             "PublicKeyEncryption:RSA[Oid:1.2.840.113549.1.1.1]"),
                     // 38: EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);
                     finding(
-                            "KeyContext{ValueAction:RSA}",
-                            "PublicKeyEncryption:RSA[Oid:1.2.840.113549.1.1.1]"),
+                            "KeyContext{ValueAction:RSA}[KeyContext{KeySize:0}]",
+                            "PublicKeyEncryption:RSA-0[KeyLength:0, Oid:1.2.840.113549.1.1.1]"),
                     // 42: PKCS5_PBKDF2_HMAC(pass, 8, salt, 16, 10000, EVP_sha256(), APP_KEY_BYTES,
                     // out);
                     finding(

@@ -20,6 +20,7 @@
 package com.ibm.plugin.rules.detection.openssl.digest;
 
 import com.ibm.engine.detection.ResolvedValue;
+import com.ibm.engine.language.cxx.CxxSymbolicValue;
 import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.factory.IValueFactory;
@@ -322,11 +323,16 @@ public final class OpenSSLNameCanonicalizerFactory implements IValueFactory<AstN
     @Override
     @Nonnull
     public Optional<IValue<AstNode>> apply(@Nonnull ResolvedValue<Object, AstNode> resolvedValue) {
-        final Object value = resolvedValue.value();
+        // This OpenSSL mapping can interpret the name of a recognized symbolic constant.
+        final Object value =
+                resolvedValue.value() instanceof CxxSymbolicValue symbol
+                        ? symbol.name()
+                        : resolvedValue.value();
         if (!(value instanceof String str)) {
             return Optional.empty();
         }
-        if (knownNamesOnly && !table.containsKey(str.toUpperCase().trim())) {
+        if ((knownNamesOnly || resolvedValue.value() instanceof CxxSymbolicValue)
+                && !table.containsKey(str.toUpperCase().trim())) {
             return Optional.empty();
         }
         return Optional.of(new Algorithm<>(canonicalize(table, str), resolvedValue.tree()));

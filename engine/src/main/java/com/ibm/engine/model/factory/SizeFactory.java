@@ -27,7 +27,7 @@ import java.util.Optional;
 import java.util.function.BiFunction;
 import javax.annotation.Nonnull;
 
-public abstract class SizeFactory<T> implements IValueFactory<T> {
+public abstract class SizeFactory<T> {
     @Nonnull private final Size.UnitType interpretAsUnitType;
 
     protected SizeFactory() {
@@ -36,32 +36,6 @@ public abstract class SizeFactory<T> implements IValueFactory<T> {
 
     protected SizeFactory(@Nonnull Size.UnitType interpretAsUnitType) {
         this.interpretAsUnitType = interpretAsUnitType;
-    }
-
-    /**
-     * Converts an explicit integer length in the configured unit. Use this for numeric parameters
-     * that allow zero, such as an RSA-PSS salt length. A symbolic name has no numeric length.
-     */
-    @Nonnull
-    public Optional<IValue<T>> fromNonNegativeInteger(@Nonnull ResolvedValue<Object, T> value) {
-        // Only accept lengths whose bit representation fits in the size model.
-        if (!(value.value() instanceof Integer length)
-                || length < 0
-                || (interpretAsUnitType == Size.UnitType.BYTE
-                        && length > Integer.MAX_VALUE / Byte.SIZE)) {
-            return Optional.empty();
-        }
-
-        // Preserve the concrete factory's size type, configured unit and source location.
-        return apply(value);
-    }
-
-    /** Converts an explicit integer length for parameters that require a size greater than zero. */
-    @Nonnull
-    public Optional<IValue<T>> fromPositiveInteger(@Nonnull ResolvedValue<Object, T> value) {
-        return Integer.valueOf(0).equals(value.value())
-                ? Optional.empty()
-                : fromNonNegativeInteger(value);
     }
 
     @Nonnull

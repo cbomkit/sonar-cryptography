@@ -97,9 +97,7 @@ public final class OpenSSLEvpSignature extends DetectionRuleSet<AstNode> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA-PSS"))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
-                                    ::fromNonNegativeInteger)
+                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
                     .inBundle(() -> BUNDLE)

@@ -213,10 +213,9 @@ public abstract class OpenSSLEvpCipherRuleFactory extends DetectionRuleSet<AstNo
                         Chain.of(
                                 chain.current()
                                         .shouldBeDetectedAs(
-                                                new KeySizeFactory<AstNode>(
-                                                                Objects.requireNonNull(
-                                                                        entry.keySizeUnit()))
-                                                        ::fromPositiveInteger)
+                                                new KeySizeFactory<>(
+                                                        Objects.requireNonNull(
+                                                                entry.keySizeUnit())))
                                         .asChildOfParameterWithId(-1));
             } else if (i == entry.keyParameter() && !keySetups.isEmpty()) {
                 chain = Chain.of(chain.current().addDependingDetectionRules(keySetups));

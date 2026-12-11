@@ -202,8 +202,7 @@ public final class OpenSSLEvpKeyGen extends DetectionRuleSet<AstNode> {
                     .forMethods("EVP_RSA_gen")
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new PrivateKeyContext(Map.of()))
                     .inBundle(() -> BUNDLE)

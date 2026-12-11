@@ -49,8 +49,7 @@ public final class OpenSSLEvpCipherParameters extends DetectionRuleSet<AstNode> 
                     .forMethods("EVP_CIPHER_CTX_set_key_length")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .buildForContext(new AlgorithmParameterContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();

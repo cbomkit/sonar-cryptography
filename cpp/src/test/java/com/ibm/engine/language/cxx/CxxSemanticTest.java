@@ -22,6 +22,8 @@ package com.ibm.engine.language.cxx;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.ResolvedValue;
+import com.ibm.engine.model.Size;
+import com.ibm.engine.model.factory.KeySizeFactory;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.Grammar;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
@@ -36,6 +38,7 @@ import java.util.Map;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -116,14 +119,18 @@ class CxxSemanticTest {
                 Arguments.of(36, List.of("cast")),
                 Arguments.of(37, List.of(7)),
                 Arguments.of(38, List.of(2048)),
-                Arguments.of(39, List.of("TLS1_2_VERSION")),
+                Arguments.of(39, List.of(new CxxSymbolicValue("TLS1_2_VERSION"))),
                 Arguments.of(40, List.of("assigned")),
                 Arguments.of(41, List.of(3)),
                 Arguments.of(42, List.of(4)),
                 Arguments.of(43, List.of(1)),
                 Arguments.of(44, List.of("initial", "reassigned")),
                 Arguments.of(45, List.of()),
-                Arguments.of(46, List.of()));
+                Arguments.of(46, List.of()),
+                Arguments.of(50, List.of("APP_KEY_BYTES")),
+                Arguments.of(51, List.of(new CxxSymbolicValue("APP_KEY_BYTES"))),
+                Arguments.of(54, List.of(32)),
+                Arguments.of(56, List.of(new CxxSymbolicValue("APP_KEY_BYTES"))));
     }
 
     @ParameterizedTest(name = "line {0}")
@@ -144,5 +151,33 @@ class CxxSemanticTest {
                                 .toList())
                 .as("values of line %d", line)
                 .isEqualTo(expected);
+    }
+
+    @Test
+    void unresolvedNameHasNoStringLength() {
+        var sizeFactory = new KeySizeFactory<AstNode>(Size.UnitType.BYTE);
+
+        // A string literal has bytes that the ordinary size factory can measure.
+        var literal =
+                CxxSemantic.resolveValues(
+                        Object.class, ARGUMENTS.get(50), new LinkedList<>(), null, false, null);
+        assertThat(literal).hasSize(1);
+        assertThat(sizeFactory.apply(literal.getFirst())).isPresent();
+
+        // An unavailable constant cannot become either a literal string or a measured size.
+        var symbolic =
+                CxxSemantic.resolveValues(
+                        Object.class, ARGUMENTS.get(51), new LinkedList<>(), null, false, null);
+        assertThat(symbolic).hasSize(1);
+        assertThat(sizeFactory.apply(symbolic.getFirst())).isEmpty();
+        assertThat(
+                        CxxSemantic.resolveValues(
+                                String.class,
+                                ARGUMENTS.get(51),
+                                new LinkedList<>(),
+                                null,
+                                false,
+                                null))
+                .isEmpty();
     }
 }

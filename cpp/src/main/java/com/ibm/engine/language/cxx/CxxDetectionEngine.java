@@ -306,7 +306,10 @@ public class CxxDetectionEngine implements IDetectionEngine<AstNode, CxxTraceTar
         }
         final AstNode resolvedParameter = resolvedValues.get(0).tree();
 
-        createAMethodHook(methodNode, resolvedParameter, parameter);
+        // Only a formal parameter can acquire a value from the caller.
+        if (handler.getLanguageSupport().parameterIndexOf(methodNode, resolvedParameter) >= 0) {
+            createAMethodHook(methodNode, resolvedParameter, parameter);
+        }
     }
 
     /**

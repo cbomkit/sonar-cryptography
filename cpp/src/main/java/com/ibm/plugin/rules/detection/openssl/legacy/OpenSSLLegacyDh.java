@@ -57,8 +57,7 @@ public final class OpenSSLLegacyDh extends DetectionRuleSet<AstNode> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DH"))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*")
                     .withMethodParameter("*")

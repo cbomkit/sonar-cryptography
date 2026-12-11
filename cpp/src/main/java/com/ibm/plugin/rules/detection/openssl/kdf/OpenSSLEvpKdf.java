@@ -91,8 +91,7 @@ public final class OpenSSLEvpKdf extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .withMethodParameter("*")
                     .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLParams.Digests.class))
                     .buildForContext(new KeyDerivationFunctionContext())
