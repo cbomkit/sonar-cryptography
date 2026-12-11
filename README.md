@@ -3,7 +3,6 @@
 [![License](https://img.shields.io/github/license/cbomkit/sonar-cryptography.svg?)](https://opensource.org/licenses/Apache-2.0) <!--- long-description-skip-begin -->
 [![Current Release](https://img.shields.io/github/release/cbomkit/sonar-cryptography.svg?logo=IBM)](https://github.com/cbomkit/sonar-cryptography/releases)
 
-
 This repository contains a SonarQube Plugin that detects cryptographic assets
 in source code and generates [CBOM](https://cyclonedx.org/capabilities/cbom/).
 It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
@@ -35,8 +34,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 |-----------------|--------------------------------|
 | 1.8.0           | SonarQube 26.1 and up          |
 | 1.3.7 to 1.7.x  | SonarQube 9.9 (LTS) and up     |
-| 1.3.2 and 1.3.6 | SonarQube 9.8 (LTS) up to 10.8 | 
-| 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |      
+| 1.3.2 and 1.3.6 | SonarQube 9.8 (LTS) up to 10.8 |
+| 1.2.0 to 1.3.1  | SonarQube 9.8 (LTS) up to 10.4 |
 
 
 ## Language and behavior support
@@ -52,20 +51,25 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | `go`     | [crypto](https://pkg.go.dev/crypto) (*standard library*)                                      | 100%[^2]         |
 |          | [golang.org/x/crypto](https://pkg.go.dev/golang.org/x/crypto)                                 | Partial[^3]      |
 | `csharp` | [System.Security.Cryptography](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography) | In development[^4] |
+| `cpp`    | [OpenSSL](https://www.openssl.org/) | Partial[^5] |
 
 [^1]: Covers the *light-weight API* in `org.bouncycastle.crypto` and `org.bouncycastle.pqc.crypto`, as described in [this specification](https://javadoc.io/static/org.bouncycastle/bctls-jdk14/1.80/specifications.html): block, stream and asymmetric ciphers, AEAD modes, paddings, key wrapping, digests, MACs, signers, key derivation, PBE, the scrypt, bcrypt and Argon2 password hashes, key agreement including `X25519Agreement` and `X448Agreement`, and key encapsulation, including post-quantum algorithms such as ML-DSA, ML-KEM, SLH-DSA, MAYO, SNOVA and the X-Wing hybrid KEM. Key-pair generators are detected for every algorithm the plugin models, with the key size or post-quantum parameter set their `init` call states. The copies Bouncy Castle 1.84 to 1.86 added under `org.bouncycastle.crypto` (ML-DSA, ML-KEM, SLH-DSA, Classic McEliece, FrodoKEM, LMS, HSS, XMSS and XMSS^MT), and the classes 1.84 to 1.86 moved under `org.bouncycastle.pqc.legacy` (BIKE, Dilithium, Picnic, Rainbow and SPHINCS+), are matched as well. Argon2 is reported at `Argon2Parameters.Builder`, where the variant is chosen; its memory, iteration and parallelism settings are not yet captured. Measured against bcprov 1.81, 312 of the 335 public algorithm classes are detected. Known gaps include Ascon and the other NIST lightweight-cryptography finalists (GIFT-COFB, ISAP, Romulus), the SAKKE KEM and ECCSI signer, `XDHUnifiedAgreement`, `RFC3211WrapEngine`, the DES and Poly1305 key generators, and the `DigestRandomGenerator` and `VMPCRandomGenerator` random generators; and, added in later releases, BLS, SM9, BIP-340, XChaCha20 and the newer post-quantum signature and KEM candidates (AIMer, FAEST, HAETAE, MQOM, QR-UOV, SDitH, SQIsign, UOV, NTRU+, SMAUG-T). Bouncy Castle used as a JCA provider, such as `Signature.getInstance("SHA256withRSA", "BC")`, is covered by the JCA row.
 [^bc-other]: These separate Bouncy Castle jars provide certificates and CMS/PKCS#7 signing and encryption (`org.bouncycastle.operator`, `org.bouncycastle.cms`, `org.bouncycastle.cert`), OpenPGP (`org.bouncycastle.openpgp`), and TLS (`org.bouncycastle.tls`). Calls such as `new JcaContentSignerBuilder("SHA256withRSA")` produce no assets, even though the library calls JCA internally, because the plugin analyzes your source code and not the code inside libraries. See [#599](https://github.com/cbomkit/sonar-cryptography/issues/599).
 [^2]: All packages under [`crypto`](https://pkg.go.dev/crypto@go1.25.6#section-directories) are covered except `crypto/x509`
+
 [^3]: Covers `golang.org/x/crypto/hkdf`, `golang.org/x/crypto/pbkdf2`, and `golang.org/x/crypto/sha3`
 [^4]: C# support uses a custom ANTLR grammar (targeting up to C# 13; published from [github.com/fynnth/cbomkit-csharp-parser](https://github.com/fynnth/cbomkit-csharp-parser)) to parse source files directly. Detection rules cover 95 of the 97 algorithm-bearing classes of `System.Security.Cryptography`; the two exceptions, `CryptoStream` and `PemEncoding`, name no algorithm of their own. **Not yet meant for production usage!** Beyond the algorithm, the rules capture the parameters that decide whether a component is sound: key sizes, elliptic curves, PBKDF2 and HKDF iteration counts, salt and derived-key lengths, signature digests, RSA signature and OAEP paddings including the OAEP digest, AEAD nonce and tag lengths, cipher modes and paddings, and post-quantum parameter sets. Parameters are matched by their .NET names and declared types rather than by argument position, so a value is placed correctly across overloads that reorder it and across keyword arguments written out of order. The engine resolves a value when it is syntactically certain: literals, locals with a single assignment, `const`s, class fields the class never reassigns, `new byte[n]` and `stackalloc byte[n]` lengths, simple arithmetic, and — file-wide — a parameter whose callers all pass the same value and a call to a local method with a single return value. Object initializers, alias variables, chained calls and expression-bodied members are understood; control flow inside a method (`if`/`for`/`while`/`using`/`try`/`lock`/`fixed`/`switch`) does not interrupt variable tracking; and code inside a `#if` region is analysed, in every branch where that is valid C# and otherwise in the first branch of each chain, since a bill of materials should list the cryptography a build configuration can reach without losing the file when a conditional splits a single construct. The static one-shot helpers `HashData` and `TryHashData` are detected in their own right, because they have no creation call for an algorithm to be attached to. A creation that is not a statement of its own is a call site too: a field or auto-property initializer, one handed straight to another constructor or method, and object- and collection-initializer values. A key taken from an X.509 certificate is recorded as private or public key material — in both the extension-method and the static spelling of those accessors — so a CBOM reader can tell a key whose length only the certificate knows from one the engine failed to resolve. The neighbouring namespaces whose calls state an algorithm are covered too: certificate requests, signature generators and thumbprints (`X509Certificates`); PFX integrity MACs and RFC 3161 timestamp requests (`Pkcs`); the digest, signature and encryption URIs of XML Signature and XML Encryption (`Xml`); and `CoseSigner` (`Cose`). The `PbeParameters` that protect an exported key or certificate are detected with their cipher, hash and iteration count. **Known limitations:** nothing resolves across file boundaries; there is no semantic type checker, so two overloads that share an arity and differ only in a parameter type this engine cannot tell apart are not separated; and values that depend on evaluating control flow (a ternary with differing branches, an element access, a `switch` expression) are deliberately left unresolved rather than guessed. Having no value is not the same as containing nothing, though: the creations written in a ternary or `switch` expression arm, in a collection expression (including under the spread operator) and in a lambda's expression body are reported as the call sites they are, since whichever branch runs, the code constructs what the arm says it does. The factory-delegate idiom `symmetricAlgorithmFactory: () => Aes.Create()` is covered for that reason, and so is the initializer of a target-typed `new()`, which names no type to report but is where such code often puts the algorithm.
 
 <details>
 <summary>How to support a new language or library</summary>
 
+[^5]: Covers the OpenSSL EVP API (ciphers, digests, MACs, KDFs, key agreement, key encapsulation, key generation, signatures, envelope encryption), the legacy (pre-EVP) API, SSL/TLS configuration, X.509 certificate, request and CRL signatures, CMS/PKCS#7/OCSP signatures and encryption, encrypted private keys and password-based encryption, and random number generation. An operation is reported with the key it uses when the key is generated in the scanned code, a signature made with a key from elsewhere as a signature with its digest, and a digest or cipher where it is selected (e.g. the digest of `EVP_DigestInit` or `EVP_Digest`). ENGINE, provider and FIPS configuration (`ENGINE_by_id`, `OSSL_PROVIDER_load`, `EVP_default_properties_enable_fips`) is not reported: it configures the whole process rather than naming an algorithm, as the JCA provider of a Java call is not reported either. Uses the [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx) plugin, which is bundled by the `cpp` build profile (see [Installation](#installation)).
+
 > [!NOTE]
 > The plugin is designed in a modular way so that it can be extended to support additional languages and recognition rules to support more libraries.
-> - To add support for another language or cryptography library, see [*Extending the Sonar Cryptography Plugin to add support for another language or cryptography library*](./docs/LANGUAGE_SUPPORT.md)
-> - If you just want to know more about the syntax for writing new detection rules, see [*Writing new detection rules for the Sonar Cryptography Plugin*](./docs/DETECTION_RULE_STRUCTURE.md)
+>
+> - To add support for another language or cryptography library, see [_Extending the Sonar Cryptography Plugin to add support for another language or cryptography library_](./docs/LANGUAGE_SUPPORT.md)
+> - If you just want to know more about the syntax for writing new detection rules, see [_Writing new detection rules for the Sonar Cryptography Plugin_](./docs/DETECTION_RULE_STRUCTURE.md)
 
 </details>
 
@@ -133,15 +137,26 @@ See [Configuration](#configuration) to enable annotations and the [behavior anno
 
 ## Installation
 
-> [!NOTE] 
-> To run the plugin, you need a running SonarQube instance with one of the supported 
-> versions. If you don't have one but want to try the plugin, you can use the
-> included Docker Compose to set up a development environment. See 
+> [!NOTE]
+> To run the plugin, you need a running SonarQube instance with one of the supported
+> versions (see [Version compatibility](#version-compatibility) above), and that
+> instance's own JVM must be Java 21 or newer — the plugin JAR is built for Java 21
+> and a SonarQube server running on Java 17 will fail to load it. If you don't have
+> a suitable instance but want to try the plugin, you can use the included Docker
+> Compose to set up a development environment. See
 > [here](CONTRIBUTING.md#build) for instructions.
 
 Copy the plugin (the JAR file from the [latest releases](https://github.com/cbomkit/sonar-cryptography/releases))
-to `$SONARQUBE_HOME/extensions/plugins` and restart 
+to `$SONARQUBE_HOME/extensions/plugins` and restart
 SonarQube ([more](https://docs.sonarqube.org/latest/setup-and-upgrade/install-a-plugin/)).
+
+> [!IMPORTANT]
+> Builds with the `cpp` profile include C/C++ support from [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx), which is
+> bundled inside that build’s JAR.
+>
+> If you install this build and sonar-cxx is already installed on your SonarQube instance, remove it. Both plugins would
+> register the same C/C++ language, rules and configuration properties, and SonarQube will fail
+> to start.
 
 ## Using
 
@@ -162,13 +177,18 @@ In SonarQube, enable the rules you want to run in each language's active quality
 
 ### Scan Source Code
 
-Now you can follow the [SonarQube documentation](https://docs.sonarqube.org/latest/analyzing-source-code/overview/) 
-to start your first scan.
+Now you can follow the [SonarQube documentation](https://docs.sonarqube.org/latest/analyzing-source-code/overview/)
+to start your first scan. See [_Running the Plugin with SonarQube_](./docs/RUNNING_WITH_SONARQUBE.md)
+for a local setup and the scan settings of each language.
+
+> [!IMPORTANT]
+> The scanner must run on Java 21 (see [Prerequisites](./docs/RUNNING_WITH_SONARQUBE.md#prerequisites)).
+> A C/C++ scan requires `sonar.cxx.file.suffixes`.
 
 ### Configuration
 
 | Property                   | Default | Scope   | Description                                                                   |
-|----------------------------|---------|---------|-------------------------------------------------------------------------------|
+| -------------------------- | ------- | ------- | ----------------------------------------------------------------------------- |
 | `sonar.cryptoScanner.cbom` | `cbom`  | Project | Filename (without extension) of the generated CBOM, written as `<name>.json`. |
 | `sonar.cryptoScanner.behaviors` | `false` | Global / Project | Enable **Behaviors (experimental)**: security behavior annotations in the generated CBOM. |
 
@@ -290,6 +310,7 @@ The plugin generates a `cbom.json` file in [CycloneDX CBOM format](https://cyclo
 ```
 
 The CBOM includes:
+
 - **Algorithms**: Hash functions, ciphers, key exchange mechanisms with their parameters
 - **Keys and secrets**: Private keys, secret keys, and other cryptographic materials
 - **Evidence**: Source file locations where each asset was detected
@@ -317,8 +338,8 @@ mvn spotless:check
 ```
 
 The default build includes Java, Python, and C#. To choose the languages or
-include Go, activate `assemble` with one or more of the `java`, `python`,
-`csharp`, and `go` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
+include Go or C/C++, activate `assemble` with one or more of the `java`, `python`,
+`csharp`, `cpp`, and `go` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
 
 ```bash
 mvn clean package -Passemble,go,csharp
@@ -333,9 +354,9 @@ SonarQube instance.
 
 ## Help and troubleshooting
 
-If you encounter difficulties or unexpected results while installing the plugin with SonarQube, or when trying to scan a repository, please check out our guide [*Testing your configuration and troubleshooting*](docs/TROUBLESHOOTING.md) to run our plugin with step-by-step instructions.
+If you encounter difficulties or unexpected results while installing the plugin with SonarQube, or when trying to scan a repository, please check out our guide [_Testing your configuration and troubleshooting_](docs/TROUBLESHOOTING.md) to run our plugin with step-by-step instructions.
 
-To measure the plugin's runtime performance and heap usage — including a full end-to-end scan of a large project (Keycloak) — see [*Performance & Heap Testing*](docs/PERFORMANCE_TESTING.md).
+To measure the plugin's runtime performance and heap usage — including a full end-to-end scan of a large project (Keycloak) — see [_Performance & Heap Testing_](docs/PERFORMANCE_TESTING.md).
 
 ## Contribution Guidelines
 
@@ -363,3 +384,7 @@ sources were matched to the published binaries.
 These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of
 any adapted implementation code still require review before release.
+
+Builds with the `cpp` profile bundle [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx) for C/C++
+analysis, which is licensed under the
+[GNU Lesser General Public License v3.0](https://github.com/SonarOpenCommunity/sonar-cxx/blob/master/LICENSE).

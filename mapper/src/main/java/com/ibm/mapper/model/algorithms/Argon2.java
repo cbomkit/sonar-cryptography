@@ -20,6 +20,7 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -61,5 +62,25 @@ public final class Argon2 extends Algorithm implements PasswordBasedKeyDerivatio
     public Argon2(@Nonnull String variant, @Nonnull DetectionLocation detectionLocation) {
         this(detectionLocation);
         this.put(new ParameterSetIdentifier(variant, detectionLocation));
+    }
+
+    private Argon2(@Nonnull Argon2 algorithm) {
+        super(algorithm);
+    }
+
+    @Nonnull
+    @Override
+    protected Argon2 copy() {
+        return new Argon2(this);
+    }
+
+    public Argon2(@Nonnull final Class<? extends IPrimitive> asKind, @Nonnull Argon2 argon2) {
+        super(argon2, asKind);
+    }
+
+    @Nonnull
+    @Override
+    public Argon2 asKind(@Nonnull Class<? extends IPrimitive> kind) {
+        return new Argon2(kind, this);
     }
 }

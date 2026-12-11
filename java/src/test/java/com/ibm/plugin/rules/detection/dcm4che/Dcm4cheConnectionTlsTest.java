@@ -74,9 +74,8 @@ class Dcm4cheConnectionTlsTest extends TestBase {
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_128_GCM_SHA256[AssetCollection=[RSA,"
                                 + " AES-128-GCM, RSA], IdentifierCollection=[0x00, 0x9C]]]",
                         "TLS=TLSv1.2[Version=1.2]",
-                        // SSLv3 is offered, but the version mapper does not name it. The protocol
-                        // is recorded without a version rather than with an invented one.
-                        "TLS=TLS",
+                        // The offered SSL version keeps its protocol family.
+                        "TLS=SSLv3.0[Version=3.0]",
                         "TLS=TLSv1.0[Version=1.0]",
                         "TLS=TLSv1.1[Version=1.1]",
                         "TLS=TLSv1.2[Version=1.2]",

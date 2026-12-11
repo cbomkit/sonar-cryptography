@@ -43,7 +43,7 @@ public final class ContextualEvidence extends Property {
     }
 
     private ContextualEvidence(@Nonnull ContextualEvidence evidence) {
-        super(evidence.type, evidence.detectionLocation, evidence.children);
+        super(evidence);
         this.identifier = evidence.identifier;
     }
 
@@ -60,12 +60,8 @@ public final class ContextualEvidence extends Property {
 
     @Nonnull
     @Override
-    public INode deepCopy() {
-        ContextualEvidence copy = new ContextualEvidence(this);
-        for (INode child : this.children.values()) {
-            copy.children.put(child.getKind(), child.deepCopy());
-        }
-        return copy;
+    protected ContextualEvidence copy() {
+        return new ContextualEvidence(this);
     }
 
     @Override

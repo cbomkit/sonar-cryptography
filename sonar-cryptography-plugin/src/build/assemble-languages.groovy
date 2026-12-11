@@ -87,7 +87,11 @@ for (def dependency : languageDependencies) {
         throw new IllegalStateException("${coordinates}: Invalid registration class '${registrationClass}'")
     }
     sonarLanguageKeys.addAll(languageKeys.split(',').collect { it.trim() })
-    sourceBuilder.addLanguage(registrationClass)
+    String bundledPlugin = descriptor.getProperty('bundledPluginClass')
+    if (bundledPlugin && !SourceVersion.isName(bundledPlugin)) {
+        throw new IllegalStateException("Invalid bundled plugin class in ${coordinates}")
+    }
+    sourceBuilder.addLanguage(registrationClass, bundledPlugin)
 }
 
 // Surface the analyzer licence when the selected modules bundle SonarGo.
@@ -168,10 +172,14 @@ final class GeneratedLanguageModules {
             List.of(
 '''
 
+    private final List<String> bundledPlugins = []
     private final List<String> moduleEntries = []
     private final List<String> registrationMethods = []
 
-    void addLanguage(String registrationClass) {
+    void addLanguage(String registrationClass, String bundledPlugin) {
+        if (bundledPlugin) {
+            bundledPlugins.add("        new ${bundledPlugin}().define(context);".toString())
+        }
         moduleEntries.add("                    register(new ${registrationClass}())".toString())
         registrationMethods.add(buildRegistration(registrationClass))
     }
@@ -181,6 +189,9 @@ final class GeneratedLanguageModules {
                 .append(moduleEntries.join(',\n'))
                 .append(');\n\n')
                 .append('    private GeneratedLanguageModules() {}\n\n')
+                .append('    static void defineBundledPlugins(org.sonar.api.Plugin.Context context) {\n')
+                .append(bundledPlugins.join('\n'))
+                .append('\n    }\n\n')
                 .append(registrationMethods.join('\n'))
                 .append('}\n')
                 .toString()

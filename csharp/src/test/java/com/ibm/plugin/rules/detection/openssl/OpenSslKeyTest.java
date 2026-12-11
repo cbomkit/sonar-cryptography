@@ -78,7 +78,7 @@ class OpenSslKeyTest extends TestBase {
                         "EC-secp384r1", // NID by member name
                         "EC-secp521r1", // group name "P-521"
                         "RSA-4096", // EVP_PKEY_Q_keygen(.., "RSA", 4096)
-                        "EC", // EVP_PKEY_Q_keygen(.., "EC", "P-384"); curve is a child
+                        "EC-secp384r1", // EVP_PKEY_Q_keygen(.., "EC", "P-384")
                         "Ed25519", // a parameterless type
                         "ML-DSA-65",
                         "RSA-OAEP", // set_rsa_padding(RSA_PKCS1_OAEP_PADDING)
@@ -115,8 +115,7 @@ class OpenSslKeyTest extends TestBase {
             case 0 -> assertChild(nodes.get(0), KeyLength.class, 4096);
             case 8 -> assertChild(nodes.get(0), EllipticCurve.class, "secp256r1");
             case 11 -> assertChild(nodes.get(0), KeyLength.class, 4096);
-            // The EC shorthand: the type string is the component and the curve is its child, so
-            // the curve has to be there although the component's name does not spell it.
+            // The shorthand carries the selected curve as a child as well as in the name.
             case 12 -> {
                 assertChild(nodes.get(0), EllipticCurve.class, "secp384r1");
                 assertNoChild(nodes.get(0), KeyLength.class);

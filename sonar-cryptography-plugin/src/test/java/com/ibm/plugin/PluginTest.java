@@ -46,6 +46,20 @@ class PluginTest {
         CryptographyPlugin plugin = new CryptographyPlugin();
         plugin.define(context);
 
+        // A C++ assembly registers the bundled parser, its sensor, and the cryptography checks.
+        if (getClass().getResource("/com/ibm/plugin/CxxLanguageModule.class") != null) {
+            assertThat(
+                            context.getExtensions().stream()
+                                    .filter(Class.class::isInstance)
+                                    .map(extension -> ((Class<?>) extension).getName())
+                                    .toList())
+                    .contains(
+                            "org.sonar.plugins.cxx.CxxLanguage",
+                            "org.sonar.plugins.cxx.CxxSquidSensor",
+                            "com.ibm.plugin.CxxScannerRuleDefinition",
+                            "com.ibm.plugin.CxxCheckRegistrar");
+        }
+
         // The behavior switch must be exposed as a boolean in global and project settings.
         List<?> extensions = context.getExtensions();
         PropertyDefinition behaviors =

@@ -35,6 +35,7 @@ public record Finding<R, T, S, P>(@Nonnull DetectionStore<R, T, S, P> detectionS
         return detectionStore.getDetectionRule().bundle();
     }
 
+    /** The first local value's location. The executive selects only stores with local values. */
     @Nonnull
     public T getMarkerTree() {
         return detectionStore.getDetectionValues().stream()

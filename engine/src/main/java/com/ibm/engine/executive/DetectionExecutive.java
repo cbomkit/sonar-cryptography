@@ -80,6 +80,10 @@ public class DetectionExecutive<R, T, S, P> implements IStatusReporting<R, T, S,
         this.expectedRuleVisits += number;
     }
 
+    /**
+     * Selects valued stores as finding roots, keeping their descendants attached. Empty stores
+     * delegate selection to their children, and entirely empty subtrees produce no finding.
+     */
     @Nonnull
     private List<DetectionStore<R, T, S, P>> getRootStoresWithValue(
             @Nonnull DetectionStore<R, T, S, P> detectionStore) {

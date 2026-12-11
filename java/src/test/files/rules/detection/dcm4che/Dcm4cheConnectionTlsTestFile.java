@@ -32,7 +32,7 @@ public class Dcm4cheConnectionTlsTestFile {
     }
 
     public void manyProtocols(Connection conn) {
-        conn.setTlsProtocols("SSLv3", "TLSv1", "TLSv1.1", "TLSv1.2"); // Noncompliant {{(TLS) TLS}} {{(TLS) TLSv1.0}} {{(TLS) TLSv1.1}} {{(TLS) TLSv1.2}}
+        conn.setTlsProtocols("SSLv3", "TLSv1", "TLSv1.1", "TLSv1.2"); // Noncompliant {{(TLS) SSLv3.0}} {{(TLS) TLSv1.0}} {{(TLS) TLSv1.1}} {{(TLS) TLSv1.2}}
     }
 
     /*

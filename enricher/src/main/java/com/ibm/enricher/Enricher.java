@@ -84,11 +84,12 @@ public final class Enricher {
             @Nonnull Map<String, List<IEnricher>> bundleEnrichers) {
         // Use the node's bundle when the tree combines findings from different libraries.
         final IBundle bundle = node.getBundle().orElse(inheritedBundle);
-        final INode enriched = enrichNode(bundle, node, bundleEnrichers);
+        final INode enrichedNode = enrichNode(bundle, node, bundleEnrichers);
 
         // Traverse collection members with the same bundle context.
-        AbstractAssetCollectionEnricher.enrichMembers(
-                enriched, member -> enrichTree(bundle, member, bundleEnrichers));
+        final INode enriched =
+                AbstractAssetCollectionEnricher.enrichMembers(
+                        enrichedNode, member -> enrichTree(bundle, member, bundleEnrichers));
 
         // Reattach ordinary children after enrichment, which may change their kinds.
         final Collection<INode> enrichedChildren = new ArrayList<>();
