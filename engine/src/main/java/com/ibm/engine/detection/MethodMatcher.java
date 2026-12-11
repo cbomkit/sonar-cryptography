@@ -80,16 +80,21 @@ public final class MethodMatcher<T> {
             @Nonnull T expression,
             @Nonnull ILanguageTranslation<T> translation,
             @Nonnull MatchContext context) {
+        // Resolve the signature once, even if several functions are possible targets.
         var owner = translation.getInvokedObjectTypeString(context, expression);
-        var name = translation.getMethodName(context, expression);
+        if (owner.isEmpty()) {
+            return false;
+        }
         var arguments = translation.getMethodParameterTypes(context, expression);
-        return owner.isPresent()
-                && name.isPresent()
-                && acceptsCall(
-                        owner.get(),
-                        name.get(),
-                        arguments,
-                        translation.supportsSubsetParameterMatching());
+
+        // Apply the same owner and parameter constraints to each possible target.
+        for (String name : translation.getMethodNames(context, expression)) {
+            if (acceptsCall(
+                    owner.get(), name, arguments, translation.supportsSubsetParameterMatching())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

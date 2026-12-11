@@ -27,21 +27,11 @@ import javax.annotation.Nonnull;
 
 public interface ILanguageTranslation<T> {
     /**
-     * Resolves the name of the method from the provided method invocation/caller.
-     *
-     * <p>Example:
-     *
-     * <p>KeyGenerator keyGenerator = KeyGenerator.getInstance #methodInvocationTree (cipher);
-     *
-     * <p>return: "getInstance"
-     *
-     * <p>
-     *
-     * @param methodInvocation to resolve the method name.
-     * @return name of the method.
+     * Returns the possible target names of this call in stable order. A direct call has one target
+     * name, an indirect call can have several, and an unresolved call has none.
      */
     @Nonnull
-    Optional<String> getMethodName(@Nonnull MatchContext matchContext, @Nonnull T methodInvocation);
+    List<String> getMethodNames(@Nonnull MatchContext matchContext, @Nonnull T methodInvocation);
 
     /**
      * Returns the invoked object type from a method invocation.

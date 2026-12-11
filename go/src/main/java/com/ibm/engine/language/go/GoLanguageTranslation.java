@@ -48,28 +48,28 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
 
     @Nonnull
     @Override
-    public Optional<String> getMethodName(
+    public List<String> getMethodNames(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         if (methodInvocation instanceof FunctionInvocationTree functionInvocation) {
             Tree memberSelect = functionInvocation.memberSelect();
             if (memberSelect instanceof MemberSelectTree memberSelectTree) {
                 // pkg.Function() or receiver.Method() pattern
-                return Optional.of(memberSelectTree.identifier().name());
+                return List.of(memberSelectTree.identifier().name());
             } else if (memberSelect instanceof IdentifierTree identifierTree) {
                 // Direct function call: Function()
-                return Optional.of(identifierTree.name());
+                return List.of(identifierTree.name());
             }
         } else if (methodInvocation instanceof MemberSelectTree memberSelectTree) {
             // Function reference: pkg.Function (without invocation parentheses)
             // e.g., sha256.New passed as a parameter to hmac.New
-            return Optional.of(memberSelectTree.identifier().name());
+            return List.of(memberSelectTree.identifier().name());
         } else if (methodInvocation instanceof CompositeLiteralWithBlockTree) {
             // Composite literal (struct initialization) treated as constructor
-            return Optional.of("<init>");
+            return List.of("<init>");
         } else if (methodInvocation instanceof CompositeLiteralTree) {
-            return Optional.of("<init>");
+            return List.of("<init>");
         }
-        return Optional.empty();
+        return List.of();
     }
 
     @Nonnull

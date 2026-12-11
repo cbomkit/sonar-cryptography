@@ -40,20 +40,20 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
 
     @Nonnull
     @Override
-    public Optional<String> getMethodName(
+    public List<String> getMethodNames(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         if (methodInvocation instanceof CallExpression callExpression) {
             // We use "name" and not "fullyQualifiedName" to make it like in the Java implementation
             Symbol methodInvocationSymbol = callExpression.calleeSymbol();
             if (methodInvocationSymbol != null) {
-                return Optional.of(methodInvocationSymbol.name());
+                return List.of(methodInvocationSymbol.name());
             } else if (callExpression.callee()
                     instanceof Name nameTree) { // Rare case when the symbol is not defined,
                 // sometimes for imported classes
-                return Optional.of(nameTree.name());
+                return List.of(nameTree.name());
             }
         }
-        return Optional.empty();
+        return List.of();
     }
 
     @Nonnull

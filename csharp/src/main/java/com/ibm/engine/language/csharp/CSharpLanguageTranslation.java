@@ -50,15 +50,15 @@ public final class CSharpLanguageTranslation implements ILanguageTranslation<CSh
 
     @Nonnull
     @Override
-    public Optional<String> getMethodName(
+    public List<String> getMethodNames(
             @Nonnull MatchContext matchContext, @Nonnull CSharpTree methodInvocation) {
         if (methodInvocation instanceof CSharpMethodInvocationTree invocation) {
-            return Optional.of(invocation.getMethodName());
+            return List.of(invocation.getMethodName());
         } else if (methodInvocation instanceof CSharpObjectCreationTree) {
             // Constructor calls map to the "<init>" sentinel used throughout the engine
-            return Optional.of("<init>");
+            return List.of("<init>");
         }
-        return Optional.empty();
+        return List.of();
     }
 
     /**
