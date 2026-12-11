@@ -29,7 +29,6 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
@@ -59,7 +58,7 @@ public final class OpenSSLLegacyDh extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BIT)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*")
                     .withMethodParameter("*")

@@ -29,7 +29,6 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLNameCanonicalizerFactory;
 import com.ibm.plugin.rules.detection.openssl.legacy.OpenSSLNidLookupFactory;
@@ -68,7 +67,7 @@ public final class OpenSSLEvpRawKey extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(0)
                     .buildForContext(new KeyContext(RAW_KEY))
                     .inBundle(() -> BUNDLE)
@@ -89,7 +88,7 @@ public final class OpenSSLEvpRawKey extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(1)
                     .buildForContext(new KeyContext(RAW_KEY))
                     .inBundle(() -> BUNDLE)
@@ -107,7 +106,7 @@ public final class OpenSSLEvpRawKey extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(0)
                     .buildForContext(new PublicKeyContext(RAW_KEY))
                     .inBundle(() -> BUNDLE)
@@ -128,7 +127,7 @@ public final class OpenSSLEvpRawKey extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(1)
                     .buildForContext(new PublicKeyContext(RAW_KEY))
                     .inBundle(() -> BUNDLE)
@@ -145,7 +144,7 @@ public final class OpenSSLEvpRawKey extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*")
                     .addDependingDetectionRules(

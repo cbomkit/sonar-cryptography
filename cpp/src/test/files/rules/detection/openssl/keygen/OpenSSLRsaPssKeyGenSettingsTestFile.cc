@@ -15,3 +15,13 @@ void settings_of_a_context_created_here(void) {
     EVP_PKEY_CTX_set_rsa_pss_keygen_md(ctx, EVP_sha512());
     EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen(ctx, 64);
 }
+
+void explicit_zero_and_negative_selector(EVP_PKEY_CTX *ctx) {
+    EVP_PKEY_CTX_set_rsa_pss_saltlen(ctx, 0); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
+    EVP_PKEY_CTX_set_rsa_pss_saltlen(ctx, -1); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
+}
+
+void zero_salt_on_generated_key(void) {
+    EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA_PSS, NULL); // Noncompliant {{(ProbabilisticSignatureScheme) RSA-PSS}}
+    EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen(ctx, 0);
+}

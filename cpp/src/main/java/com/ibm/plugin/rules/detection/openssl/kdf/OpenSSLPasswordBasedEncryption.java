@@ -29,7 +29,6 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLCipherOperationFactory;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.legacy.OpenSSLNidLookupFactory;
@@ -69,7 +68,7 @@ public final class OpenSSLPasswordBasedEncryption extends DetectionRuleSet<AstNo
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new SaltSizeFactory<>(Size.UnitType.BYTE)))
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(0)
                     .withMethodParameter("*") // iter
                     .shouldBeDetectedAs(new IterationCountFactory<>())
@@ -95,7 +94,7 @@ public final class OpenSSLPasswordBasedEncryption extends DetectionRuleSet<AstNo
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new SaltSizeFactory<>(Size.UnitType.BYTE)))
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(0)
                     .withMethodParameter("*") // iter
                     .shouldBeDetectedAs(new IterationCountFactory<>())

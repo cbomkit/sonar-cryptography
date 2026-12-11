@@ -30,7 +30,6 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
@@ -59,7 +58,7 @@ public final class OpenSSLEvpKdfPbkdf2 extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new SaltSizeFactory<>(Size.UnitType.BYTE)))
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // iter
                     .shouldBeDetectedAs(new IterationCountFactory<>())
@@ -68,7 +67,7 @@ public final class OpenSSLEvpKdfPbkdf2 extends DetectionRuleSet<AstNode> {
                     .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
                     .withMethodParameter("*") // keylen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // out
                     .buildForContext(new KeyDerivationFunctionContext())
@@ -87,14 +86,14 @@ public final class OpenSSLEvpKdfPbkdf2 extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new SaltSizeFactory<>(Size.UnitType.BYTE)))
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // iter
                     .shouldBeDetectedAs(new IterationCountFactory<>())
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // keylen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // out
                     .buildForContext(new KeyDerivationFunctionContext())

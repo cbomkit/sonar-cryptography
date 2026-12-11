@@ -28,7 +28,6 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -56,7 +55,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new SaltSizeFactory<>(Size.UnitType.BYTE)))
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // N
                     .withMethodParameter("*") // r
@@ -65,7 +64,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // key
                     .withMethodParameter("*") // keylen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyDerivationFunctionContext())
                     .inBundle(() -> BUNDLE)
@@ -83,7 +82,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // salt
                     .withMethodParameter("*") // saltlen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new SaltSizeFactory<>(Size.UnitType.BYTE)))
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // N
                     .withMethodParameter("*") // r
@@ -92,7 +91,7 @@ public final class OpenSSLEvpKdfScrypt extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*") // key
                     .withMethodParameter("*") // keylen
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*") // ctx
                     .withMethodParameter("*") // propq

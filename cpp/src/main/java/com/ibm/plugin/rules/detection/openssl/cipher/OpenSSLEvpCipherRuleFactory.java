@@ -27,7 +27,6 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.ArrayList;
 import java.util.List;
@@ -214,10 +213,10 @@ public abstract class OpenSSLEvpCipherRuleFactory extends DetectionRuleSet<AstNo
                         Chain.of(
                                 chain.current()
                                         .shouldBeDetectedAs(
-                                                new OpenSSLSizeFactory(
-                                                        new KeySizeFactory<>(
+                                                new KeySizeFactory<AstNode>(
                                                                 Objects.requireNonNull(
-                                                                        entry.keySizeUnit()))))
+                                                                        entry.keySizeUnit()))
+                                                        ::fromPositiveInteger)
                                         .asChildOfParameterWithId(-1));
             } else if (i == entry.keyParameter() && !keySetups.isEmpty()) {
                 chain = Chain.of(chain.current().addDependingDetectionRules(keySetups));

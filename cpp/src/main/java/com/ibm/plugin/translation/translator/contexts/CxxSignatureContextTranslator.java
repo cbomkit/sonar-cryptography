@@ -76,7 +76,7 @@ public final class CxxSignatureContextTranslator implements IContextTranslation<
 
         if (value instanceof SaltSize<AstNode> saltSize) {
             // a negative salt length selects a length derived from the digest or the key
-            return saltSize.getValue() > 0
+            return saltSize.getValue() >= 0
                     ? Optional.of(new SaltLength(saltSize.getValue(), detectionLocation))
                     : Optional.empty();
         }

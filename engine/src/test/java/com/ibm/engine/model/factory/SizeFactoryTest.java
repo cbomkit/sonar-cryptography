@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.engine.detection.ResolvedValue;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.Size.UnitType;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -48,5 +49,28 @@ class SizeFactoryTest {
         var factory = new KeySizeFactory<String>(unit);
         assertThat(factory.apply(new ResolvedValue<>(0, "argument")))
                 .contains(new KeySize<>(0, UnitType.BIT, "argument"));
+    }
+
+    @Test
+    void explicitLengthsUseTheDeclaredUnitAndPreserveTheirSource() {
+        var bits = new KeySizeFactory<String>(UnitType.BIT);
+        var bytes = new KeySizeFactory<String>(UnitType.BYTE);
+
+        assertThat(bits.fromPositiveInteger(new ResolvedValue<>(2048, "rsa bits")))
+                .contains(new KeySize<>(2048, UnitType.BIT, "rsa bits"));
+        assertThat(bytes.fromPositiveInteger(new ResolvedValue<>(32, "key bytes")))
+                .contains(new KeySize<>(256, UnitType.BIT, "key bytes"));
+    }
+
+    @Test
+    void unresolvedOrUnrepresentableLengthsGiveNoSize() {
+        var bytes = new KeySizeFactory<String>(UnitType.BYTE);
+        assertThat(bytes.fromPositiveInteger(new ResolvedValue<>("APP_KEY_BYTES", "argument")))
+                .isEmpty();
+        assertThat(
+                        bytes.fromPositiveInteger(
+                                new ResolvedValue<>(Integer.MAX_VALUE / 8 + 1, "argument")))
+                .isEmpty();
+        assertThat(bytes.fromPositiveInteger(new ResolvedValue<>(0, "argument"))).isEmpty();
     }
 }

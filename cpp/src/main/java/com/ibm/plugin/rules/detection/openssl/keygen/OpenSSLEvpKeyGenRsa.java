@@ -25,16 +25,15 @@ import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.KeySizeFactory;
+import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.plugin.rules.detection.DerivedDetectionRules;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLNameCanonicalizerFactory;
-import com.ibm.plugin.rules.detection.openssl.signature.OpenSSLSaltLengthFactory;
 import com.ibm.plugin.translation.translator.contexts.CxxDigestContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CxxSignatureContextTranslator;
 import com.sonar.cxx.sslr.api.AstNode;
@@ -59,7 +58,7 @@ public final class OpenSSLEvpKeyGenRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BIT)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
                     .buildForContext(new KeyContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
@@ -132,7 +131,9 @@ public final class OpenSSLEvpKeyGenRsa extends DetectionRuleSet<AstNode> {
                     .forMethods("EVP_PKEY_CTX_set_rsa_pss_keygen_saltlen")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLSaltLengthFactory())
+                    .shouldBeDetectedAs(
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
+                                    ::fromNonNegativeInteger)
                     .buildForContext(new KeyContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();

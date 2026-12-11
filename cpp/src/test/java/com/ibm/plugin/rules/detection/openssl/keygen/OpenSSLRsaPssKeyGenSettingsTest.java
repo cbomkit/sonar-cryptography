@@ -85,7 +85,16 @@ class OpenSSLRsaPssKeyGenSettingsTest extends TestBase {
                             "ProbabilisticSignatureScheme:RSA-PSS[KeyLength:3072, "
                                     + "MessageDigest:SHA-512[BlockSize:1024, Digest:DIGEST, "
                                     + "DigestSize:512, Oid:2.16.840.1.101.3.4.2.3], "
-                                    + "Oid:1.2.840.113549.1.1.10, SaltLength:512]"));
+                                    + "Oid:1.2.840.113549.1.1.10, SaltLength:512]"),
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}[SignatureContext{SaltSize:0}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:0]"),
+                    finding(
+                            "SignatureContext{ValueAction:RSA-PSS}",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10]"),
+                    finding(
+                            "KeyContext{ValueAction:RSA-PSS}[KeyContext{SaltSize:0}]",
+                            "ProbabilisticSignatureScheme:RSA-PSS[Oid:1.2.840.113549.1.1.10, SaltLength:0]"));
 
     private int findings = 0;
 

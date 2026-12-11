@@ -26,7 +26,6 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -51,7 +50,7 @@ public final class OpenSSLEvpCipherParameters extends DetectionRuleSet<AstNode> 
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BYTE)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BYTE)::fromPositiveInteger)
                     .buildForContext(new AlgorithmParameterContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();

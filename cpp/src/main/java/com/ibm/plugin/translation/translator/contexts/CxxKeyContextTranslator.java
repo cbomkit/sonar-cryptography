@@ -127,7 +127,7 @@ public final class CxxKeyContextTranslator implements IContextTranslation<AstNod
             return Optional.of(new KeyLength(keySize.getValue(), detectionLocation));
         } else if (value instanceof SaltSize<AstNode> saltSize) {
             // a negative salt length selects a length derived from the digest or the key
-            return saltSize.getValue() > 0
+            return saltSize.getValue() >= 0
                     ? Optional.of(new SaltLength(saltSize.getValue(), detectionLocation))
                     : Optional.empty();
         } else if (value instanceof Curve<AstNode> curve) {

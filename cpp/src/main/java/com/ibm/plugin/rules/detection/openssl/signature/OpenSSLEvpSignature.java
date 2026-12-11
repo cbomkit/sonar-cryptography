@@ -20,9 +20,11 @@
 package com.ibm.plugin.rules.detection.openssl.signature;
 
 import com.ibm.engine.language.cxx.CxxLanguageTranslation;
+import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
+import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
@@ -95,7 +97,9 @@ public final class OpenSSLEvpSignature extends DetectionRuleSet<AstNode> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA-PSS"))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLSaltLengthFactory())
+                    .shouldBeDetectedAs(
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
+                                    ::fromNonNegativeInteger)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
                     .inBundle(() -> BUNDLE)

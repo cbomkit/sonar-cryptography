@@ -28,15 +28,14 @@ import com.ibm.engine.model.context.PrivateKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.CipherActionFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
+import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.OpenSSLSizeFactory;
 import com.ibm.plugin.rules.detection.openssl.digest.OpenSSLEvpMessageDigest;
-import com.ibm.plugin.rules.detection.openssl.signature.OpenSSLSaltLengthFactory;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Map;
@@ -134,7 +133,9 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLSaltLengthFactory())
+                    .shouldBeDetectedAs(
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
+                                    ::fromNonNegativeInteger)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
                     .inBundle(() -> BUNDLE)
@@ -155,7 +156,9 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .addDependingDetectionRules(
                             RuleSets.rulesOf(OpenSSLEvpMessageDigest.Mgf1.class))
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLSaltLengthFactory())
+                    .shouldBeDetectedAs(
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
+                                    ::fromNonNegativeInteger)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
                     .inBundle(() -> BUNDLE)
@@ -173,7 +176,9 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLSaltLengthFactory())
+                    .shouldBeDetectedAs(
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
+                                    ::fromNonNegativeInteger)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
                     .inBundle(() -> BUNDLE)
@@ -194,7 +199,9 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                             RuleSets.rulesOf(OpenSSLEvpMessageDigest.Mgf1.class))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLSaltLengthFactory())
+                    .shouldBeDetectedAs(
+                            new SaltSizeFactory<AstNode>(Size.UnitType.BYTE)
+                                    ::fromNonNegativeInteger)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
                     .inBundle(() -> BUNDLE)
@@ -513,7 +520,7 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BIT)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*")
                     .withMethodParameter("*")
@@ -531,7 +538,7 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BIT)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*")
                     .withMethodParameter("*")
@@ -548,7 +555,7 @@ public final class OpenSSLLegacyRsa extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .shouldBeDetectedAs(
-                            new OpenSSLSizeFactory(new KeySizeFactory<>(Size.UnitType.BIT)))
+                            new KeySizeFactory<AstNode>(Size.UnitType.BIT)::fromPositiveInteger)
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("*")
                     .withMethodParameter("*")
