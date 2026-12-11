@@ -89,6 +89,8 @@ class OpenSSLPrivateKeyEncryptionTest extends TestBase {
                             "CipherContext{ValueAction:AES-192-CBC}",
                             "BlockCipher:AES-192-CBC[BlockSize:128, KeyLength:192, Mode:CBC, "
                                     + "Oid:2.16.840.1.101.3.4.1.22]"),
+                    // Partial finding at line 22.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
                     // 26: PEM_write_PrivateKey(fp, pkey, EVP_aes_256_cbc(), NULL, 0, NULL, (void *)
                     // pass);
                     finding(

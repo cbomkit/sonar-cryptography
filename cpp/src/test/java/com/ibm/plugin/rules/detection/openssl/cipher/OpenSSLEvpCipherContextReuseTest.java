@@ -82,6 +82,8 @@ class OpenSSLEvpCipherContextReuseTest extends TestBase {
                             "StreamCipher:RC4[Encrypt:ENCRYPT]"),
                     // Standalone finding at line 12.
                     finding("CipherContext{ValueAction:RC4}", "StreamCipher:RC4"),
+                    // Partial finding at line 14.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
                     // 19: EVP_DigestInit_ex(ctx, EVP_sha1(), NULL);
                     finding(
                             "DigestContext{ValueAction:SHA-1}",

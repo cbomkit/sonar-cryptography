@@ -75,15 +75,14 @@ public abstract class TestBase extends CxxInventoryRule {
     }
 
     @Override
-    protected void onFinding(
+    public void update(
             @Nonnull
                     Finding<
                                     SquidCheck<?>,
                                     AstNode,
                                     CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
-                            finding,
-            @Nonnull List<INode> nodes) {
+                            finding) {
         final DetectionStore<
                         SquidCheck<?>,
                         AstNode,
@@ -92,6 +91,8 @@ public abstract class TestBase extends CxxInventoryRule {
                 detectionStore = finding.detectionStore();
         detectionStoreLogger.print(detectionStore);
 
+        // Exercise the same translation path as the production finding callback.
+        final List<INode> nodes = cxxTranslationProcess.initiate(detectionStore);
         ExpectedFinding.printIfRequested(
                 getClass().getSimpleName(),
                 findingId,

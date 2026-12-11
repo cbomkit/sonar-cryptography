@@ -43,7 +43,8 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
  * <p>Every cipher family (AES, ARIA, Camellia, SM4, DES/DESede, Blowfish, CAST5, RC2, RC4, RC5,
  * IDEA, SEED, ChaCha20, ChaCha20-Poly1305) and the EVP, CMS and PKCS#7 init, fetch and encryption
  * functions. {@code EVP_enc_null()}, and the init and encryption functions given a {@code NULL}
- * cipher, name no algorithm and are not reported.
+ * cipher, name no algorithm and do not raise inventory issues. Their translated partial results
+ * still reach the finding callback.
  */
 class OpenSSLEvpCipherTest extends TestBase {
 
@@ -670,6 +671,24 @@ class OpenSSLEvpCipherTest extends TestBase {
                             "PublicKeyEncryption:RSA-OAEP[Oid:1.2.840.113549.1.1.7, "
                                     + "Padding:OAEP[MessageDigest:SHA-256[BlockSize:512, "
                                     + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1]]]"),
+                    // Partial finding at line 166.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 167.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 168.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 169.
+                    finding("CipherContext{CipherAction:DECRYPT}", "Decrypt:DECRYPT"),
+                    // Partial finding at line 170.
+                    finding("CipherContext{CipherAction:DECRYPT}", "Decrypt:DECRYPT"),
+                    // Partial finding at line 171.
+                    finding("CipherContext{CipherAction:DECRYPT}", "Decrypt:DECRYPT"),
+                    // Partial finding at line 172.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 173.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 174.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
                     // 175: EVP_ASYM_CIPHER_fetch(NULL, "RSA", NULL);
                     finding(
                             "CipherContext{Algorithm:RSA}",
@@ -683,6 +702,32 @@ class OpenSSLEvpCipherTest extends TestBase {
                     finding(
                             "CipherContext{ValueAction:DES-EDE3-WRAP}",
                             "BlockCipher:DESede168-WRAP[BlockSize:64, KeyLength:168, Mode:WRAP]"),
+                    // Partial finding at line 178.
+                    finding("CipherContext{ValueAction:NULL}"),
+                    // Partial finding at line 179.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 180.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 181.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 182.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 183.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 184.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 185.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 186.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 187.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 189.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 190.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    // Partial finding at line 191.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
                     // 194: EVP_aes_128_cfb();
                     finding(
                             "CipherContext{ValueAction:AES-128-CFB}",

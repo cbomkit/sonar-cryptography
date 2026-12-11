@@ -42,7 +42,7 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
  * and the parameters set on it, as the JCA {@code Cipher.getInstance} with its {@code init}. The
  * initialization of a context that is created by the caller of the function, in the scanned code or
  * not, is reported on its own with its cipher. An initialization without a cipher of a context
- * initialized elsewhere names no algorithm and is not reported.
+ * initialized elsewhere still yields a partial finding, but no inventory issue.
  */
 class OpenSSLEvpCipherContextTest extends TestBase {
 
@@ -65,6 +65,8 @@ class OpenSSLEvpCipherContextTest extends TestBase {
                             "CipherContext{ValueAction:AES-256-GCM}",
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
                                     + "Oid:2.16.840.1.101.3.4.1.46]"),
+                    // Partial finding at line 7.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
                     // 14: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
                     finding(
                             "CipherContext{}[CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:RC4}], "
@@ -76,6 +78,8 @@ class OpenSSLEvpCipherContextTest extends TestBase {
                             "StreamCipher:RC4[Decrypt:DECRYPT]"),
                     // Standalone finding at line 15.
                     finding("CipherContext{ValueAction:RC4}", "StreamCipher:RC4"),
+                    // Partial finding at line 17.
+                    finding("CipherContext{CipherAction:DECRYPT}", "Decrypt:DECRYPT"),
                     // 22: EVP_EncryptInit_ex(ctx, EVP_aes_128_cbc(), NULL, NULL, NULL);
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
@@ -91,7 +95,9 @@ class OpenSSLEvpCipherContextTest extends TestBase {
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:ChaCha20}]",
                             "StreamCipher:ChaCha20[Encrypt:ENCRYPT]"),
                     // Standalone finding at line 32.
-                    finding("CipherContext{ValueAction:ChaCha20}", "StreamCipher:ChaCha20"));
+                    finding("CipherContext{ValueAction:ChaCha20}", "StreamCipher:ChaCha20"),
+                    // Partial finding at line 36.
+                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"));
 
     private int findings = 0;
 

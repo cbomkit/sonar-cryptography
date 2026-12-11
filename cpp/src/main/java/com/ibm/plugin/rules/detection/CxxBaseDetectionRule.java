@@ -26,9 +26,7 @@ import com.ibm.engine.language.cxx.CxxScanContext;
 import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
-import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.collections.IAssetCollection;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.plugin.CxxAggregator;
 import com.ibm.plugin.translation.CxxTranslationProcess;
@@ -67,7 +65,7 @@ import org.sonar.cxx.utils.CxxAstNodeHelper;
  *   <li>We traverse the AST looking for function calls and constructor invocations
  *   <li>For each relevant node, we create a {@link DetectionExecutive} and start detection
  *   <li>After all calls in the file are recorded, each emitted finding is translated and enriched
- *   <li>Findings describing cryptographic assets are optionally reported
+ *   <li>Translated nodes are passed to inventory aggregation and rule reporting
  * </ol>
  */
 public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
@@ -149,7 +147,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                 // Report every emitted finding independently, preserving its completed contents.
                 final var findings = List.copyOf(fileFindings);
                 fileFindings.clear();
-                findings.forEach(this::translateFinding);
+                findings.forEach(this::update);
             }
         } catch (RuntimeException e) {
             // the other files of the scan are analyzed regardless, as sonar-java and the Go
@@ -164,23 +162,6 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                 CxxSymbolExtensionRelease.leaveFile(getContext(), this, astNode);
             }
             CxxAggregator.getLanguageSupport().notifyLeaveFile(getContext().getInputFile());
-        }
-    }
-
-    /** Translates each emitted finding without comparing it with other entry rules' findings. */
-    private void translateFinding(
-            @Nonnull
-                    Finding<
-                                    SquidCheck<?>,
-                                    AstNode,
-                                    CxxTraceTarget,
-                                    SquidAstVisitorContext<? extends Grammar>>
-                            finding) {
-        final List<INode> nodes = cxxTranslationProcess.initiate(finding.detectionStore());
-
-        // Partial values without an algorithm still follow the existing inventory policy.
-        if (describesAnAsset(nodes)) {
-            onFinding(finding, nodes);
         }
     }
 
@@ -215,34 +196,29 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
         });
     }
 
-    /** Whether the translated nodes hold an asset (an algorithm, key, protocol or cipher suite). */
-    private static boolean describesAnAsset(@Nonnull List<INode> nodes) {
-        return nodes.stream()
-                .anyMatch(node ->
-                        node instanceof IAsset
-                                || node instanceof IAssetCollection<?>
-                                || describesAnAsset(List.copyOf(node.getChildren().values())));
-    }
-
     /**
-     * Handles a finding: adds its translation to the inventory and reports its issues.
+     * Translates a finding and forwards all resulting nodes to aggregation and rule reporting.
+     * Partial results follow the same path as fully identified algorithms.
      *
      * @param finding A finding containing detection store information.
-     * @param nodes The translation of the finding.
      */
-    protected void onFinding(
+    public void update(
             @Nonnull
                     Finding<
                                     SquidCheck<?>,
                                     AstNode,
                                     CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
-                            finding,
-            @Nonnull List<INode> nodes) {
+                            finding) {
+        // Let translation, reorganization, and enrichment interpret the detected values.
+        final List<INode> nodes = cxxTranslationProcess.initiate(finding.detectionStore());
+
+        // Preserve partial results in inventory scans, just as the other languages do.
         if (isInventory) {
             CxxAggregator.addNodes(nodes);
         }
-        // report
+
+        // Rule reporting decides which translated nodes should produce issues.
         this.report(finding.getMarkerTree(), nodes)
                 .forEach(issue ->
                         finding.detectionStore()

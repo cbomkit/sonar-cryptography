@@ -65,6 +65,8 @@ class OpenSSLKeyAgreementKdfTest extends TestBase {
                             "DigestContext{ValueAction:SHA-384}",
                             "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
                                     + "Oid:2.16.840.1.101.3.4.2.2]"),
+                    // Partial finding at line 24.
+                    finding("KeyDerivationFunctionContext{ValueAction:NONE}"),
                     // 29: EVP_KEM_fetch(NULL, "RSA", NULL);
                     finding(
                             "KeyAgreementContext{Algorithm:RSA}",

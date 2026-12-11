@@ -148,6 +148,8 @@ class OpenSSLEvpMessageDigestTest extends TestBase {
                     finding(
                             "DigestContext{ValueAction:MD5-SHA1}",
                             "MessageDigest:MD5-SHA1[Digest:DIGEST, DigestSize:288]"),
+                    // Partial finding at line 27.
+                    finding("DigestContext{ValueAction:NULL}"),
                     // 28: EVP_MD_fetch(NULL, "SHA256", NULL);
                     finding(
                             "DigestContext{Algorithm:SHA-256}",

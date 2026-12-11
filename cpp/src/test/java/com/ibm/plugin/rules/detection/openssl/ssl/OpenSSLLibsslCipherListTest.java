@@ -68,7 +68,9 @@ class OpenSSLLibsslCipherListTest extends TestBase {
                                     + "CipherSuite:TLS_CHACHA20_POLY1305_SHA256[AssetCollection:[AuthenticatedEncryption:ChaCha20-Poly1305[MessageDigest:Poly1305[Digest:DIGEST]], "
                                     + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
                                     + "Oid:2.16.840.1.101.3.4.2.1]], IdentifierCollection:[Identifier:0x13, "
-                                    + "Identifier:0x03]]]]"));
+                                    + "Identifier:0x03]]]]"),
+                    // Partial finding at line 6.
+                    finding("ProtocolContext{CipherSuite:HIGH:!aNULL}"));
 
     private int findings = 0;
 

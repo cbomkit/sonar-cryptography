@@ -47,9 +47,9 @@ import org.sonar.cxx.squidbridge.api.AstNodeTraversal;
 import org.sonar.cxx.utils.CxxAstNodeHelper;
 
 /**
- * Characterizes the findings emitted by the engine before C++ translates them and filters
- * translations without an asset. These boundaries are deliberately separate from the inventory
- * tests, so rule composition can be changed without hiding its effects in reporting.
+ * Characterizes the findings emitted by the engine before C++ translates them. These boundaries are
+ * deliberately separate from the inventory tests, so rule composition can be changed without hiding
+ * its effects in reporting.
  */
 class CxxFindingCompositionTest {
 
@@ -191,7 +191,7 @@ class CxxFindingCompositionTest {
                         }
                         """);
 
-        // The executive emits this partial finding before C++'s asset filter drops it.
+        // The executive preserves the known size even without an algorithm value.
         assertThat(findings)
                 .containsExactly(
                         new Boundary(

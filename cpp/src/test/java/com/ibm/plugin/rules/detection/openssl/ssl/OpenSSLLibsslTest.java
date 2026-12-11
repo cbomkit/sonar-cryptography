@@ -119,6 +119,10 @@ class OpenSSLLibsslTest extends TestBase {
                     finding(
                             "ProtocolContext{}[ProtocolContext{ValueAction:TLSv1.2}]",
                             "TLS:TLSv1.2[Version:1.2]"),
+                    // Partial finding at line 48.
+                    finding("ProtocolContext{CipherSuite:HIGH}"),
+                    // Partial finding at line 49.
+                    finding("ProtocolContext{CipherSuite:HIGH}"),
                     // 50: SSL_CTX_set_ciphersuites(ctx, "TLS_AES_128_GCM_SHA256");
                     finding(
                             "ProtocolContext{CipherSuite:TLS_AES_128_GCM_SHA256}",
