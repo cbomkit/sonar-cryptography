@@ -27,8 +27,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>The concatenation of an MD5 and a SHA-1 digest of the same data (128 + 160 = 288 bits), used

@@ -20,6 +20,7 @@
 package com.ibm.plugin;
 
 import com.ibm.plugin.rules.CSharpInventoryRule;
+import com.ibm.plugin.rules.CSharpReviewNistP256Rule;
 import java.util.List;
 
 /** Lists all C# check classes registered in the rule repository. */
@@ -30,6 +31,6 @@ public final class CSharpRuleList {
     }
 
     public static List<Class<?>> getChecks() {
-        return List.of(CSharpInventoryRule.class);
+        return List.of(CSharpInventoryRule.class, CSharpReviewNistP256Rule.class);
     }
 }

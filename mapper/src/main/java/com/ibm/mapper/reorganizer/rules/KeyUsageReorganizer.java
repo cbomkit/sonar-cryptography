@@ -79,38 +79,28 @@ public final class KeyUsageReorganizer {
                             .createReorganizerRule(
                                     "MAKE_KEY_DERIVATION_OF_A_DECRYPTION_WITH_A_KEY_AGREEMENT_KEY")
                             .forNodeKind(PrivateKey.class)
-                            .withDetectionCondition(
-                                    (node, parent, roots) ->
-                                            keyAlgorithm(node)
-                                                    .filter(KeyUsageReorganizer::agreesKeysOnly)
-                                                    .flatMap(
-                                                            algorithm ->
-                                                                    algorithm.hasChildOfType(
-                                                                            Decrypt.class))
-                                                    .isPresent())
-                            .perform(
-                                    (node, parent, roots) -> {
-                                        final INode algorithm = keyAlgorithm(node).orElseThrow();
-                                        final Functionality decryption =
-                                                algorithm
-                                                        .hasChildOfType(Decrypt.class)
-                                                        .map(Functionality.class::cast)
-                                                        .orElseThrow();
-                                        algorithm.removeChildOfType(Decrypt.class);
-                                        if (algorithm
-                                                .hasChildOfType(KeyDerivation.class)
-                                                .isEmpty()) {
-                                            final KeyDerivation derivation =
-                                                    new KeyDerivation(
-                                                            decryption.getDetectionContext());
-                                            decryption
-                                                    .getChildren()
-                                                    .values()
-                                                    .forEach(derivation::put);
-                                            algorithm.put(derivation);
-                                        }
-                                        return roots;
-                                    });
+                            .withDetectionCondition((node, parent, roots) ->
+                                    keyAlgorithm(node)
+                                            .filter(KeyUsageReorganizer::agreesKeysOnly)
+                                            .flatMap(algorithm ->
+                                                    algorithm.hasChildOfType(Decrypt.class))
+                                            .isPresent())
+                            .perform((node, parent, roots) -> {
+                                final INode algorithm = keyAlgorithm(node).orElseThrow();
+                                final Functionality decryption =
+                                        algorithm
+                                                .hasChildOfType(Decrypt.class)
+                                                .map(Functionality.class::cast)
+                                                .orElseThrow();
+                                algorithm.removeChildOfType(Decrypt.class);
+                                if (algorithm.hasChildOfType(KeyDerivation.class).isEmpty()) {
+                                    final KeyDerivation derivation =
+                                            new KeyDerivation(decryption.getDetectionContext());
+                                    decryption.getChildren().values().forEach(derivation::put);
+                                    algorithm.put(derivation);
+                                }
+                                return roots;
+                            });
 
     /**
      * A reorganizer rule that reports each operation performed with a private key as the algorithm
@@ -128,54 +118,44 @@ public final class KeyUsageReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MAKE_ALGORITHMS_OF_PRIVATE_KEY_OPERATIONS")
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    keyAlgorithm(node)
-                                            .map(
-                                                    algorithm ->
-                                                            operations(algorithm).stream()
-                                                                    .anyMatch(
-                                                                            operation ->
-                                                                                    selectsAnotherAlgorithm(
-                                                                                            algorithm,
-                                                                                            operation)))
-                                            .orElse(false))
-                    .perform(
-                            (node, parent, roots) -> {
-                                final INode algorithm = keyAlgorithm(node).orElseThrow();
-                                for (Functionality operation : operations(algorithm)) {
-                                    if (!selectsAnotherAlgorithm(algorithm, operation)) {
-                                        continue;
-                                    }
-                                    final INode operationAlgorithm =
-                                            operationAlgorithm(algorithm, operation);
-                                    algorithm.removeChildOfType(operation.getKind());
-                                    moveUnder(operationAlgorithm, operation);
-                                    final Optional<INode> sameAlgorithm =
-                                            node.hasChildOfType(operationAlgorithm.getKind())
-                                                    .filter(
-                                                            existing ->
-                                                                    existing.getClass()
-                                                                            .equals(
-                                                                                    operationAlgorithm
-                                                                                            .getClass()));
-                                    if (sameAlgorithm.isPresent()) {
-                                        operationAlgorithm
-                                                .getChildren()
-                                                .values()
-                                                .forEach(sameAlgorithm.get()::put);
-                                    } else {
-                                        node.put(operationAlgorithm);
-                                    }
-                                }
-                                if (operations(algorithm).isEmpty()) {
-                                    algorithm
-                                            .hasChildOfType(KeyGeneration.class)
-                                            .ifPresent(node::put);
-                                    node.removeChildOfType(algorithm.getKind());
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            keyAlgorithm(node)
+                                    .map(algorithm ->
+                                            operations(algorithm).stream()
+                                                    .anyMatch(operation ->
+                                                            selectsAnotherAlgorithm(
+                                                                    algorithm, operation)))
+                                    .orElse(false))
+                    .perform((node, parent, roots) -> {
+                        final INode algorithm = keyAlgorithm(node).orElseThrow();
+                        for (Functionality operation : operations(algorithm)) {
+                            if (!selectsAnotherAlgorithm(algorithm, operation)) {
+                                continue;
+                            }
+                            final INode operationAlgorithm =
+                                    operationAlgorithm(algorithm, operation);
+                            algorithm.removeChildOfType(operation.getKind());
+                            moveUnder(operationAlgorithm, operation);
+                            final Optional<INode> sameAlgorithm =
+                                    node.hasChildOfType(operationAlgorithm.getKind())
+                                            .filter(existing ->
+                                                    existing.getClass()
+                                                            .equals(operationAlgorithm.getClass()));
+                            if (sameAlgorithm.isPresent()) {
+                                operationAlgorithm
+                                        .getChildren()
+                                        .values()
+                                        .forEach(sameAlgorithm.get()::put);
+                            } else {
+                                node.put(operationAlgorithm);
+                            }
+                        }
+                        if (operations(algorithm).isEmpty()) {
+                            algorithm.hasChildOfType(KeyGeneration.class).ifPresent(node::put);
+                            node.removeChildOfType(algorithm.getKind());
+                        }
+                        return roots;
+                    });
 
     /**
      * A reorganizer rule for the operations performed with a private key that are found on the
@@ -193,46 +173,35 @@ public final class KeyUsageReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MOVE_OPERATION_ALGORITHMS_OF_PRIVATE_KEY_TO_THE_KEY")
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    ownAlgorithm(node)
-                                            .map(
-                                                    algorithm ->
-                                                            !operationAlgorithms(algorithm)
-                                                                    .isEmpty())
-                                            .orElse(false))
-                    .perform(
-                            (node, parent, roots) -> {
-                                final INode algorithm = ownAlgorithm(node).orElseThrow();
-                                for (INode operationAlgorithm : operationAlgorithms(algorithm)) {
-                                    algorithm.removeChildOfType(operationAlgorithm.getKind());
-                                    withKeyLengthOf(
-                                            algorithm, withCurveOf(algorithm, operationAlgorithm));
-                                    final Optional<INode> sameAlgorithm =
-                                            node.hasChildOfType(operationAlgorithm.getKind())
-                                                    .filter(
-                                                            existing ->
-                                                                    existing.getClass()
-                                                                            .equals(
-                                                                                    operationAlgorithm
-                                                                                            .getClass()));
-                                    if (sameAlgorithm.isPresent()) {
-                                        operationAlgorithm
-                                                .getChildren()
-                                                .values()
-                                                .forEach(sameAlgorithm.get()::put);
-                                    } else {
-                                        node.put(operationAlgorithm);
-                                    }
-                                }
-                                if (operations(algorithm).isEmpty()) {
-                                    algorithm
-                                            .hasChildOfType(KeyGeneration.class)
-                                            .ifPresent(node::put);
-                                    node.removeChildOfType(algorithm.getKind());
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            ownAlgorithm(node)
+                                    .map(algorithm -> !operationAlgorithms(algorithm).isEmpty())
+                                    .orElse(false))
+                    .perform((node, parent, roots) -> {
+                        final INode algorithm = ownAlgorithm(node).orElseThrow();
+                        for (INode operationAlgorithm : operationAlgorithms(algorithm)) {
+                            algorithm.removeChildOfType(operationAlgorithm.getKind());
+                            withKeyLengthOf(algorithm, withCurveOf(algorithm, operationAlgorithm));
+                            final Optional<INode> sameAlgorithm =
+                                    node.hasChildOfType(operationAlgorithm.getKind())
+                                            .filter(existing ->
+                                                    existing.getClass()
+                                                            .equals(operationAlgorithm.getClass()));
+                            if (sameAlgorithm.isPresent()) {
+                                operationAlgorithm
+                                        .getChildren()
+                                        .values()
+                                        .forEach(sameAlgorithm.get()::put);
+                            } else {
+                                node.put(operationAlgorithm);
+                            }
+                        }
+                        if (operations(algorithm).isEmpty()) {
+                            algorithm.hasChildOfType(KeyGeneration.class).ifPresent(node::put);
+                            node.removeChildOfType(algorithm.getKind());
+                        }
+                        return roots;
+                    });
 
     /**
      * A reorganizer rule for a key of the given kind created from raw bytes, i.e. not generated:
@@ -245,20 +214,18 @@ public final class KeyUsageReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule("MOVE_OPERATIONS_OF_IMPORTED_KEY_UNDER_ITS_ALGORITHM")
                 .forNodeKind(keyKind)
-                .withDetectionCondition(
-                        (node, parent, roots) ->
-                                ownAlgorithm(node).isPresent()
-                                        && !isGenerated(node)
-                                        && !movedUnderAlgorithm(node).isEmpty())
-                .perform(
-                        (node, parent, roots) -> {
-                            final INode algorithm = ownAlgorithm(node).orElseThrow();
-                            for (INode child : movedUnderAlgorithm(node)) {
-                                algorithm.put(child);
-                                node.removeChildOfType(child.getKind());
-                            }
-                            return roots;
-                        });
+                .withDetectionCondition((node, parent, roots) ->
+                        ownAlgorithm(node).isPresent()
+                                && !isGenerated(node)
+                                && !movedUnderAlgorithm(node).isEmpty())
+                .perform((node, parent, roots) -> {
+                    final INode algorithm = ownAlgorithm(node).orElseThrow();
+                    for (INode child : movedUnderAlgorithm(node)) {
+                        algorithm.put(child);
+                        node.removeChildOfType(child.getKind());
+                    }
+                    return roots;
+                });
     }
 
     /**
@@ -271,28 +238,22 @@ public final class KeyUsageReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MAKE_TAGS_OF_SECRET_KEY_OPERATIONS")
                     .forNodeKind(SecretKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    keyAlgorithm(node)
-                                            .filter(algorithm -> algorithm.is(Mac.class))
-                                            .map(
-                                                    algorithm ->
-                                                            !signatureOperations(algorithm)
-                                                                    .isEmpty())
-                                            .orElse(false))
-                    .perform(
-                            (node, parent, roots) -> {
-                                final INode mac = keyAlgorithm(node).orElseThrow();
-                                for (Functionality operation : signatureOperations(mac)) {
-                                    mac.removeChildOfType(operation.getKind());
-                                    for (INode used :
-                                            List.copyOf(operation.getChildren().values())) {
-                                        mac.put(used);
-                                    }
-                                    mac.put(new Tag(operation.getDetectionContext()));
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            keyAlgorithm(node)
+                                    .filter(algorithm -> algorithm.is(Mac.class))
+                                    .map(algorithm -> !signatureOperations(algorithm).isEmpty())
+                                    .orElse(false))
+                    .perform((node, parent, roots) -> {
+                        final INode mac = keyAlgorithm(node).orElseThrow();
+                        for (Functionality operation : signatureOperations(mac)) {
+                            mac.removeChildOfType(operation.getKind());
+                            for (INode used : List.copyOf(operation.getChildren().values())) {
+                                mac.put(used);
+                            }
+                            mac.put(new Tag(operation.getDetectionContext()));
+                        }
+                        return roots;
+                    });
 
     /** The algorithm a key was created with, which gives the key its name. */
     @Nonnull
@@ -316,11 +277,9 @@ public final class KeyUsageReorganizer {
         final Optional<INode> own = ownAlgorithm(key);
         return key.getChildren().values().stream()
                 .filter(child -> own.map(algorithm -> algorithm != child).orElse(true))
-                .filter(
-                        child ->
-                                (child instanceof Functionality
-                                                && !(child instanceof KeyGeneration))
-                                        || child instanceof IAlgorithm)
+                .filter(child ->
+                        (child instanceof Functionality && !(child instanceof KeyGeneration))
+                                || child instanceof IAlgorithm)
                 .toList();
     }
 
@@ -346,11 +305,10 @@ public final class KeyUsageReorganizer {
         return algorithm.getChildren().values().stream()
                 .filter(IAlgorithm.class::isInstance)
                 .filter(child -> !child.getKind().equals(algorithm.getKind()))
-                .filter(
-                        child ->
-                                child.is(Signature.class)
-                                        || child.is(KeyAgreement.class)
-                                        || child.is(KeyEncapsulationMechanism.class))
+                .filter(child ->
+                        child.is(Signature.class)
+                                || child.is(KeyAgreement.class)
+                                || child.is(KeyEncapsulationMechanism.class))
                 .toList();
     }
 

@@ -19,12 +19,11 @@
  */
 package com.ibm.plugin;
 
+import com.ibm.rules.SonarRuleMetadata;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
-import org.sonar.api.SonarRuntime;
 import org.sonar.api.server.rule.RulesDefinition;
-import org.sonarsource.analyzer.commons.RuleMetadataLoader;
 
 public class CxxScannerRuleDefinition implements RulesDefinition {
     public static final String REPOSITORY_KEY = "sonar-cpp-crypto";
@@ -36,20 +35,12 @@ public class CxxScannerRuleDefinition implements RulesDefinition {
 
     private static final String RESOURCE_BASE_PATH = "/org/sonar/l10n/cpp/rules/cpp";
 
-    private final SonarRuntime sonarRuntime;
-
-    public CxxScannerRuleDefinition(SonarRuntime sonarRuntime) {
-        this.sonarRuntime = sonarRuntime;
-    }
-
     @Override
     public void define(Context context) {
         NewRepository repository =
                 context.createRepository(REPOSITORY_KEY, LANGUAGE_KEY).setName(REPOSITORY_NAME);
 
-        RuleMetadataLoader ruleMetadataLoader =
-                new RuleMetadataLoader(RESOURCE_BASE_PATH, this.sonarRuntime);
-        ruleMetadataLoader.addRulesByAnnotatedClass(repository, CxxRuleList.getChecks());
+        SonarRuleMetadata.load(repository, CxxRuleList.getChecks(), RESOURCE_BASE_PATH);
 
         setTemplates(repository);
 

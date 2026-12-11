@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2024 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -21,23 +21,22 @@ package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.IPrimitive;
+import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
+ * <h2>{@value #NAME}</h2>
  *
- *
- * <h2>Argon2</h2>
- *
- * <p>Memory-hard password hashing and key derivation function, in its data-dependent (Argon2d),
- * data-independent (Argon2i) or hybrid (Argon2id) variant.
+ * <p>The variant ({@code d}, {@code i} or {@code id}) is held as the {@link ParameterSetIdentifier}
+ * and appended to the name, so that {@link #asString()} yields e.g. {@code Argon2id}.
  *
  * <h3>Specification</h3>
  *
  * <ul>
- *   <li>https://www.rfc-editor.org/rfc/rfc9106
- *   <li>https://cyclonedx.org/schema/cryptography-defs.json (family: Argon2)
+ *   <li>https://doi.org/10.17487/RFC9106
+ *   <li>https://cyclonedx.org/schema/cryptography-defs.json (algorithmName: Argon2)
  * </ul>
  *
  * <h3>Other Names and Related Standards</h3>
@@ -47,23 +46,22 @@ import javax.annotation.Nonnull;
  * </ul>
  */
 public final class Argon2 extends Algorithm implements PasswordBasedKeyDerivationFunction {
-
     private static final String NAME = "Argon2";
 
-    public enum Variant {
-        D("d"),
-        I("i"),
-        ID("id");
-
-        @Nonnull private final String suffix;
-
-        Variant(@Nonnull String suffix) {
-            this.suffix = suffix;
-        }
+    @Override
+    public @Nonnull String asString() {
+        return this.hasChildOfType(ParameterSetIdentifier.class)
+                .map(variant -> this.name + variant.asString())
+                .orElse(this.name);
     }
 
-    public Argon2(@Nonnull Variant variant, @Nonnull DetectionLocation detectionLocation) {
-        super(NAME + variant.suffix, PasswordBasedKeyDerivationFunction.class, detectionLocation);
+    public Argon2(@Nonnull DetectionLocation detectionLocation) {
+        super(NAME, PasswordBasedKeyDerivationFunction.class, detectionLocation);
+    }
+
+    public Argon2(@Nonnull String variant, @Nonnull DetectionLocation detectionLocation) {
+        this(detectionLocation);
+        this.put(new ParameterSetIdentifier(variant, detectionLocation));
     }
 
     private Argon2(@Nonnull Argon2 algorithm) {

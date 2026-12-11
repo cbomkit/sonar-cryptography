@@ -28,7 +28,7 @@ import javax.annotation.Nonnull;
 
 public class Algorithm implements IAlgorithm, Cloneable {
     @Nonnull protected Map<Class<? extends INode>, INode> children;
-    @Nonnull protected final Class<? extends IPrimitive> kind;
+    @Nonnull protected Class<? extends IPrimitive> kind;
     @Nonnull protected final DetectionLocation detectionLocation;
     @Nonnull protected final String name;
     @Nonnull protected final NodeOrigin origin;
@@ -164,7 +164,14 @@ public class Algorithm implements IAlgorithm, Cloneable {
      */
     @Nonnull
     protected Algorithm copy() {
-        return new Algorithm(this);
+        try {
+            // Preserve the concrete algorithm type before deepCopy fills in its children.
+            Algorithm copy = (Algorithm) super.clone();
+            copy.children = new HashMap<>();
+            return copy;
+        } catch (CloneNotSupportedException exception) {
+            throw new AssertionError(exception);
+        }
     }
 
     /**
@@ -176,7 +183,11 @@ public class Algorithm implements IAlgorithm, Cloneable {
      */
     @Nonnull
     public Algorithm asKind(@Nonnull Class<? extends IPrimitive> kind) {
-        return new Algorithm(this, kind);
+        // Keep the concrete algorithm and its metadata when adapting the primitive kind.
+        Algorithm result = copy();
+        result.kind = kind;
+        result.children.putAll(children);
+        return result;
     }
 
     public boolean is(@Nonnull final Class<? extends INode> type) {

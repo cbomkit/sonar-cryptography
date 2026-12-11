@@ -26,8 +26,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>RSA-PSS (RSA Probabilistic Signature Scheme)</h2>
  *
  * <p>

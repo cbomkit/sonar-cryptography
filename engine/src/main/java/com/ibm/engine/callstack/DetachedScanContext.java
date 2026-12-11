@@ -33,10 +33,9 @@ import org.sonar.api.batch.fs.InputFile;
  * so that replaying it does not pin the file's AST while still supporting CBOM translation and
  * cross-file SonarQube issue reporting.
  *
- * <p>{@link #reportIssue} raises the issue through {@link #issueReporter} when the location
- * implements {@link DetachedLocation} (Java's {@link DetachedSyntaxToken} or C++'s {@code
- * CxxDetachedAstNode}); if no reporter is available, or the location is not one of those AST-free
- * stand-ins, it logs and skips (the CBOM node is still produced via translation).
+ * <p>{@link #reportIssue} raises the issue through {@link #issueReporter} when the location is a
+ * {@link DetachedLocation}; if no reporter is available it logs and skips (the CBOM node is still
+ * produced via translation).
  */
 public record DetachedScanContext<R, T>(
         @Nonnull InputFile inputFile,

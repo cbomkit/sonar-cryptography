@@ -1,0 +1,20 @@
+<p>This rule highlights cryptographic uses of NIST P-256, also known as secp256r1 and prime256v1.</p>
+
+<h2>Why review this use?</h2>
+
+<p>P-256 is vulnerable to a sufficiently powerful quantum computer. Review P-256 key agreement and
+digital signatures when planning a transition to post-quantum cryptography.</p>
+
+<h2>What should I review?</h2>
+
+<p>Identify how this key or curve is used and which peers, libraries, or protocols it depends on.
+For key establishment, look for a supported post-quantum or hybrid scheme that uses ML-KEM.
+For signatures, review support for ML-DSA or SLH-DSA where the application and its verifiers can
+use them.</p>
+
+<h2>References</h2>
+
+<ul>
+  <li><a href="https://csrc.nist.gov/pubs/ir/8547/final">NIST IR 8547, Transition to Post-Quantum Cryptography Standards</a></li>
+  <li><a href="https://blog.google/security/keeping-https-connections-safe-in-chrome/">Chrome's transition away from ECDSA P-256 certification authority keys</a></li>
+</ul>

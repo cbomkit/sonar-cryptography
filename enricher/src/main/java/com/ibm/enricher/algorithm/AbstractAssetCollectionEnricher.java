@@ -19,21 +19,23 @@
  */
 package com.ibm.enricher.algorithm;
 
-import com.ibm.enricher.Enricher;
-import com.ibm.enricher.IEnricher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.collections.AbstractAssetCollection;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 import javax.annotation.Nonnull;
 
-public class AbstractAssetCollectionEnricher implements IEnricher {
+public final class AbstractAssetCollectionEnricher {
 
+    private AbstractAssetCollectionEnricher() {}
+
+    /** Keeps replacement nodes returned by the bundle-aware enricher for collection members. */
     @Nonnull
-    @Override
-    public INode enrich(@Nonnull INode node) {
-        if (node instanceof AbstractAssetCollection<? extends INode> collection) {
-            return withEnrichedAssets(collection);
+    public static INode enrichMembers(
+            @Nonnull INode node, @Nonnull UnaryOperator<INode> enrichMember) {
+        if (node instanceof AbstractAssetCollection<?> collection) {
+            return withEnrichedAssets(collection, enrichMember);
         }
         return node;
     }
@@ -45,10 +47,10 @@ public class AbstractAssetCollectionEnricher implements IEnricher {
      */
     @Nonnull
     private static <K extends INode> AbstractAssetCollection<K> withEnrichedAssets(
-            @Nonnull AbstractAssetCollection<K> collection) {
+            @Nonnull AbstractAssetCollection<K> collection, UnaryOperator<INode> enrichMember) {
         final List<K> enrichedAssets = new ArrayList<>();
         for (final K asset : collection.getCollection()) {
-            final INode enriched = Enricher.enrich(List.of(asset)).iterator().next();
+            final INode enriched = enrichMember.apply(asset);
             enrichedAssets.add(sameClassOr(asset, enriched));
         }
         final AbstractAssetCollection<K> enrichedCollection =

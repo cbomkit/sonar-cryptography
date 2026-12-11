@@ -52,14 +52,13 @@ public final class Reorganizer implements IReorganizer {
     @Nonnull
     public List<INode> reorganize(@Nonnull final List<INode> rootNodes) {
         final List<INode> reorganizedNodes = this.reorganize(rootNodes, 0);
-        this.alreadyAppliedRules.forEach(
-                (node, rule) -> {
-                    String message =
-                            String.format(
-                                    "[reorganizer] MATCH: Node '%s' with rule %s",
-                                    node.asString(), rule.asString());
-                    LOGGER.debug(message);
-                });
+        this.alreadyAppliedRules.forEach((node, rule) -> {
+            String message =
+                    String.format(
+                            "[reorganizer] MATCH: Node '%s' with rule %s",
+                            node.asString(), rule.asString());
+            LOGGER.debug(message);
+        });
         return reorganizedNodes;
     }
 

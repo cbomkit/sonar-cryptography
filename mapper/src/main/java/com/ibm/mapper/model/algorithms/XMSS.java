@@ -27,8 +27,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>Hash Based Signature (HBS)

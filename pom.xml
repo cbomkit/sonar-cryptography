@@ -17,7 +17,6 @@
         <module>cpp</module>
         <module>engine</module>
         <module>output</module>
-        <module>common</module>
         <module>enricher</module>
         <module>sonar-cryptography-plugin</module>
         <module>rules</module>
@@ -38,8 +37,7 @@
     </licenses>
 
     <properties>
-        <maven.compiler.source>21</maven.compiler.source>
-        <maven.compiler.target>21</maven.compiler.target>
+        <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- JUnit tags excluded from the default build; clear via -DexcludedGroups= to run them. -->
@@ -49,25 +47,29 @@
         <checkstyle.version>10.15.0</checkstyle.version>
         <jacoco-maven-plugin.version>0.8.13</jacoco-maven-plugin.version>
 
-        <sonar.version>25.9.0.112764</sonar.version>
-        <sonar.minVersion>11.2.0.2797</sonar.minVersion>
+        <sonar.version>26.12.0.136340</sonar.version>
+        <!-- Scanner Engine version shipped with SonarQube 26.12. -->
+        <sonar.scanner.engine.version>13.23.0.7057</sonar.scanner.engine.version>
+        <!-- Minimum Plugin API supplied by SonarQube 26.1. -->
+        <sonar.minVersion>13.4.3.4290</sonar.minVersion>
         <sonar.plugin.api.version>13.11.0.4459</sonar.plugin.api.version>
-        <!-- language parser versions -->
+        <!-- Compile and test against the minimum Java and Python analyzers declared in the plugin manifest. -->
         <sonar.java.version>8.22.0.41895</sonar.java.version>
-        <sonar.python.version>5.29.0.35837</sonar.python.version>
-        <sonar.go.version>1.32.0.5128</sonar.go.version>
-        <!-- Update both source revisions with sonar.go.version. GitOrigin-RevId in
-             the public commit must match the plugin JAR's Implementation-Build. -->
-        <sonar.go.source.revision>a7de104eea09927509592bf68fa7ac69a7ecc075</sonar.go.source.revision>
-        <sonar.go.source.origin-revision>f05477beb84a17dfed5c3ffbe57038b1fa260702</sonar.go.source.origin-revision>
+        <sonar.python.version>5.14.2.29072</sonar.python.version>
+        <sonar.go.version>1.49.0.9582</sonar.go.version>
+        <!-- These revisions are only for source redistribution and the third-party notice.
+             The public snapshot was verified against the Maven Java sources and native sources. -->
+        <sonar.go.source.revision>6c0e748647b857e62ef7ada3f8da549193497af3</sonar.go.source.revision>
+        <sonar.go.source.origin-revision>f3885eace49d3edad8233e3657697b14624b0333</sonar.go.source.origin-revision>
+        <sonar.go.implementation-build>24acb6b6ff3d3ec110970086d3b87281d6fb5894</sonar.go.implementation-build>
+        <sonar.go.native.build-revision>75a8242d114d980dc1c1f1c7012f2a1ab70b6d3e</sonar.go.native.build-revision>
         <sonar.analyzer-commons.version>2.30.0.5193</sonar.analyzer-commons.version>
         <!-- sonar-cxx (community plugin), built via JitPack from a commit of
              SonarOpenCommunity/sonar-cxx. -->
         <sonar.cxx.groupId>com.github.SonarOpenCommunity.sonar-cxx</sonar.cxx.groupId>
         <sonar.cxx.version>4d3b01d807dac4b487ca7bbe0fb7ab067eba45f3</sonar.cxx.version>
 
-        <google-java-format.version>1.28.0</google-java-format.version>
-        <logback.version>1.6.3</logback.version>
+        <google-java-format.version>2.0.0</google-java-format.version>
     </properties>
 
     <repositories>
@@ -97,22 +99,27 @@
           <scope>import</scope>
         </dependency>
         <dependency>
+          <groupId>org.apache.commons</groupId>
+          <artifactId>commons-lang3</artifactId>
+          <version>3.22.0</version>
+        </dependency>
+        <dependency>
           <groupId>org.junit</groupId>
           <artifactId>junit-bom</artifactId>
-          <version>6.0.3</version>
+          <version>6.1.3</version>
           <type>pom</type>
           <scope>import</scope>
         </dependency>
         <dependency>
           <groupId>ch.qos.logback</groupId>
           <artifactId>logback-core</artifactId>
-          <version>${logback.version}</version>
+          <version>1.6.8</version>
           <scope>test</scope>
         </dependency>
         <dependency>
           <groupId>ch.qos.logback</groupId>
           <artifactId>logback-classic</artifactId>
-          <version>${logback.version}</version>
+          <version>1.6.8</version>
           <scope>test</scope>
         </dependency>
         <!-- staxmate 2.0.1 (from the sonar-python plugin) asks for stax2-api as a version range,
@@ -133,11 +140,47 @@
           <version>${sonar.analyzer-commons.version}</version>
           <scope>test</scope>
         </dependency>
+        <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>plugin-api-scanner-impl</artifactId>
+          <version>${sonar.scanner.engine.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>sensor-test-fixtures</artifactId>
+          <version>${sonar.scanner.engine.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.java</groupId>
+          <artifactId>sonar-java-plugin</artifactId>
+          <version>${sonar.java.version}</version>
+          <exclusions>
+            <exclusion>
+              <groupId>org.apache.tomcat.embed</groupId>
+              <artifactId>*</artifactId>
+            </exclusion>
+          </exclusions>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.python</groupId>
+          <artifactId>sonar-python-plugin</artifactId>
+          <version>${sonar.python.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>org.sonarsource.go</groupId>
+          <artifactId>sonar-go-plugin</artifactId>
+          <version>${sonar.go.version}</version>
+        </dependency>
       </dependencies>
     </dependencyManagement>
 
     <dependencies>
-        <!-- ide annotations -->
+        <dependency>
+            <groupId>com.google.code.findbugs</groupId>
+            <artifactId>jsr305</artifactId>
+            <version>3.0.2</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>org.sonarsource.api.plugin</groupId>
             <artifactId>sonar-plugin-api</artifactId>
@@ -147,52 +190,12 @@
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
-            <version>3.20.0</version>
         </dependency>
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
             <version>2.14.0</version>
         </dependency>
-        <!-- language supporters -->
-        <dependency>
-            <groupId>org.sonarsource.java</groupId>
-            <artifactId>sonar-java-plugin</artifactId>
-            <version>${sonar.java.version}</version>
-            <exclusions>
-                 <exclusion>
-                     <groupId>org.apache.tomcat.embed</groupId>
-                     <artifactId>*</artifactId>
-               </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>org.sonarsource.python</groupId>
-            <artifactId>sonar-python-plugin</artifactId>
-            <version>${sonar.python.version}</version>
-        </dependency>
-        <dependency>
-            <groupId>org.sonarsource.go</groupId>
-            <artifactId>sonar-go-plugin</artifactId>
-            <version>${sonar.go.version}</version>
-        </dependency>
-        <!-- sonar-cxx (community plugin for C/C++ support) -->
-        <!-- provided: cxx-squid-bridge/cxx-squid are compile-time APIs only. At runtime their
-             classes come from the sonar-cxx plugin bundled with this plugin
-             (see sonar-cryptography-plugin/pom.xml). -->
-        <dependency>
-            <groupId>${sonar.cxx.groupId}</groupId>
-            <artifactId>cxx-squid-bridge</artifactId>
-            <version>${sonar.cxx.version}</version>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>${sonar.cxx.groupId}</groupId>
-            <artifactId>cxx-squid</artifactId>
-            <version>${sonar.cxx.version}</version>
-            <scope>provided</scope>
-        </dependency>
-
         <!-- unit tests -->
         <dependency>
             <groupId>org.sonarsource.sonarqube</groupId>
@@ -238,22 +241,36 @@
             <version>5.23.0</version>
             <scope>test</scope>
         </dependency>
-
-        <!-- formating -->
-        <dependency>
-            <groupId>com.google.googlejavaformat</groupId>
-            <artifactId>google-java-format</artifactId>
-            <version>${google-java-format.version}</version>
-            <scope>compile</scope>
-        </dependency>
     </dependencies>
 
     <build>
         <plugins>
             <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <version>3.7.0</version>
+                <executions>
+                    <execution>
+                        <id>require-build-jdk</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <requireJavaVersion>
+                                    <version>[21,)</version>
+                                    <message>Maven requires JDK 21 or newer to build this project. Set JAVA_HOME to the JDK installation and check it with mvn -version.</message>
+                                </requireJavaVersion>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
             <groupId>org.apache.maven.plugins</groupId>
             <artifactId>maven-surefire-plugin</artifactId>
-            <version>3.5.6</version>
+            <version>3.6.1</version>
             <configuration>
                 <excludedGroups>${excludedGroups}</excludedGroups>
             </configuration>
@@ -261,7 +278,7 @@
             <plugin>
                 <groupId>com.diffplug.spotless</groupId>
                 <artifactId>spotless-maven-plugin</artifactId>
-                <version>3.10.1</version>
+                <version>3.12.0</version>
                 <configuration>
                     <java>
                         <includes>
@@ -408,5 +425,20 @@
             </plugin>
         </plugins>
     </build>
+
+    <profiles>
+        <profile>
+            <id>sonar-cryptography-lib</id>
+            <properties>
+                <sonar.java.version>8.6.0.37351</sonar.java.version>
+                <sonar.python.version>4.23.0.17664</sonar.python.version>
+                <!-- The library module handles publishing on this profile. -->
+                <maven.deploy.skip>true</maven.deploy.skip>
+            </properties>
+            <modules>
+                <module>sonar-cryptography-lib</module>
+            </modules>
+        </profile>
+    </profiles>
 
 </project>

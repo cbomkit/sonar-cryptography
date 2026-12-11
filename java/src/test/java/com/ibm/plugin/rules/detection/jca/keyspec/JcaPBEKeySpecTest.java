@@ -87,17 +87,16 @@ class JcaPBEKeySpecTest extends TestBase {
         assertThat(store.getDetectionValues()).hasSize(3);
         List<IValue<Tree>> values = store.getDetectionValues();
         assertThat(values)
-                .anyMatch(
-                        v -> {
-                            if (v instanceof KeySize<Tree>) {
-                                return v.asString().equals("128");
-                            } else if (v instanceof SaltSize<Tree>) {
-                                return v.asString().equals("192");
-                            } else if (v instanceof PasswordSize<Tree>) {
-                                return v.asString().equals("32");
-                            }
-                            return false;
-                        });
+                .anyMatch(v -> {
+                    if (v instanceof KeySize<Tree>) {
+                        return v.asString().equals("128");
+                    } else if (v instanceof SaltSize<Tree>) {
+                        return v.asString().equals("192");
+                    } else if (v instanceof PasswordSize<Tree>) {
+                        return v.asString().equals("32");
+                    }
+                    return false;
+                });
 
         /*
          * Translation

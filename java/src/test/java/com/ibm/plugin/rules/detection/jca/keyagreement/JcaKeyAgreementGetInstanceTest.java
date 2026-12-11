@@ -68,10 +68,8 @@ class JcaKeyAgreementGetInstanceTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
         assertThat(node).isNotNull();
-        assertThat(node.asString()).isEqualTo("FFDH-3072");
+        assertThat(node.asString()).isEqualTo("FFDH");
 
-        INode keyLength = node.getChildren().get(KeyLength.class);
-        assertThat(keyLength).isNotNull();
-        assertThat(keyLength.asString()).isEqualTo("3072");
+        assertThat(node.hasChildOfType(KeyLength.class)).isEmpty();
     }
 }

@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.engine.model.IValue;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CxxAggregator;
@@ -35,7 +36,6 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
@@ -95,7 +95,7 @@ class CxxCrossFileHookDetachTest extends TestBase {
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             detectionStore,
             @Nonnull List<INode> nodes) {
@@ -107,7 +107,7 @@ class CxxCrossFileHookDetachTest extends TestBase {
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             store) {
         for (IValue<AstNode> value : store.getDetectionValues()) {

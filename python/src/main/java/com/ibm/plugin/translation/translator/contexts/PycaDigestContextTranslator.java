@@ -45,11 +45,10 @@ public final class PycaDigestContextTranslator implements IContextTranslation<Tr
             final PycaDigestMapper pycaDigestMapper = new PycaDigestMapper();
             return pycaDigestMapper
                     .parse(value.asString(), detectionLocation)
-                    .map(
-                            hash -> {
-                                hash.put(new Digest(detectionLocation));
-                                return hash;
-                            });
+                    .map(hash -> {
+                        hash.put(new Digest(detectionLocation));
+                        return hash;
+                    });
         }
         return Optional.empty();
     }

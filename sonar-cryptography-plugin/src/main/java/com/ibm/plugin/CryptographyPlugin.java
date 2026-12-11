@@ -19,12 +19,12 @@
  */
 package com.ibm.plugin;
 
+import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.Plugin;
 import org.sonar.api.SonarProduct;
 import org.sonar.api.SonarRuntime;
-import org.sonar.plugins.cxx.CxxPlugin;
 
 public class CryptographyPlugin implements Plugin {
 
@@ -32,32 +32,21 @@ public class CryptographyPlugin implements Plugin {
     private static final Logger LOGGER = LoggerFactory.getLogger(CryptographyPlugin.class);
 
     @Override
-    public void define(Context context) {
+    public void define(@Nonnull Context context) {
         SonarRuntime runtime = context.getRuntime();
         SonarProduct product = runtime.getProduct();
 
         LOGGER.info("Sonar Cryptography initialized in context (" + product + ")");
 
-        context.addExtensions(Configuration.getPropertyDefinitions()); // add configuration
-        context.addExtensions(
-                // java
-                JavaScannerRuleDefinition.class, // Define Rules
-                JavaCheckRegistrar.class, // Register Java rules by sonar-java sensor
-                // python
-                PythonScannerRuleDefinition.class, // Define Rules
-                PythonCheckRegistrar.class, // Register Python rules by sonar-python sensor
-                // golang
-                GoScannerRuleDefinition.class, // Define Go rules
-                CryptoGoSensor.class, // Custom sensor (sonar-go has no CheckRegistrar API)
-                // csharp
-                CSharpScannerRuleDefinition.class, // Define C# rules
-                CryptoCSharpSensor.class, // Custom sensor (sonar-csharp has no CheckRegistrar API)
-                // general
-                OutputFileJob.class);
-        // cxx: the language and its sensor come from sonar-cxx, bundled with this plugin
-        new CxxPlugin().define(context);
-        context.addExtensions(
-                CxxScannerRuleDefinition.class, // Define C++ rules
-                CxxCheckRegistrar.class); // Register C++ rules by sonar-cxx sensor
+        // Register rule definitions for the selected languages and scanner extensions as available.
+        GeneratedLanguageModules.defineBundledPlugins(context);
+        context.addExtensions(Configuration.getPropertyDefinitions());
+        for (LanguageRegistration language : GeneratedLanguageModules.MODULES) {
+            context.addExtensions(language.ruleDefinitions());
+            language.scannerIfAvailable()
+                    .get()
+                    .ifPresent(scanner -> context.addExtensions(scanner.extensions()));
+        }
+        context.addExtension(OutputFileJob.class);
     }
 }

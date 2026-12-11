@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2024 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -20,10 +20,7 @@
 package com.ibm.engine.callstack;
 
 /**
- * Marker for an AST-free stand-in location used by a detached (tree-free) cross-file detection
- * (e.g. Java's {@link DetachedSyntaxToken}, or C++'s {@code CxxDetachedAstNode}). Each such type
- * also implements the language's real tree interface, so it can flow through existing {@code
- * T}-typed code unchanged; {@link DetachedScanContext} checks against this marker to tell, at
- * runtime, whether a given {@code T} is one of those AST-free stand-ins.
+ * Marks a source location that can be kept after a file's scan ends. Implementations must hold only
+ * captured data and must not retain the original syntax tree or scanner context.
  */
 public interface DetachedLocation {}

@@ -19,6 +19,7 @@
  */
 package com.ibm.plugin;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -36,6 +37,7 @@ import org.sonar.api.batch.sensor.SensorContext;
 import org.sonar.api.batch.sensor.SensorDescriptor;
 import org.sonar.api.utils.TempFolder;
 import org.sonar.go.converter.GoConverter;
+import org.sonar.go.converter.GoServerProcess;
 import org.sonar.go.plugin.ChecksVisitor;
 import org.sonar.go.plugin.DurationStatistics;
 import org.sonar.go.plugin.GoChecks;
@@ -47,6 +49,7 @@ import org.sonar.go.plugin.InputFileContext;
 import org.sonar.go.plugin.MemoryMonitor;
 import org.sonar.go.plugin.converter.ASTConverterValidation;
 import org.sonar.go.report.GoProgressReport;
+import org.sonar.go.visitors.SymbolVisitor;
 import org.sonar.go.visitors.TreeVisitor;
 import org.sonar.plugins.go.api.ASTConverter;
 import org.sonar.plugins.go.api.TreeOrError;
@@ -64,10 +67,10 @@ public class CryptoGoSensor implements Sensor {
     protected MemoryMonitor memoryMonitor;
 
     private final GoChecks checks;
-    private final GoConverter goConverter;
+    private final TempFolder tempFolder;
 
     public CryptoGoSensor(@Nonnull CheckFactory checkFactory, @Nonnull TempFolder tempFolder) {
-        goConverter = new GoConverter(tempFolder.newDir());
+        this.tempFolder = tempFolder;
         checks = new GoChecks(checkFactory);
         checks.addChecks(GoScannerRuleDefinition.REPOSITORY_KEY, GoRuleList.getChecks());
     }
@@ -79,7 +82,17 @@ public class CryptoGoSensor implements Sensor {
 
     @Override
     public void execute(@Nonnull SensorContext context) {
-        execute(context, goConverter, checks);
+        // Defer native startup until the quality profile enables a cryptography check.
+        if (checks.all().isEmpty()) {
+            return;
+        }
+
+        // Keep the converter process open for all packages in this scan.
+        File workDir = tempFolder.newDir();
+        try (var process = new GoServerProcess(workDir)) {
+            process.start();
+            execute(context, new GoConverter(workDir, process), checks);
+        }
     }
 
     public static void execute(
@@ -87,6 +100,8 @@ public class CryptoGoSensor implements Sensor {
         if (checks.all().isEmpty()) {
             return;
         }
+
+        // Group main Go files before parsing so the converter can resolve package-level types.
         var statistics = new DurationStatistics(context.config());
         var fs = context.fileSystem();
         var selection = fs.predicates();
@@ -96,19 +111,23 @@ public class CryptoGoSensor implements Sensor {
                                 selection.hasType(InputFile.Type.MAIN),
                                 selection.hasLanguage("go")))
                 .forEach(files::add);
-        var folders = groupFilesByDirectory(files);
+        var folders = groupFilesByDirectory(context, files);
         ASTConverter converter = ASTConverterValidation.wrap(goConverter, context.config());
         var progress =
                 new GoProgressReport(
                         "Progress of the Golang analysis", TimeUnit.SECONDS.toMillis(10));
         boolean started = false;
         boolean completed = false;
+
+        // Load module metadata for the checks and close analysis resources on every exit.
         try {
             progress.start(folders);
             started = true;
             var modules = new GoModFileAnalyzer(context).analyzeGoModFiles();
             List<TreeVisitor<InputFileContext>> visitors =
-                    List.of(new ChecksVisitor(checks, statistics, modules));
+                    List.of(
+                            new SymbolVisitor<>(),
+                            new ChecksVisitor(checks, statistics, modules, false));
             completed =
                     new PackageAnalysis(context, converter, visitors, statistics, progress)
                             .run(folders, modules);
@@ -128,13 +147,17 @@ public class CryptoGoSensor implements Sensor {
     }
 
     @Nonnull
-    static List<GoFolder> groupFilesByDirectory(@Nonnull List<InputFile> files) {
-        Map<String, List<InputFile>> packages = new LinkedHashMap<>();
+    static List<GoFolder> groupFilesByDirectory(
+            @Nonnull SensorContext context, @Nonnull List<InputFile> files) {
+        // Use the scanner URI to group file contexts without relying on platform separators.
+        Map<String, List<InputFileContext>> packages = new LinkedHashMap<>();
         for (InputFile file : files) {
-            // URI paths are slash-separated on every scanner platform.
             String parent = file.uri().getPath().replaceFirst("[^/]*$", "").replaceFirst("/$", "");
-            packages.computeIfAbsent(parent, unused -> new ArrayList<>()).add(file);
+            packages.computeIfAbsent(parent, unused -> new ArrayList<>())
+                    .add(new InputFileContext(context, file));
         }
+
+        // Preserve the discovery order of both directories and files.
         List<GoFolder> folders = new ArrayList<>(packages.size());
         packages.forEach((parent, members) -> folders.add(new GoFolder(parent, members)));
         return folders;
@@ -148,7 +171,7 @@ public class CryptoGoSensor implements Sensor {
             List<TreeVisitor<InputFileContext>> visitors,
             DurationStatistics statistics,
             GoModFileDataStore modules) {
-        var folders = groupFilesByDirectory(files);
+        var folders = groupFilesByDirectory(context, files);
         progress.start(folders);
         return new PackageAnalysis(context, converter, visitors, statistics, progress)
                 .run(folders, modules);
@@ -193,9 +216,13 @@ public class CryptoGoSensor implements Sensor {
 
         private boolean run(List<GoFolder> folders, GoModFileDataStore modules) {
             for (GoFolder folder : folders) {
+                // Stop between packages so a cancelled scan does not start another parse.
                 if (context.isCancelled()) {
                     return false;
                 }
+
+                // Resolve the package's module and continue on failures unless fail-fast is
+                // enabled.
                 String module = modules.retrieveClosestGoModFileData(folder.name()).moduleName();
                 LOG.debug(
                         "Cryptography package '{}': {} files, module '{}'",
@@ -203,9 +230,7 @@ public class CryptoGoSensor implements Sensor {
                         folder.files().size(),
                         module);
                 try {
-                    List<InputFileContext> inputs = new ArrayList<>(folder.files().size());
-                    folder.files().forEach(file -> inputs.add(new InputFileContext(context, file)));
-                    parsePackage(inputs, module);
+                    parsePackage(folder.files(), module);
                 } catch (IOException | RuntimeException failure) {
                     LOG.warn(
                             "Cryptography analysis failed for package '{}'.",
@@ -221,28 +246,32 @@ public class CryptoGoSensor implements Sensor {
         }
 
         private void parsePackage(List<InputFileContext> inputs, String module) throws IOException {
+            // Read only the nonblank sources that need parsing.
             Map<String, SourceFile> sources = new LinkedHashMap<>();
             for (InputFileContext input : inputs) {
-                String text = input.inputFile.contents();
+                String text = input.inputFile().contents();
                 if (BLANK_SOURCE.matcher(text).matches()) {
                     continue;
                 }
-                sources.put(input.inputFile.toString(), new SourceFile(input, text));
+                sources.put(input.inputFile().toString(), new SourceFile(input, text));
             }
             if (sources.isEmpty()) {
                 return;
             }
+
+            // Associate each result with its original file context.
             Map<String, String> request = new LinkedHashMap<>();
             sources.forEach((name, source) -> request.put(name, source.content()));
             progress.setStep(GoProgressReport.Step.PARSING);
             List<ParsedFile> parsed =
                     converter.parse(request, module).entrySet().stream()
-                            .map(
-                                    entry ->
-                                            new ParsedFile(
-                                                    sources.get(entry.getKey()).context(),
-                                                    entry.getValue()))
+                            .map(entry ->
+                                    new ParsedFile(
+                                            sources.get(entry.getKey()).context(),
+                                            entry.getValue()))
                             .toList();
+
+            // Preserve parse errors and run visitors only on successfully parsed files.
             progress.setStep(GoProgressReport.Step.HANDLING_PARSE_ERRORS);
             reportSyntaxErrors(parsed);
             progress.setStep(GoProgressReport.Step.ANALYZING);
@@ -250,21 +279,18 @@ public class CryptoGoSensor implements Sensor {
         }
 
         private void reportSyntaxErrors(List<ParsedFile> parsed) {
+            // Collect the errors first so fail-fast still reports every failed file in the package.
             List<ParsedFile> failures =
                     parsed.stream()
-                            .filter(
-                                    file ->
-                                            file.result().isError()
-                                                    && file.result().error() != null)
+                            .filter(file ->
+                                    file.result().isError() && file.result().error() != null)
                             .toList();
-            failures.forEach(
-                    file -> {
-                        String detail = file.result().error();
-                        LOG.warn("Go syntax error in '{}': {}", file.context().inputFile, detail);
-                        file.context()
-                                .reportAnalysisParseError(
-                                        GoScannerRuleDefinition.REPOSITORY_KEY, detail);
-                    });
+            failures.forEach(file -> {
+                String detail = file.result().error();
+                LOG.warn("Go syntax error in '{}': {}", file.context().inputFile(), detail);
+                file.context()
+                        .reportAnalysisParseError(GoScannerRuleDefinition.REPOSITORY_KEY, detail);
+            });
             if (!failures.isEmpty() && GoSensor.isFailFast(context)) {
                 throw new IllegalStateException(
                         "Cryptography analysis stopped after Go syntax errors.");
@@ -272,20 +298,23 @@ public class CryptoGoSensor implements Sensor {
         }
 
         private void runChecks(ParsedFile file) {
-            visitors.forEach(
-                    visitor -> {
-                        try {
-                            statistics.time(
-                                    visitor.getClass().getSimpleName(),
-                                    () -> visitor.scan(file.context(), file.result().tree()));
-                        } catch (RuntimeException failure) {
-                            file.context().reportAnalysisError(failure.getMessage(), null);
-                            LOG.warn(
-                                    "Cryptography check failed in '{}'.",
-                                    file.context().inputFile,
-                                    failure);
-                        }
-                    });
+            visitors.forEach(visitor -> {
+                try {
+                    // Respect the visitor's file applicability before running its checks.
+                    if (!visitor.isApplicableTo(file.context())) {
+                        return;
+                    }
+                    statistics.time(
+                            visitor.getClass().getSimpleName(),
+                            () -> visitor.scan(file.context(), file.result().tree()));
+                } catch (RuntimeException failure) {
+                    file.context().reportAnalysisError(failure.getMessage(), null);
+                    LOG.warn(
+                            "Cryptography check failed in '{}'.",
+                            file.context().inputFile(),
+                            failure);
+                }
+            });
         }
     }
 }

@@ -20,6 +20,7 @@
 package com.ibm.plugin;
 
 import com.sonar.cxx.sslr.api.Grammar;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.Charset;
@@ -30,7 +31,6 @@ import java.util.List;
 import java.util.Locale;
 import javax.annotation.Nonnull;
 import org.sonar.api.batch.fs.InputFile;
-import org.sonar.api.batch.fs.internal.TestInputFileBuilder;
 import org.sonar.cxx.CxxAstScanner;
 import org.sonar.cxx.config.CxxSquidConfiguration;
 import org.sonar.cxx.squidbridge.AstScanner;

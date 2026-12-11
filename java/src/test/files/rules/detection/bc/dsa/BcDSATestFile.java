@@ -14,9 +14,9 @@ public class BcDSATestFile {
         ECDomainParameters curveParams = new ECDomainParameters(null);
 
         // Generate key pair
-        ECKeyPairGenerator keyPairGenerator = new ECKeyPairGenerator();
+        ECKeyPairGenerator keyPairGenerator = new ECKeyPairGenerator(); // Noncompliant {{(PublicKeyEncryption) EC}}
         ECKeyGenerationParameters keyGenParams =
-                new ECKeyGenerationParameters(curveParams, new SecureRandom());
+                new ECKeyGenerationParameters(curveParams, new SecureRandom()); // Noncompliant {{(PseudorandomNumberGenerator) PRNG}}
         keyPairGenerator.init(keyGenParams);
         AsymmetricCipherKeyPair keyPair = keyPairGenerator.generateKeyPair();
 

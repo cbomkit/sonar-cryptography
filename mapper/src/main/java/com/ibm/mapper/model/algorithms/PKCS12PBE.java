@@ -45,17 +45,13 @@ public final class PKCS12PBE extends Algorithm implements PasswordBasedEncryptio
                 this.hasChildOfType(BlockCipher.class)
                         .or(() -> this.hasChildOfType(StreamCipher.class));
         final StringBuilder stringBuilder = new StringBuilder(this.name);
-        cipher.ifPresent(
-                c -> {
-                    stringBuilder.append("-").append(c.asString());
-                    this.hasChildOfType(Mac.class)
-                            .or(() -> this.hasChildOfType(MessageDigest.class))
-                            .ifPresent(
-                                    macOrDigest ->
-                                            stringBuilder
-                                                    .append("-")
-                                                    .append(macOrDigest.asString()));
-                });
+        cipher.ifPresent(c -> {
+            stringBuilder.append("-").append(c.asString());
+            this.hasChildOfType(Mac.class)
+                    .or(() -> this.hasChildOfType(MessageDigest.class))
+                    .ifPresent(macOrDigest ->
+                            stringBuilder.append("-").append(macOrDigest.asString()));
+        });
         return stringBuilder.toString();
     }
 

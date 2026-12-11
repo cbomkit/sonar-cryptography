@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CxxAggregator;
 import com.ibm.plugin.CxxVerifier;
@@ -38,7 +39,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
@@ -71,7 +71,7 @@ class CxxCallStackHeapPerfTest extends TestBase {
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             detectionStore,
             @Nonnull List<INode> nodes) {

@@ -38,6 +38,8 @@ import org.sonar.plugins.go.api.checks.GoCheck;
 public final class GoTranslationProcess
         extends ITranslationProcess<GoCheck, Tree, Symbol, GoScanContext> {
 
+    private static final Enricher ENRICHER = new Enricher();
+
     public GoTranslationProcess(@Nonnull List<IReorganizerRule> reorganizerRules) {
         super(reorganizerRules);
     }
@@ -57,7 +59,8 @@ public final class GoTranslationProcess
         Utils.printNodeTree("reorganised ", reorganizedValues);
 
         // 3. Enrich
-        final List<INode> enrichedValues = Enricher.enrich(reorganizedValues).stream().toList();
+        final List<INode> enrichedValues =
+                ENRICHER.enrich(rootDetectionStore.getDetectionRule().bundle(), reorganizedValues);
         Utils.printNodeTree("  enriched  ", enrichedValues);
 
         return Collections.unmodifiableCollection(enrichedValues).stream().toList();

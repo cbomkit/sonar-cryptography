@@ -19,40 +19,60 @@
  */
 package com.ibm.plugin;
 
-import org.junit.jupiter.api.Assertions;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.sonar.api.Plugin;
+import org.sonar.api.PropertyType;
 import org.sonar.api.SonarEdition;
 import org.sonar.api.SonarQubeSide;
 import org.sonar.api.SonarRuntime;
+import org.sonar.api.config.PropertyDefinition;
+import org.sonar.api.config.PropertyDefinition.ConfigScope;
 import org.sonar.api.internal.PluginContextImpl;
 import org.sonar.api.internal.SonarRuntimeImpl;
 import org.sonar.api.utils.Version;
-import org.sonar.plugins.cxx.CxxLanguage;
-import org.sonar.plugins.cxx.CxxPlugin;
-import org.sonar.plugins.cxx.CxxSquidSensor;
 
 class PluginTest {
 
     @Test
     void testExtensions() {
+        // Register the same extensions SonarQube loads for an analysis.
         SonarRuntime runtime =
                 SonarRuntimeImpl.forSonarQube(
                         Version.create(9, 5), SonarQubeSide.SCANNER, SonarEdition.COMMUNITY);
         Plugin.Context context = new PluginContextImpl.Builder().setSonarRuntime(runtime).build();
         CryptographyPlugin plugin = new CryptographyPlugin();
         plugin.define(context);
-        // the bundled sonar-cxx provides the C/C++ language and sensor
-        Assertions.assertTrue(context.getExtensions().contains(CxxLanguage.class));
-        Assertions.assertTrue(context.getExtensions().contains(CxxSquidSensor.class));
-        Assertions.assertTrue(context.getExtensions().contains(CxxScannerRuleDefinition.class));
-        Assertions.assertTrue(context.getExtensions().contains(CxxCheckRegistrar.class));
-        Assertions.assertEquals(12 + cxxPluginExtensions(runtime), context.getExtensions().size());
-    }
 
-    private static int cxxPluginExtensions(SonarRuntime runtime) {
-        Plugin.Context context = new PluginContextImpl.Builder().setSonarRuntime(runtime).build();
-        new CxxPlugin().define(context);
-        return context.getExtensions().size();
+        // A C++ assembly registers the bundled parser, its sensor, and the cryptography checks.
+        if (getClass().getResource("/com/ibm/plugin/CxxLanguageModule.class") != null) {
+            assertThat(
+                            context.getExtensions().stream()
+                                    .filter(Class.class::isInstance)
+                                    .map(extension -> ((Class<?>) extension).getName())
+                                    .toList())
+                    .contains(
+                            "org.sonar.plugins.cxx.CxxLanguage",
+                            "org.sonar.plugins.cxx.CxxSquidSensor",
+                            "com.ibm.plugin.CxxScannerRuleDefinition",
+                            "com.ibm.plugin.CxxCheckRegistrar");
+        }
+
+        // The behavior switch must be exposed as a boolean in global and project settings.
+        List<?> extensions = context.getExtensions();
+        PropertyDefinition behaviors =
+                extensions.stream()
+                        .filter(PropertyDefinition.class::isInstance)
+                        .map(PropertyDefinition.class::cast)
+                        .filter(property -> property.key().equals(Constants.BEHAVIORS_ENABLED))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(behaviors.name()).isEqualTo("Behaviors (experimental)");
+        assertThat(behaviors.type()).isEqualTo(PropertyType.BOOLEAN);
+        assertThat(behaviors.defaultValue()).isEqualTo("false");
+        assertThat(behaviors.global()).isTrue();
+        assertThat(behaviors.configScopes()).containsExactly(ConfigScope.PROJECT);
     }
 }

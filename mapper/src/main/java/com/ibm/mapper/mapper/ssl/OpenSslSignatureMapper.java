@@ -77,12 +77,11 @@ public final class OpenSslSignatureMapper implements IMapper {
             @Nonnull DetectionLocation detectionLocation) {
         final String algorithm = "RSA".equals(scheme.trim()) ? "RSA-PKCS1" : scheme.trim();
         final Optional<? extends INode> signature = signature(algorithm, detectionLocation);
-        signature.ifPresent(
-                node ->
-                        new OpenSslMessageDigestMapper()
-                                .parse(digest.trim(), detectionLocation)
-                                .filter(MessageDigest.class::isInstance)
-                                .ifPresent(node::put));
+        signature.ifPresent(node ->
+                new OpenSslMessageDigestMapper()
+                        .parse(digest.trim(), detectionLocation)
+                        .filter(MessageDigest.class::isInstance)
+                        .ifPresent(node::put));
         return signature;
     }
 
@@ -99,11 +98,8 @@ public final class OpenSslSignatureMapper implements IMapper {
         if (underscore > 0) {
             final String curve =
                     curveAndDigest.substring(0, underscore).replaceFirst("(?i)tls13$", "");
-            ecdsa.ifPresent(
-                    node ->
-                            new OpenSslCurveMapper()
-                                    .parse(curve, detectionLocation)
-                                    .ifPresent(node::put));
+            ecdsa.ifPresent(node ->
+                    new OpenSslCurveMapper().parse(curve, detectionLocation).ifPresent(node::put));
         }
         return ecdsa;
     }

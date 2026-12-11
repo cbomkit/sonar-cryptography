@@ -19,6 +19,7 @@
  */
 package com.ibm.plugin.translation.translator;
 
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.AlgorithmParameterContext;
 import com.ibm.engine.model.context.CipherContext;
@@ -57,7 +58,6 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.cxx.parser.CxxGrammarImpl;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 import org.sonar.cxx.utils.CxxAstNodeHelper;
 
@@ -71,7 +71,7 @@ import org.sonar.cxx.utils.CxxAstNodeHelper;
  */
 public final class CxxTranslator
         extends ITranslator<
-                SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>> {
+                SquidCheck<?>, AstNode, CxxTraceTarget, SquidAstVisitorContext<? extends Grammar>> {
 
     public CxxTranslator() {
         // nothing

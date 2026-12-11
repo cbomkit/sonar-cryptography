@@ -49,13 +49,10 @@ class OpenSSLNidLookupFactoryCurvesTest {
     void theCurvesNamedByNidsAreMapped() {
         OpenSSLNidLookupFactory.CURVE_BY_CODE
                 .values()
-                .forEach(
-                        curve ->
-                                assertThat(
-                                                new OpenSslCurveMapper()
-                                                        .parse(curve.substring(3), location))
-                                        .as(curve)
-                                        .isPresent());
+                .forEach(curve ->
+                        assertThat(new OpenSslCurveMapper().parse(curve.substring(3), location))
+                                .as(curve)
+                                .isPresent());
     }
 
     @Test

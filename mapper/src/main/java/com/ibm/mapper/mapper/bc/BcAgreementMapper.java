@@ -28,6 +28,8 @@ import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.ECMQV;
 import com.ibm.mapper.model.algorithms.MQV;
+import com.ibm.mapper.model.algorithms.X25519;
+import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.model.algorithms.XDH;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
@@ -57,6 +59,8 @@ public class BcAgreementMapper implements IMapper {
             case "ECMQVBasicAgreement" -> Optional.of(new ECMQV(detectionLocation));
             case "MQVBasicAgreement" -> Optional.of(new MQV(detectionLocation));
             case "XDHBasicAgreement" -> Optional.of(new XDH(detectionLocation));
+            case "X25519Agreement" -> Optional.of(new X25519(detectionLocation));
+            case "X448Agreement" -> Optional.of(new X448(detectionLocation));
             default -> {
                 final Algorithm algorithm =
                         new Algorithm(agreementString, KeyAgreement.class, detectionLocation);

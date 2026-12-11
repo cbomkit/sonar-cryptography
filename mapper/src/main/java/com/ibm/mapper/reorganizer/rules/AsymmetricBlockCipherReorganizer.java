@@ -69,11 +69,10 @@ public final class AsymmetricBlockCipherReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule("MERGE_PARENT_AND_CHILD_OF_SAME_ALGORITHM")
                 .forNodeKind(kind)
-                .withDetectionCondition(
-                        (node, parent, roots) ->
-                                node.hasChildOfType(kind)
-                                        .map(child -> child.getClass().equals(node.getClass()))
-                                        .orElse(false))
+                .withDetectionCondition((node, parent, roots) ->
+                        node.hasChildOfType(kind)
+                                .map(child -> child.getClass().equals(node.getClass()))
+                                .orElse(false))
                 .perform(UsualPerformActions.performMergeParentAndChildOfSameKind(kind));
     }
 
@@ -90,14 +89,13 @@ public final class AsymmetricBlockCipherReorganizer {
                     .forNodeKind(Padding.class)
                     .withDetectionCondition(
                             (node, parent, roots) -> parent == null && node instanceof OAEP)
-                    .perform(
-                            (node, parent, roots) -> {
-                                final RSA rsa = new RSA(((OAEP) node).getDetectionContext());
-                                rsa.put(node);
-                                final List<INode> newRoots = new ArrayList<>(roots);
-                                newRoots.replaceAll(root -> root == node ? rsa : root);
-                                return newRoots;
-                            });
+                    .perform((node, parent, roots) -> {
+                        final RSA rsa = new RSA(((OAEP) node).getDetectionContext());
+                        rsa.put(node);
+                        final List<INode> newRoots = new ArrayList<>(roots);
+                        newRoots.replaceAll(root -> root == node ? rsa : root);
+                        return newRoots;
+                    });
 
     /**
      * A mask generation function found next to an OAEP padding, e.g. the MGF1 digest set for an
@@ -109,21 +107,18 @@ public final class AsymmetricBlockCipherReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule()
                     .forNodeKind(PublicKeyEncryption.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node.hasChildOfType(MaskGenerationFunction.class).isPresent()
-                                            && node.hasChildOfType(Padding.class)
-                                                    .filter(OAEP.class::isInstance)
-                                                    .isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                final INode mgf =
-                                        node.hasChildOfType(MaskGenerationFunction.class)
-                                                .orElseThrow();
-                                node.removeChildOfType(MaskGenerationFunction.class);
-                                node.hasChildOfType(Padding.class).orElseThrow().put(mgf);
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(MaskGenerationFunction.class).isPresent()
+                                    && node.hasChildOfType(Padding.class)
+                                            .filter(OAEP.class::isInstance)
+                                            .isPresent())
+                    .perform((node, parent, roots) -> {
+                        final INode mgf =
+                                node.hasChildOfType(MaskGenerationFunction.class).orElseThrow();
+                        node.removeChildOfType(MaskGenerationFunction.class);
+                        node.hasChildOfType(Padding.class).orElseThrow().put(mgf);
+                        return roots;
+                    });
 
     @Nonnull
     public static final IReorganizerRule INVERT_DIGEST_AND_ITS_SIZE =
@@ -136,25 +131,24 @@ public final class AsymmetricBlockCipherReorganizer {
                                             .createReorganizerRule()
                                             .forNodeKind(MessageDigest.class)
                                             .noAction()))
-                    .perform(
-                            (digestSizeNode, parent, roots) -> {
-                                if (parent == null) {
-                                    // Do nothing
-                                    return roots;
-                                }
+                    .perform((digestSizeNode, parent, roots) -> {
+                        if (parent == null) {
+                            // Do nothing
+                            return roots;
+                        }
 
-                                INode messageDigestChild =
-                                        digestSizeNode.getChildren().get(MessageDigest.class);
+                        INode messageDigestChild =
+                                digestSizeNode.getChildren().get(MessageDigest.class);
 
-                                /* Append the DigestSize (without its DigestSize) child to the new DigestSize */
-                                digestSizeNode.removeChildOfType(MessageDigest.class);
-                                messageDigestChild.put(digestSizeNode);
+                        /* Append the DigestSize (without its DigestSize) child to the new DigestSize */
+                        digestSizeNode.removeChildOfType(MessageDigest.class);
+                        messageDigestChild.put(digestSizeNode);
 
-                                // Remove the DigestSize from the parent
-                                parent.removeChildOfType(DigestSize.class);
+                        // Remove the DigestSize from the parent
+                        parent.removeChildOfType(DigestSize.class);
 
-                                // Append the MessageDigest to the parent
-                                parent.put(messageDigestChild);
-                                return roots;
-                            });
+                        // Append the MessageDigest to the parent
+                        parent.put(messageDigestChild);
+                        return roots;
+                    });
 }

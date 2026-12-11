@@ -94,9 +94,9 @@ public class OpenSslKdfMapper implements IMapper {
             case "SCRYPT", "ID-SCRYPT", "1.3.6.1.4.1.11591.4.11" ->
                     Optional.of(new Scrypt(detectionLocation));
             case "KRB5KDF" -> Optional.of(new KRB5KDF(detectionLocation));
-            case "ARGON2D" -> Optional.of(new Argon2(Argon2.Variant.D, detectionLocation));
-            case "ARGON2I" -> Optional.of(new Argon2(Argon2.Variant.I, detectionLocation));
-            case "ARGON2ID" -> Optional.of(new Argon2(Argon2.Variant.ID, detectionLocation));
+            case "ARGON2D" -> Optional.of(new Argon2("d", detectionLocation));
+            case "ARGON2I" -> Optional.of(new Argon2("i", detectionLocation));
+            case "ARGON2ID" -> Optional.of(new Argon2("id", detectionLocation));
             case "PKCS12KDF" -> Optional.of(new PKCS12KDF(detectionLocation));
             case "PVKKDF" -> Optional.of(new PVKKDF(detectionLocation));
             case "HMAC-DRBG-KDF" -> Optional.of(new HMACDRBGKDF(detectionLocation));

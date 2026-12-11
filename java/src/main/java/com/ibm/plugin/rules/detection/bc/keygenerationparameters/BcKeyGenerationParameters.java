@@ -32,7 +32,9 @@ public final class BcKeyGenerationParameters extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(RuleSets.rulesOf(BcRSAKeyGenerationParameters.class).stream())
+        return Stream.of(
+                        RuleSets.rulesOf(BcRSAKeyGenerationParameters.class).stream(),
+                        RuleSets.rulesOf(BcPQCKeyGenerationParameters.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

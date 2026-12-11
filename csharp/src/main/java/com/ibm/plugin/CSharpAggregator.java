@@ -20,8 +20,8 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.language.ILanguageSupport;
-import com.ibm.engine.language.LanguageSupporter;
 import com.ibm.engine.language.csharp.CSharpCheck;
+import com.ibm.engine.language.csharp.CSharpLanguageSupport;
 import com.ibm.engine.language.csharp.CSharpScanContext;
 import com.ibm.engine.language.csharp.CSharpSymbol;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
@@ -36,7 +36,7 @@ import javax.annotation.Nonnull;
 public final class CSharpAggregator implements IAggregator {
 
     private static ILanguageSupport<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>
-            csharpLanguageSupport = LanguageSupporter.csharpLanguageSupporter();
+            csharpLanguageSupport = new CSharpLanguageSupport();
 
     private static List<INode> detectedNodes = new ArrayList<>();
 
@@ -61,7 +61,8 @@ public final class CSharpAggregator implements IAggregator {
     }
 
     public static void reset() {
-        csharpLanguageSupport = LanguageSupporter.csharpLanguageSupporter();
+        // Drop the detection state so it cannot carry over to the next scan.
+        csharpLanguageSupport = new CSharpLanguageSupport();
         detectedNodes = new ArrayList<>();
     }
 }

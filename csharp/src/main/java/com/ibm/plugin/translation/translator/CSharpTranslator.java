@@ -33,7 +33,10 @@ import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.engine.model.context.MacContext;
 import com.ibm.engine.model.context.PRNGContext;
+import com.ibm.engine.model.context.PrivateKeyContext;
 import com.ibm.engine.model.context.ProtocolContext;
+import com.ibm.engine.model.context.PublicKeyContext;
+import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.ITranslator;
@@ -43,7 +46,9 @@ import com.ibm.plugin.translation.translator.contexts.CSharpCipherContextTransla
 import com.ibm.plugin.translation.translator.contexts.CSharpDigestContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpKeyContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpMacContextTranslator;
+import com.ibm.plugin.translation.translator.contexts.CSharpOpenSslContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpPRNGContextTranslator;
+import com.ibm.plugin.translation.translator.contexts.CSharpProtocolContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpSignatureContextTranslator;
 import java.util.List;
 import java.util.Optional;
@@ -71,6 +76,17 @@ public class CSharpTranslator
             return Optional.empty();
         }
 
+        // OpenSSL reached through P/Invoke is a flat set of static extern functions, so its rules
+        // span five of the contexts below while sharing one vocabulary and one set of constant
+        // tables. They are routed by the context property their rule sets all carry rather than by
+        // the context class, which keeps all of OpenSSL in one translator instead of adding a case
+        // to each of five. See OpenSslDetectionRules#CONTEXT_KEY.
+        if (detectionValueContext.contains(
+                com.ibm.plugin.rules.detection.openssl.OpenSslDetectionRules.CONTEXT_KEY)) {
+            return new CSharpOpenSslContextTranslator()
+                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
+        }
+
         if (detectionValueContext.is(CipherContext.class)) {
             return new CSharpCipherContextTranslator()
                     .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
@@ -86,7 +102,17 @@ public class CSharpTranslator
                     .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
         }
 
-        if (detectionValueContext.is(KeyContext.class)) {
+        // All four key contexts share one translator. PrivateKeyContext, PublicKeyContext and
+        // SecretKeyContext carry the same "kind" property as KeyContext — they only additionally
+        // state which kind of key the detected expression yields, which
+        // CSharpKeyContextTranslator turns into a PrivateKey/PublicKey/SecretKey wrapper. They
+        // must be listed explicitly: DetectionContext#is compares the exact class, so a
+        // SecretKeyContext does not satisfy is(KeyContext.class) despite extending it, and
+        // leaving it out drops the finding entirely rather than merely losing the key kind.
+        if (detectionValueContext.is(KeyContext.class)
+                || detectionValueContext.is(PrivateKeyContext.class)
+                || detectionValueContext.is(PublicKeyContext.class)
+                || detectionValueContext.is(SecretKeyContext.class)) {
             return new CSharpKeyContextTranslator()
                     .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
         }
@@ -102,7 +128,8 @@ public class CSharpTranslator
         }
 
         if (detectionValueContext.is(ProtocolContext.class)) {
-            return Optional.empty();
+            return new CSharpProtocolContextTranslator()
+                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
         }
 
         if (detectionValueContext.is(KeyDerivationFunctionContext.class)) {

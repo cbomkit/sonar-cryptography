@@ -28,8 +28,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>The PKCS#12 key derivation function, which derives keys, IVs and MAC keys from a password and

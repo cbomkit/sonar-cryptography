@@ -86,13 +86,11 @@ class OpenSSLLegacyKeyUsageTest {
     @Nonnull
     private static List<String> operationsOf(@Nonnull INode node) {
         return node.getChildren().values().stream()
-                .filter(
-                        child ->
-                                child.is(Signature.class)
-                                        || child.is(KeyAgreement.class)
-                                        || child.is(Mode.class)
-                                        || (child.is(KeyLength.class)
-                                                && node.is(BlockCipher.class)))
+                .filter(child ->
+                        child.is(Signature.class)
+                                || child.is(KeyAgreement.class)
+                                || child.is(Mode.class)
+                                || (child.is(KeyLength.class) && node.is(BlockCipher.class)))
                 .map(child -> child.getKind().getSimpleName() + ":" + describe(child))
                 .sorted(
                         java.util.Comparator.comparing(

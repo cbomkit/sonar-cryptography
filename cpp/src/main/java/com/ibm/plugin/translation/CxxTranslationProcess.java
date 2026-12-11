@@ -20,6 +20,7 @@
 package com.ibm.plugin.translation;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.enricher.Enricher;
 import com.ibm.mapper.ITranslationProcess;
 import com.ibm.mapper.model.INode;
@@ -32,7 +33,6 @@ import com.sonar.cxx.sslr.api.Grammar;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
@@ -48,7 +48,9 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
  */
 public final class CxxTranslationProcess
         extends ITranslationProcess<
-                SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>> {
+                SquidCheck<?>, AstNode, CxxTraceTarget, SquidAstVisitorContext<? extends Grammar>> {
+
+    private static final Enricher ENRICHER = new Enricher();
 
     public CxxTranslationProcess(@Nonnull List<IReorganizerRule> reorganizerRules) {
         super(reorganizerRules);
@@ -61,7 +63,7 @@ public final class CxxTranslationProcess
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             rootDetectionStore) {
         // 1. Translate
@@ -75,7 +77,8 @@ public final class CxxTranslationProcess
         Utils.printNodeTree("reorganised", reorganizedValues);
 
         // 3. Enrich
-        final List<INode> enrichedValues = Enricher.enrich(reorganizedValues).stream().toList();
+        final List<INode> enrichedValues =
+                ENRICHER.enrich(rootDetectionStore.getDetectionRule().bundle(), reorganizedValues);
         Utils.printNodeTree("enriched   ", enrichedValues);
 
         return enrichedValues;

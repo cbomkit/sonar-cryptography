@@ -29,7 +29,7 @@ The plugin JAR is copied to `.SonarQube/plugins/`, which the SonarQube container
 plugins directory.
 
 > [!NOTE]
-> C/C++ support is bundled in the plugin JAR. Do not install the sonar-cxx plugin separately.
+> For C/C++, build with `mvn clean package -Passemble,cpp`. This JAR includes sonar-cxx. Installing a separate sonar-cxx plugin alongside it would register the same language twice.
 
 ## Start SonarQube
 

@@ -27,8 +27,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>Key encapsulation built on a Diffie-Hellman key agreement (ECDH over a NIST curve, X25519 or

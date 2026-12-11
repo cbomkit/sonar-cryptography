@@ -26,8 +26,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>RSA secret-value encapsulation: a random secret value is encrypted with the RSA public key and

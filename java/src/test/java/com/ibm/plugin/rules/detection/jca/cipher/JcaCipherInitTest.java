@@ -80,7 +80,7 @@ class JcaCipherInitTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
         assertThat(node).isInstanceOf(PublicKeyEncryption.class);
-        assertThat(node.asString()).isEqualTo("RSA-2048");
+        assertThat(node.asString()).isEqualTo("RSA");
 
         INode mode = node.getChildren().get(Mode.class);
         assertThat(mode).isNotNull();
@@ -90,9 +90,7 @@ class JcaCipherInitTest extends TestBase {
         assertThat(padding).isNotNull();
         assertThat(padding.asString()).isEqualTo("PKCS1");
 
-        INode defaultKeyLength = node.getChildren().get(KeyLength.class);
-        assertThat(defaultKeyLength).isNotNull();
-        assertThat(defaultKeyLength.asString()).isEqualTo("2048");
+        assertThat(node.hasChildOfType(KeyLength.class)).isEmpty();
 
         INode functionality = node.getChildren().get(Decrypt.class);
         assertThat(functionality).isNotNull();

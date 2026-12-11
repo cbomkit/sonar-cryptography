@@ -35,10 +35,10 @@ import javax.annotation.Nonnull;
 /**
  * Translator for C++ key agreement detection contexts.
  *
- * <p>This translator handles the translation of key agreement-related detection values (Diffie-
- * Hellman, ECDH, X25519/X448, ML-KEM, SM2) to the mapper model nodes. Values detected with the
- * context kind {@code KEM} are key encapsulation mechanism names, and values with the kind {@code
- * HPKE} are HPKE suites.
+ * <p>This translator handles the translation of key agreement-related detection values
+ * (Diffie-Hellman, ECDH, X25519/X448, ML-KEM, SM2) to the mapper model nodes. Values detected with
+ * the context kind {@code KEM} are key encapsulation mechanism names, and values with the kind
+ * {@code HPKE} are HPKE suites.
  */
 public final class CxxKeyAgreementContextTranslator implements IContextTranslation<AstNode> {
 

@@ -24,6 +24,7 @@ import static com.ibm.plugin.ExpectedFinding.assertFinding;
 import static com.ibm.plugin.ExpectedFinding.finding;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CxxVerifier;
 import com.ibm.plugin.ExpectedFinding;
@@ -34,7 +35,6 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
@@ -98,7 +98,7 @@ class OpenSSLEvpCipherTest extends TestBase {
                     finding(
                             "CipherContext{ValueAction:AES-128-XTS}",
                             "BlockCipher:AES-128-XTS[BlockSize:128, KeyLength:128, Mode:XTS, "
-                                    + "Oid:2.16.840.1.101.3.4.1]"),
+                                    + "Oid:1.3.111.2.1619.0.1.1]"),
                     // 19: EVP_aes_128_ocb();
                     finding(
                             "CipherContext{ValueAction:AES-128-OCB}",
@@ -223,7 +223,7 @@ class OpenSSLEvpCipherTest extends TestBase {
                     finding(
                             "CipherContext{ValueAction:AES-256-XTS}",
                             "BlockCipher:AES-256-XTS[BlockSize:128, KeyLength:256, Mode:XTS, "
-                                    + "Oid:2.16.840.1.101.3.4.1.4]"),
+                                    + "Oid:1.3.111.2.1619.0.1.2]"),
                     // 44: EVP_aes_256_ocb();
                     finding(
                             "CipherContext{ValueAction:AES-256-OCB}",
@@ -785,7 +785,7 @@ class OpenSSLEvpCipherTest extends TestBase {
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             detectionStore,
             @Nonnull List<INode> nodes) {

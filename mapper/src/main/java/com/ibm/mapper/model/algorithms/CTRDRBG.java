@@ -29,8 +29,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>Deterministic random bit generator built on a block cipher in counter mode, which is a child
@@ -61,13 +59,12 @@ public final class CTRDRBG extends Algorithm implements PseudorandomNumberGenera
     @Override
     public @Nonnull String asString() {
         return this.hasChildOfType(BlockCipher.class)
-                .map(
-                        cipher -> {
-                            String withCipher = this.name + "-" + ((IAlgorithm) cipher).getName();
-                            return cipher.hasChildOfType(KeyLength.class)
-                                    .map(keyLength -> withCipher + "-" + keyLength.asString())
-                                    .orElse(withCipher);
-                        })
+                .map(cipher -> {
+                    String withCipher = this.name + "-" + ((IAlgorithm) cipher).getName();
+                    return cipher.hasChildOfType(KeyLength.class)
+                            .map(keyLength -> withCipher + "-" + keyLength.asString())
+                            .orElse(withCipher);
+                })
                 .orElse(this.name);
     }
 

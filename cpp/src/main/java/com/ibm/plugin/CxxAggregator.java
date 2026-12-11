@@ -21,6 +21,7 @@ package com.ibm.plugin;
 
 import com.ibm.engine.language.ILanguageSupport;
 import com.ibm.engine.language.cxx.CxxLanguageSupporter;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.mapper.model.INode;
 import com.ibm.output.IAggregator;
 import com.sonar.cxx.sslr.api.AstNode;
@@ -30,13 +31,15 @@ import java.util.Collections;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 public final class CxxAggregator implements IAggregator {
 
     private static ILanguageSupport<
-                    SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>>
+                    SquidCheck<?>,
+                    AstNode,
+                    CxxTraceTarget,
+                    SquidAstVisitorContext<? extends Grammar>>
             cxxLanguageSupport = CxxLanguageSupporter.cxxLanguageSupporter();
     private static List<INode> detectedNodes = new ArrayList<>();
 
@@ -56,7 +59,10 @@ public final class CxxAggregator implements IAggregator {
 
     @Nonnull
     public static ILanguageSupport<
-                    SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>>
+                    SquidCheck<?>,
+                    AstNode,
+                    CxxTraceTarget,
+                    SquidAstVisitorContext<? extends Grammar>>
             getLanguageSupport() {
         return cxxLanguageSupport;
     }

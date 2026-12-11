@@ -211,23 +211,22 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
             @Nonnull Supplier<DetectionContext> context,
             @Nonnull InitFunctions... initFunctions) {
         return Stream.of(initFunctions)
-                .map(
-                        functions -> {
-                            IDetectionRule.ParametersFactoryBuilder<AstNode> parameters =
-                                    new DetectionRuleBuilder<AstNode>()
-                                            .createDetectionRule()
-                                            .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                                            .forMethods(functions.names().toArray(new String[0]))
-                                            .shouldBeDetectedAs(operation)
-                                            .withMethodParameter("*");
-                            for (int i = 1; i < functions.parameterCount(); i++) {
-                                parameters = parameters.withMethodParameter("*");
-                            }
-                            return parameters
-                                    .buildForContext(context.get())
-                                    .inBundle(() -> BUNDLE)
-                                    .withDependingDetectionRules(OPERATION_SETTINGS);
-                        })
+                .map(functions -> {
+                    IDetectionRule.ParametersFactoryBuilder<AstNode> parameters =
+                            new DetectionRuleBuilder<AstNode>()
+                                    .createDetectionRule()
+                                    .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                                    .forMethods(functions.names().toArray(new String[0]))
+                                    .shouldBeDetectedAs(operation)
+                                    .withMethodParameter("*");
+                    for (int i = 1; i < functions.parameterCount(); i++) {
+                        parameters = parameters.withMethodParameter("*");
+                    }
+                    return parameters
+                            .buildForContext(context.get())
+                            .inBundle(() -> BUNDLE)
+                            .withDependingDetectionRules(OPERATION_SETTINGS);
+                })
                 .toList();
     }
 

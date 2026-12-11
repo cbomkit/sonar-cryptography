@@ -38,6 +38,8 @@ import org.sonar.plugins.python.api.tree.Tree;
 public final class PythonTranslationProcess
         extends ITranslationProcess<PythonCheck, Tree, Symbol, PythonVisitorContext> {
 
+    private static final Enricher ENRICHER = new Enricher();
+
     public PythonTranslationProcess(@Nonnull List<IReorganizerRule> reorganizerRules) {
         super(reorganizerRules);
     }
@@ -59,7 +61,8 @@ public final class PythonTranslationProcess
         Utils.printNodeTree("reorganised ", reorganizedValues);
 
         // 3. Enrich
-        final List<INode> enrichedValues = Enricher.enrich(reorganizedValues).stream().toList();
+        final List<INode> enrichedValues =
+                ENRICHER.enrich(rootDetectionStore.getDetectionRule().bundle(), reorganizedValues);
         Utils.printNodeTree("  enriched  ", enrichedValues);
 
         return Collections.unmodifiableCollection(enrichedValues).stream().toList();

@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.mapper.model.INode;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.Grammar;
@@ -30,7 +31,6 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 class CxxVerifierTest {
@@ -55,22 +55,18 @@ class CxxVerifierTest {
 
     @Test
     void anIssueWithoutMarkerFails() {
-        assertThatThrownBy(
-                        () ->
-                                CxxVerifier.verify(
-                                        "verifier/IssueWithoutMarkerTestFile.cc",
-                                        new AcceptAnyFinding()))
+        assertThatThrownBy(() ->
+                        CxxVerifier.verify(
+                                "verifier/IssueWithoutMarkerTestFile.cc", new AcceptAnyFinding()))
                 .isInstanceOf(AssertionError.class)
                 .hasMessageContaining("(MessageDigest) SHA-256");
     }
 
     @Test
     void aMarkerWithoutIssueFails() {
-        assertThatThrownBy(
-                        () ->
-                                CxxVerifier.verify(
-                                        "verifier/MarkerWithoutIssueTestFile.cc",
-                                        new AcceptAnyFinding()))
+        assertThatThrownBy(() ->
+                        CxxVerifier.verify(
+                                "verifier/MarkerWithoutIssueTestFile.cc", new AcceptAnyFinding()))
                 .isInstanceOf(AssertionError.class);
     }
 
@@ -83,7 +79,7 @@ class CxxVerifierTest {
                         DetectionStore<
                                         SquidCheck<?>,
                                         AstNode,
-                                        Symbol,
+                                        CxxTraceTarget,
                                         SquidAstVisitorContext<? extends Grammar>>
                                 detectionStore,
                 @Nonnull List<INode> nodes) {

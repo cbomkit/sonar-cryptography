@@ -22,16 +22,11 @@ package com.ibm.engine.callstack;
 import javax.annotation.Nonnull;
 
 /**
- * Raises a SonarQube issue for a detached (tree-free) cross-file detection, at the given AST-free
- * location (e.g. Java's {@link DetachedSyntaxToken}, which fakes a {@code Tree}, or C++'s {@code
- * CxxDetachedAstNode}, which fakes an {@code AstNode}). Implemented per language over a shared,
- * non-AST-pinning reporting channel (for Java, {@code SonarComponents} + the file's {@code
- * InputFile}; for C++, the originating file's {@code SourceFile} data bag), so a detached record
- * can report an issue without retaining the file's AST.
+ * Reports a cross-file finding at a {@link DetachedLocation} using the language's reporting API. A
+ * reporter must be usable after the original file's syntax tree has been released.
  *
  * @param <R> the language's rule/check type
- * @param <T> the language's tree type; the location passed to {@link #report} is an AST-free
- *     stand-in for it
+ * @param <T> the language's tree type used to pass the saved location through detection
  */
 @FunctionalInterface
 public interface IDetachedIssueReporter<R, T> {

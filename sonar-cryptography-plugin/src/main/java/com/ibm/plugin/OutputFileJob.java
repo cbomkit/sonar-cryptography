@@ -21,6 +21,8 @@ package com.ibm.plugin;
 
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.File;
+import java.util.List;
+import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.batch.postjob.PostJob;
@@ -29,6 +31,15 @@ import org.sonar.api.batch.postjob.PostJobDescriptor;
 
 public class OutputFileJob implements PostJob {
     private static final Logger LOGGER = LoggerFactory.getLogger(OutputFileJob.class);
+    private final List<LanguageRegistration> modules;
+
+    public OutputFileJob() {
+        this(GeneratedLanguageModules.MODULES);
+    }
+
+    OutputFileJob(@Nonnull List<LanguageRegistration> modules) {
+        this.modules = List.copyOf(modules);
+    }
 
     @Override
     public void describe(PostJobDescriptor postJobDescriptor) {
@@ -37,12 +48,23 @@ public class OutputFileJob implements PostJob {
 
     @Override
     public void execute(PostJobContext postJobContext) {
+        // Resolve output settings for this analysis, with experimental behaviors disabled by
+        // default.
         final String cbomFilename =
                 postJobContext
                         .config()
                         .get(Constants.CBOM_OUTPUT_NAME)
                         .orElse(Constants.CBOM_OUTPUT_NAME_DEFAULT);
-        ScannerManager scannerManager = new ScannerManager(new CBOMOutputFileFactory());
+        final boolean behaviorsEnabled =
+                postJobContext.config().getBoolean(Constants.BEHAVIORS_ENABLED).orElse(false);
+
+        // Collect the scanners available for this analysis.
+        ScannerManager scannerManager =
+                new ScannerManager(
+                        new CBOMOutputFileFactory(behaviorsEnabled),
+                        LanguageRegistration.availableScanners(modules));
+
+        // Write the CBOM and report the results of the analysis.
         if (scannerManager.hasResults()) {
             final File cbom = new File(cbomFilename + ".json");
             scannerManager.getOutputFile().saveTo(cbom);
@@ -51,6 +73,8 @@ public class OutputFileJob implements PostJob {
         } else {
             LOGGER.info("No cryptography assets were detected. CBOM will not be generated.");
         }
+
+        // Report retained scan state before releasing it for the next analysis.
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug(scannerManager.heapAttribution().format());
         }

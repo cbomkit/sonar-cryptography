@@ -20,7 +20,8 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.language.ILanguageSupport;
-import com.ibm.engine.language.LanguageSupporter;
+import com.ibm.engine.language.java.JavaDetachedIssueReporter;
+import com.ibm.engine.language.java.JavaLanguageSupport;
 import com.ibm.mapper.model.INode;
 import com.ibm.output.IAggregator;
 import java.util.ArrayList;
@@ -35,7 +36,7 @@ import org.sonar.plugins.java.api.tree.Tree;
 public final class JavaAggregator implements IAggregator {
 
     private static ILanguageSupport<JavaCheck, Tree, Symbol, JavaFileScannerContext>
-            javaLanguageSupport = LanguageSupporter.javaLanguageSupporter();
+            javaLanguageSupport = new JavaLanguageSupport();
     private static List<INode> detectedNodes = new ArrayList<>();
 
     private JavaAggregator() {
@@ -59,7 +60,8 @@ public final class JavaAggregator implements IAggregator {
     }
 
     public static void reset() {
-        javaLanguageSupport = LanguageSupporter.javaLanguageSupporter();
+        javaLanguageSupport = new JavaLanguageSupport();
         detectedNodes = new ArrayList<>();
+        JavaDetachedIssueReporter.reset();
     }
 }

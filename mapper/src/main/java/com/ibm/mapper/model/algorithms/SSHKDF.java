@@ -28,8 +28,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>The SSH Key Derivation Function used to derive session keys and IVs from the SSH transport

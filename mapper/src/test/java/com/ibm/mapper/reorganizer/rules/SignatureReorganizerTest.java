@@ -55,14 +55,13 @@ class SignatureReorganizerTest {
 
         assertThat(result)
                 .singleElement()
-                .satisfies(
-                        signature -> {
-                            assertThat(signature.is(Signature.class)).isTrue();
-                            assertThat(signature.asString()).isEqualTo(ITranslator.UNKNOWN);
-                            assertThat(signature.hasChildOfType(Sign.class)).containsSame(sign);
-                            assertThat(signature.hasChildOfType(MessageDigest.class)).isPresent();
-                            assertThat(sign.getChildren()).isEmpty();
-                        });
+                .satisfies(signature -> {
+                    assertThat(signature.is(Signature.class)).isTrue();
+                    assertThat(signature.asString()).isEqualTo(ITranslator.UNKNOWN);
+                    assertThat(signature.hasChildOfType(Sign.class)).containsSame(sign);
+                    assertThat(signature.hasChildOfType(MessageDigest.class)).isPresent();
+                    assertThat(sign.getChildren()).isEmpty();
+                });
     }
 
     @Test

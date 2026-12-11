@@ -137,25 +137,16 @@ public interface IDetectionEngine<T, S> {
             @Nonnull LinkedList<T> selections);
 
     /**
-     * Returns an assigned symbol, if any, for the given expression. Returns null otherwise.
+     * Identifies the result of this expression for dependent rules visiting the enclosing method.
+     * An adapter can return the assigned variable or identify the producing call itself when its
+     * result is consumed inline.
      *
-     * @param expression the expression.
-     * @return The assigned symbol, if any, or an empty optional otherwise.
+     * @param expression the expression producing the result
+     * @return the trace target, or an empty optional to continue with {@link
+     *     TraceSymbol.State#NO_SYMBOL}
      */
     @Nonnull
     Optional<TraceSymbol<S>> getAssignedSymbol(@Nonnull T expression);
-
-    /**
-     * Returns the symbol of the object a call creates or operates on, which the rules depending on
-     * the call follow. By default, this is the symbol the call is assigned to.
-     *
-     * @param expression the call.
-     * @return The symbol of the object, if any, or an empty optional otherwise.
-     */
-    @Nonnull
-    default Optional<TraceSymbol<S>> getObjectSymbol(@Nonnull T expression) {
-        return getAssignedSymbol(expression);
-    }
 
     /**
      * Returns the related symbol for the detectionParameter of a given expression.

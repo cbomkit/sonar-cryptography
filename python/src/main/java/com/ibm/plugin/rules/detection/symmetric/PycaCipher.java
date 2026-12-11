@@ -23,6 +23,7 @@ import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.CipherActionFactory;
+import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.ModeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
@@ -55,6 +56,17 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
     public static final List<String> modes =
             Arrays.asList("CBC", "CTR", "OFB", "CFB", "CFB8", "GCM", "XTS", "ECB");
 
+    private static final IDetectionRule<Tree> AES_KEY_SIZE =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("cryptography.hazmat.primitives.ciphers.algorithms.AES")
+                    .forConstructor()
+                    .withMethodParameter("bytes")
+                    .shouldBeDetectedAs(new KeySizeFactory<>())
+                    .buildForContext(new CipherContext())
+                    .inBundle(() -> "Pyca")
+                    .withoutDependingDetectionRules();
+
     private static final IDetectionRule<Tree> ENCRYPT_CIPHER =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
@@ -78,10 +90,10 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .withoutDependingDetectionRules();
 
     private static @Nonnull List<IDetectionRule<Tree>> followingNewCipherRules() {
-        final List<IDetectionRule<Tree>> encryptionRules =
-                new LinkedList<>(List.of(DECRYPT_CIPHER, ENCRYPT_CIPHER));
-        encryptionRules.addAll(RuleSets.rulesOf(PycaPadding.class));
-        return encryptionRules;
+        final List<IDetectionRule<Tree>> rules =
+                new LinkedList<>(List.of(DECRYPT_CIPHER, ENCRYPT_CIPHER, AES_KEY_SIZE));
+        rules.addAll(RuleSets.rulesOf(PycaPadding.class));
+        return rules;
     }
 
     private static final IDetectionRule<Tree> NEW_CIPHER =

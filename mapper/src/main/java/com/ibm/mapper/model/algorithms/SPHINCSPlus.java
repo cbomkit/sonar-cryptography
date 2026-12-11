@@ -20,6 +20,7 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.MessageDigest;
@@ -30,8 +31,6 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>SLH-DSA (Stateless Hash-Based Digital Signature Algorithm)</h2>
  *
  * <p>
@@ -54,14 +53,29 @@ public class SPHINCSPlus extends Algorithm implements Signature {
 
     private static final String NAME = "SLH-DSA";
 
+    /**
+     * Returns {@code SLH-DSA[-{parameterSet}]}, or for the pre-hash variant {@code
+     * HashSLH-DSA[-{parameterSet}][-{hashAlgorithm}]} as in the CycloneDX registry.
+     */
     @Override
     public @Nonnull String asString() {
-        StringBuilder builtName = new StringBuilder(this.name);
+        final Optional<INode> preHash = getPreHash();
+        StringBuilder builtName = new StringBuilder(preHash.isPresent() ? "Hash" : "");
+        builtName.append(this.name);
         Optional<INode> parameterSetIdentifier = this.hasChildOfType(ParameterSetIdentifier.class);
         parameterSetIdentifier.ifPresent(node -> builtName.append("-").append(node.asString()));
-        this.hasChildOfType(MessageDigest.class)
-                .ifPresent(node -> builtName.append(node.asString()));
+        preHash.ifPresent(node -> builtName.append("-").append(node.asString()));
         return builtName.toString();
+    }
+
+    /**
+     * Returns the digest of the pre-hash variant. The SHAKE pre-hashes are extendable-output
+     * functions, which are held under their own kind rather than as a {@link MessageDigest}.
+     */
+    @Nonnull
+    public Optional<INode> getPreHash() {
+        return this.hasChildOfType(MessageDigest.class)
+                .or(() -> this.hasChildOfType(ExtendableOutputFunction.class));
     }
 
     public SPHINCSPlus(@Nonnull DetectionLocation detectionLocation) {

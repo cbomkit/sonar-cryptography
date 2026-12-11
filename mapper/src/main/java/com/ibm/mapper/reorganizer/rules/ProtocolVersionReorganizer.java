@@ -88,18 +88,17 @@ public final class ProtocolVersionReorganizer {
                 .createReorganizerRule()
                 .forNodeKind(protocolKind)
                 .withDetectionCondition((node, parent, roots) -> !settingsOf(node).isEmpty())
-                .perform(
-                        (node, parent, roots) -> {
-                            final List<ProtocolVersionSettings> settings = settingsOf(node);
-                            settings.forEach(setting -> node.removeChildOfType(setting.getKind()));
-                            if (hasFixedVersion(node)) {
-                                return roots;
-                            }
-                            // a method negotiating the version, given to the context after its
-                            // creation, is the protocol the versions bound
-                            final INode protocol = node.hasChildOfType(TLS.class).orElse(node);
-                            return withVersions(protocol, resolve(settings), roots);
-                        });
+                .perform((node, parent, roots) -> {
+                    final List<ProtocolVersionSettings> settings = settingsOf(node);
+                    settings.forEach(setting -> node.removeChildOfType(setting.getKind()));
+                    if (hasFixedVersion(node)) {
+                        return roots;
+                    }
+                    // a method negotiating the version, given to the context after its
+                    // creation, is the protocol the versions bound
+                    final INode protocol = node.hasChildOfType(TLS.class).orElse(node);
+                    return withVersions(protocol, resolve(settings), roots);
+                });
     }
 
     /**
@@ -110,29 +109,26 @@ public final class ProtocolVersionReorganizer {
     @Nonnull
     public static List<IReorganizerRule> resolveVersionsSetOnTheirOwn() {
         return SETTINGS.stream()
-                .map(
-                        kind ->
-                                new ReorganizerRuleBuilder()
-                                        .createReorganizerRule()
-                                        .forNodeKind(kind)
-                                        .withDetectionCondition(
-                                                (node, parent, roots) -> parent == null)
-                                        .perform(
-                                                (node, parent, roots) -> {
-                                                    final List<ProtocolVersionSettings> settings =
-                                                            new ArrayList<>();
-                                                    settings.add((ProtocolVersionSettings) node);
-                                                    settings.addAll(settingsOf(node));
-                                                    final List<INode> result = new ArrayList<>();
-                                                    for (INode root : roots) {
-                                                        if (root == node) {
-                                                            result.addAll(resolve(settings));
-                                                        } else {
-                                                            result.add(root);
-                                                        }
-                                                    }
-                                                    return result;
-                                                }))
+                .map(kind ->
+                        new ReorganizerRuleBuilder()
+                                .createReorganizerRule()
+                                .forNodeKind(kind)
+                                .withDetectionCondition((node, parent, roots) -> parent == null)
+                                .perform((node, parent, roots) -> {
+                                    final List<ProtocolVersionSettings> settings =
+                                            new ArrayList<>();
+                                    settings.add((ProtocolVersionSettings) node);
+                                    settings.addAll(settingsOf(node));
+                                    final List<INode> result = new ArrayList<>();
+                                    for (INode root : roots) {
+                                        if (root == node) {
+                                            result.addAll(resolve(settings));
+                                        } else {
+                                            result.add(root);
+                                        }
+                                    }
+                                    return result;
+                                }))
                 .toList();
     }
 

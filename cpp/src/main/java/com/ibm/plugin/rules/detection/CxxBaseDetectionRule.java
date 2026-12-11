@@ -19,12 +19,12 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.cxx.CxxConstructorCalls;
 import com.ibm.engine.language.cxx.CxxScanContext;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.IAsset;
@@ -56,7 +56,6 @@ import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.api.AstNodeSymbolExtension;
 import org.sonar.cxx.squidbridge.api.AstNodeTraversal;
 import org.sonar.cxx.squidbridge.api.AstNodeTypeExtension;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 import org.sonar.cxx.utils.CxxAstNodeHelper;
 
@@ -73,19 +72,13 @@ import org.sonar.cxx.utils.CxxAstNodeHelper;
  *       and calls {@link #leaveFile(AstNode)}
  *   <li>We traverse the AST looking for function calls and constructor invocations
  *   <li>For each relevant node, we create a {@link DetectionExecutive} and start detection
- *   <li>When a finding is detected, {@link #update(Finding)} collects it
+ *   <li>The executive collects each finding in the current file
  *   <li>Once the file is traversed, each finding that no other finding reports (see {@link
  *       #leaveFile}) is translated, reorganized, enriched, and optionally reported
  * </ol>
  */
 public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
-        implements IObserver<
-                        Finding<
-                                SquidCheck<?>,
-                                AstNode,
-                                Symbol,
-                                SquidAstVisitorContext<? extends Grammar>>>,
-                IReportableDetectionRule<AstNode> {
+        implements IReportableDetectionRule<AstNode> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(CxxBaseDetectionRule.class);
 
@@ -107,7 +100,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                     Finding<
                             SquidCheck<?>,
                             AstNode,
-                            Symbol,
+                            CxxTraceTarget,
                             SquidAstVisitorContext<? extends Grammar>>>
             fileFindings = new ArrayList<>();
 
@@ -181,11 +174,15 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                         Finding<
                                 SquidCheck<?>,
                                 AstNode,
-                                Symbol,
+                                CxxTraceTarget,
                                 SquidAstVisitorContext<? extends Grammar>>>
                 findings = List.copyOf(fileFindings);
         fileFindings.clear();
-        for (Finding<SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>>
+        for (Finding<
+                        SquidCheck<?>,
+                        AstNode,
+                        CxxTraceTarget,
+                        SquidAstVisitorContext<? extends Grammar>>
                 finding : withoutFindingsReportedByOthers(findings)) {
             final List<INode> nodes = cxxTranslationProcess.initiate(finding.detectionStore());
             // an operation whose algorithm is not known, e.g. the key set on a cipher context
@@ -211,22 +208,19 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
             }
         }
 
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<
-                                    SquidCheck<?>,
-                                    AstNode,
-                                    Symbol,
-                                    SquidAstVisitorContext<? extends Grammar>>
-                            detectionExecutive =
-                                    CxxAggregator.getLanguageSupport()
-                                            .createDetectionExecutive(
-                                                    node,
-                                                    rule,
-                                                    new CxxScanContext(this.getContext()));
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
+        detectionRules.forEach(rule -> {
+            DetectionExecutive<
+                            SquidCheck<?>,
+                            AstNode,
+                            CxxTraceTarget,
+                            SquidAstVisitorContext<? extends Grammar>>
+                    detectionExecutive =
+                            CxxAggregator.getLanguageSupport()
+                                    .createDetectionExecutive(
+                                            node, rule, new CxxScanContext(this.getContext()));
+            detectionExecutive.subscribe(fileFindings::add);
+            detectionExecutive.start();
+        });
     }
 
     /**
@@ -274,24 +268,21 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
             final int finding = i;
             final boolean reportedByAnother =
                     reportedBy.getOrDefault(roots.get(i), List.of()).stream()
-                            .anyMatch(
-                                    other ->
-                                            other != finding
-                                                    && !nestedDetections
-                                                            .get(finding)
-                                                            .contains(roots.get(other)));
+                            .anyMatch(other ->
+                                    other != finding
+                                            && !nestedDetections
+                                                    .get(finding)
+                                                    .contains(roots.get(other)));
             final boolean derivedAndReportedByAnother =
                     derived.get(i)
                             && !nestedDetections.get(i).isEmpty()
                             && IntStream.range(0, findings.size())
-                                    .anyMatch(
-                                            other ->
-                                                    other != finding
-                                                            && nestedDetections
-                                                                    .get(other)
-                                                                    .containsAll(
-                                                                            nestedDetections.get(
-                                                                                    finding)));
+                                    .anyMatch(other ->
+                                            other != finding
+                                                    && nestedDetections
+                                                            .get(other)
+                                                            .containsAll(
+                                                                    nestedDetections.get(finding)));
             if (!reportedByAnother && !derivedAndReportedByAnother && keptRoots.add(roots.get(i))) {
                 kept.add(findings.get(i));
             }
@@ -311,9 +302,8 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
         store.getDetectedExpressions()
                 .forEach(expression -> detections.add(new Detection(rule, position(expression))));
         store.getDetectionValues()
-                .forEach(
-                        value ->
-                                detections.add(new Detection(rule, position(value.getLocation()))));
+                .forEach(value ->
+                        detections.add(new Detection(rule, position(value.getLocation()))));
         store.getChildren().forEach(child -> collectDetections(child, detections));
     }
 
@@ -338,36 +328,16 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
     /** Whether the translated nodes hold an asset (an algorithm, key, protocol or cipher suite). */
     private static boolean describesAnAsset(@Nonnull List<INode> nodes) {
         return nodes.stream()
-                .anyMatch(
-                        node ->
-                                node instanceof IAsset
-                                        || node instanceof IAssetCollection<?>
-                                        || describesAnAsset(
-                                                List.copyOf(node.getChildren().values())));
+                .anyMatch(node ->
+                        node instanceof IAsset
+                                || node instanceof IAssetCollection<?>
+                                || describesAnAsset(List.copyOf(node.getChildren().values())));
     }
 
     /** A node's position, by its first token: the matched calls may be detached copies. */
     @Nonnull
     private static String position(@Nonnull AstNode node) {
         return node.getToken().getLine() + ":" + node.getToken().getColumn();
-    }
-
-    /**
-     * Called when a finding is detected by the engine. The finding is handled by {@link #onFinding}
-     * once the file is traversed, see {@link #leaveFile}.
-     *
-     * @param finding A finding containing detection store information.
-     */
-    @Override
-    public final void update(
-            @Nonnull
-                    Finding<
-                                    SquidCheck<?>,
-                                    AstNode,
-                                    Symbol,
-                                    SquidAstVisitorContext<? extends Grammar>>
-                            finding) {
-        fileFindings.add(finding);
     }
 
     /**
@@ -381,7 +351,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
                     Finding<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             finding,
             @Nonnull List<INode> nodes) {
@@ -390,11 +360,10 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

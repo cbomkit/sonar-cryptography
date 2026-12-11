@@ -86,23 +86,21 @@ class NodeDeepCopyTest {
                     name + ": origin " + copy.getOrigin() + " instead of " + node.getOrigin());
         }
         node.getChildren()
-                .forEach(
-                        (kind, child) -> {
-                            final INode copiedChild = copy.getChildren().get(kind);
-                            if (copiedChild == null) {
-                                differences.add(name + ": child " + kind.getSimpleName() + " lost");
-                            } else if (copiedChild == child) {
-                                differences.add(
-                                        name + ": child " + kind.getSimpleName() + " not copied");
-                            } else if (copiedChild.getClass() != child.getClass()) {
-                                differences.add(
-                                        name
-                                                + ": child "
-                                                + kind.getSimpleName()
-                                                + " copied as "
-                                                + copiedChild.getClass().getName());
-                            }
-                        });
+                .forEach((kind, child) -> {
+                    final INode copiedChild = copy.getChildren().get(kind);
+                    if (copiedChild == null) {
+                        differences.add(name + ": child " + kind.getSimpleName() + " lost");
+                    } else if (copiedChild == child) {
+                        differences.add(name + ": child " + kind.getSimpleName() + " not copied");
+                    } else if (copiedChild.getClass() != child.getClass()) {
+                        differences.add(
+                                name
+                                        + ": child "
+                                        + kind.getSimpleName()
+                                        + " copied as "
+                                        + copiedChild.getClass().getName());
+                    }
+                });
         final INode oid = node.getChildren().get(Oid.class);
         copy.removeChildOfType(Oid.class);
         if (node.getChildren().get(Oid.class) != oid) {

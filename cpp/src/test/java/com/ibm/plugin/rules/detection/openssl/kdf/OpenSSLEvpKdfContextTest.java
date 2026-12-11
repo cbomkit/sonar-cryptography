@@ -24,6 +24,7 @@ import static com.ibm.plugin.ExpectedFinding.assertFinding;
 import static com.ibm.plugin.ExpectedFinding.finding;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CxxVerifier;
 import com.ibm.plugin.ExpectedFinding;
@@ -34,7 +35,6 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
@@ -83,6 +83,15 @@ class OpenSSLEvpKdfContextTest extends TestBase {
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:PBKDF2}",
                             "PasswordBasedKeyDerivationFunction:PBKDF2[KeyDerivation:KEYDERIVATION]"),
+                    // The two fully nested consumers keep their own settings.
+                    finding(
+                            "KeyDerivationFunctionContext{Algorithm:HKDF}[KeyDerivationFunctionContext{}[KeyDerivationFunctionContext{}[DigestContext{Algorithm:SHA-384}]]]",
+                            "KeyDerivationFunction:HKDF-SHA-384[KeyDerivation:KEYDERIVATION, "
+                                    + "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
+                                    + "Oid:2.16.840.1.101.3.4.2.2]]"),
+                    finding(
+                            "KeyDerivationFunctionContext{Algorithm:PBKDF2}",
+                            "PasswordBasedKeyDerivationFunction:PBKDF2[KeyDerivation:KEYDERIVATION]"),
                     // 55: EVP_KDF *kdf = EVP_KDF_fetch(NULL, "HKDF", NULL);
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:HKDF}[KeyDerivationFunctionContext{}[KeyDerivationFunctionContext{KeySize:256}]]",
@@ -127,7 +136,7 @@ class OpenSSLEvpKdfContextTest extends TestBase {
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             detectionStore,
             @Nonnull List<INode> nodes) {

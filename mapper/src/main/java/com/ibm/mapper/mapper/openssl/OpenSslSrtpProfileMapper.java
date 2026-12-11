@@ -62,22 +62,19 @@ public class OpenSslSrtpProfileMapper implements IMapper {
         for (String rawName : profiles.split(":")) {
             final String name = rawName.trim();
             srtpProfileAlgorithms(name, detectionLocation)
-                    .ifPresent(
-                            algorithms ->
-                                    entries.add(
-                                            new com.ibm.mapper.model.CipherSuite(
-                                                    name,
-                                                    new AssetCollection(algorithms),
-                                                    new IdentifierCollection(
-                                                            List.of(
-                                                                    new Identifier(
-                                                                            "0x00",
-                                                                            detectionLocation),
-                                                                    new Identifier(
-                                                                            SRTP_PROFILE_IDS.get(
-                                                                                    name),
-                                                                            detectionLocation))),
-                                                    detectionLocation)));
+                    .ifPresent(algorithms ->
+                            entries.add(
+                                    new com.ibm.mapper.model.CipherSuite(
+                                            name,
+                                            new AssetCollection(algorithms),
+                                            new IdentifierCollection(
+                                                    List.of(
+                                                            new Identifier(
+                                                                    "0x00", detectionLocation),
+                                                            new Identifier(
+                                                                    SRTP_PROFILE_IDS.get(name),
+                                                                    detectionLocation))),
+                                            detectionLocation)));
         }
         if (entries.isEmpty()) {
             return Optional.empty();

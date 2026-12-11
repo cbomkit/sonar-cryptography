@@ -126,23 +126,6 @@ class AESEnricherTest extends TestBase {
     }
 
     @Test
-    void defaultKeyLengthForJca() {
-        DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
-        final AES aes = new AES(testDetectionLocation);
-        this.logBefore(aes);
-
-        final AESEnricher aesEnricher = new AESEnricher();
-        final INode enriched = aesEnricher.enrich(aes);
-        this.logAfter(enriched);
-
-        assertThat(enriched).isInstanceOf(AES.class);
-        final AES enrichedAES = (AES) enriched;
-        assertThat(enrichedAES.getKeyLength()).isPresent();
-        assertThat(enrichedAES.getKeyLength().get().asString()).isEqualTo("128");
-    }
-
-    @Test
     void cfbAndOfbOidsOnlyForFullBlockFeedback() {
         DetectionLocation location =
                 new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");

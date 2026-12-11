@@ -30,6 +30,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -38,13 +40,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sonar.api.batch.fs.InputFile;
-import org.sonar.api.batch.fs.internal.TestInputFileBuilder;
-import org.sonar.api.batch.sensor.internal.SensorContextTester;
 import org.sonar.go.converter.GoConverter;
 import org.sonar.go.plugin.DurationStatistics;
 import org.sonar.go.plugin.GoChecks;
 import org.sonar.go.plugin.GoModFileDataStore;
-import org.sonar.go.plugin.GoSensor;
 import org.sonar.go.plugin.InputFileContext;
 import org.sonar.go.report.GoProgressReport;
 import org.sonar.go.visitors.TreeVisitor;
@@ -55,6 +54,8 @@ import org.sonar.plugins.go.api.checks.GoCheck;
 import org.sonar.plugins.go.api.checks.GoModFileData;
 
 class CryptoGoSensorTest {
+    private static final String FAIL_FAST_PROPERTY = "sonar.internal.analysis.failFast";
+
     @TempDir Path directory;
     private SensorContextTester context;
     private final ASTConverter converter = mock(ASTConverter.class);
@@ -85,7 +86,7 @@ class CryptoGoSensorTest {
         var first = file("pkg/first.go", "package pkg");
         var second = file("pkg/second.go", "package pkg");
         var other = file("other/third.go", "package other");
-        var folders = CryptoGoSensor.groupFilesByDirectory(List.of(first, other, second));
+        var folders = CryptoGoSensor.groupFilesByDirectory(context, List.of(first, other, second));
         assertThat(folders).hasSize(2);
         assertThat(
                         folders.stream()
@@ -93,6 +94,7 @@ class CryptoGoSensorTest {
                                 .findFirst()
                                 .orElseThrow()
                                 .files())
+                .extracting(InputFileContext::inputFile)
                 .containsExactly(first, second);
     }
 
@@ -125,6 +127,7 @@ class CryptoGoSensorTest {
         var bad = file("pkg/bad.go", "broken");
         var tree = mock(Tree.class);
         var visitor = visitor();
+        when(visitor.isApplicableTo(any())).thenReturn(true);
         when(converter.parse(any(), anyString()))
                 .thenReturn(
                         Map.of(
@@ -139,7 +142,7 @@ class CryptoGoSensorTest {
 
     @Test
     void failFastReportsEveryParseErrorBeforeRejectingThePackage() {
-        context.settings().setProperty(GoSensor.FAIL_FAST_PROPERTY_NAME, true);
+        context.settings().setProperty(FAIL_FAST_PROPERTY, true);
         var first = file("pkg/first.go", "broken");
         var second = file("pkg/second.go", "broken");
         var good = file("pkg/good.go", "package pkg");
@@ -153,28 +156,31 @@ class CryptoGoSensorTest {
                                 TreeOrError.of("second error"),
                                 good.toString(),
                                 TreeOrError.of(mock(Tree.class))));
-        assertThatThrownBy(
-                        () ->
-                                analyse(
-                                        List.of(first, second, good),
-                                        List.of(visitor),
-                                        "example.org/pkg"))
+        assertThatThrownBy(() ->
+                        analyse(List.of(first, second, good), List.of(visitor), "example.org/pkg"))
                 .isInstanceOf(IllegalStateException.class);
         assertThat(context.allAnalysisErrors()).hasSize(2);
         verifyNoInteractions(visitor);
     }
 
     @Test
-    void visitorFailureIsReportedAndRemainingVisitorsStillRun() throws IOException {
+    void visitorFailureIsReportedAndOnlyApplicableVisitorsRun() throws IOException {
+        // The first visitor fails and the next two differ in file applicability.
         var file = file("pkg/good.go", "package pkg");
         var tree = mock(Tree.class);
         var failing = visitor();
+        var skipped = visitor();
         var succeeding = visitor();
+        when(failing.isApplicableTo(any())).thenReturn(true);
+        when(succeeding.isApplicableTo(any())).thenReturn(true);
         doThrow(new IllegalStateException("check failure")).when(failing).scan(any(), any());
         when(converter.parse(any(), anyString()))
                 .thenReturn(Map.of(file.toString(), TreeOrError.of(tree)));
-        analyse(List.of(file), List.of(failing, succeeding), "example.org/pkg");
+
+        // Verify that the failure does not stop the next applicable visitor.
+        analyse(List.of(file), List.of(failing, skipped, succeeding), "example.org/pkg");
         assertThat(context.allAnalysisErrors()).hasSize(1);
+        verify(skipped, never()).scan(any(), any());
         verify(succeeding).scan(any(), org.mockito.ArgumentMatchers.eq(tree));
     }
 
@@ -231,7 +237,7 @@ class CryptoGoSensorTest {
 
     @Test
     void converterIsTerminatedWhenFailFastAbortsAnalysis() {
-        context.settings().setProperty(GoSensor.FAIL_FAST_PROPERTY_NAME, true);
+        context.settings().setProperty(FAIL_FAST_PROPERTY, true);
         file("pkg/source.go", "package pkg");
         var converter = mock(GoConverter.class);
         var checks = mock(GoChecks.class);
@@ -285,11 +291,10 @@ class CryptoGoSensorTest {
         var first = file("first/source.go", "package first");
         var second = file("second/source.go", "package second");
         when(converter.parse(any(), anyString()))
-                .thenAnswer(
-                        invocation -> {
-                            context.setCancelled(true);
-                            return Map.of();
-                        });
+                .thenAnswer(invocation -> {
+                    context.setCancelled(true);
+                    return Map.of();
+                });
         assertThat(
                         CryptoGoSensor.analyseFiles(
                                 converter,

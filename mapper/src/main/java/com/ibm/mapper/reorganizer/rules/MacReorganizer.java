@@ -63,36 +63,35 @@ public final class MacReorganizer {
                                             .createReorganizerRule()
                                             .forNodeKind(BlockCipher.class)
                                             .noAction()))
-                    .perform(
-                            (node, parent, roots) -> {
-                                Algorithm blockCipher =
-                                        (Algorithm) node.getChildren().get(BlockCipher.class);
-                                INode newMac = blockCipher.asKind(Mac.class);
+                    .perform((node, parent, roots) -> {
+                        Algorithm blockCipher =
+                                (Algorithm) node.getChildren().get(BlockCipher.class);
+                        INode newMac = blockCipher.asKind(Mac.class);
 
-                                for (Map.Entry<Class<? extends INode>, INode> childKeyValue :
-                                        node.getChildren().entrySet()) {
-                                    if (!childKeyValue.getKey().equals(BlockCipher.class)) {
-                                        newMac.put(childKeyValue.getValue());
-                                    }
-                                }
+                        for (Map.Entry<Class<? extends INode>, INode> childKeyValue :
+                                node.getChildren().entrySet()) {
+                            if (!childKeyValue.getKey().equals(BlockCipher.class)) {
+                                newMac.put(childKeyValue.getValue());
+                            }
+                        }
 
-                                if (parent == null) {
-                                    // `node` is a root node
-                                    // Create a copy of the roots list
-                                    List<INode> rootsCopy = new ArrayList<>(roots);
-                                    for (int i = 0; i < rootsCopy.size(); i++) {
-                                        if (rootsCopy.get(i) == node) {
-                                            rootsCopy.set(i, newMac);
-                                            break;
-                                        }
-                                    }
-                                    return rootsCopy;
-                                } else {
-                                    // Replace the previous PublicKeyEncryption node
-                                    parent.put(newMac);
-                                    return roots;
+                        if (parent == null) {
+                            // `node` is a root node
+                            // Create a copy of the roots list
+                            List<INode> rootsCopy = new ArrayList<>(roots);
+                            for (int i = 0; i < rootsCopy.size(); i++) {
+                                if (rootsCopy.get(i) == node) {
+                                    rootsCopy.set(i, newMac);
+                                    break;
                                 }
-                            });
+                            }
+                            return rootsCopy;
+                        } else {
+                            // Replace the previous PublicKeyEncryption node
+                            parent.put(newMac);
+                            return roots;
+                        }
+                    });
 
     /**
      * A GMAC whose cipher is given separately as a cipher in GCM mode (e.g. OpenSSL's {@code
@@ -111,18 +110,17 @@ public final class MacReorganizer {
                     .withAnyNonNullChildren()
                     .withDetectionCondition((node, parent, roots) -> gmacCipher(node).isPresent())
                     .perform(
-                            UsualPerformActions.performReplacingNode(
-                                    (node, parent, roots) -> {
-                                        INode cipher = gmacCipher(node).orElseThrow();
-                                        node.removeChildOfType(cipher.getKind());
-                                        Algorithm mac = ((Algorithm) cipher).asKind(Mac.class);
-                                        mac.removeChildOfType(Mode.class);
-                                        mac.removeChildOfType(Oid.class);
-                                        mac.put(
-                                                new com.ibm.mapper.model.mode.GMAC(
-                                                        mac.getDetectionContext()));
-                                        return mac;
-                                    }));
+                            UsualPerformActions.performReplacingNode((node, parent, roots) -> {
+                                INode cipher = gmacCipher(node).orElseThrow();
+                                node.removeChildOfType(cipher.getKind());
+                                Algorithm mac = ((Algorithm) cipher).asKind(Mac.class);
+                                mac.removeChildOfType(Mode.class);
+                                mac.removeChildOfType(Oid.class);
+                                mac.put(
+                                        new com.ibm.mapper.model.mode.GMAC(
+                                                mac.getDetectionContext()));
+                                return mac;
+                            }));
 
     /** The cipher of a GMAC: a child block cipher or authenticated encryption. */
     @Nonnull
@@ -146,83 +144,74 @@ public final class MacReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule()
                     .forNodeKind(Mac.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) -> {
-                                return (node.hasChildOfType(BlockCipher.class).isPresent()
-                                                || node.hasChildOfType(StreamCipher.class)
-                                                        .isPresent())
-                                        && (node.hasChildOfType(Mode.class).isPresent()
-                                                || node.hasChildOfType(Padding.class).isPresent()
-                                                || node.hasChildOfType(BlockSize.class)
-                                                        .isPresent());
-                            })
-                    .perform(
-                            (node, parent, roots) -> {
-                                INode cipherParent = null;
-                                for (Map.Entry<Class<? extends INode>, INode> entry :
-                                        node.getChildren().entrySet()) {
-                                    Class<? extends INode> kind = entry.getKey();
-                                    if (kind.equals(BlockCipher.class)
-                                            || kind.equals(StreamCipher.class)) {
-                                        if (cipherParent != null) {
-                                            // Detect when there are mutliple cipher parents
-                                            LOGGER.warn(
-                                                    "A Mac node has both BlockCipher and StreamCipher children");
-                                        }
-                                        cipherParent = entry.getValue();
-                                    }
+                    .withDetectionCondition((node, parent, roots) -> {
+                        return (node.hasChildOfType(BlockCipher.class).isPresent()
+                                        || node.hasChildOfType(StreamCipher.class).isPresent())
+                                && (node.hasChildOfType(Mode.class).isPresent()
+                                        || node.hasChildOfType(Padding.class).isPresent()
+                                        || node.hasChildOfType(BlockSize.class).isPresent());
+                    })
+                    .perform((node, parent, roots) -> {
+                        INode cipherParent = null;
+                        for (Map.Entry<Class<? extends INode>, INode> entry :
+                                node.getChildren().entrySet()) {
+                            Class<? extends INode> kind = entry.getKey();
+                            if (kind.equals(BlockCipher.class) || kind.equals(StreamCipher.class)) {
+                                if (cipherParent != null) {
+                                    // Detect when there are mutliple cipher parents
+                                    LOGGER.warn(
+                                            "A Mac node has both BlockCipher and StreamCipher children");
                                 }
-                                if (cipherParent == null) {
-                                    // Do nothing
-                                    return roots;
-                                }
+                                cipherParent = entry.getValue();
+                            }
+                        }
+                        if (cipherParent == null) {
+                            // Do nothing
+                            return roots;
+                        }
 
-                                for (Iterator<Map.Entry<Class<? extends INode>, INode>> iterator =
-                                                node.getChildren().entrySet().iterator();
-                                        iterator.hasNext(); ) {
-                                    Map.Entry<Class<? extends INode>, INode> entry =
-                                            iterator.next();
-                                    Class<? extends INode> kind = entry.getKey();
-                                    if (kind.equals(Mode.class)
-                                            || kind.equals(Padding.class)
-                                            || kind.equals(BlockSize.class)) {
-                                        INode child = entry.getValue();
-                                        // Append the child to `cipherParent`
-                                        // (only when `cipherParent` does not already have such a
-                                        // child)
-                                        if (cipherParent.hasChildOfType(kind).isEmpty()) {
-                                            cipherParent.put(child);
-                                        }
-                                        // Remove the entry from iterator (to avoid concurrency
-                                        // issues)
-                                        iterator.remove();
-                                        // Remove the child from the current `node`
-                                        node.removeChildOfType(kind);
-                                    }
+                        for (Iterator<Map.Entry<Class<? extends INode>, INode>> iterator =
+                                        node.getChildren().entrySet().iterator();
+                                iterator.hasNext(); ) {
+                            Map.Entry<Class<? extends INode>, INode> entry = iterator.next();
+                            Class<? extends INode> kind = entry.getKey();
+                            if (kind.equals(Mode.class)
+                                    || kind.equals(Padding.class)
+                                    || kind.equals(BlockSize.class)) {
+                                INode child = entry.getValue();
+                                // Append the child to `cipherParent`
+                                // (only when `cipherParent` does not already have such a
+                                // child)
+                                if (cipherParent.hasChildOfType(kind).isEmpty()) {
+                                    cipherParent.put(child);
                                 }
-                                return roots;
-                            });
+                                // Remove the entry from iterator (to avoid concurrency
+                                // issues)
+                                iterator.remove();
+                                // Remove the child from the current `node`
+                                node.removeChildOfType(kind);
+                            }
+                        }
+                        return roots;
+                    });
 
     @Nonnull
     public static final IReorganizerRule MOVE_TAG_LENGTH_UNDER_MAC =
             new ReorganizerRuleBuilder()
                     .createReorganizerRule()
                     .forNodeKind(Mac.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    parent != null
-                                            && parent.hasChildOfType(TagLength.class).isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                if (parent == null) {
-                                    return roots;
-                                }
-                                INode tagLengthChild = parent.getChildren().get(TagLength.class);
+                    .withDetectionCondition((node, parent, roots) ->
+                            parent != null && parent.hasChildOfType(TagLength.class).isPresent())
+                    .perform((node, parent, roots) -> {
+                        if (parent == null) {
+                            return roots;
+                        }
+                        INode tagLengthChild = parent.getChildren().get(TagLength.class);
 
-                                // Append the TagLength to the Mac node and remove it from the
-                                // parent node
-                                node.put(tagLengthChild);
-                                parent.removeChildOfType(TagLength.class);
-                                return roots;
-                            });
+                        // Append the TagLength to the Mac node and remove it from the
+                        // parent node
+                        node.put(tagLengthChild);
+                        parent.removeChildOfType(TagLength.class);
+                        return roots;
+                    });
 }

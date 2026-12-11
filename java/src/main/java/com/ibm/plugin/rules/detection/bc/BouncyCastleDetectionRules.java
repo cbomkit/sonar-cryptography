@@ -35,6 +35,7 @@ import com.ibm.plugin.rules.detection.bc.asymmetricblockcipher.BcAsymmetricBlock
 import com.ibm.plugin.rules.detection.bc.asymmetricblockcipher.BcBufferedAsymmetricBlockCipher;
 import com.ibm.plugin.rules.detection.bc.asymmetrickeypair.BcAsymmetricCipherKeyPairGenerators;
 import com.ibm.plugin.rules.detection.bc.basicagreement.BcBasicAgreement;
+import com.ibm.plugin.rules.detection.bc.basicagreement.BcRawAgreement;
 import com.ibm.plugin.rules.detection.bc.blockcipher.BcBlockCipher;
 import com.ibm.plugin.rules.detection.bc.blockcipher.BcBlockCipherEngine;
 import com.ibm.plugin.rules.detection.bc.bufferedblockcipher.BcBufferedBlockCipher;
@@ -44,8 +45,10 @@ import com.ibm.plugin.rules.detection.bc.dsa.BcDSA;
 import com.ibm.plugin.rules.detection.bc.encapsulatedsecret.BcEncapsulatedSecretExtractor;
 import com.ibm.plugin.rules.detection.bc.encapsulatedsecret.BcEncapsulatedSecretGenerator;
 import com.ibm.plugin.rules.detection.bc.mac.BcMac;
+import com.ibm.plugin.rules.detection.bc.messagesigner.BcMessageSigner;
 import com.ibm.plugin.rules.detection.bc.other.BcIESEngine;
 import com.ibm.plugin.rules.detection.bc.other.BcSM2Engine;
+import com.ibm.plugin.rules.detection.bc.passwordhash.BcPasswordHash;
 import com.ibm.plugin.rules.detection.bc.pbe.BcPBEParametersGenerator;
 import com.ibm.plugin.rules.detection.bc.signer.BcSigner;
 import com.ibm.plugin.rules.detection.bc.streamcipher.BcStreamCipherEngine;
@@ -91,8 +94,11 @@ public final class BouncyCastleDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(BcWrapperEngine.class).stream(),
                         // BasicAgreement
                         RuleSets.rulesOf(BcBasicAgreement.class).stream(),
+                        RuleSets.rulesOf(BcRawAgreement.class).stream(),
                         // DerivationFunction
                         RuleSets.rulesOf(BcDerivationFunction.class).stream(),
+                        // Password hashes
+                        RuleSets.rulesOf(BcPasswordHash.class).stream(),
                         // EncapsulatedSecret
                         RuleSets.rulesOf(BcEncapsulatedSecretGenerator.class).stream(),
                         RuleSets.rulesOf(BcEncapsulatedSecretExtractor.class).stream(),
@@ -100,6 +106,7 @@ public final class BouncyCastleDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(BcDSA.class).stream(),
                         // Signer
                         RuleSets.rulesOf(BcSigner.class).stream(),
+                        RuleSets.rulesOf(BcMessageSigner.class).stream(),
                         // Asymmetric Key Pair Generators
                         RuleSets.rulesOf(BcAsymmetricCipherKeyPairGenerators.class).stream(),
                         // Other

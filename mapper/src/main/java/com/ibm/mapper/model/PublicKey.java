@@ -19,28 +19,73 @@
  */
 package com.ibm.mapper.model;
 
+import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Arrays;
+import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public final class PublicKey extends Key {
+    @Nullable private final byte[] publicKeyContent;
+
     public PublicKey(@Nonnull PublicKeyEncryption publicKeyEncryption) {
-        super(publicKeyEncryption, PublicKey.class);
+        this(publicKeyEncryption.getDetectionContext(), null, publicKeyEncryption);
     }
 
     public PublicKey(@Nonnull Signature signature) {
-        super(signature, PublicKey.class);
+        this(signature.getDetectionContext(), null, signature);
     }
 
     public PublicKey(@Nonnull Key key) {
         super(key, key.detectionLocation, PublicKey.class);
+        if (key instanceof PublicKey publicKey) {
+            this.publicKeyContent = publicKey.getPublicKeyContent().orElse(null);
+        } else {
+            this.publicKeyContent = null;
+        }
     }
 
-    private PublicKey(@Nonnull PublicKey key) {
-        super(key);
+    public PublicKey(@Nonnull DetectionLocation detectionLocation, @Nullable String keyFormat) {
+        this(detectionLocation, keyFormat, null);
+    }
+
+    public PublicKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm) {
+        this(detectionLocation, keyFormat, algorithm, null);
+    }
+
+    public PublicKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm,
+            @Nullable byte[] publicKeyContent) {
+        super(detectionLocation, keyFormat, algorithm, PublicKey.class);
+        if (publicKeyContent == null) {
+            this.publicKeyContent = null;
+        } else {
+            this.publicKeyContent = publicKeyContent.clone();
+        }
     }
 
     @Nonnull
+    public Optional<byte[]> getPublicKeyContent() {
+        if (publicKeyContent == null) {
+            return Optional.empty();
+        }
+        return Optional.of(publicKeyContent.clone());
+    }
+
     @Override
-    protected PublicKey copy() {
-        return new PublicKey(this);
+    public boolean equals(Object object) {
+        return object instanceof PublicKey publicKey
+                && super.equals(object)
+                && Arrays.equals(publicKeyContent, publicKey.publicKeyContent);
+    }
+
+    @Override
+    public int hashCode() {
+        return 31 * super.hashCode() + Arrays.hashCode(publicKeyContent);
     }
 }

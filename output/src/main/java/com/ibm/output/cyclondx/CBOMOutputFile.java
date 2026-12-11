@@ -20,8 +20,8 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.CipherSuite;
+import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.IAsset;
@@ -59,6 +59,7 @@ import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.Constants;
 import com.ibm.output.IOutputFile;
+import com.ibm.output.behavior.BehaviorCollector;
 import com.ibm.output.cyclondx.builder.AlgorithmComponentBuilder;
 import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
@@ -71,6 +72,7 @@ import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.UUID;
@@ -90,6 +92,8 @@ import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
+import org.cyclonedx.model.component.crypto.CryptoProperties;
+import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.cyclonedx.model.metadata.ToolInformation;
@@ -103,7 +107,15 @@ public class CBOMOutputFile implements IOutputFile {
     @Nonnull private final Map<String, Component> components;
     @Nonnull private final Map<String, Dependency> dependencies;
 
+    private final boolean behaviorsEnabled;
+    @Nonnull private final BehaviorCollector behaviorCollector = new BehaviorCollector();
+
     public CBOMOutputFile() {
+        this(false);
+    }
+
+    public CBOMOutputFile(boolean behaviorsEnabled) {
+        this.behaviorsEnabled = behaviorsEnabled;
         this.components = new HashMap<>();
         this.dependencies = new HashMap<>();
     }
@@ -114,37 +126,46 @@ public class CBOMOutputFile implements IOutputFile {
     }
 
     private void add(@Nullable final String parentBomRef, @Nonnull List<INode> nodes) {
-        nodes.forEach(
-                node -> {
-                    // switch for asset
-                    if (node instanceof Algorithm algorithm) {
-                        createAlgorithmComponent(parentBomRef, algorithm);
-                    } else if (node instanceof Key key) {
-                        createKeyComponent(parentBomRef, key);
-                    } else if (node instanceof Protocol protocol) {
-                        createProtocolComponent(parentBomRef, protocol);
-                    } else if (node instanceof CipherSuite cipherSuite) {
-                        createCipherSuiteComponent(parentBomRef, cipherSuite);
-                    } else if (node instanceof SaltLength
-                            || node instanceof PasswordLength
-                            || node instanceof InitializationVectorLength
-                            || node instanceof NonceLength) {
-                        final IProperty property = (IProperty) node;
-                        createRelatedCryptoMaterialComponent(parentBomRef, property);
-                    } else if (node instanceof AssetCollection assetCollection) {
-                        add(parentBomRef, assetCollection.getCollection());
-                        add(parentBomRef, node.getChildren().values().stream().toList());
-                    } else if (node instanceof MergeableCollection mergeableCollection) {
-                        add(parentBomRef, mergeableCollection.getCollection());
-                        add(parentBomRef, node.getChildren().values().stream().toList());
-                    } else if (node.hasChildren()) {
-                        add(parentBomRef, node.getChildren().values().stream().toList());
-                    }
-                });
+        nodes.forEach(node -> {
+            // switch for asset
+            if (node instanceof Algorithm algorithm) {
+                createAlgorithmComponent(parentBomRef, algorithm);
+            } else if (node instanceof Key key) {
+                createKeyComponent(parentBomRef, key);
+            } else if (node instanceof Protocol protocol) {
+                createProtocolComponent(parentBomRef, protocol);
+            } else if (node instanceof CipherSuite cipherSuite) {
+                createCipherSuiteComponent(parentBomRef, cipherSuite);
+            } else if (node instanceof SaltLength
+                    || node instanceof PasswordLength
+                    || node instanceof InitializationVectorLength
+                    || node instanceof NonceLength) {
+                final IProperty property = (IProperty) node;
+                createRelatedCryptoMaterialComponent(parentBomRef, property);
+            } else if (node instanceof ContextualEvidence evidence) {
+                if (behaviorsEnabled) {
+                    this.behaviorCollector.observe(evidence);
+                }
+            } else if (node instanceof AssetCollection assetCollection) {
+                add(parentBomRef, assetCollection.getCollection());
+                add(parentBomRef, node.getChildren().values().stream().toList());
+            } else if (node instanceof MergeableCollection mergeableCollection) {
+                add(parentBomRef, mergeableCollection.getCollection());
+                add(parentBomRef, node.getChildren().values().stream().toList());
+            } else if (node.hasChildren()) {
+                add(parentBomRef, node.getChildren().values().stream().toList());
+            }
+        });
     }
 
     @Nullable private String createAlgorithmComponent(
             @Nullable String parentBomRef, @Nonnull Algorithm node) {
+        // Observe opted-in behaviors on every algorithm path, including cipher-suite constituents.
+        if (behaviorsEnabled) {
+            this.behaviorCollector.observe(node);
+        }
+
+        // Build the inventory component independently of experimental behavior annotations.
         Map<Class<? extends INode>, INode> children = node.getChildren();
         Component algorithm =
                 AlgorithmComponentBuilder.create()
@@ -155,7 +176,6 @@ public class CBOMOutputFile implements IOutputFile {
                                 Utils.oneOf(
                                         children.get(KeyLength.class),
                                         children.get(DigestSize.class),
-                                        children.get(BlockSize.class),
                                         children.get(ParameterSetIdentifier.class)))
                         .padding(Utils.oneOf(children.get(OAEP.class), children.get(Padding.class)))
                         .cryptoFunctions(
@@ -254,6 +274,7 @@ public class CBOMOutputFile implements IOutputFile {
                         .name(node)
                         .size(Utils.oneOf(children.get(KeyLength.class), node))
                         .type(node)
+                        .keyMetadata(node)
                         .occurrences(createOccurrenceForm(detectionLocation))
                         .build();
         final Optional<String> optionalId = getIdentifierFunction().apply(rcm);
@@ -261,6 +282,117 @@ public class CBOMOutputFile implements IOutputFile {
             return;
         }
         addComponentAndDependencies(rcm, optionalId.get(), parentBomRef, node);
+    }
+
+    /**
+     * Merges the crypto properties of {@code incoming} into {@code kept}, which share a name.
+     *
+     * <p>{@code cryptoFunctions} become the union, since together the occurrences perform every
+     * function any of them performs. A single-valued property is kept only if both state the same
+     * value and is cleared otherwise. A cleared value never comes back, so the result does not
+     * depend on the order of the detections. Nothing is shared with {@code incoming}.
+     */
+    static void mergeCryptoProperties(@Nonnull Component kept, @Nonnull Component incoming) {
+        final CryptoProperties from = incoming.getCryptoProperties();
+        CryptoProperties into = kept.getCryptoProperties();
+        if (into == null) {
+            if (from == null) {
+                return;
+            }
+            into = new CryptoProperties();
+            into.setAssetType(from.getAssetType());
+            kept.setCryptoProperties(into);
+        } else if (from != null && from.getAssetType() != into.getAssetType()) {
+            // different kinds of asset under one name: nothing to compare
+            return;
+        }
+        if (into.getAssetType() != AssetType.ALGORITHM) {
+            return;
+        }
+        into.setOid(
+                from == null || !Objects.equals(into.getOid(), from.getOid())
+                        ? null
+                        : into.getOid());
+
+        final AlgorithmProperties source = from == null ? null : from.getAlgorithmProperties();
+        final AlgorithmProperties target = into.getAlgorithmProperties();
+        final List<CryptoFunction> functions =
+                union(
+                        target == null ? null : target.getCryptoFunctions(),
+                        source == null ? null : source.getCryptoFunctions());
+        if (target == null) {
+            // every single-valued property is cleared, so only the functions are left
+            if (functions != null) {
+                final AlgorithmProperties merged = new AlgorithmProperties();
+                merged.setCryptoFunctions(functions);
+                into.setAlgorithmProperties(merged);
+            }
+            return;
+        }
+        target.setCryptoFunctions(functions);
+        target.setPrimitive(agreed(target, source, AlgorithmProperties::getPrimitive));
+        target.setParameterSetIdentifier(
+                agreed(target, source, AlgorithmProperties::getParameterSetIdentifier));
+        target.setCurve(agreed(target, source, AlgorithmProperties::getCurve));
+        target.setExecutionEnvironment(
+                agreed(target, source, AlgorithmProperties::getExecutionEnvironment));
+        target.setImplementationPlatform(
+                agreed(target, source, AlgorithmProperties::getImplementationPlatform));
+        target.setMode(agreed(target, source, AlgorithmProperties::getMode));
+        target.setPadding(agreed(target, source, AlgorithmProperties::getPadding));
+        target.setClassicalSecurityLevel(
+                agreed(target, source, AlgorithmProperties::getClassicalSecurityLevel));
+        target.setNistQuantumSecurityLevel(
+                agreed(target, source, AlgorithmProperties::getNistQuantumSecurityLevel));
+    }
+
+    /** The value both state, or {@code null} if either lacks it or they differ. */
+    @Nullable private static <T> T agreed(
+            @Nonnull AlgorithmProperties target,
+            @Nullable AlgorithmProperties source,
+            @Nonnull Function<AlgorithmProperties, T> property) {
+        if (source == null) {
+            return null;
+        }
+        final T value = property.apply(target);
+        return Objects.equals(value, property.apply(source)) ? value : null;
+    }
+
+    /** Union in order of first appearance; {@code null} if empty, so the field stays absent. */
+    @Nullable private static <T> List<T> union(@Nullable List<T> first, @Nullable List<T> second) {
+        final List<T> result = new ArrayList<>();
+        Stream.concat(
+                        first == null ? Stream.empty() : first.stream(),
+                        second == null ? Stream.empty() : second.stream())
+                .filter(value -> !result.contains(value))
+                .forEach(result::add);
+        return result.isEmpty() ? null : result;
+    }
+
+    private static void mergeOccurrences(@Nonnull Component kept, @Nonnull Component incoming) {
+        if (incoming.getEvidence() == null) {
+            return;
+        }
+        if (kept.getEvidence() == null) {
+            kept.setEvidence(incoming.getEvidence());
+            return;
+        }
+        final List<Occurrence> merged =
+                Stream.concat(
+                                kept.getEvidence().getOccurrences().stream(),
+                                incoming.getEvidence().getOccurrences().stream())
+                        .filter(
+                                com.ibm.output.cyclondx.builder.Utils.distinctByKey(o ->
+                                        o.getLocation()
+                                                + " "
+                                                + o.getLine()
+                                                + " "
+                                                + o.getOffset()
+                                                + " "
+                                                + o.getAdditionalContext()
+                                                + " "))
+                        .toList();
+        kept.getEvidence().setOccurrences(merged);
     }
 
     private void addComponentAndDependencies(
@@ -273,26 +405,10 @@ public class CBOMOutputFile implements IOutputFile {
         } else {
             this.components.computeIfPresent(
                     componentId,
-                    (id, c) -> {
-                        final List<Occurrence> merge =
-                                Stream.concat(
-                                                c.getEvidence().getOccurrences().stream(),
-                                                component.getEvidence().getOccurrences().stream())
-                                        .filter(
-                                                com.ibm.output.cyclondx.builder.Utils.distinctByKey(
-                                                        o ->
-                                                                o.getLocation()
-                                                                        + " "
-                                                                        + o.getLine()
-                                                                        + " "
-                                                                        + o.getOffset()
-                                                                        + " "
-                                                                        + o.getAdditionalContext()
-                                                                        + " "))
-                                        .toList();
-                        c.getEvidence().setOccurrences(merge);
-                        mergeCryptoFunctions(c, component);
-                        return c;
+                    (id, kept) -> {
+                        mergeOccurrences(kept, component);
+                        mergeCryptoProperties(kept, component);
+                        return kept;
                     });
         }
 
@@ -313,8 +429,34 @@ public class CBOMOutputFile implements IOutputFile {
             }
         }
 
-        if (node.hasChildren()) {
+        if (node instanceof Key key) {
+            addKeyChildren(componentIdentify, key);
+        } else if (node.hasChildren()) {
             add(componentIdentify.getBomRef(), node.getChildren().values().stream().toList());
+        }
+    }
+
+    private void addKeyChildren(@Nonnull Component component, @Nonnull Key key) {
+        // Emit each child once and retain the canonical references used by the dependency graph.
+        List<String> algorithmRefs = new ArrayList<>();
+        for (INode child : key.getChildren().values()) {
+            if (child instanceof Algorithm algorithm) {
+                String ref = createAlgorithmComponent(component.getBomRef(), algorithm);
+                if (ref != null) {
+                    algorithmRefs.add(ref);
+                }
+            } else {
+                add(component.getBomRef(), List.of(child));
+            }
+        }
+
+        // Only a single direct key algorithm can identify the key; never infer one from its
+        // context.
+        if (algorithmRefs.size() == 1) {
+            component
+                    .getCryptoProperties()
+                    .getRelatedCryptoMaterialProperties()
+                    .setAlgorithmRef(algorithmRefs.getFirst());
         }
     }
 
@@ -342,6 +484,12 @@ public class CBOMOutputFile implements IOutputFile {
         }
         scannerInfo.setServices(List.of(scannerService));
         metadata.setToolChoice(scannerInfo);
+
+        // Attach security behavior instances only when this analysis opted in.
+        if (behaviorsEnabled) {
+            BehaviorMetadataWriter.attachIfPresent(metadata, this.behaviorCollector.getBehaviors());
+        }
+
         bom.setMetadata(metadata);
         bom.setComponents(new ArrayList<>(this.components.values()));
         bom.setDependencies(new ArrayList<>(this.dependencies.values()));
@@ -365,35 +513,6 @@ public class CBOMOutputFile implements IOutputFile {
     @Nonnull
     private Function<Component, Optional<String>> getIdentifierFunction() {
         return (component -> Optional.ofNullable(component.getName()));
-    }
-
-    /**
-     * An algorithm found more than once, e.g. used for key generation in one place and for key
-     * derivation in another, has the crypto functions of each finding.
-     */
-    private static void mergeCryptoFunctions(
-            @Nonnull Component component, @Nonnull Component sameAlgorithm) {
-        final AlgorithmProperties properties = algorithmPropertiesOf(component);
-        final AlgorithmProperties otherProperties = algorithmPropertiesOf(sameAlgorithm);
-        if (properties == null
-                || otherProperties == null
-                || otherProperties.getCryptoFunctions() == null) {
-            return;
-        }
-        final List<CryptoFunction> functions =
-                Stream.concat(
-                                Optional.ofNullable(properties.getCryptoFunctions()).stream()
-                                        .flatMap(List::stream),
-                                otherProperties.getCryptoFunctions().stream())
-                        .distinct()
-                        .toList();
-        properties.setCryptoFunctions(functions.isEmpty() ? null : functions);
-    }
-
-    @Nullable private static AlgorithmProperties algorithmPropertiesOf(@Nonnull Component component) {
-        return component.getCryptoProperties() == null
-                ? null
-                : component.getCryptoProperties().getAlgorithmProperties();
     }
 
     @Nonnull

@@ -30,14 +30,14 @@ jobs:
         cache: maven
     - name: Build with Maven
       run: mvn -B clean package
-    - name: Verify analyzer redistribution materials
-      run: python3 sonar-cryptography-plugin/src/test/python/verify_analyzer_packaging.py sonar-cryptography-plugin/target/sonar-cryptography-plugin-*.jar
     - name: Upload JaCoCo coverage reports
       uses: actions/upload-artifact@v7
       with:
         name: "jacoco-coverage-reports"
         path: "**/target/site/jacoco/"
         if-no-files-found: warn
+    - name: Verify the C++ plugin assembly
+      run: mvn -B -Passemble,cpp -pl sonar-cryptography-plugin -am -Dtest=PluginTest -Dsurefire.failIfNoSpecifiedTests=false package
     # The build must not write into the source tree. It used to: the mapper
     # module regenerated ciphersuites.json and JsonCipherSuites.java from a live
     # API on every compile. Fail here if that ever comes back.
@@ -48,15 +48,16 @@ jobs:
           git diff --stat
           exit 1
         fi
-    # Uploads the full, resolved dependency graph to GitHub. Without this,
-    # GitHub guesses the graph by parsing the pom.xml files and reports
-    # Dependabot alerts for versions we do not actually build with.
+    # Submit the resolved runtime versions to GitHub for Dependabot alerts.
+    # SonarQube supplies the Java and Python analyzers used to compile and test the plugin.
     # This has to run before the CBOM step. That step is a Docker action and
     # runs as root, so it leaves root-owned temp folders in the workspace. This
     # action walks the whole workspace and would then stop with EACCES.
     - name: Update dependency graph
-      uses: advanced-security/maven-dependency-submission-action@v5
+      uses: advanced-security/maven-dependency-submission-action@v6
       if: github.event_name != 'pull_request'
+      with:
+        maven-args: -DclasspathScope=runtime
     # TEMPORARIIY DISABLED
     # - name: Create CBOM
     #   uses: cbomkit/cbomkit-action@v2.2.0

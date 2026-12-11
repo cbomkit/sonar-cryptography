@@ -26,6 +26,7 @@ import com.ibm.engine.detection.MatchContext;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.GenericTokenType;
 import com.sonar.cxx.sslr.api.Grammar;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -36,7 +37,6 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.sonar.api.batch.fs.internal.TestInputFileBuilder;
 import org.sonar.cxx.CxxAstScanner;
 import org.sonar.cxx.config.CxxSquidConfiguration;
 import org.sonar.cxx.parser.CxxGrammarImpl;
@@ -105,7 +105,7 @@ class CxxLanguageTranslationTest {
 
     @Test
     void aFunctionPointerMemberCallsAFreeFunction() {
-        assertThat(translation.getMethodName(hook, CALLS.get(22))).contains("digest");
+        assertThat(translation.getMethodNames(hook, CALLS.get(22))).contains("digest");
         final IType type =
                 translation.getInvokedObjectTypeString(hook, CALLS.get(22)).orElseThrow();
         assertThat(type.is(GLOBAL)).isTrue();
@@ -153,7 +153,7 @@ class CxxLanguageTranslationTest {
 
     private void assertCall(int line, String name, String type, String otherType) {
         final AstNode call = CALLS.get(line);
-        assertThat(translation.getMethodName(hook, call)).as("name").contains(name);
+        assertThat(translation.getMethodNames(hook, call)).as("name").contains(name);
         final IType invokedType = translation.getInvokedObjectTypeString(hook, call).orElseThrow();
         assertThat(invokedType.is(type)).as("is %s", type).isTrue();
         assertThat(invokedType.is(otherType)).as("is not %s", otherType).isFalse();

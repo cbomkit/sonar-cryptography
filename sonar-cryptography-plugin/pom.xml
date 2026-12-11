@@ -17,11 +17,13 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-
-        <sonar.jreMinVersion>21</sonar.jreMinVersion>
-        <sonar.analyzer.groups>org.sonarsource.java,org.sonarsource.python,org.sonarsource.go</sonar.analyzer.groups>
     </properties>
     <dependencies>
+        <!-- Load the complete library before the test analyzers' bundled Commons Lang classes. -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+        </dependency>
         <dependency>
             <groupId>com.tngtech.archunit</groupId>
             <artifactId>archunit</artifactId>
@@ -30,54 +32,18 @@
         </dependency>
         <dependency>
             <groupId>com.ibm</groupId>
-            <artifactId>java</artifactId>
-            <version>2.0.0-SNAPSHOT</version>
-            <scope>compile</scope>
+            <artifactId>engine</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.ibm</groupId>
-            <artifactId>python</artifactId>
-            <version>2.0.0-SNAPSHOT</version>
-            <scope>compile</scope>
+            <artifactId>mapper</artifactId>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>com.ibm</groupId>
-            <artifactId>go</artifactId>
-            <version>2.0.0-SNAPSHOT</version>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.ibm</groupId>
-            <artifactId>csharp</artifactId>
-            <version>2.0.0-SNAPSHOT</version>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
-            <groupId>com.ibm</groupId>
-            <artifactId>cpp</artifactId>
-            <version>2.0.0-SNAPSHOT</version>
-            <scope>compile</scope>
-        </dependency>
-        <!-- sonar-cxx, bundled so that C/C++ is analyzed without installing another plugin. Its
-             classes and dependencies are packaged into this plugin's JAR like any other library. -->
-        <dependency>
-            <groupId>${sonar.cxx.groupId}</groupId>
-            <artifactId>sonar-cxx-plugin</artifactId>
-            <version>${sonar.cxx.version}</version>
-            <scope>compile</scope>
-        </dependency>
-        <!-- provided in the parent POM for the modules that compile against them; packaged here -->
-        <dependency>
-            <groupId>${sonar.cxx.groupId}</groupId>
-            <artifactId>cxx-squid-bridge</artifactId>
-            <version>${sonar.cxx.version}</version>
-            <scope>compile</scope>
-        </dependency>
-        <dependency>
-            <groupId>${sonar.cxx.groupId}</groupId>
-            <artifactId>cxx-squid</artifactId>
-            <version>${sonar.cxx.version}</version>
-            <scope>compile</scope>
+            <artifactId>output</artifactId>
+            <version>${project.version}</version>
         </dependency>
     </dependencies>
 
@@ -91,9 +57,6 @@
                 <filtering>true</filtering>
             </resource>
             <resource>
-                <directory>${project.build.directory}/analyzer-resources</directory>
-            </resource>
-            <resource>
                 <directory>${project.basedir}/..</directory>
                 <includes>
                     <include>LICENSE.txt</include>
@@ -104,69 +67,6 @@
 
         <plugins>
             <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.11.0</version>
-                <executions>
-                    <execution>
-                        <id>preserve-analyzer-notices</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>unpack-dependencies</goal>
-                        </goals>
-                        <configuration>
-                            <includeGroupIds>${sonar.analyzer.groups}</includeGroupIds>
-                            <includeScope>runtime</includeScope>
-                            <!-- Keep each artifact's files separate: Shade otherwise keeps only
-                                 one copy of shared paths such as licenses/LICENSE.txt. -->
-                            <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
-                            <includes>**/*LICENSE*,**/*NOTICE*,**/*license*,**/*notice*,**/license/**,**/licenses/**,about_files/**</includes>
-                            <outputDirectory>${project.build.directory}/analyzer-resources/META-INF/third-party/analyzers</outputDirectory>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>include-analyzer-sources</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>copy-dependencies</goal>
-                        </goals>
-                        <configuration>
-                            <!-- Plugin sources alone omit the Java and Python frontends.
-                                 Include the sources of the resolved analyzer modules too. -->
-                            <includeGroupIds>${sonar.analyzer.groups}</includeGroupIds>
-                            <includeScope>runtime</includeScope>
-                            <classifier>sources</classifier>
-                            <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
-                            <outputDirectory>${project.build.directory}/analyzer-resources/META-INF/third-party/analyzer-sources</outputDirectory>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-antrun-plugin</artifactId>
-                <version>3.2.0</version>
-                <executions>
-                    <execution>
-                        <id>include-go-release-source</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>run</goal>
-                        </goals>
-                        <configuration>
-                            <target>
-                                <!-- The Maven Go sources omit the native bridge and shaded
-                                     modules. Include the complete, pinned release tree. -->
-                                <mkdir dir="${project.build.directory}/analyzer-resources/META-INF/third-party/analyzer-sources"/>
-                                <get src="https://codeload.github.com/SonarSource/sonar-go/zip/${sonar.go.source.revision}"
-                                     dest="${project.build.directory}/analyzer-resources/META-INF/third-party/analyzer-sources/sonar-go-${sonar.go.version}-${sonar.go.source.revision}-source.zip"
-                                     skipexisting="true" maxtime="60" retries="3"/>
-                            </target>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
                 <groupId>org.sonarsource.sonar-packaging-maven-plugin</groupId>
                 <artifactId>sonar-packaging-maven-plugin</artifactId>
                 <version>1.25.1.3002</version>
@@ -175,12 +75,10 @@
                     <pluginKey>sonar-crypto-plugin</pluginKey>
                     <pluginName>Sonar Crypto Plugin</pluginName>
                     <pluginClass>com.ibm.plugin.CryptographyPlugin</pluginClass>
-                    <!-- This line must specify all language keys which should be scanned by the plugin -->
-                    <requiredForLanguages>java,jsp,py,ipynb,go,cs,cxx,cpp,c++,c</requiredForLanguages>
                     <pluginApiMinVersion>${sonar.minVersion}</pluginApiMinVersion>
                     <sonarLintSupported>true</sonarLintSupported>
                     <skipDependenciesPackaging>true</skipDependenciesPackaging>
-                    <jreMinVersion>${sonar.jreMinVersion}</jreMinVersion>
+                    <jreMinVersion>${maven.compiler.release}</jreMinVersion>
                 </configuration>
             </plugin>
             <plugin>
@@ -203,207 +101,300 @@
                                     <excludes>
                                         <exclude>META-INF/*.RSA</exclude>
                                         <exclude>META-INF/*.SF</exclude>
+                                        <exclude>META-INF/cryptography/language.properties</exclude>
                                     </excludes>
-                                </filter>
-                                <!-- Keep every sonar-cxx class: minimizeJar only keeps classes
-                                     reachable from this plugin's own code, but SonarQube loads
-                                     sonar-cxx's extensions by reflection. -->
-                                <filter>
-                                    <artifact>${sonar.cxx.groupId}:*</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <!-- the libraries of sonar-cxx are packaged from their own
-                                     artifacts, not again from the copies the sonar-cxx plugin JAR
-                                     embeds -->
-                                <filter>
-                                    <artifact>${sonar.cxx.groupId}:sonar-cxx-plugin</artifact>
-                                    <excludes>
-                                        <exclude>META-INF/lib/**</exclude>
-                                    </excludes>
-                                </filter>
-                                <!-- Keep every class of the libraries sonar-cxx uses, as its own
-                                     plugin JAR does: they load classes by name, which minimizeJar
-                                     cannot see (e.g. the javax.xml.stream factories find Woodstox
-                                     through META-INF/services, jaxen loads its XPath reader by
-                                     name). -->
-                                <filter>
-                                    <artifact>com.fasterxml.woodstox:woodstox-core</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>org.codehaus.woodstox:stax2-api</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>com.fasterxml.staxmate:staxmate</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>jaxen:jaxen</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>org.jdom:jdom2</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>org.apache.ant:*</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>commons-lang:commons-lang</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>com.googlecode.plist:dd-plist</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>io.github.hakky54:*</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>org.ow2.asm:asm</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>com.google.guava:*</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>com.google.code.gson:gson</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
-                                </filter>
-                                <filter>
-                                    <artifact>com.fasterxml.jackson.core:*</artifact>
-                                    <includes>
-                                        <include>**</include>
-                                    </includes>
                                 </filter>
                             </filters>
                             <transformers>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheNoticeResourceTransformer"/>
-                                <!-- merges the META-INF/services files of the bundled libraries -->
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                                    <resource>META-INF/THIRD-PARTY-NOTICES.txt</resource>
+                                </transformer>
                             </transformers>
                         </configuration>
                     </execution>
                 </executions>
             </plugin>
 
+            <!-- Run the local copy after Shade has produced the final artifact. -->
+            <plugin>
+                <groupId>org.codehaus.gmavenplus</groupId>
+                <artifactId>gmavenplus-plugin</artifactId>
+                <version>4.3.1</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.apache.groovy</groupId>
+                        <artifactId>groovy</artifactId>
+                        <version>4.0.33</version>
+                    </dependency>
+                </dependencies>
+                <executions>
+                    <execution>
+                        <id>assemble-languages</id>
+                        <phase>generate-sources</phase>
+                        <goals>
+                            <goal>execute</goal>
+                        </goals>
+                        <configuration>
+                            <includeClasspath>PLUGIN_ONLY</includeClasspath>
+                            <scripts>
+                                <script>${project.basedir}/src/build/assemble-languages.groovy</script>
+                            </scripts>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>copy-files-on-build</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>execute</goal>
+                        </goals>
+                        <configuration>
+                            <includeClasspath>PLUGIN_ONLY</includeClasspath>
+                            <scripts>
+                                <script>${project.basedir}/src/build/copy-local-plugin.groovy</script>
+                            </scripts>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.15.0</version>
-                <configuration>
-                    <release>21</release>
-                </configuration>
-            </plugin>
-            <!-- removes the plugin JARs of earlier builds from the SonarQube plugins directory, so
-                 that SonarQube loads only the JAR copied below -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-clean-plugin</artifactId>
-                <version>3.5.0</version>
-                <executions>
-                    <execution>
-                        <id>clean-sonarqube-plugins</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>clean</goal>
-                        </goals>
-                        <configuration>
-                            <excludeDefaultDirectories>true</excludeDefaultDirectories>
-                            <filesets>
-                                <fileset>
-                                    <directory>../.SonarQube/plugins</directory>
-                                    <includes>
-                                        <include>sonar-cryptography-plugin-*.jar</include>
-                                    </includes>
-                                </fileset>
-                            </filesets>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
                 <version>3.5.0</version>
-                <executions>
-                    <execution>
-                        <id>copy-files-on-build</id>
-                        <phase>package</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>../.SonarQube/plugins</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>target</directory>
-                                    <filtering>false</filtering>
-                                    <includes>
-                                        <include>sonar-cryptography-plugin-*.jar</include>
-                                    </includes>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
             </plugin>
         </plugins>
     </build>
 
     <profiles>
         <profile>
-            <id>sonar-jre-defined</id>
+            <id>plugin</id>
             <activation>
-                <property>
-                    <name>env.SONAR_JRE</name>
-                </property>
+                <activeByDefault>true</activeByDefault>
             </activation>
-            <properties>
-                <!-- Override only if necessary -->
-                <sonar.jreMinVersion>${env.SONAR_JRE}</sonar.jreMinVersion>
-            </properties>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>java</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>python</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>csharp</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.java</groupId>
+                    <artifactId>sonar-java-plugin</artifactId>
+                    <scope>test</scope>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.python</groupId>
+                    <artifactId>sonar-python-plugin</artifactId>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
         </profile>
         <profile>
-            <id>sonar-jre-undefined</id>
-            <activation>
-                <property>
-                    <name>!env.SONAR_JRE</name>
-                </property>
-            </activation>
-            <properties>
-                <sonar.jreMinVersion>21</sonar.jreMinVersion>
-            </properties>
+            <id>assemble</id>
+        </profile>
+        <profile>
+            <id>java</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>java</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.java</groupId>
+                    <artifactId>sonar-java-plugin</artifactId>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>python</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>python</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>org.sonarsource.python</groupId>
+                    <artifactId>sonar-python-plugin</artifactId>
+                    <scope>test</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>csharp</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>csharp</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>go</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>go</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>go</artifactId>
+                    <version>${project.version}</version>
+                    <classifier>redistribution</classifier>
+                    <scope>runtime</scope>
+                </dependency>
+            </dependencies>
+        </profile>
+
+        <profile>
+            <id>cpp</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>cpp</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default</id>
+                                <configuration>
+                                    <filters combine.children="append">
+                                        <!-- Keep every sonar-cxx class: minimizeJar only keeps classes
+                                             reachable from this plugin's own code, but SonarQube loads
+                                             sonar-cxx's extensions by reflection. -->
+                                        <filter>
+                                            <artifact>${sonar.cxx.groupId}:*</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <!-- the libraries of sonar-cxx are packaged from their own
+                                             artifacts, not again from the copies the sonar-cxx plugin JAR
+                                             embeds -->
+                                        <filter>
+                                            <artifact>${sonar.cxx.groupId}:sonar-cxx-plugin</artifact>
+                                            <excludes>
+                                                <exclude>META-INF/lib/**</exclude>
+                                            </excludes>
+                                        </filter>
+                                        <!-- Keep every class of the libraries sonar-cxx uses, as its own
+                                             plugin JAR does: they load classes by name, which minimizeJar
+                                             cannot see (e.g. the javax.xml.stream factories find Woodstox
+                                             through META-INF/services, jaxen loads its XPath reader by
+                                             name). -->
+                                        <filter>
+                                            <artifact>com.fasterxml.woodstox:woodstox-core</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>org.codehaus.woodstox:stax2-api</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>com.fasterxml.staxmate:staxmate</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>jaxen:jaxen</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>org.jdom:jdom2</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>org.apache.ant:*</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>commons-lang:commons-lang</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>com.googlecode.plist:dd-plist</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>io.github.hakky54:*</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>org.ow2.asm:asm</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>com.google.guava:*</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>com.google.code.gson:gson</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                        <filter>
+                                            <artifact>com.fasterxml.jackson.core:*</artifact>
+                                            <includes>
+                                                <include>**</include>
+                                            </includes>
+                                        </filter>
+                                    </filters>
+                                    <transformers combine.children="append">
+                                        <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                                    </transformers>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
         </profile>
     </profiles>
 </project>

@@ -51,6 +51,15 @@ void two_kdfs_fetched_inline() {
     EVP_KDF_CTX_set_params(hkdf_ctx, sha384_params);
 }
 
+void two_kdf_contexts_consumed_inline() {
+    OSSL_PARAM sha384_params[] = {
+        OSSL_PARAM_construct_utf8_string("digest", "SHA384", 0),
+        OSSL_PARAM_construct_end()
+    };
+    EVP_KDF_CTX_set_params(EVP_KDF_CTX_new(EVP_KDF_fetch(NULL, "HKDF", NULL)), sha384_params); // Noncompliant {{(KeyDerivationFunction) HKDF-SHA-384}}
+    EVP_KDF_CTX_free(EVP_KDF_CTX_new(EVP_KDF_fetch(NULL, "PBKDF2", NULL))); // Noncompliant {{(PasswordBasedKeyDerivationFunction) PBKDF2}}
+}
+
 void hkdf_with_key_length_on_derive(unsigned char *out, OSSL_PARAM *params) {
     EVP_KDF *kdf = EVP_KDF_fetch(NULL, "HKDF", NULL); // Noncompliant {{(KeyDerivationFunction) HKDF}}
     EVP_KDF_CTX *kctx = EVP_KDF_CTX_new(kdf);

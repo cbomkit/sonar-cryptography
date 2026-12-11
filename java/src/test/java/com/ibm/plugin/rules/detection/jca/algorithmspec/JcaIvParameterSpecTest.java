@@ -30,6 +30,7 @@ import com.ibm.engine.model.OperationMode;
 import com.ibm.engine.model.context.AlgorithmParameterContext;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.context.PRNGContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
@@ -67,6 +68,12 @@ class JcaIvParameterSpecTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
+        // Restored SecureRandom key-generation scaffolding is now detected as a PRNG
+        // asset and surfaces as its own finding, which this test does not assert on.
+        if (detectionStore.getDetectionValueContext() instanceof PRNGContext) {
+            assertThat(nodes).as("PRNG finding %d should translate", findingId).isNotEmpty();
+            return;
+        }
         if (findingId == 0) {
             /*
              * Detection Store
@@ -107,8 +114,8 @@ class JcaIvParameterSpecTest extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(4);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+            assertThat(blockCipherNode.getChildren()).hasSize(3);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES");
 
             // BlockSize under BlockCipher under SecretKey
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
@@ -123,10 +130,7 @@ class JcaIvParameterSpecTest extends TestBase {
             assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode1 = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode1).isNotNull();
-            assertThat(keyLengthNode1.getChildren()).isEmpty();
-            assertThat(keyLengthNode1.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // Oid under BlockCipher under SecretKey
             INode oidNode = blockCipherNode.getChildren().get(Oid.class);
@@ -170,8 +174,8 @@ class JcaIvParameterSpecTest extends TestBase {
             // BlockCipher
             INode blockCipherNode = nodes.get(0);
             assertThat(blockCipherNode.getKind()).isEqualTo(BlockCipher.class);
-            assertThat(blockCipherNode.getChildren()).hasSize(7);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128-CBC-PKCS5");
+            assertThat(blockCipherNode.getChildren()).hasSize(6);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES-CBC-PKCS5");
 
             // Mode under BlockCipher
             INode modeNode = blockCipherNode.getChildren().get(Mode.class);
@@ -180,10 +184,7 @@ class JcaIvParameterSpecTest extends TestBase {
             assertThat(modeNode.asString()).isEqualTo("CBC");
 
             // KeyLength under BlockCipher
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // BlockSize under BlockCipher
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);

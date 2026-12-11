@@ -89,13 +89,12 @@ class KeyUsageReorganizerTest {
         assertThat(key.hasChildOfType(Signature.class))
                 .get()
                 .isInstanceOf(ECDSA.class)
-                .satisfies(
-                        signature ->
-                                assertThat(
-                                                signature
-                                                        .hasChildOfType(EllipticCurve.class)
-                                                        .map(INode::asString))
-                                        .contains("secp256r1"));
+                .satisfies(signature ->
+                        assertThat(
+                                        signature
+                                                .hasChildOfType(EllipticCurve.class)
+                                                .map(INode::asString))
+                                .contains("secp256r1"));
     }
 
     @Test
@@ -139,16 +138,12 @@ class KeyUsageReorganizerTest {
         assertThat(key.hasChildOfType(KeyAgreement.class))
                 .get()
                 .isInstanceOf(ECDH.class)
-                .satisfies(
-                        agreement -> {
-                            assertThat(agreement.hasChildOfType(KeyDerivation.class)).isPresent();
-                            assertThat(agreement.hasChildOfType(Decrypt.class)).isEmpty();
-                            assertThat(
-                                            agreement
-                                                    .hasChildOfType(EllipticCurve.class)
-                                                    .map(INode::asString))
-                                    .contains("secp256r1");
-                        });
+                .satisfies(agreement -> {
+                    assertThat(agreement.hasChildOfType(KeyDerivation.class)).isPresent();
+                    assertThat(agreement.hasChildOfType(Decrypt.class)).isEmpty();
+                    assertThat(agreement.hasChildOfType(EllipticCurve.class).map(INode::asString))
+                            .contains("secp256r1");
+                });
     }
 
     @Test
@@ -208,14 +203,13 @@ class KeyUsageReorganizerTest {
         assertThat(key.hasChildOfType(Signature.class))
                 .get()
                 .isInstanceOf(ECDSA.class)
-                .satisfies(
-                        ecdsa -> {
-                            assertThat(ecdsa.hasChildOfType(Sign.class)).isPresent();
-                            assertThat(ecdsa.hasChildOfType(Verify.class)).isPresent();
-                            assertThat(ecdsa.hasChildOfType(EllipticCurve.class))
-                                    .map(INode::asString)
-                                    .contains("secp256r1");
-                        });
+                .satisfies(ecdsa -> {
+                    assertThat(ecdsa.hasChildOfType(Sign.class)).isPresent();
+                    assertThat(ecdsa.hasChildOfType(Verify.class)).isPresent();
+                    assertThat(ecdsa.hasChildOfType(EllipticCurve.class))
+                            .map(INode::asString)
+                            .contains("secp256r1");
+                });
     }
 
     @Test
@@ -232,13 +226,12 @@ class KeyUsageReorganizerTest {
         assertThat(key.hasChildOfType(Signature.class))
                 .get()
                 .isInstanceOf(RSA.class)
-                .satisfies(
-                        signature -> {
-                            assertThat(signature.hasChildOfType(Sign.class)).isPresent();
-                            assertThat(signature.hasChildOfType(KeyLength.class))
-                                    .map(INode::asString)
-                                    .contains("2048");
-                        });
+                .satisfies(signature -> {
+                    assertThat(signature.hasChildOfType(Sign.class)).isPresent();
+                    assertThat(signature.hasChildOfType(KeyLength.class))
+                            .map(INode::asString)
+                            .contains("2048");
+                });
         // the decryption is the key's own algorithm, which stays with it
         assertThat(algorithm.hasChildOfType(Decrypt.class)).isPresent();
         assertThat(key.hasChildOfType(PublicKeyEncryption.class)).get().isSameAs(algorithm);
@@ -257,11 +250,10 @@ class KeyUsageReorganizerTest {
         assertThat(key.hasChildOfType(ProbabilisticSignatureScheme.class))
                 .get()
                 .isInstanceOf(RSAssaPSS.class)
-                .satisfies(
-                        pss ->
-                                assertThat(pss.hasChildOfType(KeyLength.class))
-                                        .map(INode::asString)
-                                        .contains("3072"));
+                .satisfies(pss ->
+                        assertThat(pss.hasChildOfType(KeyLength.class))
+                                .map(INode::asString)
+                                .contains("3072"));
     }
 
     @Test
@@ -281,11 +273,10 @@ class KeyUsageReorganizerTest {
         assertThat(dhKey.hasChildOfType(KeyAgreement.class))
                 .get()
                 .isInstanceOf(DH.class)
-                .satisfies(
-                        agreement ->
-                                assertThat(agreement.hasChildOfType(KeyLength.class))
-                                        .map(INode::asString)
-                                        .contains("2048"));
+                .satisfies(agreement ->
+                        assertThat(agreement.hasChildOfType(KeyLength.class))
+                                .map(INode::asString)
+                                .contains("2048"));
     }
 
     @Test
@@ -306,11 +297,10 @@ class KeyUsageReorganizerTest {
         assertThat(ecKey.hasChildOfType(KeyEncapsulationMechanism.class))
                 .get()
                 .isInstanceOf(DHKEM.class)
-                .satisfies(
-                        dhkem ->
-                                assertThat(dhkem.hasChildOfType(KeyAgreement.class))
-                                        .get()
-                                        .isInstanceOf(ECDH.class));
+                .satisfies(dhkem ->
+                        assertThat(dhkem.hasChildOfType(KeyAgreement.class))
+                                .get()
+                                .isInstanceOf(ECDH.class));
     }
 
     @Test

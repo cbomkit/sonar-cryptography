@@ -52,18 +52,16 @@ public final class AuthenticationAlgorithmMapper implements IMapper {
             case "PSK" -> Optional.of(new PSK(detectionLocation));
             case "SHA RSA" ->
                     Optional.of(new RSA(detectionLocation))
-                            .map(
-                                    signature -> {
-                                        signature.put(new SHA(detectionLocation));
-                                        return signature;
-                                    });
+                            .map(signature -> {
+                                signature.put(new SHA(detectionLocation));
+                                return signature;
+                            });
             case "SHA DSS" ->
                     Optional.of(new DSS(detectionLocation))
-                            .map(
-                                    signature -> {
-                                        signature.put(new SHA(detectionLocation));
-                                        return signature;
-                                    });
+                            .map(signature -> {
+                                signature.put(new SHA(detectionLocation));
+                                return signature;
+                            });
             case "SHA" -> Optional.of(new SHA(detectionLocation));
             case "SHA256" -> Optional.of(new SHA2(256, detectionLocation));
             case "SHA384" -> Optional.of(new SHA2(384, detectionLocation));

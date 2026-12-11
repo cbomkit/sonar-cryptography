@@ -19,8 +19,6 @@
  */
 package com.ibm.engine.executive;
 
-import com.ibm.common.IDomainEvent;
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.detection.Handler;
@@ -29,11 +27,11 @@ import com.ibm.engine.rule.IDetectionRule;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 
-public class DetectionExecutive<R, T, S, P>
-        implements IStatusReporting<R, T, S, P>, IDomainEvent<Finding<R, T, S, P>> {
-    @Nonnull private final List<IObserver<Finding<R, T, S, P>>> listeners = new ArrayList<>();
+public class DetectionExecutive<R, T, S, P> implements IStatusReporting<R, T, S, P> {
+    @Nonnull private final List<Consumer<Finding<R, T, S, P>>> listeners = new ArrayList<>();
 
     @Nonnull private final DetectionStore<R, T, S, P> rootDetectionStore;
     @Nonnull private final T tree;
@@ -66,11 +64,10 @@ public class DetectionExecutive<R, T, S, P>
             return;
         }
         getRootStoresWithValue(rootDetectionStore)
-                .forEach(
-                        store -> {
-                            final Finding<R, T, S, P> finding = new Finding<>(store);
-                            this.notify(finding);
-                        });
+                .forEach(store -> {
+                    final Finding<R, T, S, P> finding = new Finding<>(store);
+                    this.notify(finding);
+                });
     }
 
     @Override
@@ -106,27 +103,22 @@ public class DetectionExecutive<R, T, S, P>
         if (!storesWithValue.isEmpty()
                 && !detectionStore.getDetectionRule().nextDetectionRules().isEmpty()
                 && detectionStore.getChildren().stream()
-                        .noneMatch(
-                                child ->
-                                        child.getDetectionRule()
-                                                == detectionStore.getDetectionRule())) {
+                        .noneMatch(child ->
+                                child.getDetectionRule() == detectionStore.getDetectionRule())) {
             return List.of(detectionStore);
         }
         return storesWithValue;
     }
 
-    @Override
-    public void subscribe(@Nonnull IObserver<Finding<R, T, S, P>> listener) {
+    public void subscribe(@Nonnull Consumer<Finding<R, T, S, P>> listener) {
         this.listeners.add(listener);
     }
 
-    @Override
-    public void unsubscribe(@Nonnull IObserver<Finding<R, T, S, P>> listener) {
+    public void unsubscribe(@Nonnull Consumer<Finding<R, T, S, P>> listener) {
         this.listeners.remove(listener);
     }
 
-    @Override
     public void notify(@Nonnull Finding<R, T, S, P> finding) {
-        this.listeners.forEach(listener -> listener.update(finding));
+        this.listeners.forEach(listener -> listener.accept(finding));
     }
 }

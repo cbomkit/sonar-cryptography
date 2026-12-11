@@ -47,7 +47,8 @@ class AbstractAssetCollectionEnricherTest extends TestBase {
         final AssetCollection collection =
                 new AssetCollection(List.of(new AES(128, new GCM(location), location)));
 
-        final INode enriched = Enricher.enrich(List.of(collection)).iterator().next();
+        final INode enriched =
+                new Enricher().enrich(location.bundle(), List.of(collection)).iterator().next();
 
         assertThat(enriched).isInstanceOf(AssetCollection.class);
         assertAuthenticatedAesGcm(((AssetCollection) enriched).getCollection().get(0));
@@ -65,7 +66,8 @@ class AbstractAssetCollectionEnricherTest extends TestBase {
                                                 List.of(new AES(128, new GCM(location), location))),
                                         location))));
 
-        final INode enriched = Enricher.enrich(List.of(tls)).iterator().next();
+        final INode enriched =
+                new Enricher().enrich(location.bundle(), List.of(tls)).iterator().next();
 
         final CipherSuite suite =
                 ((CipherSuiteCollection) enriched.getChildren().get(CipherSuiteCollection.class))

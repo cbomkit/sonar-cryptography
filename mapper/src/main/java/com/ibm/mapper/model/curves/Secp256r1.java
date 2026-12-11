@@ -37,4 +37,10 @@ public final class Secp256r1 extends EllipticCurve {
     protected Secp256r1 copy() {
         return new Secp256r1(this);
     }
+
+    @Nonnull
+    @Override
+    public Secp256r1 deepCopy() {
+        return (Secp256r1) super.deepCopy();
+    }
 }

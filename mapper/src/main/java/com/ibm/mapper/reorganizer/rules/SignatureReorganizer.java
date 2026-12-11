@@ -25,22 +25,27 @@ import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
+import com.ibm.mapper.model.Property;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.mapper.reorganizer.UsualPerformActions;
 import com.ibm.mapper.reorganizer.builder.ReorganizerRuleBuilder;
+import com.ibm.mapper.utils.DetectionLocation;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public final class SignatureReorganizer {
 
@@ -85,27 +90,24 @@ public final class SignatureReorganizer {
                 .createReorganizerRule()
                 .forNodeKind(operationClazz)
                 .withDetectionCondition((node, parent, roots) -> parent == null)
-                .perform(
-                        (node, parent, roots) -> {
-                            final INode signature =
-                                    schemeOf(node)
-                                            .orElseGet(
-                                                    () ->
-                                                            new Algorithm(
-                                                                    ITranslator.UNKNOWN,
-                                                                    Signature.class,
-                                                                    ((Functionality) node)
-                                                                            .getDetectionContext()));
-                            node.removeChildOfType(signature.getKind());
-                            for (INode used : List.copyOf(node.getChildren().values())) {
-                                signature.put(used);
-                                node.removeChildOfType(used.getKind());
-                            }
-                            signature.put(node);
-                            final List<INode> newRoots = new LinkedList<>(roots);
-                            newRoots.replaceAll(root -> root == node ? signature : root);
-                            return newRoots;
-                        });
+                .perform((node, parent, roots) -> {
+                    final INode signature =
+                            schemeOf(node)
+                                    .orElseGet(() ->
+                                            new Algorithm(
+                                                    ITranslator.UNKNOWN,
+                                                    Signature.class,
+                                                    ((Functionality) node).getDetectionContext()));
+                    node.removeChildOfType(signature.getKind());
+                    for (INode used : List.copyOf(node.getChildren().values())) {
+                        signature.put(used);
+                        node.removeChildOfType(used.getKind());
+                    }
+                    signature.put(node);
+                    final List<INode> newRoots = new LinkedList<>(roots);
+                    newRoots.replaceAll(root -> root == node ? signature : root);
+                    return newRoots;
+                });
     }
 
     /** The signature scheme an operation names, e.g. RSA-PSS selected by the padding. */
@@ -113,21 +115,80 @@ public final class SignatureReorganizer {
     private static Optional<INode> schemeOf(@Nonnull INode operation) {
         return operation.getChildren().values().stream()
                 .filter(IAlgorithm.class::isInstance)
-                .filter(
-                        child ->
-                                child.is(Signature.class)
-                                        || child.is(ProbabilisticSignatureScheme.class))
+                .filter(child ->
+                        child.is(Signature.class) || child.is(ProbabilisticSignatureScheme.class))
                 .findFirst();
     }
 
     @Nonnull
+    /**
+     * Re-roots a signing operation that arrived as a bare {@code Sign} onto the algorithm it
+     * performs.
+     *
+     * <p>A rule whose root value is the act of signing rather than an algorithm produces a tree
+     * headed by a {@link Sign}, with the digest and the padding beneath it. Nothing downstream can
+     * use that shape: {@code CBOMOutputFile.add} knows only algorithms, keys, protocols, cipher
+     * suites and four length properties, so it replaces such a root by its children -- the padding
+     * is a {@code Property} and disappears, and the digest becomes a component reported as a
+     * digest. {@code InventoryRule.report} raises no issue at all, because it reports only a root
+     * that is an algorithm, a protocol or a key. The signing operation is therefore invisible in
+     * both outputs.
+     *
+     * <p>What the algorithm is follows from the padding, where there is one: {@code
+     * RSASignaturePadding} exists only for RSA, so {@code PKCS1} gives RSA with PKCS#1 v1.5 and
+     * {@code PSS} gives RSASSA-PSS. Without a padding the algorithm is not knowable from the call
+     * -- it is whatever the key happens to be -- so nothing is invented: the digest becomes the
+     * root instead and carries the {@code Sign}, which at least records that this digest is used to
+     * sign. A tree with neither is left alone.
+     */
+    public static final IReorganizerRule ROOT_SIGN_ONTO_ITS_ALGORITHM =
+            new ReorganizerRuleBuilder()
+                    .createReorganizerRule("ROOT_SIGN_ONTO_ITS_ALGORITHM")
+                    .forNodeKind(Sign.class)
+                    .withDetectionCondition((node, parent, roots) ->
+                            parent == null
+                                    && (node.hasChildOfType(MessageDigest.class).isPresent()
+                                            || node.hasChildOfType(Padding.class).isPresent()))
+                    .perform(SignatureReorganizer::rootSignOntoItsAlgorithm);
+
+    @Nullable private static List<INode> rootSignOntoItsAlgorithm(
+            @Nonnull INode node, @Nullable INode parent, @Nonnull List<INode> roots) {
+        final INode padding = node.hasChildOfType(Padding.class).orElse(null);
+        final INode digest = node.hasChildOfType(MessageDigest.class).orElse(null);
+        // Sign is a Functionality, hence a Property, which is where getDetectionContext lives.
+        final DetectionLocation location = ((Property) node).getDetectionContext();
+
+        final INode replacement;
+        if (padding != null && "PSS".equals(padding.asString())) {
+            replacement = new RSAssaPSS(location);
+        } else if (padding != null && "PKCS1".equals(padding.asString())) {
+            replacement = new RSA(Signature.class, location);
+        } else if (digest != null) {
+            replacement = digest;
+        } else {
+            return null;
+        }
+
+        if (digest != null && replacement != digest) {
+            replacement.put(digest);
+        }
+        if (padding != null && replacement != digest) {
+            replacement.put(padding);
+        }
+        replacement.put(new Sign(location));
+
+        final List<INode> newRoots = new LinkedList<>(roots);
+        newRoots.remove(node);
+        newRoots.add(replacement);
+        return newRoots;
+    }
+
     public static final IReorganizerRule MERGE_SIGNATURE_PARENT_AND_CHILD =
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MERGE_SIGNATURE_PARENT_AND_CHILD")
                     .forNodeKind(Signature.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node.hasChildOfType(Signature.class).isPresent())
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(Signature.class).isPresent())
                     .perform(
                             UsualPerformActions.performMergeParentAndChildOfSameKind(
                                     Signature.class));
@@ -137,101 +198,79 @@ public final class SignatureReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MERGE_SIGNATURE_WITH_PKE_UNDER_PRIVATE_KEY")
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node.hasChildOfType(PublicKeyEncryption.class).isPresent()
-                                            && node.hasChildOfType(Signature.class).isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                final Optional<INode> pke =
-                                        node.hasChildOfType(PublicKeyEncryption.class);
-                                final Optional<INode> s = node.hasChildOfType(Signature.class);
-                                if (pke.isPresent() && s.isPresent()) {
-                                    pke.get()
-                                            .hasChildOfType(EllipticCurve.class)
-                                            .ifPresent(e -> s.get().put(e));
-                                    node.removeChildOfType(pke.get().getKind());
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(PublicKeyEncryption.class).isPresent()
+                                    && node.hasChildOfType(Signature.class).isPresent())
+                    .perform((node, parent, roots) -> {
+                        final Optional<INode> pke = node.hasChildOfType(PublicKeyEncryption.class);
+                        final Optional<INode> s = node.hasChildOfType(Signature.class);
+                        if (pke.isPresent() && s.isPresent()) {
+                            pke.get()
+                                    .hasChildOfType(EllipticCurve.class)
+                                    .ifPresent(e -> s.get().put(e));
+                            node.removeChildOfType(pke.get().getKind());
+                        }
+                        return roots;
+                    });
 
     @Nonnull
     public static final IReorganizerRule MOVE_PSS_FROM_UNDER_SIGN_FUNCTION_TO_UNDER_KEY =
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MOVE_PSS_FROM_UNDER_SIGN_FUNCTION_TO_UNDER_KEY")
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) -> {
-                                final Optional<INode> func = node.hasChildOfType(Sign.class);
-                                return func.filter(
-                                                iNode ->
-                                                        node.hasChildOfType(
-                                                                                PublicKeyEncryption
-                                                                                        .class)
-                                                                        .isPresent()
-                                                                && iNode.hasChildOfType(
-                                                                                ProbabilisticSignatureScheme
-                                                                                        .class)
-                                                                        .isPresent())
-                                        .isPresent();
-                            })
-                    .perform(
-                            (node, parent, roots) -> {
-                                final Optional<INode> func = node.hasChildOfType(Sign.class);
-                                if (func.isPresent()) {
-                                    func.get()
-                                            .hasChildOfType(ProbabilisticSignatureScheme.class)
-                                            .ifPresent(
-                                                    pss -> {
-                                                        node.put(pss);
-                                                        func.get()
-                                                                .removeChildOfType(
-                                                                        ProbabilisticSignatureScheme
-                                                                                .class);
-                                                    });
-                                    // move as child of PSS
-                                    func.get()
-                                            .hasChildOfType(MessageDigest.class)
-                                            .ifPresent(
-                                                    digest -> {
-                                                        node.hasChildOfType(
-                                                                        ProbabilisticSignatureScheme
-                                                                                .class)
-                                                                .ifPresent(pss -> pss.put(digest));
-                                                        func.get()
-                                                                .removeChildOfType(
-                                                                        MessageDigest.class);
-                                                    });
-                                    node.hasChildOfType(PublicKeyEncryption.class)
-                                            .ifPresent(n -> node.removeChildOfType(n.getKind()));
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) -> {
+                        final Optional<INode> func = node.hasChildOfType(Sign.class);
+                        return func.filter(iNode ->
+                                        node.hasChildOfType(PublicKeyEncryption.class).isPresent()
+                                                && iNode.hasChildOfType(
+                                                                ProbabilisticSignatureScheme.class)
+                                                        .isPresent())
+                                .isPresent();
+                    })
+                    .perform((node, parent, roots) -> {
+                        final Optional<INode> func = node.hasChildOfType(Sign.class);
+                        if (func.isPresent()) {
+                            func.get()
+                                    .hasChildOfType(ProbabilisticSignatureScheme.class)
+                                    .ifPresent(pss -> {
+                                        node.put(pss);
+                                        func.get()
+                                                .removeChildOfType(
+                                                        ProbabilisticSignatureScheme.class);
+                                    });
+                            // move as child of PSS
+                            func.get()
+                                    .hasChildOfType(MessageDigest.class)
+                                    .ifPresent(digest -> {
+                                        node.hasChildOfType(ProbabilisticSignatureScheme.class)
+                                                .ifPresent(pss -> pss.put(digest));
+                                        func.get().removeChildOfType(MessageDigest.class);
+                                    });
+                            node.hasChildOfType(PublicKeyEncryption.class)
+                                    .ifPresent(n -> node.removeChildOfType(n.getKind()));
+                        }
+                        return roots;
+                    });
 
     @Nonnull
     public static final IReorganizerRule MAKE_RSA_TO_SIGNATURE =
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MAKE_RSA_TO_SIGNATURE")
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node.hasChildOfType(PublicKeyEncryption.class)
-                                            .filter(
-                                                    iNode ->
-                                                            node.hasChildOfType(Sign.class)
-                                                                            .isPresent()
-                                                                    && iNode instanceof RSA)
-                                            .isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                final Optional<INode> pke =
-                                        node.hasChildOfType(PublicKeyEncryption.class);
-                                if (pke.isPresent() && pke.get() instanceof RSA rsa) {
-                                    node.put(new RSA(Signature.class, rsa));
-                                    node.removeChildOfType(pke.get().getKind());
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(PublicKeyEncryption.class)
+                                    .filter(iNode ->
+                                            node.hasChildOfType(Sign.class).isPresent()
+                                                    && iNode instanceof RSA)
+                                    .isPresent())
+                    .perform((node, parent, roots) -> {
+                        final Optional<INode> pke = node.hasChildOfType(PublicKeyEncryption.class);
+                        if (pke.isPresent() && pke.get() instanceof RSA rsa) {
+                            node.put(new RSA(Signature.class, rsa));
+                            node.removeChildOfType(pke.get().getKind());
+                        }
+                        return roots;
+                    });
 
     @Nonnull
     public static IReorganizerRule moveNodesFromUnderFunctionalityUnderNode(
@@ -240,28 +279,24 @@ public final class SignatureReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule("MOVE_NODES_FROM_UNDER_FUNCTIONALITY_UNDER_NODE")
                 .forNodeKind(functionalityClazz)
-                .withDetectionCondition(
-                        (node, parent, roots) -> {
-                            if (parent != null) {
-                                return parent.hasChildOfType(underNodeClazz).isPresent();
-                            }
-                            return false;
-                        })
-                .perform(
-                        (node, parent, roots) -> {
-                            Optional.ofNullable(parent)
-                                    .flatMap(p -> p.hasChildOfType(underNodeClazz))
-                                    .ifPresent(
-                                            n -> {
-                                                for (Map.Entry<Class<? extends INode>, INode>
-                                                        childKeyValue :
-                                                                node.getChildren().entrySet()) {
-                                                    n.put(childKeyValue.getValue());
-                                                    node.removeChildOfType(childKeyValue.getKey());
-                                                }
-                                            });
-                            return null;
-                        });
+                .withDetectionCondition((node, parent, roots) -> {
+                    if (parent != null) {
+                        return parent.hasChildOfType(underNodeClazz).isPresent();
+                    }
+                    return false;
+                })
+                .perform((node, parent, roots) -> {
+                    Optional.ofNullable(parent)
+                            .flatMap(p -> p.hasChildOfType(underNodeClazz))
+                            .ifPresent(n -> {
+                                for (Map.Entry<Class<? extends INode>, INode> childKeyValue :
+                                        node.getChildren().entrySet()) {
+                                    n.put(childKeyValue.getValue());
+                                    node.removeChildOfType(childKeyValue.getKey());
+                                }
+                            });
+                    return null;
+                });
     }
 
     @Nonnull
@@ -271,25 +306,23 @@ public final class SignatureReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule("MOVE_FUNCTIONALITY_UNDER_CHILD_NODE")
                 .forNodeKind(functionalityClazz)
-                .withDetectionCondition(
-                        (node, parent, roots) ->
-                                parent == null && node.hasChildOfType(childNodeClazz).isPresent())
-                .perform(
-                        (node, parent, roots) -> {
-                            Optional<INode> childOpt = node.hasChildOfType(childNodeClazz);
-                            if (childOpt.isPresent()) {
-                                INode child = childOpt.get();
-                                // Remove the child from under the functionality
-                                node.removeChildOfType(childNodeClazz);
-                                // Put the functionality under the child
-                                child.put(node);
-                                // Replace the functionality with the child in roots
-                                List<INode> newRoots = new LinkedList<>(roots);
-                                newRoots.replaceAll(r -> r == node ? child : r);
-                                return newRoots;
-                            }
-                            return roots;
-                        });
+                .withDetectionCondition((node, parent, roots) ->
+                        parent == null && node.hasChildOfType(childNodeClazz).isPresent())
+                .perform((node, parent, roots) -> {
+                    Optional<INode> childOpt = node.hasChildOfType(childNodeClazz);
+                    if (childOpt.isPresent()) {
+                        INode child = childOpt.get();
+                        // Remove the child from under the functionality
+                        node.removeChildOfType(childNodeClazz);
+                        // Put the functionality under the child
+                        child.put(node);
+                        // Replace the functionality with the child in roots
+                        List<INode> newRoots = new LinkedList<>(roots);
+                        newRoots.replaceAll(r -> r == node ? child : r);
+                        return newRoots;
+                    }
+                    return roots;
+                });
     }
 
     @Nonnull
@@ -299,26 +332,22 @@ public final class SignatureReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule("MOVE_NODES_FROM_UNDER_FUNCTIONALITY_UNDER_PARENT")
                 .forNodeKind(functionalityClazz)
-                .withDetectionCondition(
-                        (node, parent, roots) -> {
-                            if (parent != null) {
-                                return parent.is(parentNodeClazz);
-                            }
-                            return false;
-                        })
-                .perform(
-                        (node, parent, roots) -> {
-                            Optional.ofNullable(parent)
-                                    .ifPresent(
-                                            p -> {
-                                                for (Map.Entry<Class<? extends INode>, INode>
-                                                        childKeyValue :
-                                                                node.getChildren().entrySet()) {
-                                                    p.put(childKeyValue.getValue());
-                                                    node.removeChildOfType(childKeyValue.getKey());
-                                                }
-                                            });
-                            return null;
-                        });
+                .withDetectionCondition((node, parent, roots) -> {
+                    if (parent != null) {
+                        return parent.is(parentNodeClazz);
+                    }
+                    return false;
+                })
+                .perform((node, parent, roots) -> {
+                    Optional.ofNullable(parent)
+                            .ifPresent(p -> {
+                                for (Map.Entry<Class<? extends INode>, INode> childKeyValue :
+                                        node.getChildren().entrySet()) {
+                                    p.put(childKeyValue.getValue());
+                                    node.removeChildOfType(childKeyValue.getKey());
+                                }
+                            });
+                    return null;
+                });
     }
 }

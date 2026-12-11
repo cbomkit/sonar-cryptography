@@ -64,14 +64,12 @@ public final class AeadBlockCipherReorganizer {
                                             .createReorganizerRule()
                                             .forNodeKind(TagLength.class)
                                             .noAction()))
-                    .perform(
-                            (node, parent, roots) -> {
-                                TagLength tagLength =
-                                        (TagLength) node.getChildren().get(TagLength.class);
-                                Mac mac = (Mac) node.getChildren().get(Mac.class);
+                    .perform((node, parent, roots) -> {
+                        TagLength tagLength = (TagLength) node.getChildren().get(TagLength.class);
+                        Mac mac = (Mac) node.getChildren().get(Mac.class);
 
-                                mac.put(tagLength);
-                                node.removeChildOfType(TagLength.class);
-                                return roots;
-                            });
+                        mac.put(tagLength);
+                        node.removeChildOfType(TagLength.class);
+                        return roots;
+                    });
 }

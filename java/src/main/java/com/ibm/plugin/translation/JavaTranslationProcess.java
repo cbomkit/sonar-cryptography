@@ -37,6 +37,8 @@ import org.sonar.plugins.java.api.tree.Tree;
 public final class JavaTranslationProcess
         extends ITranslationProcess<JavaCheck, Tree, Symbol, JavaFileScannerContext> {
 
+    private static final Enricher ENRICHER = new Enricher();
+
     public JavaTranslationProcess(@Nonnull List<IReorganizerRule> reorganizerRules) {
         super(reorganizerRules);
     }
@@ -58,7 +60,8 @@ public final class JavaTranslationProcess
         Utils.printNodeTree("reorganised", reorganizedValues);
 
         // 3. Enrich
-        final List<INode> enrichedValues = Enricher.enrich(reorganizedValues).stream().toList();
+        final List<INode> enrichedValues =
+                ENRICHER.enrich(rootDetectionStore.getDetectionRule().bundle(), reorganizedValues);
         Utils.printNodeTree("enriched   ", enrichedValues);
 
         return enrichedValues.stream().toList();

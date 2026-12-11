@@ -78,11 +78,10 @@ public abstract class TestBase extends GoInventoryRule {
         findingId++;
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     public abstract void asserts(
@@ -95,35 +94,28 @@ public abstract class TestBase extends GoInventoryRule {
             @Nonnull List<DetectionStore<GoCheck, Tree, Symbol, GoScanContext>> detectionStores) {
         Optional<DetectionStore<GoCheck, Tree, Symbol, GoScanContext>> relevantStore =
                 detectionStores.stream()
-                        .filter(
-                                store ->
-                                        store.getDetectionValues().stream()
-                                                .anyMatch(
-                                                        value ->
-                                                                value.getClass().equals(valueType)))
+                        .filter(store ->
+                                store.getDetectionValues().stream()
+                                        .anyMatch(value -> value.getClass().equals(valueType)))
                         .findFirst();
-        return relevantStore.orElseGet(
-                () ->
-                        detectionStores.stream()
-                                .map(
-                                        store ->
-                                                Optional.ofNullable(
-                                                        getStoreOfValueType(
-                                                                valueType, store.getChildren())))
-                                .filter(Optional::isPresent)
-                                .map(Optional::get)
-                                .findFirst()
-                                .orElse(null));
+        return relevantStore.orElseGet(() ->
+                detectionStores.stream()
+                        .map(store ->
+                                Optional.ofNullable(
+                                        getStoreOfValueType(valueType, store.getChildren())))
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .findFirst()
+                        .orElse(null));
     }
 
     @Nullable public List<DetectionStore<GoCheck, Tree, Symbol, GoScanContext>> getStoresOfValueType(
             @Nonnull final Class<? extends IValue> valueType,
             @Nonnull List<DetectionStore<GoCheck, Tree, Symbol, GoScanContext>> detectionStores) {
         return detectionStores.stream()
-                .filter(
-                        store ->
-                                store.getDetectionValues().stream()
-                                        .anyMatch(value -> value.getClass().equals(valueType)))
+                .filter(store ->
+                        store.getDetectionValues().stream()
+                                .anyMatch(value -> value.getClass().equals(valueType)))
                 .toList();
     }
 }

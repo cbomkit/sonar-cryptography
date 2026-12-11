@@ -21,6 +21,7 @@ package com.ibm.plugin;
 
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Finding;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
@@ -40,14 +41,16 @@ import org.junit.jupiter.api.BeforeEach;
 import org.slf4j.event.Level;
 import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 public abstract class TestBase extends CxxInventoryRule {
 
     @Nonnull
     private final DetectionStoreLogger<
-                    SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>>
+                    SquidCheck<?>,
+                    AstNode,
+                    CxxTraceTarget,
+                    SquidAstVisitorContext<? extends Grammar>>
             detectionStoreLogger = new DetectionStoreLogger<>();
 
     private int findingId = 0;
@@ -77,12 +80,15 @@ public abstract class TestBase extends CxxInventoryRule {
                     Finding<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             finding,
             @Nonnull List<INode> nodes) {
         final DetectionStore<
-                        SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>>
+                        SquidCheck<?>,
+                        AstNode,
+                        CxxTraceTarget,
+                        SquidAstVisitorContext<? extends Grammar>>
                 detectionStore = finding.detectionStore();
         detectionStoreLogger.print(detectionStore);
 
@@ -96,11 +102,10 @@ public abstract class TestBase extends CxxInventoryRule {
         findingId++;
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     public abstract void asserts(
@@ -109,19 +114,23 @@ public abstract class TestBase extends CxxInventoryRule {
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             detectionStore,
             @Nonnull List<INode> nodes);
 
-    @Nullable public DetectionStore<SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>>
+    @Nullable public DetectionStore<
+                    SquidCheck<?>,
+                    AstNode,
+                    CxxTraceTarget,
+                    SquidAstVisitorContext<? extends Grammar>>
             getStoreWithValue(
                     @Nonnull
                             List<
                                             DetectionStore<
                                                     SquidCheck<?>,
                                                     AstNode,
-                                                    Symbol,
+                                                    CxxTraceTarget,
                                                     SquidAstVisitorContext<? extends Grammar>>>
                                     detectionStores) {
         return detectionStores.stream()
@@ -130,7 +139,11 @@ public abstract class TestBase extends CxxInventoryRule {
                 .orElse(null);
     }
 
-    @Nullable public DetectionStore<SquidCheck<?>, AstNode, Symbol, SquidAstVisitorContext<? extends Grammar>>
+    @Nullable public DetectionStore<
+                    SquidCheck<?>,
+                    AstNode,
+                    CxxTraceTarget,
+                    SquidAstVisitorContext<? extends Grammar>>
             getStoreOfValueType(
                     @Nonnull final Class<? extends IValue> valueType,
                     @Nonnull
@@ -138,7 +151,7 @@ public abstract class TestBase extends CxxInventoryRule {
                                             DetectionStore<
                                                     SquidCheck<?>,
                                                     AstNode,
-                                                    Symbol,
+                                                    CxxTraceTarget,
                                                     SquidAstVisitorContext<? extends Grammar>>>
                                     detectionStores) {
         // Filter the relevant detection store from a list of detection stores.
@@ -146,38 +159,32 @@ public abstract class TestBase extends CxxInventoryRule {
                         DetectionStore<
                                 SquidCheck<?>,
                                 AstNode,
-                                Symbol,
+                                CxxTraceTarget,
                                 SquidAstVisitorContext<? extends Grammar>>>
                 relevantStore =
                         detectionStores.stream()
-                                .filter(
-                                        store ->
-                                                store.getDetectionValues().stream()
-                                                        .anyMatch(
-                                                                value ->
-                                                                        value.getClass()
-                                                                                .equals(valueType)))
+                                .filter(store ->
+                                        store.getDetectionValues().stream()
+                                                .anyMatch(value ->
+                                                        value.getClass().equals(valueType)))
                                 .findFirst();
         // Returns the store with the closest matching value type to the given valueType.
-        return relevantStore.orElseGet(
-                () ->
-                        detectionStores.stream()
-                                .map(
-                                        store ->
-                                                Optional.ofNullable(
-                                                        getStoreOfValueType(
-                                                                valueType, store.getChildren())))
-                                .filter(Optional::isPresent)
-                                .map(Optional::get)
-                                .findFirst()
-                                .orElse(null));
+        return relevantStore.orElseGet(() ->
+                detectionStores.stream()
+                        .map(store ->
+                                Optional.ofNullable(
+                                        getStoreOfValueType(valueType, store.getChildren())))
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .findFirst()
+                        .orElse(null));
     }
 
     @Nullable public List<
                     DetectionStore<
                             SquidCheck<?>,
                             AstNode,
-                            Symbol,
+                            CxxTraceTarget,
                             SquidAstVisitorContext<? extends Grammar>>>
             getStoresOfValueType(
                     @Nonnull final Class<? extends IValue> valueType,
@@ -186,7 +193,7 @@ public abstract class TestBase extends CxxInventoryRule {
                                             DetectionStore<
                                                     SquidCheck<?>,
                                                     AstNode,
-                                                    Symbol,
+                                                    CxxTraceTarget,
                                                     SquidAstVisitorContext<? extends Grammar>>>
                                     detectionStores) {
         // Filter the relevant detection store from a list of detection stores.
@@ -194,24 +201,21 @@ public abstract class TestBase extends CxxInventoryRule {
                         DetectionStore<
                                 SquidCheck<?>,
                                 AstNode,
-                                Symbol,
+                                CxxTraceTarget,
                                 SquidAstVisitorContext<? extends Grammar>>>
                 relevantStores =
                         detectionStores.stream()
-                                .filter(
-                                        store ->
-                                                store.getDetectionValues().stream()
-                                                        .anyMatch(
-                                                                value ->
-                                                                        value.getClass()
-                                                                                .equals(valueType)))
+                                .filter(store ->
+                                        store.getDetectionValues().stream()
+                                                .anyMatch(value ->
+                                                        value.getClass().equals(valueType)))
                                 .toList();
         // Returns the store with the closest matching value type to the given valueType.
         List<
                         DetectionStore<
                                 SquidCheck<?>,
                                 AstNode,
-                                Symbol,
+                                CxxTraceTarget,
                                 SquidAstVisitorContext<? extends Grammar>>>
                 children =
                         detectionStores.stream()
@@ -223,7 +227,7 @@ public abstract class TestBase extends CxxInventoryRule {
                         DetectionStore<
                                 SquidCheck<?>,
                                 AstNode,
-                                Symbol,
+                                CxxTraceTarget,
                                 SquidAstVisitorContext<? extends Grammar>>>
                 res = new ArrayList<>(relevantStores);
         res.addAll(children);

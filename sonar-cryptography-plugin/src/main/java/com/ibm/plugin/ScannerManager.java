@@ -34,9 +34,19 @@ import javax.annotation.Nullable;
 
 public final class ScannerManager {
     private final IOutputFileFactory outputFileFactory;
+    private final List<ScannerRegistration> scanners;
 
     public ScannerManager(@Nullable IOutputFileFactory outputFileFactory) {
+        this(
+                outputFileFactory,
+                LanguageRegistration.availableScanners(GeneratedLanguageModules.MODULES));
+    }
+
+    ScannerManager(
+            @Nullable IOutputFileFactory outputFileFactory,
+            @Nonnull List<ScannerRegistration> scanners) {
         this.outputFileFactory = outputFileFactory;
+        this.scanners = List.copyOf(scanners);
     }
 
     @Nonnull
@@ -63,34 +73,41 @@ public final class ScannerManager {
 
     @Nonnull
     private List<INode> getAggregatedNodes() {
+        // Collect the current scan's findings from every available scanner.
         List<INode> nodes = new ArrayList<>();
-        nodes.addAll(JavaAggregator.getDetectedNodes());
-        nodes.addAll(PythonAggregator.getDetectedNodes());
-        nodes.addAll(GoAggregator.getDetectedNodes());
-        nodes.addAll(CSharpAggregator.getDetectedNodes());
-        nodes.addAll(CxxAggregator.getDetectedNodes());
+        for (ScannerRegistration scanner : scanners) {
+            nodes.addAll(scanner.findings().get());
+        }
         return nodes;
     }
 
     /**
      * Snapshot of the heap populations whose relative size attributes the post-detach scan-floor
      * growth: retained CBOM nodes vs. detached call-stack records (see the H1 attribution in {@code
-     * docs/PERFORMANCE_TESTING.md}). Java is the measured heap driver; Python/Go call stacks are
-     * not included.
+     * docs/PERFORMANCE_TESTING.md}). Only scanners that expose heap statistics contribute.
      */
     @Nonnull
     public HeapAttributionSummary heapAttribution() {
-        int detectedNodes = JavaAggregator.getDetectedNodes().size();
-        CallContextStats stats = JavaAggregator.getLanguageSupport().callContextStats();
+        // Count retained findings alongside call stacks for scanners that report heap statistics.
+        int detectedNodes = 0;
+        int detachedCalls = 0;
+        int totalCalls = 0;
+        int callStackBuckets = 0;
+        for (ScannerRegistration scanner : scanners) {
+            Optional<CallContextStats> snapshot = scanner.heapStats().get();
+            if (snapshot.isPresent()) {
+                CallContextStats stats = snapshot.get();
+                detectedNodes += scanner.findings().get().size();
+                detachedCalls += stats.detached();
+                totalCalls += stats.total();
+                callStackBuckets += stats.buckets();
+            }
+        }
         return new HeapAttributionSummary(
-                detectedNodes, stats.detached(), stats.total(), stats.buckets());
+                detectedNodes, detachedCalls, totalCalls, callStackBuckets);
     }
 
     public void reset() {
-        JavaAggregator.reset();
-        PythonAggregator.reset();
-        GoAggregator.reset();
-        CSharpAggregator.reset();
-        CxxAggregator.reset();
+        scanners.forEach(scanner -> scanner.clearScanState().run());
     }
 }

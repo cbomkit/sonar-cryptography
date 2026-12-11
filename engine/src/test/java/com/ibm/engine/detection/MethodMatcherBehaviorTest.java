@@ -117,10 +117,8 @@ class MethodMatcherBehaviorTest {
                         new String[] {"*", "*"})) {
             assertThatThrownBy(() -> new MethodMatcher<Object>(choices, new String[] {"create"}))
                     .isInstanceOf(IllegalStateException.class);
-            assertThatThrownBy(
-                            () ->
-                                    new MethodMatcher<Object>(
-                                            new String[] {"Cipher"}, choices, List.of()))
+            assertThatThrownBy(() ->
+                            new MethodMatcher<Object>(new String[] {"Cipher"}, choices, List.of()))
                     .isInstanceOf(IllegalStateException.class);
         }
     }
@@ -198,8 +196,8 @@ class MethodMatcherBehaviorTest {
                 .thenReturn(Optional.empty());
         assertThat(matcher.match(this, translation, MatchContext.createForHookContext())).isFalse();
         translation = translation("create", List.of(), false);
-        when(translation.getMethodName(MatchContext.createForHookContext(), this))
-                .thenReturn(Optional.empty());
+        when(translation.getMethodNames(MatchContext.createForHookContext(), this))
+                .thenReturn(List.of());
         assertThat(matcher.match(this, translation, MatchContext.createForHookContext())).isFalse();
     }
 
@@ -210,8 +208,7 @@ class MethodMatcherBehaviorTest {
         var context = MatchContext.createForHookContext();
         when(translation.getInvokedObjectTypeString(context, this))
                 .thenReturn(Optional.of(type("Cipher")));
-        when(translation.getMethodName(context, this)).thenReturn(Optional.of(name));
-        when(translation.getMethodNames(context, this)).thenCallRealMethod();
+        when(translation.getMethodNames(context, this)).thenReturn(List.of(name));
         when(translation.getMethodParameterTypes(context, this)).thenReturn(parameters);
         when(translation.supportsSubsetParameterMatching()).thenReturn(subset);
         return translation;

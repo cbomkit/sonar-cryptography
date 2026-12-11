@@ -83,17 +83,14 @@ public final class CxxProtocolContextTranslator implements IContextTranslation<A
                                 .<INode>map(ProtocolVersionSettings.Maximum::new);
                 case TLS ->
                         Optional.of(protocol)
-                                .map(
-                                        p -> {
-                                            final SSLVersionMapper sslVersionMapper =
-                                                    new SSLVersionMapper();
-                                            return sslVersionMapper
-                                                    .parse(p.asString(), detectionLocation)
-                                                    .<INode>map(
-                                                            version ->
-                                                                    new TLS(p.asString(), version))
-                                                    .orElse(new TLS(detectionLocation));
-                                        });
+                                .map(p -> {
+                                    final SSLVersionMapper sslVersionMapper =
+                                            new SSLVersionMapper();
+                                    return sslVersionMapper
+                                            .parse(p.asString(), detectionLocation)
+                                            .<INode>map(version -> new TLS(p.asString(), version))
+                                            .orElse(new TLS(detectionLocation));
+                                });
                 default ->
                         Optional.of(protocol)
                                 .map(p -> new Protocol(p.asString(), detectionLocation));
@@ -106,10 +103,9 @@ public final class CxxProtocolContextTranslator implements IContextTranslation<A
                                 .map(node -> node);
                 default ->
                         Optional.of(cipherSuite)
-                                .map(
-                                        suite ->
-                                                new com.ibm.mapper.model.CipherSuite(
-                                                        suite.asString(), detectionLocation));
+                                .map(suite ->
+                                        new com.ibm.mapper.model.CipherSuite(
+                                                suite.asString(), detectionLocation));
             };
         } else if (value instanceof Algorithm<AstNode> algorithm) {
             return switch (kind) {
@@ -196,10 +192,9 @@ public final class CxxProtocolContextTranslator implements IContextTranslation<A
             final INode node =
                     mapper.parse(name, detectionLocation)
                             .<INode>map(n -> n)
-                            .orElseGet(
-                                    () ->
-                                            new com.ibm.mapper.model.Algorithm(
-                                                    name, kindOfUnknownNames, detectionLocation));
+                            .orElseGet(() ->
+                                    new com.ibm.mapper.model.Algorithm(
+                                            name, kindOfUnknownNames, detectionLocation));
             nodes.add(node);
         }
         if (nodes.isEmpty()) {

@@ -56,13 +56,12 @@ public final class PycaMacContextTranslator implements IContextTranslation<Tree>
                         final PycaCipherMapper cipherMapper = new PycaCipherMapper();
                         yield cipherMapper
                                 .parse(algorithm.asString(), detectionLocation)
-                                .map(
-                                        c -> {
-                                            if (c instanceof Cipher cipher) {
-                                                return new CMAC(cipher);
-                                            }
-                                            return null;
-                                        });
+                                .map(c -> {
+                                    if (c instanceof Cipher cipher) {
+                                        return new CMAC(cipher);
+                                    }
+                                    return null;
+                                });
                     }
                     case "hmac" -> {
                         final PycaDigestMapper digestMapper = new PycaDigestMapper();

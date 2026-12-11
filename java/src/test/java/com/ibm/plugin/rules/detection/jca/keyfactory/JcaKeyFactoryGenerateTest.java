@@ -98,10 +98,8 @@ class JcaKeyFactoryGenerateTest extends TestBase {
 
         INode algorithm = node.getChildren().get(com.ibm.mapper.model.PublicKeyEncryption.class);
         assertThat(algorithm).isNotNull();
-        assertThat(algorithm.asString()).isEqualTo("RSA-2048");
+        assertThat(algorithm.asString()).isEqualTo("RSA");
 
-        INode defaultKeyLength = algorithm.getChildren().get(KeyLength.class);
-        assertThat(defaultKeyLength).isNotNull();
-        assertThat(defaultKeyLength.asString()).isEqualTo("2048");
+        assertThat(algorithm.hasChildOfType(KeyLength.class)).isEmpty();
     }
 }

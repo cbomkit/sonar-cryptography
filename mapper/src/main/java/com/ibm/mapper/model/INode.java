@@ -19,6 +19,7 @@
  */
 package com.ibm.mapper.model;
 
+import com.ibm.engine.rule.IBundle;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -33,6 +34,12 @@ public interface INode {
      */
     @Nonnull
     NodeOrigin getOrigin();
+
+    /** Returns the rule bundle when one was recorded for this node. */
+    @Nonnull
+    default Optional<IBundle> getBundle() {
+        return Optional.empty();
+    }
 
     boolean hasChildren();
 

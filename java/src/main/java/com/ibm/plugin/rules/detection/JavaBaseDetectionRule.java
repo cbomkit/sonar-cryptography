@@ -19,7 +19,6 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.java.JavaScanContext;
@@ -42,8 +41,7 @@ import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Tree;
 
 public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
-        implements IObserver<Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext>>,
-                IReportableDetectionRule<Tree> {
+        implements IReportableDetectionRule<Tree> {
 
     private final boolean isInventory;
     @Nonnull protected final JavaTranslationProcess javaTranslationProcess;
@@ -92,16 +90,17 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
      */
     @Override
     public void visitNode(@Nonnull Tree tree) {
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<JavaCheck, Tree, Symbol, JavaFileScannerContext>
-                            detectionExecutive =
-                                    JavaAggregator.getLanguageSupport()
-                                            .createDetectionExecutive(
-                                                    tree, rule, new JavaScanContext(this.context));
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
+        detectionRules.forEach(rule -> {
+            // Give each rule its own detection store for this node.
+            DetectionExecutive<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionExecutive =
+                    JavaAggregator.getLanguageSupport()
+                            .createDetectionExecutive(
+                                    tree, rule, new JavaScanContext(this.context));
+
+            // Attach the finding callback before starting the rule.
+            detectionExecutive.subscribe(this::update);
+            detectionExecutive.start();
+        });
     }
 
     /**
@@ -109,7 +108,6 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
      *
      * @param finding A finding containing detection store information.
      */
-    @Override
     public void update(@Nonnull Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext> finding) {
         final List<INode> nodes = javaTranslationProcess.initiate(finding.detectionStore());
         if (isInventory) {
@@ -117,11 +115,10 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

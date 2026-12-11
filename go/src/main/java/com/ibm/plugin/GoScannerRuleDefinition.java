@@ -19,12 +19,11 @@
  */
 package com.ibm.plugin;
 
+import com.ibm.rules.SonarRuleMetadata;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
-import org.sonar.api.SonarRuntime;
 import org.sonar.api.server.rule.RulesDefinition;
-import org.sonarsource.analyzer.commons.RuleMetadataLoader;
 
 public class GoScannerRuleDefinition implements RulesDefinition {
     public static final String REPOSITORY_KEY = "sonar-go-crypto";
@@ -35,20 +34,12 @@ public class GoScannerRuleDefinition implements RulesDefinition {
 
     private static final String RESOURCE_BASE_PATH = "/org/sonar/l10n/go/rules/go";
 
-    private final SonarRuntime sonarRuntime;
-
-    public GoScannerRuleDefinition(SonarRuntime sonarRuntime) {
-        this.sonarRuntime = sonarRuntime;
-    }
-
     @Override
     public void define(Context context) {
+        // Add the annotated checks and their metadata to the language repository.
         NewRepository repository =
                 context.createRepository(REPOSITORY_KEY, "go").setName(REPOSITORY_NAME);
-
-        RuleMetadataLoader ruleMetadataLoader =
-                new RuleMetadataLoader(RESOURCE_BASE_PATH, sonarRuntime);
-        ruleMetadataLoader.addRulesByAnnotatedClass(repository, GoRuleList.getChecks());
+        SonarRuleMetadata.load(repository, GoRuleList.getChecks(), RESOURCE_BASE_PATH);
         setTemplates(repository);
 
         repository.done();

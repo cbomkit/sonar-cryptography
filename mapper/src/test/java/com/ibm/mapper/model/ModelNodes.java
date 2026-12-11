@@ -65,7 +65,7 @@ final class ModelNodes {
                     entry(PrivateKey.class, () -> new PrivateKey(new Key(new AES(TEST)))),
                     entry(PublicKey.class, () -> new PublicKey(new Key(new AES(TEST)))),
                     entry(SecretKey.class, () -> new SecretKey(new Key(new AES(TEST)))),
-                    entry(Argon2.class, () -> new Argon2(Argon2.Variant.ID, TEST)),
+                    entry(Argon2.class, () -> new Argon2("id", TEST)),
                     entry(HQC.class, () -> new HQC(KeyEncapsulationMechanism.class, TEST)),
                     entry(BLAKE2X.class, () -> new BLAKE2X(new BLAKE2b(TEST), TEST)),
                     entry(AssetCollection.class, () -> new AssetCollection(List.of(new AES(TEST)))),
@@ -104,12 +104,11 @@ final class ModelNodes {
                 .map(ModelNodes::buildWith)
                 .flatMap(Optional::stream)
                 .findFirst()
-                .orElseThrow(
-                        () ->
-                                new AssertionError(
-                                        nodeClass.getName()
-                                                + " has no constructor this test can use:"
-                                                + " add it to BUILT_EXPLICITLY"));
+                .orElseThrow(() ->
+                        new AssertionError(
+                                nodeClass.getName()
+                                        + " has no constructor this test can use:"
+                                        + " add it to BUILT_EXPLICITLY"));
     }
 
     /** The concrete classes of the model, read from the directory it is compiled to. */
@@ -123,10 +122,9 @@ final class ModelNodes {
             return files.map(classes::relativize)
                     .map(Path::toString)
                     .filter(file -> file.endsWith(".class") && !file.contains("$"))
-                    .map(
-                            file ->
-                                    file.substring(0, file.length() - ".class".length())
-                                            .replace(File.separatorChar, '.'))
+                    .map(file ->
+                            file.substring(0, file.length() - ".class".length())
+                                    .replace(File.separatorChar, '.'))
                     .sorted()
                     .<Class<?>>map(ModelNodes::load)
                     .filter(INode.class::isAssignableFrom)

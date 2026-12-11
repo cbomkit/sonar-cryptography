@@ -42,5 +42,31 @@
             <artifactId>sonar-analyzer-test-commons</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>org.sonarsource.scanner.engine</groupId>
+            <artifactId>sensor-test-fixtures</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- sonar-cxx, bundled so that C/C++ is analyzed without installing another plugin. Its
+             classes and dependencies are packaged into this plugin's JAR like any other library. -->
+        <dependency>
+            <groupId>${sonar.cxx.groupId}</groupId>
+            <artifactId>sonar-cxx-plugin</artifactId>
+            <version>${sonar.cxx.version}</version>
+            <scope>compile</scope>
+        </dependency>
+        <!-- The adapter and the bundled sonar-cxx sensor use the same parser and bridge. -->
+        <dependency>
+            <groupId>${sonar.cxx.groupId}</groupId>
+            <artifactId>cxx-squid-bridge</artifactId>
+            <version>${sonar.cxx.version}</version>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>${sonar.cxx.groupId}</groupId>
+            <artifactId>cxx-squid</artifactId>
+            <version>${sonar.cxx.version}</version>
+            <scope>compile</scope>
+        </dependency>
     </dependencies>
 </project>

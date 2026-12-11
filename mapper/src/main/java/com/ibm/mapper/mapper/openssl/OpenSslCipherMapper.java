@@ -724,16 +724,15 @@ public class OpenSslCipherMapper implements IMapper {
     public Optional<? extends INode> parseLegacy(
             @Nullable final String str, @Nonnull DetectionLocation detectionLocation) {
         return parse(str, detectionLocation)
-                .map(
-                        cipher -> {
-                            if (cipher instanceof Blowfish
-                                    || cipher instanceof CAST128
-                                    || cipher instanceof RC2
-                                    || cipher instanceof RC5) {
-                                cipher.removeChildOfType(KeyLength.class);
-                            }
-                            return cipher;
-                        });
+                .map(cipher -> {
+                    if (cipher instanceof Blowfish
+                            || cipher instanceof CAST128
+                            || cipher instanceof RC2
+                            || cipher instanceof RC5) {
+                        cipher.removeChildOfType(KeyLength.class);
+                    }
+                    return cipher;
+                });
     }
 
     @Nonnull

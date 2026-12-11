@@ -19,7 +19,6 @@
  */
 package com.ibm.engine.callstack;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.MatchContext;
 import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.hooks.IHook;
@@ -30,39 +29,94 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 
-public class CallStackAgent<R, T, S, P>
-        implements INotifyWhenNewCallWasAddedOntoTheCallStack<R, T>,
-                INewHookSubscription<R, T, S, P> {
+public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S, P> {
     @Nonnull
-    private final ConcurrentMap<Integer, List<CallContext<R, T>>> invokedCallStack =
+    private final ConcurrentMap<String, List<CallContext<R, T>>> invokedCallStack =
             new ConcurrentHashMap<>();
 
-    /**
-     * Bucket-key/index pairs of each file's still-retained, detachable calls, keyed by {@link
-     * InputFile}. Populated in {@link #addedToCallContext} as calls are recorded, so {@link
-     * #detachCallsForFile} can locate a file's own entries directly instead of rescanning every
-     * bucket recorded so far.
-     */
-    @Nonnull
-    private final ConcurrentMap<InputFile, List<int[]>> detachableCallsByFile =
+    // Secondary names point to the primary buckets so each call is detached and replayed once.
+    private final ConcurrentMap<String, Set<String>> secondaryTargets = new ConcurrentHashMap<>();
+
+    private final ConcurrentMap<InputFile, List<PendingDetachment<R, T>>> pendingByFile =
             new ConcurrentHashMap<>();
 
-    @Nonnull private final List<IObserver<CallContext<R, T>>> listeners = new ArrayList<>();
+    @Nonnull private final List<Consumer<CallContext<R, T>>> listeners = new ArrayList<>();
     @Nonnull private final ILanguageSupport<R, T, S, P> languageSupport;
+
+    // Each bucket grows by appending calls, so a recorded slot stays valid until file cleanup.
+    private record PendingDetachment<R, T>(
+            List<CallContext<R, T>> bucket, int index, DetachedCall<R, T> snapshot) {
+        void detach() {
+            synchronized (bucket) {
+                bucket.set(index, snapshot);
+            }
+        }
+    }
 
     public CallStackAgent(@Nonnull ILanguageSupport<R, T, S, P> languageSupport) {
         this.languageSupport = languageSupport;
     }
 
-    public void addCall(@Nonnull T tree, @Nonnull IScanContext<R, T> scanContext) {
-        add(new RetainedCall<>(tree, scanContext, null));
+    public void addCall(
+            @Nonnull T tree,
+            @Nonnull IScanContext<R, T> scanContext,
+            @Nullable Function<List<String>, DetachedCall<R, T>> prepareSnapshot) {
+        // Calls without a resolved target cannot be matched during replay.
+        var callTargetNames = targetNames(tree);
+        if (callTargetNames.isEmpty()) {
+            return;
+        }
+        final String primary = callTargetNames.getFirst();
+        var bucket = invokedCallStack.computeIfAbsent(primary, ignored -> new ArrayList<>());
+
+        // Only the first visit to a live site prepares its record, even for concurrent insertions.
+        final CallContext<R, T> callContext;
+        synchronized (bucket) {
+            for (var existing : bucket) {
+                if (tree.equals(existing.tree())) {
+                    return;
+                }
+            }
+
+            // Retain the live tree for this file and save its snapshot for cross-file replay.
+            var snapshot = prepareSnapshot == null ? null : prepareSnapshot.apply(callTargetNames);
+            callContext = new RetainedCall<>(tree, scanContext, snapshot);
+            bucket.add(callContext);
+
+            // Only calls with a prepared snapshot need work when their source file finishes.
+            if (snapshot != null) {
+                var pending = new PendingDetachment<>(bucket, bucket.size() - 1, snapshot);
+                pendingByFile.compute(
+                        scanContext.getInputFile(),
+                        (file, entries) -> {
+                            if (entries == null) {
+                                entries = new ArrayList<>();
+                            }
+                            entries.add(pending);
+                            return entries;
+                        });
+            }
+        }
+
+        // Index the other targets before notifying listeners that may install a hook immediately.
+        for (int i = 1; i < callTargetNames.size(); i++) {
+            String name = callTargetNames.get(i);
+            if (!primary.equals(name)) {
+                secondaryTargets
+                        .computeIfAbsent(name, ignored -> ConcurrentHashMap.newKeySet())
+                        .add(primary);
+            }
+        }
+        this.notify(callContext);
     }
 
     /**
@@ -70,23 +124,20 @@ public class CallStackAgent<R, T, S, P>
      * inputFile} that carries a pre-built {@link RetainedCall#detachedForm()} is replaced by that
      * tree-free form, so the file's AST becomes garbage-collectable while cross-file matching
      * continues from the snapshot. Same-file detections have already fired (with the live context)
-     * before this runs, so their SonarQube issues are unaffected.
+     * before this runs, so their SonarQube issues are unaffected. Only the slots indexed for this
+     * file are visited. A repeated cleanup has no work until another detachable call is recorded
+     * for the file.
      */
     public void detachCallsForFile(@Nonnull InputFile inputFile) {
-        final List<int[]> locations = detachableCallsByFile.remove(inputFile);
-        if (locations == null) {
+        // Claim this file's entries once, including when several rules signal file completion.
+        var pending = pendingByFile.remove(inputFile);
+        if (pending == null) {
             return;
         }
-        for (int[] location : locations) {
-            final List<CallContext<R, T>> bucket = invokedCallStack.get(location[0]);
-            if (bucket == null || location[1] >= bucket.size()) {
-                continue;
-            }
-            if (bucket.get(location[1]) instanceof RetainedCall<R, T> retained
-                    && retained.detachedForm() != null
-                    && inputFile.equals(retained.publisher().getInputFile())) {
-                bucket.set(location[1], retained.detachedForm());
-            }
+
+        // Replace each live call in its original slot so existing hook indexes still find it.
+        for (var entry : pending) {
+            entry.detach();
         }
     }
 
@@ -96,75 +147,27 @@ public class CallStackAgent<R, T, S, P>
         return CallContextStats.from(invokedCallStack.values());
     }
 
-    /** Records a call (retained or detached) and notifies live hook subscriptions. */
-    public void add(@Nonnull CallContext<R, T> callContext) {
-        final Optional<Integer> keyOptional = keyOf(callContext);
-        if (keyOptional.isEmpty()) {
-            return;
-        }
-        if (addedToCallContext(keyOptional.get(), callContext)) {
-            this.notify(callContext);
-        }
+    private List<String> targetNames(@Nonnull T tree) {
+        var context = MatchContext.createForHookContext();
+        var translation = languageSupport.translation();
+        var names = translation.getMethodNames(context, tree);
+        return names.isEmpty()
+                ? translation.getEnumClassName(context, tree).map(List::of).orElseGet(List::of)
+                : names;
     }
 
-    /**
-     * Whether {@code tree} is already present in the recorded-call population, under the same key
-     * and identity check {@link #add} itself uses to dedupe. A single call node is recorded once
-     * per matching detection rule that visits it, so callers building an expensive {@link
-     * DetachedCall} snapshot before calling {@link #add} can check this first and skip that work
-     * once the node's first recording has already happened.
-     */
-    public boolean isRecorded(@Nonnull T tree) {
-        final Optional<Integer> keyOptional = getKeyFormT(tree);
-        if (keyOptional.isEmpty()) {
-            return false;
-        }
-        final List<CallContext<R, T>> bucket = invokedCallStack.get(keyOptional.get());
-        if (bucket == null) {
-            return false;
-        }
-        for (CallContext<R, T> existing : bucket) {
-            if (tree.equals(existing.tree())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @Nonnull
-    private Optional<Integer> keyOf(@Nonnull CallContext<R, T> callContext) {
-        if (callContext instanceof DetachedCall<R, T> detached) {
-            return Optional.of(
-                    languageSupport
-                            .translation()
-                            .getMethodNameKey(detached.methodName())
-                            .hashCode());
-        }
-        final T tree = callContext.tree();
-        return tree == null ? Optional.empty() : getKeyFormT(tree);
-    }
-
-    @Override
-    public void subscribe(@Nonnull IObserver<CallContext<R, T>> listener) {
+    public void subscribe(@Nonnull Consumer<CallContext<R, T>> listener) {
         listeners.add(listener);
     }
 
-    @Override
-    public void unsubscribe(@Nonnull IObserver<CallContext<R, T>> listener) {
+    public void unsubscribe(@Nonnull Consumer<CallContext<R, T>> listener) {
         listeners.remove(listener);
     }
 
-    @Override
     public void notify(@Nonnull CallContext<R, T> callContext) {
-        /*
-         * Exception in thread "main" java.util.ConcurrentModificationException
-         *
-         * ConcurrentModificationException can be resolved by traversing the elements of the ArrayList using a
-         * traditional for loop instead of the enhanced for loop. Since the traditional for loop does not use an
-         * Iterator to traverse the elements of a Collection, it does not cause a ConcurrentModificationException.
-         */
+        // Walk the live list by index because callbacks can change subscriptions during dispatch.
         for (int i = 0; i < listeners.size(); i++) {
-            listeners.get(i).update(callContext);
+            listeners.get(i).accept(callContext);
         }
     }
 
@@ -172,12 +175,14 @@ public class CallStackAgent<R, T, S, P>
     public void onNewHookSubscription(
             @Nonnull IHook<R, T, S, P> hook,
             @Nonnull IHookDetectionObserver<R, T, S, P> hookDetectionObserver) {
+        // Build the matcher for the new hook before looking through recorded calls.
         final MethodMatcher<T> methodMatcher =
                 languageSupport.createMethodMatcherBasedOn(hook.hookValue());
         if (methodMatcher == null) {
             return;
         }
 
+        // Collect matching calls before dispatch because callbacks can modify the call stack.
         final List<CallContext<R, T>> stackCalls = new ArrayList<>();
         final Iterator<List<CallContext<R, T>>> iterator = bucketsToScan(methodMatcher).iterator();
         while (iterator.hasNext()) {
@@ -191,35 +196,39 @@ public class CallStackAgent<R, T, S, P>
             }
         }
 
+        // Replay the calls to the live listeners in the order they were collected.
         final Iterator<CallContext<R, T>> callContextIterator = stackCalls.iterator();
         while (callContextIterator.hasNext()) {
             final CallContext<R, T> callContext = callContextIterator.next();
             for (int i = 0; i < listeners.size(); i++) {
-                listeners.get(i).update(callContext);
+                listeners.get(i).accept(callContext);
             }
         }
     }
 
-    /**
-     * The call-stack buckets a hook's matcher could match. Recorded calls are keyed by the hash of
-     * the key of their invoked method name (see {@code ILanguageTranslation#getMethodNameKey}), so
-     * a single-name matcher only needs that one bucket; {@code ANY}/multi-name matchers fall back
-     * to scanning every bucket.
-     */
     @Nonnull
-    private Collection<List<CallContext<R, T>>> bucketsToScan(
-            @Nonnull MethodMatcher<T> methodMatcher) {
-        final List<String> methodNames = methodMatcher.getMethodNamesSerializable();
-        if (methodNames.size() == 1 && !MethodMatcher.ANY.equals(methodNames.get(0))) {
-            final List<CallContext<R, T>> bucket =
-                    invokedCallStack.get(
-                            languageSupport
-                                    .translation()
-                                    .getMethodNameKey(methodNames.get(0))
-                                    .hashCode());
-            return bucket == null ? List.of() : List.of(bucket);
+    private Collection<List<CallContext<R, T>>> bucketsToScan(@Nonnull MethodMatcher<T> matcher) {
+        // A broad matcher visits each primary bucket exactly once.
+        List<String> names = matcher.getMethodNamesSerializable();
+        if (names.size() != 1 || MethodMatcher.ANY.equals(names.getFirst())) {
+            return invokedCallStack.values();
         }
-        return invokedCallStack.values();
+
+        // A named hook checks direct calls and any buckets containing indirect calls to it.
+        String name = names.getFirst();
+        var direct = invokedCallStack.get(name);
+        var primaryNames = secondaryTargets.get(name);
+        if (primaryNames == null) {
+            return direct == null ? List.of() : List.of(direct);
+        }
+        List<List<CallContext<R, T>>> buckets = new ArrayList<>();
+        if (direct != null) {
+            buckets.add(direct);
+        }
+        for (String primary : primaryNames) {
+            buckets.add(invokedCallStack.get(primary));
+        }
+        return buckets;
     }
 
     private boolean matches(
@@ -232,58 +241,5 @@ public class CallStackAgent<R, T, S, P>
         final T tree = callContext.tree();
         return tree != null
                 && methodMatcher.match(tree, languageSupport.translation(), hook.matchContext());
-    }
-
-    private boolean addedToCallContext(int key, @Nonnull CallContext<R, T> callContext) {
-        final T tree = callContext.tree();
-        final boolean[] added = {true};
-        final int[] insertedIndex = {-1};
-        invokedCallStack.compute(
-                key,
-                (k, v) -> {
-                    final List<CallContext<R, T>> callContexts =
-                            (v == null) ? new ArrayList<>() : v;
-                    if (tree != null) {
-                        for (CallContext<R, T> existing : callContexts) {
-                            if (tree.equals(existing.tree())) {
-                                added[0] = false;
-                                return callContexts;
-                            }
-                        }
-                    }
-                    insertedIndex[0] = callContexts.size();
-                    callContexts.add(callContext);
-                    return callContexts;
-                });
-        if (added[0]
-                && callContext instanceof RetainedCall<R, T> retained
-                && retained.detachedForm() != null) {
-            final List<int[]> locations =
-                    detachableCallsByFile.computeIfAbsent(
-                            retained.publisher().getInputFile(),
-                            ignored -> new CopyOnWriteArrayList<>());
-            locations.add(new int[] {key, insertedIndex[0]});
-        }
-        return added[0];
-    }
-
-    @Nonnull
-    private Optional<Integer> getKeyFormT(@Nonnull T tree) {
-        final String identifierString =
-                languageSupport
-                        .translation()
-                        .getMethodName(MatchContext.createForHookContext(), tree)
-                        .map(name -> languageSupport.translation().getMethodNameKey(name))
-                        .orElse(
-                                languageSupport
-                                        .translation()
-                                        .getEnumClassName(MatchContext.createForHookContext(), tree)
-                                        .orElse(null));
-
-        if (identifierString == null) {
-            return Optional.empty();
-        }
-        int key = identifierString.hashCode();
-        return Optional.of(key);
     }
 }

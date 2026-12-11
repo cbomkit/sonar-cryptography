@@ -28,8 +28,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>Modification Detection Code 2: a 128-bit hash function built on the DES block cipher.

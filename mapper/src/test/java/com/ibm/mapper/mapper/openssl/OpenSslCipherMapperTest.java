@@ -122,10 +122,9 @@ class OpenSslCipherMapperTest {
 
         assertThat(new OpenSslCipherMapper().parse("RSA-NO-PADDING", location))
                 .get()
-                .satisfies(
-                        rsa ->
-                                assertThat(rsa.hasChildOfType(Padding.class))
-                                        .get()
-                                        .isInstanceOf(Raw.class));
+                .satisfies(rsa ->
+                        assertThat(rsa.hasChildOfType(Padding.class))
+                                .get()
+                                .isInstanceOf(Raw.class));
     }
 }

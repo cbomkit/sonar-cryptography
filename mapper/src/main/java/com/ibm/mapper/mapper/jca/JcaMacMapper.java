@@ -59,32 +59,31 @@ public class JcaMacMapper implements IMapper {
                 str.substring(str.toLowerCase().trim().indexOf("Hmac".toLowerCase()) + 4);
 
         return Optional.of(messageDigestStr.toUpperCase().trim())
-                .map(
-                        s ->
-                                switch (s) {
-                                    case "MD2" -> new MD2(detectionLocation);
-                                    case "MD5" -> new MD5(detectionLocation);
-                                    case "SHA", "SHA1", "SHA-1" -> new SHA(detectionLocation);
-                                    case "SHA-224", "SHA224" -> new SHA2(224, detectionLocation);
-                                    case "SHA-256", "SHA256" -> new SHA2(256, detectionLocation);
-                                    case "SHA-384", "SHA384" -> new SHA2(384, detectionLocation);
-                                    case "SHA-512", "SHA512" -> new SHA2(512, detectionLocation);
-                                    case "SHA-512/224", "SHA512/224" ->
-                                            new SHA2(
-                                                    224,
-                                                    new SHA2(512, detectionLocation),
-                                                    detectionLocation);
-                                    case "SHA-512/256", "SHA512/256" ->
-                                            new SHA2(
-                                                    256,
-                                                    new SHA2(512, detectionLocation),
-                                                    detectionLocation);
-                                    case "SHA3-224" -> new SHA3(224, detectionLocation);
-                                    case "SHA3-256" -> new SHA3(256, detectionLocation);
-                                    case "SHA3-384" -> new SHA3(384, detectionLocation);
-                                    case "SHA3-512" -> new SHA3(512, detectionLocation);
-                                    default -> null;
-                                })
+                .map(s ->
+                        switch (s) {
+                            case "MD2" -> new MD2(detectionLocation);
+                            case "MD5" -> new MD5(detectionLocation);
+                            case "SHA", "SHA1", "SHA-1" -> new SHA(detectionLocation);
+                            case "SHA-224", "SHA224" -> new SHA2(224, detectionLocation);
+                            case "SHA-256", "SHA256" -> new SHA2(256, detectionLocation);
+                            case "SHA-384", "SHA384" -> new SHA2(384, detectionLocation);
+                            case "SHA-512", "SHA512" -> new SHA2(512, detectionLocation);
+                            case "SHA-512/224", "SHA512/224" ->
+                                    new SHA2(
+                                            224,
+                                            new SHA2(512, detectionLocation),
+                                            detectionLocation);
+                            case "SHA-512/256", "SHA512/256" ->
+                                    new SHA2(
+                                            256,
+                                            new SHA2(512, detectionLocation),
+                                            detectionLocation);
+                            case "SHA3-224" -> new SHA3(224, detectionLocation);
+                            case "SHA3-256" -> new SHA3(256, detectionLocation);
+                            case "SHA3-384" -> new SHA3(384, detectionLocation);
+                            case "SHA3-512" -> new SHA3(512, detectionLocation);
+                            default -> null;
+                        })
                 .map(HMAC::new);
     }
 }

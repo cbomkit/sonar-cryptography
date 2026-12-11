@@ -74,12 +74,11 @@ public final class CxxKeyContextTranslator implements IContextTranslation<AstNod
         if (detectionContext.is(PrivateKeyContext.class)) {
             translated
                     .filter(IAlgorithm.class::isInstance)
-                    .ifPresent(
-                            algorithm ->
-                                    algorithm.put(
-                                            new KeyGeneration(
-                                                    KeyGeneration.Specification.PRIVATE_KEY,
-                                                    detectionLocation)));
+                    .ifPresent(algorithm ->
+                            algorithm.put(
+                                    new KeyGeneration(
+                                            KeyGeneration.Specification.PRIVATE_KEY,
+                                            detectionLocation)));
         }
         return translated;
     }
@@ -108,13 +107,12 @@ public final class CxxKeyContextTranslator implements IContextTranslation<AstNod
         }
         return translateValue(bundleIdentifier, value, detectionContext, detectionLocation)
                 .filter(IAlgorithm.class::isInstance)
-                .map(
-                        algorithm -> {
-                            final Key key = new Key((IAlgorithm) algorithm);
-                            return detectionContext.is(PublicKeyContext.class)
-                                    ? new PublicKey(key)
-                                    : new PrivateKey(key);
-                        });
+                .map(algorithm -> {
+                    final Key key = new Key((IAlgorithm) algorithm);
+                    return detectionContext.is(PublicKeyContext.class)
+                            ? new PublicKey(key)
+                            : new PrivateKey(key);
+                });
     }
 
     @Nonnull

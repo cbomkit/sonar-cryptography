@@ -56,20 +56,19 @@ public final class CipherParameterReorganizer {
                                             .createReorganizerRule()
                                             .forNodeKind(KeyLength.class)
                                             .noAction()))
-                    .perform(
-                            (node, parent, roots) -> {
-                                INode keyLengthChild = node.getChildren().get(KeyLength.class);
-                                if (parent == null) {
-                                    // Do nothing
-                                    return roots;
-                                } else {
-                                    // Append the KeyLength to the parent and remove it from the
-                                    // TagLength node
-                                    parent.put(keyLengthChild);
-                                    node.removeChildOfType(KeyLength.class);
-                                    return roots;
-                                }
-                            });
+                    .perform((node, parent, roots) -> {
+                        INode keyLengthChild = node.getChildren().get(KeyLength.class);
+                        if (parent == null) {
+                            // Do nothing
+                            return roots;
+                        } else {
+                            // Append the KeyLength to the parent and remove it from the
+                            // TagLength node
+                            parent.put(keyLengthChild);
+                            node.removeChildOfType(KeyLength.class);
+                            return roots;
+                        }
+                    });
 
     /**
      * A key length set for an encryption with a cipher (in C, {@code EVP_CIPHER_CTX_set_key_length}
@@ -92,17 +91,15 @@ public final class CipherParameterReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule()
                 .forNodeKind(operationClazz)
-                .withDetectionCondition(
-                        (node, parent, roots) ->
-                                parent instanceof IAlgorithm
-                                        && parent.hasChildOfType(KeyLength.class).isPresent()
-                                        && node.hasChildOfType(KeyLength.class).isPresent()
-                                        && !hasVariableKeyLength(parent))
-                .perform(
-                        (node, parent, roots) -> {
-                            node.removeChildOfType(KeyLength.class);
-                            return roots;
-                        });
+                .withDetectionCondition((node, parent, roots) ->
+                        parent instanceof IAlgorithm
+                                && parent.hasChildOfType(KeyLength.class).isPresent()
+                                && node.hasChildOfType(KeyLength.class).isPresent()
+                                && !hasVariableKeyLength(parent))
+                .perform((node, parent, roots) -> {
+                    node.removeChildOfType(KeyLength.class);
+                    return roots;
+                });
     }
 
     private static boolean hasVariableKeyLength(@Nonnull INode cipher) {
@@ -151,15 +148,14 @@ public final class CipherParameterReorganizer {
                 .forNodeKind(operationClazz)
                 .withDetectionCondition(
                         (node, parent, roots) -> parent == null && cipherOf(node).isPresent())
-                .perform(
-                        (node, parent, roots) -> {
-                            final INode cipher = cipherOf(node).orElseThrow();
-                            node.removeChildOfType(cipher.getKind());
-                            cipher.put(node);
-                            final List<INode> newRoots = new ArrayList<>(roots);
-                            newRoots.replaceAll(root -> root == node ? cipher : root);
-                            return newRoots;
-                        });
+                .perform((node, parent, roots) -> {
+                    final INode cipher = cipherOf(node).orElseThrow();
+                    node.removeChildOfType(cipher.getKind());
+                    cipher.put(node);
+                    final List<INode> newRoots = new ArrayList<>(roots);
+                    newRoots.replaceAll(root -> root == node ? cipher : root);
+                    return newRoots;
+                });
     }
 
     @Nonnull

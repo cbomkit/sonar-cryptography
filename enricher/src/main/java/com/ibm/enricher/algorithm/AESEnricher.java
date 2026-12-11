@@ -37,13 +37,14 @@ import com.ibm.mapper.model.mode.GMAC;
 import com.ibm.mapper.model.mode.KW;
 import com.ibm.mapper.model.mode.KWP;
 import com.ibm.mapper.model.mode.OFB;
+import com.ibm.mapper.model.mode.XTS;
 import com.ibm.mapper.utils.Utils;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
+public class AESEnricher implements IEnricher {
     private static final String BASE_OID = "2.16.840.1.101.3.4.1";
 
     private static final Map<Class<? extends Mode>, Integer> MODE_OID_MAP =
@@ -77,7 +78,6 @@ public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
     private INode enrich(@Nonnull AES aes) {
         @Nullable KeyLength keyLength = aes.getKeyLength().orElse(null);
         @Nullable final Mode mode = aes.getMode().orElse(null);
-        this.applyDefaultKeySizeForJca(aes, 128);
         if (aes.is(Mac.class)) {
             aes.put(new Oid(buildMacOid(keyLength, mode), aes.getDetectionContext()));
             return aes;
@@ -107,10 +107,21 @@ public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
 
     @Nonnull
     private String buildOid(@Nullable KeyLength keyLength, @Nullable Mode mode) {
-        StringBuilder builder = new StringBuilder(BASE_OID);
         if (keyLength == null) {
             return BASE_OID;
         }
+
+        // IEEE 1619 assigns XTS variant OIDs in a separate arc.
+        if (mode instanceof XTS) {
+            return switch (keyLength.getValue()) {
+                case 128 -> "1.3.111.2.1619.0.1.1";
+                case 256 -> "1.3.111.2.1619.0.1.2";
+                default -> BASE_OID;
+            };
+        }
+
+        // Derive the OID for other modes from the NIST AES arc.
+        StringBuilder builder = new StringBuilder(BASE_OID);
         Integer keySizeOidNumber = KEYSIZE_OID_MAP.get(keyLength.getValue());
         if (keySizeOidNumber != null) {
             builder.append(".").append(keySizeOidNumber);
@@ -140,10 +151,9 @@ public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
         final Optional<Integer> feedbackSize =
                 mode.getBlockSize()
                         .map(BlockSize::getValue)
-                        .or(
-                                () ->
-                                        Utils.extractNumberFormString(mode.getName())
-                                                .map(Integer::valueOf));
+                        .or(() ->
+                                Utils.extractNumberFormString(mode.getName())
+                                        .map(Integer::valueOf));
         return feedbackSize.map(size -> size == 128).orElse(true);
     }
 }

@@ -27,6 +27,7 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.OperationMode;
 import com.ibm.engine.model.context.CipherContext;
+import com.ibm.engine.model.context.PRNGContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
@@ -40,7 +41,6 @@ import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.plugin.TestBase;
-import com.ibm.plugin.utils.GenerateAssertsHelper;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -66,7 +66,13 @@ class Issue224Test extends TestBase {
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        if (findingId == 0) {
+        // Restored SecureRandom key-generation scaffolding is now detected as a PRNG
+        // asset and surfaces as its own finding, which this test does not assert on.
+        if (detectionStore.getDetectionValueContext() instanceof PRNGContext) {
+            assertThat(nodes).as("PRNG finding %d should translate", findingId).isNotEmpty();
+            return;
+        }
+        if (findingId == 1) {
             /*
              * Detection Store
              */
@@ -120,7 +126,7 @@ class Issue224Test extends TestBase {
             assertThat(keyGenerationNode).isNotNull();
             assertThat(keyGenerationNode.getChildren()).isEmpty();
             assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
-        } else if (findingId == 1) {
+        } else if (findingId == 2) {
             /*
              * Detection Store
              */
@@ -168,7 +174,7 @@ class Issue224Test extends TestBase {
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("64");
-        } else if (findingId == 2) {
+        } else if (findingId == 4) {
             /*
              * Detection Store
              */
@@ -223,7 +229,7 @@ class Issue224Test extends TestBase {
             assertThat(keyGenerationNode).isNotNull();
             assertThat(keyGenerationNode.getChildren()).isEmpty();
             assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
-        } else if (findingId == 3) {
+        } else if (findingId == 5) {
             /*
              * Detection Store
              */
@@ -271,7 +277,7 @@ class Issue224Test extends TestBase {
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("64");
-        } else if (findingId == 4) {
+        } else if (findingId == 6) {
             /*
              * Detection Store
              */
@@ -298,14 +304,11 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(4);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+            assertThat(blockCipherNode.getChildren()).hasSize(3);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // BlockSize under BlockCipher under SecretKey
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
@@ -324,7 +327,7 @@ class Issue224Test extends TestBase {
             assertThat(keyGenerationNode).isNotNull();
             assertThat(keyGenerationNode.getChildren()).isEmpty();
             assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
-        } else if (findingId == 5) {
+        } else if (findingId == 7) {
             /*
              * Detection Store
              */
@@ -367,8 +370,8 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(6);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128-CBC-PKCS5");
+            assertThat(blockCipherNode.getChildren()).hasSize(5);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES-CBC-PKCS5");
 
             // Encrypt under BlockCipher under SecretKey
             INode encryptNode = blockCipherNode.getChildren().get(Encrypt.class);
@@ -395,17 +398,14 @@ class Issue224Test extends TestBase {
             assertThat(blockSizeNode.asString()).isEqualTo("128");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // Mode under BlockCipher under SecretKey
             INode modeNode = blockCipherNode.getChildren().get(Mode.class);
             assertThat(modeNode).isNotNull();
             assertThat(modeNode.getChildren()).isEmpty();
             assertThat(modeNode.asString()).isEqualTo("CBC");
-        } else if (findingId == 6) {
+        } else if (findingId == 8) {
             /*
              * Detection Store
              */
@@ -432,8 +432,8 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(4);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128");
+            assertThat(blockCipherNode.getChildren()).hasSize(3);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES");
 
             // Oid under BlockCipher under SecretKey
             INode oidNode = blockCipherNode.getChildren().get(Oid.class);
@@ -448,17 +448,14 @@ class Issue224Test extends TestBase {
             assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // BlockSize under BlockCipher under SecretKey
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("128");
-        } else if (findingId == 7) {
+        } else if (findingId == 9) {
             /*
              * Detection Store
              */
@@ -501,8 +498,8 @@ class Issue224Test extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(6);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES-128-CBC-PKCS5");
+            assertThat(blockCipherNode.getChildren()).hasSize(5);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES-CBC-PKCS5");
 
             // Oid under BlockCipher under SecretKey
             INode oidNode = blockCipherNode.getChildren().get(Oid.class);
@@ -529,17 +526,14 @@ class Issue224Test extends TestBase {
             assertThat(blockSizeNode.asString()).isEqualTo("128");
 
             // KeyLength under BlockCipher under SecretKey
-            INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
-            assertThat(keyLengthNode).isNotNull();
-            assertThat(keyLengthNode.getChildren()).isEmpty();
-            assertThat(keyLengthNode.asString()).isEqualTo("128");
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
 
             // Mode under BlockCipher under SecretKey
             INode modeNode = blockCipherNode.getChildren().get(Mode.class);
             assertThat(modeNode).isNotNull();
             assertThat(modeNode.getChildren()).isEmpty();
             assertThat(modeNode.asString()).isEqualTo("CBC");
-        } else if (findingId == 8) {
+        } else if (findingId == 10) {
             /*
              * Detection Store
              */
@@ -580,7 +574,7 @@ class Issue224Test extends TestBase {
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("64");
-        } else if (findingId == 9) {
+        } else if (findingId == 11) {
             /*
              * Detection Store
              */
@@ -649,9 +643,7 @@ class Issue224Test extends TestBase {
             assertThat(modeNode).isNotNull();
             assertThat(modeNode.getChildren()).isEmpty();
             assertThat(modeNode.asString()).isEqualTo("CBC");
-        } else if (findingId == 10) {
-            GenerateAssertsHelper.generate(detectionStore, nodes);
-        } else if (findingId == 11) {
+        } else if (findingId == 13) {
             /*
              * Detection Store
              */

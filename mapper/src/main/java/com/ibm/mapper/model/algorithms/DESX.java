@@ -29,8 +29,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>DES with key whitening: the block is XORed with a second key before and a third key after the

@@ -68,10 +68,9 @@ class CxxBaseDetectionRuleFailureIsolationTest {
                 new InventoryRule(rules));
 
         assertThat(logTester.logs(Level.ERROR))
-                .anyMatch(
-                        log ->
-                                log.startsWith("Unable to detect cryptographic assets in file")
-                                        && log.contains("CxxFailingFileTestFile.cc"));
+                .anyMatch(log ->
+                        log.startsWith("Unable to detect cryptographic assets in file")
+                                && log.contains("CxxFailingFileTestFile.cc"));
         assertThat(CxxAggregator.getDetectedNodes())
                 .extracting(INode::asString)
                 .containsExactly("SHA-256");
@@ -86,10 +85,9 @@ class CxxBaseDetectionRuleFailureIsolationTest {
                 new InventoryRule(RuleSets.rulesOf(CxxDetectionRules.class)));
 
         assertThat(logTester.logs(Level.ERROR))
-                .anyMatch(
-                        log ->
-                                log.startsWith("Unable to parse file")
-                                        && log.contains("CxxUnparsableFileTestFile.cc"));
+                .anyMatch(log ->
+                        log.startsWith("Unable to parse file")
+                                && log.contains("CxxUnparsableFileTestFile.cc"));
         assertThat(CxxAggregator.getDetectedNodes())
                 .extracting(INode::asString)
                 .containsExactly("SHA-256");

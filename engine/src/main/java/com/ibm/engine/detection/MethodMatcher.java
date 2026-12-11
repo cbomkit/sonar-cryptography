@@ -34,7 +34,6 @@ public final class MethodMatcher<T> {
     private final boolean anyArguments;
     private final String[] argumentSignature;
 
-    // Keep the rule's original values available to MethodMatcherSerializer.
     @Nonnull private final List<String> invokedObjectTypeStringsSerializable;
     @Nonnull private final List<String> methodNamesSerializable;
     @Nonnull private final List<String> parameterTypesSerializable;
@@ -81,18 +80,21 @@ public final class MethodMatcher<T> {
             @Nonnull T expression,
             @Nonnull ILanguageTranslation<T> translation,
             @Nonnull MatchContext context) {
+        // Resolve the signature once, even if several functions are possible targets.
         var owner = translation.getInvokedObjectTypeString(context, expression);
-        var names = translation.getMethodNames(context, expression);
+        if (owner.isEmpty()) {
+            return false;
+        }
         var arguments = translation.getMethodParameterTypes(context, expression);
-        return owner.isPresent()
-                && names.stream()
-                        .anyMatch(
-                                name ->
-                                        acceptsCall(
-                                                owner.get(),
-                                                name,
-                                                arguments,
-                                                translation.supportsSubsetParameterMatching()));
+
+        // Apply the same owner and parameter constraints to each possible target.
+        for (String name : translation.getMethodNames(context, expression)) {
+            if (acceptsCall(
+                    owner.get(), name, arguments, translation.supportsSubsetParameterMatching())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -141,11 +143,9 @@ public final class MethodMatcher<T> {
 
     private boolean acceptsConstructorFields(List<IType> supplied) {
         return parameterTypesSerializable.stream()
-                .anyMatch(
-                        expected ->
-                                ANY.equals(expected)
-                                        || supplied.stream()
-                                                .anyMatch(actual -> actual.is(expected)));
+                .anyMatch(expected ->
+                        ANY.equals(expected)
+                                || supplied.stream().anyMatch(actual -> actual.is(expected)));
     }
 
     @Nonnull

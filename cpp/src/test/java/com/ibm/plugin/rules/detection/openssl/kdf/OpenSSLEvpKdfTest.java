@@ -24,6 +24,7 @@ import static com.ibm.plugin.ExpectedFinding.assertFinding;
 import static com.ibm.plugin.ExpectedFinding.finding;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CxxVerifier;
 import com.ibm.plugin.ExpectedFinding;
@@ -34,7 +35,6 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
@@ -101,15 +101,15 @@ class OpenSSLEvpKdfTest extends TestBase {
                     // 23: EVP_KDF_fetch(lib, "ARGON2D", props);
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:ARGON2D}",
-                            "PasswordBasedKeyDerivationFunction:Argon2d[KeyDerivation:KEYDERIVATION]"),
+                            "PasswordBasedKeyDerivationFunction:Argon2d[KeyDerivation:KEYDERIVATION, ParameterSetIdentifier:d]"),
                     // 24: EVP_KDF_fetch(lib, "ARGON2I", props);
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:ARGON2I}",
-                            "PasswordBasedKeyDerivationFunction:Argon2i[KeyDerivation:KEYDERIVATION]"),
+                            "PasswordBasedKeyDerivationFunction:Argon2i[KeyDerivation:KEYDERIVATION, ParameterSetIdentifier:i]"),
                     // 25: EVP_KDF_fetch(lib, "ARGON2ID", props);
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:ARGON2ID}",
-                            "PasswordBasedKeyDerivationFunction:Argon2id[KeyDerivation:KEYDERIVATION]"),
+                            "PasswordBasedKeyDerivationFunction:Argon2id[KeyDerivation:KEYDERIVATION, ParameterSetIdentifier:id]"),
                     // 26: EVP_KDF_fetch(lib, "PKCS12KDF", props);
                     finding(
                             "KeyDerivationFunctionContext{Algorithm:PKCS12KDF}",
@@ -156,7 +156,7 @@ class OpenSSLEvpKdfTest extends TestBase {
                     DetectionStore<
                                     SquidCheck<?>,
                                     AstNode,
-                                    Symbol,
+                                    CxxTraceTarget,
                                     SquidAstVisitorContext<? extends Grammar>>
                             detectionStore,
             @Nonnull List<INode> nodes) {

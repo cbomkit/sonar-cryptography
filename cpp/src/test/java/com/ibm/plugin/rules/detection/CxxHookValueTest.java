@@ -50,12 +50,11 @@ class CxxHookValueTest {
 
         assertThat(CxxAggregator.getDetectedNodes())
                 .singleElement()
-                .satisfies(
-                        signature -> {
-                            assertThat(signature.is(Signature.class)).isTrue();
-                            assertThat(signature.hasChildOfType(MessageDigest.class))
-                                    .map(INode::asString)
-                                    .contains("SHA-256");
-                        });
+                .satisfies(signature -> {
+                    assertThat(signature.is(Signature.class)).isTrue();
+                    assertThat(signature.hasChildOfType(MessageDigest.class))
+                            .map(INode::asString)
+                            .contains("SHA-256");
+                });
     }
 }

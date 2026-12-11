@@ -108,20 +108,18 @@ public final class OpenSSLParams {
             @Nonnull Map<String, String> names,
             @Nonnull DetectionContext context) {
         return keys.stream()
-                .map(
-                        key ->
-                                new DetectionRuleBuilder<AstNode>()
-                                        .createDetectionRule()
-                                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                                        .forMethods(UTF8_STRING_ENTRIES)
-                                        .withMethodParameter(key)
-                                        .withMethodParameter("*")
-                                        .shouldBeDetectedAs(
-                                                new OpenSSLNameCanonicalizerFactory(names))
-                                        .withMethodParameter("*")
-                                        .buildForContext(context)
-                                        .inBundle(() -> BUNDLE)
-                                        .withoutDependingDetectionRules())
+                .map(key ->
+                        new DetectionRuleBuilder<AstNode>()
+                                .createDetectionRule()
+                                .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                                .forMethods(UTF8_STRING_ENTRIES)
+                                .withMethodParameter(key)
+                                .withMethodParameter("*")
+                                .shouldBeDetectedAs(new OpenSSLNameCanonicalizerFactory(names))
+                                .withMethodParameter("*")
+                                .buildForContext(context)
+                                .inBundle(() -> BUNDLE)
+                                .withoutDependingDetectionRules())
                 .toList();
     }
 
@@ -135,21 +133,19 @@ public final class OpenSSLParams {
             @Nonnull Map<String, String> names,
             @Nonnull DetectionContext context) {
         return keys.stream()
-                .map(
-                        key ->
-                                new DetectionRuleBuilder<AstNode>()
-                                        .createDetectionRule()
-                                        .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
-                                        .forMethods(BUILDER_UTF8_STRING_ENTRIES)
-                                        .withMethodParameter("*")
-                                        .withMethodParameter(key)
-                                        .withMethodParameter("*")
-                                        .shouldBeDetectedAs(
-                                                new OpenSSLNameCanonicalizerFactory(names))
-                                        .withMethodParameter("*")
-                                        .buildForContext(context)
-                                        .inBundle(() -> BUNDLE)
-                                        .withoutDependingDetectionRules())
+                .map(key ->
+                        new DetectionRuleBuilder<AstNode>()
+                                .createDetectionRule()
+                                .forObjectTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
+                                .forMethods(BUILDER_UTF8_STRING_ENTRIES)
+                                .withMethodParameter("*")
+                                .withMethodParameter(key)
+                                .withMethodParameter("*")
+                                .shouldBeDetectedAs(new OpenSSLNameCanonicalizerFactory(names))
+                                .withMethodParameter("*")
+                                .buildForContext(context)
+                                .inBundle(() -> BUNDLE)
+                                .withoutDependingDetectionRules())
                 .toList();
     }
 

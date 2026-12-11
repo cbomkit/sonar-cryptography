@@ -325,34 +325,33 @@ public class AlgorithmComponentBuilder implements IAlgorithmComponentBuilder {
                 Arrays.stream(cryptoFunctions)
                         .filter(Objects::nonNull)
                         .filter(Functionality.class::isInstance)
-                        .map(
-                                node -> {
-                                    if (node.is(Tag.class)) {
-                                        return CryptoFunction.TAG;
-                                    } else if (node.is(Sign.class)) {
-                                        return CryptoFunction.SIGN;
-                                    } else if (node.is(Digest.class)) {
-                                        return CryptoFunction.DIGEST;
-                                    } else if (node.is(Verify.class)) {
-                                        return CryptoFunction.VERIFY;
-                                    } else if (node.is(Decrypt.class)) {
-                                        return CryptoFunction.DECRYPT;
-                                    } else if (node.is(Encrypt.class)) {
-                                        return CryptoFunction.ENCRYPT;
-                                    } else if (node.is(Generate.class)) {
-                                        return CryptoFunction.GENERATE;
-                                    } else if (node.is(Decapsulate.class)) {
-                                        return CryptoFunction.DECAPSULATE;
-                                    } else if (node.is(Encapsulate.class)) {
-                                        return CryptoFunction.ENCAPSULATE;
-                                    } else if (node.is(KeyDerivation.class)) {
-                                        return CryptoFunction.KEYDERIVE;
-                                    } else if (node.is(KeyGeneration.class)) {
-                                        return CryptoFunction.KEYGEN;
-                                    } else {
-                                        return CryptoFunction.OTHER;
-                                    }
-                                })
+                        .map(node -> {
+                            if (node.is(Tag.class)) {
+                                return CryptoFunction.TAG;
+                            } else if (node.is(Sign.class)) {
+                                return CryptoFunction.SIGN;
+                            } else if (node.is(Digest.class)) {
+                                return CryptoFunction.DIGEST;
+                            } else if (node.is(Verify.class)) {
+                                return CryptoFunction.VERIFY;
+                            } else if (node.is(Decrypt.class)) {
+                                return CryptoFunction.DECRYPT;
+                            } else if (node.is(Encrypt.class)) {
+                                return CryptoFunction.ENCRYPT;
+                            } else if (node.is(Generate.class)) {
+                                return CryptoFunction.GENERATE;
+                            } else if (node.is(Decapsulate.class)) {
+                                return CryptoFunction.DECAPSULATE;
+                            } else if (node.is(Encapsulate.class)) {
+                                return CryptoFunction.ENCAPSULATE;
+                            } else if (node.is(KeyDerivation.class)) {
+                                return CryptoFunction.KEYDERIVE;
+                            } else if (node.is(KeyGeneration.class)) {
+                                return CryptoFunction.KEYGEN;
+                            } else {
+                                return CryptoFunction.OTHER;
+                            }
+                        })
                         .toList();
 
         this.algorithmProperties.setCryptoFunctions(functions);
