@@ -109,6 +109,16 @@ class BcDigestingStateAwareMessageSignerTest extends TestBase {
             assertThat(oidNode.getChildren()).isEmpty();
             assertThat(oidNode.asString()).isEqualTo("2.16.840.1.101.3.4.2.1");
         } else if (findingId == 1) {
+            // The GMSS signer, reported on its own
+            assertThat(detectionStore.getDetectionValueContext())
+                    .isInstanceOf(SignatureContext.class);
+            assertThat(detectionStore.getDetectionValues().get(0).asString())
+                    .isEqualTo("GMSSStateAwareSigner");
+            assertThat(nodes).hasSize(1);
+            assertThat(nodes.get(0).asString()).isEqualTo("GMSS");
+            // Not initialised itself, so no operation can be attached
+            assertThat(nodes.get(0).getChildren().get(Sign.class)).isNull();
+        } else if (findingId == 2) {
             /*
              * Detection Store
              */
@@ -152,7 +162,7 @@ class BcDigestingStateAwareMessageSignerTest extends TestBase {
             assertThat(digestNode).isNotNull();
             assertThat(digestNode.getChildren()).isEmpty();
             assertThat(digestNode.asString()).isEqualTo("DIGEST");
-        } else if (findingId == 2) {
+        } else if (findingId == 3) {
             /*
              * Detection Store
              */

@@ -68,7 +68,8 @@ class BcHandshakeKDFFunctionTest extends TestBase {
             assertThat(nodes).as("PRNG finding %d should translate", findingId).isNotEmpty();
             return;
         }
-        if (findingId == 1) {
+        final String detectedValue = detectionStore.getDetectionValues().get(0).asString();
+        if (detectedValue.equals("SHA256Digest")) {
             /*
              * Detection Store
              */
@@ -113,7 +114,7 @@ class BcHandshakeKDFFunctionTest extends TestBase {
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("512");
-        } else if (findingId == 2) {
+        } else if (detectionStore.getDetectionValueContext().get("kind").orElse("").equals("KDF")) {
             /*
              * Detection Store
              */
@@ -174,6 +175,9 @@ class BcHandshakeKDFFunctionTest extends TestBase {
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("512");
+        } else {
+            // The EC key pair generator, asserted by BcKeyPairGeneratorTest
+            assertThat(detectedValue).isEqualTo("ECKeyPairGenerator");
         }
     }
 }

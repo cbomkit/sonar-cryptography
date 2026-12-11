@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2025 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -17,37 +17,37 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.ibm.plugin.rules.detection.bc.asymmetrickeypair;
+package com.ibm.plugin.rules.detection.bc.signer;
 
-import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import java.util.List;
-import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
-public final class BcRSAKeyPairGenerator extends DetectionRuleSet<Tree> {
+public final class BcHashSLHDSASigner extends DetectionRuleSet<Tree> {
 
-    private static final String CLASS = "RSAKeyPairGenerator";
-
-    private static final IDetectionRule<Tree> CONSTRUCTOR =
+    // Bouncy Castle 1.82 added a copy of the signer under crypto.signers
+    private static final IDetectionRule<Tree> CONSTRUCTOR_1 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("org.bouncycastle.crypto.generators." + CLASS)
+                    .forObjectTypes(
+                            "org.bouncycastle.pqc.crypto.slhdsa.HashSLHDSASigner",
+                            "org.bouncycastle.crypto.signers.HashSLHDSASigner")
                     .forConstructor()
-                    .shouldBeDetectedAs(new ValueActionFactory<>(CLASS))
-                    .withAnyParameters()
-                    .buildForContext(new KeyContext(Map.of("kind", "PKE")))
+                    .shouldBeDetectedAs(new ValueActionFactory<>("HashSLHDSASigner"))
+                    .withoutParameters()
+                    .buildForContext(new SignatureContext())
                     .inBundle(() -> "Bc")
-                    .withDependingDetectionRules(RuleSets.rulesOf(BcRSAKeyPairGeneratorInit.class));
+                    .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(CONSTRUCTOR);
+        return List.of(CONSTRUCTOR_1);
     }
 }

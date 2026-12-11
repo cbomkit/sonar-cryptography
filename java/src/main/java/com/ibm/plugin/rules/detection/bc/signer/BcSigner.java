@@ -44,7 +44,9 @@ public final class BcSigner extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(BcSM2Signer.class).stream(),
                         RuleSets.rulesOf(BcX931Signer.class).stream(),
                         RuleSets.rulesOf(BcMLDSASigner.class).stream(),
-                        RuleSets.rulesOf(BcHashMLDSASigner.class).stream())
+                        RuleSets.rulesOf(BcHashMLDSASigner.class).stream(),
+                        RuleSets.rulesOf(BcHashSLHDSASigner.class).stream(),
+                        RuleSets.rulesOf(BcHashBasedSigner.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

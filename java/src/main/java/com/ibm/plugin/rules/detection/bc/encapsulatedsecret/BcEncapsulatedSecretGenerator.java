@@ -53,7 +53,12 @@ public final class BcEncapsulatedSecretGenerator extends DetectionRuleSet<Tree> 
         infoMap.putKey("NTRULPRimeKEMGenerator").putType("org.bouncycastle.pqc.crypto.ntruprime.");
         infoMap.putKey("SABERKEMGenerator").putType("org.bouncycastle.pqc.crypto.saber.");
         infoMap.putKey("SNTRUPrimeKEMGenerator").putType("org.bouncycastle.pqc.crypto.ntruprime.");
+        infoMap.putKey("XWingKEMGenerator").putType("org.bouncycastle.pqc.crypto.xwing.");
     }
+
+    // Bouncy Castle 1.82 added copies of these generators under crypto.kems
+    private static final List<String> COPIED_TO_CRYPTO_KEMS =
+            List.of("MLKEMGenerator", "CMCEKEMGenerator", "FrodoKEMGenerator");
 
     private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {
         List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
@@ -61,10 +66,16 @@ public final class BcEncapsulatedSecretGenerator extends DetectionRuleSet<Tree> 
         for (Map.Entry<String, BouncyCastleInfoMap.Info> entry : infoMap.entrySet()) {
             String generator = entry.getKey();
             String type = entry.getValue().getType();
+            final String[] types =
+                    COPIED_TO_CRYPTO_KEMS.contains(generator)
+                            ? new String[] {
+                                type + generator, "org.bouncycastle.crypto.kems." + generator
+                            }
+                            : new String[] {type + generator};
             constructorsList.add(
                     new DetectionRuleBuilder<Tree>()
                             .createDetectionRule()
-                            .forObjectTypes(type + generator)
+                            .forObjectTypes(types)
                             .forConstructor()
                             .shouldBeDetectedAs(new ValueActionFactory<>(generator))
                             .withMethodParameter("java.security.SecureRandom")

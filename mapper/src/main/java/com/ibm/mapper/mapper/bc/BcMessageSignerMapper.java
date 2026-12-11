@@ -30,9 +30,11 @@ import com.ibm.mapper.model.algorithms.GMSS;
 import com.ibm.mapper.model.algorithms.GeMSS;
 import com.ibm.mapper.model.algorithms.HSS;
 import com.ibm.mapper.model.algorithms.LMS;
+import com.ibm.mapper.model.algorithms.MAYO;
 import com.ibm.mapper.model.algorithms.Picnic;
 import com.ibm.mapper.model.algorithms.QTESLA;
 import com.ibm.mapper.model.algorithms.Rainbow;
+import com.ibm.mapper.model.algorithms.SNOVA;
 import com.ibm.mapper.model.algorithms.SPHINCS;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.model.algorithms.XMSS;
@@ -67,7 +69,10 @@ public class BcMessageSignerMapper implements IMapper {
             case "PicnicSigner" -> Optional.of(new Picnic(detectionLocation));
             case "QTESLASigner" -> Optional.of(new QTESLA(detectionLocation));
             case "RainbowSigner" -> Optional.of(new Rainbow(detectionLocation));
-            case "SPHINCSPlusSigner" -> Optional.of(new SPHINCSPlus(detectionLocation));
+            case "SPHINCSPlusSigner", "SLHDSASigner" ->
+                    Optional.of(new SPHINCSPlus(detectionLocation));
+            case "MayoSigner" -> Optional.of(new MAYO(detectionLocation));
+            case "SnovaSigner" -> Optional.of(new SNOVA(detectionLocation));
             case "SPHINCS256Signer" -> Optional.of(new SPHINCS(256, detectionLocation));
             /* StateAwareMessageSigner subinterface */
             case "XMSSMTSigner" -> Optional.of(new XMSSMT(detectionLocation));
