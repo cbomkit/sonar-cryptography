@@ -22,6 +22,8 @@ package com.ibm.output.cyclonedx;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.AuthenticatedEncryption;
+import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PrivateKey;
@@ -29,11 +31,14 @@ import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.mode.GCM;
+import java.util.function.Supplier;
+import javax.annotation.Nonnull;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
@@ -213,5 +218,43 @@ class KeyTest extends TestBase {
                         }
                     }
                 });
+    }
+
+    /** {@code KeyPairGenerator.getInstance("RSA")} and {@code ("ML-KEM")} produce such keys. */
+    @Test
+    void keyOfAnAsymmetricAlgorithmIsNotASecretKey() {
+        assertsRelatedCryptoMaterialType(
+                () -> new Key(new RSA(2048, detectionLocation)), RelatedCryptoMaterialType.KEY);
+        assertsRelatedCryptoMaterialType(
+                () -> new Key(new MLKEM(768, detectionLocation)), RelatedCryptoMaterialType.KEY);
+    }
+
+    /** {@code KeyGenerator.getInstance("AES")} produces such a key. */
+    @Test
+    void keyOfASymmetricAlgorithmIsASecretKey() {
+        assertsRelatedCryptoMaterialType(
+                () -> new Key(new AES(128, detectionLocation)),
+                RelatedCryptoMaterialType.SECRET_KEY);
+    }
+
+    private void assertsRelatedCryptoMaterialType(
+            @Nonnull Supplier<INode> node, @Nonnull RelatedCryptoMaterialType expected) {
+        this.assertsNode(
+                node,
+                bom ->
+                        assertThat(bom.getComponents())
+                                .map(Component::getCryptoProperties)
+                                .filteredOn(
+                                        properties ->
+                                                properties
+                                                        .getAssetType()
+                                                        .equals(AssetType.RELATED_CRYPTO_MATERIAL))
+                                .singleElement()
+                                .extracting(
+                                        properties ->
+                                                properties
+                                                        .getRelatedCryptoMaterialProperties()
+                                                        .getType())
+                                .isEqualTo(expected));
     }
 }
