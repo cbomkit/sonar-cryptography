@@ -20,7 +20,11 @@
 package com.ibm.engine.callstack;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import com.ibm.engine.detection.IType;
@@ -81,6 +85,60 @@ class CallTargetReplayTest {
         assertThat(agent.callContextStats()).isEqualTo(new CallContextStats(0, 1, 1, 1));
         assertHookMatches(snapshot);
         assertThat(snapshot.publisher().getFilePath()).isEqualTo("caller.cpp");
+    }
+
+    @Test
+    void leavingOneFileOnlyDetachesItsCallsWithSnapshots() {
+        // Interleave two callers of the same method in the same bucket.
+        var otherFile = mock(InputFile.class);
+        var otherCaller =
+                spy(new DetachedScanContext<Object, String>(otherFile, "other.cpp", null));
+        var firstSnapshot = new DetachedCall<>(owner, TARGETS, parameters, List.of(), caller);
+        var lastSnapshot =
+                new DetachedCall<>(
+                        owner,
+                        TARGETS,
+                        parameters,
+                        List.of(new ArgSnapshot<String>(0, List.of())),
+                        caller);
+        var otherSnapshot = new DetachedCall<>(owner, TARGETS, parameters, List.of(), otherCaller);
+        when(support.translation()).thenReturn(translation);
+        for (String site : List.of("first", "other", "live", "last")) {
+            when(translation.getMethodNames(context, site)).thenReturn(TARGETS);
+            when(translation.getInvokedObjectTypeString(context, site))
+                    .thenReturn(Optional.of(owner));
+            when(translation.getMethodParameterTypes(context, site)).thenReturn(parameters);
+        }
+        agent.addCall("first", caller, names -> firstSnapshot);
+        agent.addCall("other", otherCaller, names -> otherSnapshot);
+        agent.addCall("live", caller, null);
+        agent.addCall("last", caller, names -> lastSnapshot);
+
+        // Neither finishing this file nor repeating cleanup should consult the other caller.
+        clearInvocations(otherCaller);
+        agent.detachCallsForFile(caller.getInputFile());
+        agent.detachCallsForFile(caller.getInputFile());
+        verify(otherCaller, never()).getInputFile();
+        assertThat(agent.callContextStats()).isEqualTo(new CallContextStats(2, 2, 4, 1));
+
+        // Replay through the secondary target name to verify the original slots and publishers.
+        agent.subscribe(observed::add);
+        when(support.createMethodMatcherBasedOn("definition"))
+                .thenReturn(new MethodMatcher<>("Library", "make_cipher", List.of("String")));
+        agent.onNewHookSubscription(parameterHook, mock());
+        var live = new RetainedCall<>("live", caller, null);
+        assertThat(observed)
+                .containsExactly(
+                        firstSnapshot,
+                        new RetainedCall<>("other", otherCaller, otherSnapshot),
+                        live,
+                        lastSnapshot);
+
+        // The second file detaches independently, and the site without a snapshot remains live.
+        observed.clear();
+        agent.detachCallsForFile(otherFile);
+        agent.onNewHookSubscription(parameterHook, mock());
+        assertThat(observed).containsExactly(firstSnapshot, otherSnapshot, live, lastSnapshot);
     }
 
     @Test
