@@ -38,24 +38,26 @@ import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
- * A cipher context ({@code EVP_CIPHER_CTX_new}) is reported with the cipher it is initialized with
- * and the parameters set on it, as the JCA {@code Cipher.getInstance} with its {@code init}. The
- * initialization of a context that is created by the caller of the function, in the scanned code or
- * not, is reported on its own with its cipher. An initialization without a cipher of a context
- * initialized elsewhere still yields a partial finding, but no inventory issue.
+ * A cipher context ({@code EVP_CIPHER_CTX_new}) has no local value. Its valued initialization and
+ * parameter children are separate findings. An initialization on an externally supplied context
+ * still reports its cipher, and an initialization without a cipher still yields a partial finding
+ * without an inventory issue.
  */
 class OpenSSLEvpCipherContextTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
-                    // 4: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}], "
-                                    + "AlgorithmParameterContext{InitializationVectorSize:96, TagSize:128}]",
-                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, "
-                                    + "InitializationVectorLength:96, KeyLength:256, Mode:GCM, "
-                                    + "Oid:2.16.840.1.101.3.4.1.46, TagLength:128]"),
                     // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
+                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
+                                    + "Mode:GCM, Oid:2.16.840.1.101.3.4.1.46]"),
+                    // Valued finding at line 6.
+                    finding(
+                            "AlgorithmParameterContext{InitializationVectorSize:96, TagSize:128}",
+                            "InitializationVectorLength:96",
+                            "TagLength:128"),
+                    // Valued finding at line 5.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
@@ -67,12 +69,13 @@ class OpenSSLEvpCipherContextTest extends TestBase {
                                     + "Oid:2.16.840.1.101.3.4.1.46]"),
                     // Partial finding at line 7.
                     finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
-                    // 14: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:RC4}], "
-                                    + "AlgorithmParameterContext{KeySize:256}]",
-                            "StreamCipher:RC4-256[Decrypt:DECRYPT, KeyLength:256]"),
                     // Standalone finding at line 15.
+                    finding(
+                            "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:RC4}]",
+                            "StreamCipher:RC4[Decrypt:DECRYPT]"),
+                    // Valued finding at line 16.
+                    finding("AlgorithmParameterContext{KeySize:256}", "KeyLength:256"),
+                    // Valued finding at line 15.
                     finding(
                             "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:RC4}]",
                             "StreamCipher:RC4[Decrypt:DECRYPT]"),

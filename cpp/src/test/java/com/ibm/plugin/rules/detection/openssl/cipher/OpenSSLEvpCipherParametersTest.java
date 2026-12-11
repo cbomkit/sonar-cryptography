@@ -49,12 +49,13 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
-                    // 4: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:BLOWFISH-CBC}], "
-                                    + "AlgorithmParameterContext{KeySize:128}]",
-                            "BlockCipher:Blowfish-128-CBC[Encrypt:ENCRYPT, KeyLength:128, Mode:CBC]"),
                     // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:BLOWFISH-CBC}]",
+                            "BlockCipher:Blowfish-128-CBC[Encrypt:ENCRYPT, KeyLength:128, Mode:CBC]"),
+                    // Valued finding at line 6.
+                    finding("AlgorithmParameterContext{KeySize:128}", "KeyLength:128"),
+                    // Valued finding at line 5.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:BLOWFISH-CBC}]",
                             "BlockCipher:Blowfish-128-CBC[Encrypt:ENCRYPT, KeyLength:128, Mode:CBC]"),
@@ -62,12 +63,13 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                     finding(
                             "CipherContext{ValueAction:BLOWFISH-CBC}",
                             "BlockCipher:Blowfish-128-CBC[KeyLength:128, Mode:CBC]"),
-                    // 10: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC2-CBC}], "
-                                    + "AlgorithmParameterContext{KeySize:40}]",
-                            "BlockCipher:RC2-40-CBC[Encrypt:ENCRYPT, KeyLength:40, Mode:CBC]"),
                     // Standalone finding at line 11.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC2-CBC}]",
+                            "BlockCipher:RC2-128-CBC[Encrypt:ENCRYPT, KeyLength:128, Mode:CBC]"),
+                    // Valued finding at line 12.
+                    finding("AlgorithmParameterContext{KeySize:40}", "KeyLength:40"),
+                    // Valued finding at line 11.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC2-CBC}]",
                             "BlockCipher:RC2-128-CBC[Encrypt:ENCRYPT, KeyLength:128, Mode:CBC]"),
@@ -75,14 +77,17 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                     finding(
                             "CipherContext{ValueAction:RC2-CBC}",
                             "BlockCipher:RC2-128-CBC[KeyLength:128, Mode:CBC]"),
-                    // 16: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:AES-128-GCM}], "
-                                    + "AlgorithmParameterContext{InitializationVectorSize:128, TagSize:96}]",
-                            "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, Decrypt:DECRYPT, "
-                                    + "InitializationVectorLength:128, KeyLength:128, Mode:GCM, "
-                                    + "Oid:2.16.840.1.101.3.4.1.6, TagLength:96]"),
                     // Standalone finding at line 17.
+                    finding(
+                            "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:AES-128-GCM}]",
+                            "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, Decrypt:DECRYPT, KeyLength:128, "
+                                    + "Mode:GCM, Oid:2.16.840.1.101.3.4.1.6]"),
+                    // Valued finding at line 18.
+                    finding(
+                            "AlgorithmParameterContext{InitializationVectorSize:128, TagSize:96}",
+                            "InitializationVectorLength:128",
+                            "TagLength:96"),
+                    // Valued finding at line 17.
                     finding(
                             "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:AES-128-GCM}]",
                             "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, Decrypt:DECRYPT, KeyLength:128, "
@@ -92,14 +97,17 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                             "CipherContext{ValueAction:AES-128-GCM}",
                             "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, KeyLength:128, Mode:GCM, "
                                     + "Oid:2.16.840.1.101.3.4.1.6]"),
-                    // 23: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CCM}], "
-                                    + "AlgorithmParameterContext{InitializationVectorSize:56, TagSize:64}]",
-                            "AuthenticatedEncryption:AES-128-CCM[BlockSize:128, Encrypt:ENCRYPT, "
-                                    + "InitializationVectorLength:56, KeyLength:128, Mode:CCM, "
-                                    + "Oid:2.16.840.1.101.3.4.1.7, TagLength:64]"),
                     // Standalone finding at line 24.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CCM}]",
+                            "AuthenticatedEncryption:AES-128-CCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, "
+                                    + "Mode:CCM, Oid:2.16.840.1.101.3.4.1.7]"),
+                    // Valued finding at line 25.
+                    finding(
+                            "AlgorithmParameterContext{InitializationVectorSize:56, TagSize:64}",
+                            "InitializationVectorLength:56",
+                            "TagLength:64"),
+                    // Valued finding at line 24.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CCM}]",
                             "AuthenticatedEncryption:AES-128-CCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, "
@@ -109,14 +117,17 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                             "CipherContext{ValueAction:AES-128-CCM}",
                             "AuthenticatedEncryption:AES-128-CCM[BlockSize:128, KeyLength:128, Mode:CCM, "
                                     + "Oid:2.16.840.1.101.3.4.1.7]"),
-                    // 30: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}], "
-                                    + "AlgorithmParameterContext{InitializationVectorSize:64, TagSize:112}]",
-                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, "
-                                    + "InitializationVectorLength:64, KeyLength:256, Mode:GCM, "
-                                    + "Oid:2.16.840.1.101.3.4.1.46, TagLength:112]"),
                     // Standalone finding at line 31.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
+                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
+                                    + "Mode:GCM, Oid:2.16.840.1.101.3.4.1.46]"),
+                    // Valued finding at line 32.
+                    finding(
+                            "AlgorithmParameterContext{InitializationVectorSize:64, TagSize:112}",
+                            "InitializationVectorLength:64",
+                            "TagLength:112"),
+                    // Standalone finding at line 38.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
@@ -126,12 +137,12 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                             "CipherContext{ValueAction:AES-256-GCM}",
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
                                     + "Oid:2.16.840.1.101.3.4.1.46]"),
-                    // 37: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+                    // Valued finding at line 38.
                     finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]]",
-                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, "
-                                    + "KeyLength:256, Mode:GCM, Oid:2.16.840.1.101.3.4.1.46]"),
-                    // Standalone finding at line 38.
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
+                            "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
+                                    + "Mode:GCM, Oid:2.16.840.1.101.3.4.1.46]"),
+                    // Valued finding at line 38.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-256-GCM}]",
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, Encrypt:ENCRYPT, KeyLength:256, "
@@ -141,13 +152,14 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                             "CipherContext{ValueAction:AES-256-GCM}",
                             "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
                                     + "Oid:2.16.840.1.101.3.4.1.46]"),
-                    // 44: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}], "
-                                    + "AlgorithmParameterContext{Padding:PKCS7}]",
-                            "BlockCipher:AES-128-CBC-PKCS7[BlockSize:128, Encrypt:ENCRYPT, "
-                                    + "KeyLength:128, Mode:CBC, Oid:2.16.840.1.101.3.4.1.2, Padding:PKCS7]"),
                     // Standalone finding at line 45.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Valued finding at line 46.
+                    finding("AlgorithmParameterContext{Padding:PKCS7}", "Padding:PKCS7"),
+                    // Standalone finding at line 51.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
                             "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
@@ -157,12 +169,12 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                             "CipherContext{ValueAction:AES-128-CBC}",
                             "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
                                     + "Oid:2.16.840.1.101.3.4.1.2]"),
-                    // 50: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
+                    // Valued finding at line 51.
                     finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]]",
-                            "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, "
-                                    + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.2]"),
-                    // Standalone finding at line 51.
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Valued finding at line 51.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
                             "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "

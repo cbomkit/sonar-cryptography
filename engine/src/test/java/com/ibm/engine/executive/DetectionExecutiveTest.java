@@ -117,7 +117,7 @@ class DetectionExecutiveTest {
     }
 
     @Test
-    void storeWithoutValueReportsTheCallsMadeOnItsObjectTogether() {
+    void emptyParentSelectsItsValuedChildWithTheChildMarker() {
         final DetectionStore<Object, String, Object, Object> context =
                 matched(contextRule, "ctx_new()");
         final DetectionStore<Object, String, Object, Object> init = matched(initRule, "init()");
@@ -125,11 +125,13 @@ class DetectionExecutiveTest {
 
         executive.emitFinding(context);
 
-        assertThat(findings).extracting(Finding::detectionStore).containsExactly(context);
+        assertThat(findings).extracting(Finding::detectionStore).containsExactly(init);
+        assertThat(findings).extracting(Finding::getMarkerTree).containsExactly("init()");
+        assertThat(context.getChildren()).containsExactly(init);
     }
 
     @Test
-    void storeWithoutValueReportsTheArgumentsOfItsCallAndTheCallsMadeOnItsObjectTogether() {
+    void emptyParentSelectsValuedArgumentAndOperationChildrenSeparately() {
         final DetectionStore<Object, String, Object, Object> context =
                 matched(contextRule, "ctx_new(cipher())");
         final DetectionStore<Object, String, Object, Object> argument = matched(initRule, "a()");
@@ -139,7 +141,10 @@ class DetectionExecutiveTest {
 
         executive.emitFinding(context);
 
-        assertThat(findings).extracting(Finding::detectionStore).containsExactly(context);
+        assertThat(findings)
+                .extracting(Finding::detectionStore)
+                .containsExactly(operation, argument);
+        assertThat(findings).extracting(Finding::getMarkerTree).containsExactly("b()", "a()");
     }
 
     @Test
@@ -157,6 +162,45 @@ class DetectionExecutiveTest {
         assertThat(findings)
                 .extracting(Finding::detectionStore)
                 .containsExactly(operation, ownValue);
+    }
+
+    @Test
+    void valuedParentKeepsItsChildrenAndUsesItsOwnValueLocation() {
+        // A detected algorithm owns its dependent operations within this execution.
+        final DetectionStore<Object, String, Object, Object> parent = store(getInstanceRule);
+        parent.onReceivingNewDetection(
+                new MethodDetection<>("getInstance(algorithm)", "algorithm"));
+        final DetectionStore<Object, String, Object, Object> child = matched(initRule, "init()");
+        parent.attach(child);
+
+        // Selection preserves the subtree and anchors the finding to its first local value.
+        executive.emitFinding(parent);
+        assertThat(findings).extracting(Finding::detectionStore).containsExactly(parent);
+        assertThat(findings).extracting(Finding::getMarkerTree).containsExactly("algorithm");
+        assertThat(findings.getFirst().detectionStore().getChildren()).containsExactly(child);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void emptyAncestorsPreserveTheSelectedChildsScanContextAndDescendants() {
+        // A resolved child may belong to a caller file while its empty ancestors belong elsewhere.
+        final IScanContext<Object, String> callerContext = mock(IScanContext.class);
+        final DetectionStore<Object, String, Object, Object> root = store(contextRule);
+        final DetectionStore<Object, String, Object, Object> empty = store(contextRule);
+        final DetectionStore<Object, String, Object, Object> resolved =
+                new DetectionStore<>(2, initRule, callerContext, handler, statusReporting);
+        resolved.onReceivingNewDetection(new MethodDetection<>("caller()", "caller argument"));
+        final DetectionStore<Object, String, Object, Object> nested = matched(initRule, "nested()");
+        resolved.attach(nested);
+        empty.attach(resolved);
+        root.attach(empty);
+
+        // Selection does not reconstruct the child or replace its file and value locations.
+        executive.emitFinding(root);
+        assertThat(findings).extracting(Finding::detectionStore).containsExactly(resolved);
+        assertThat(findings).extracting(Finding::getMarkerTree).containsExactly("caller argument");
+        assertThat(findings.getFirst().detectionStore().getScanContext()).isSameAs(callerContext);
+        assertThat(findings.getFirst().detectionStore().getChildren()).containsExactly(nested);
     }
 
     @Test
@@ -186,11 +230,17 @@ class DetectionExecutiveTest {
 
     @Test
     void noFindingBeforeEveryRuleIsVisited() {
+        final DetectionStore<Object, String, Object, Object> init = matched(initRule, "init()");
         executive.addAdditionalExpectedRuleVisits(1);
 
-        executive.emitFinding(matched(initRule, "init()"));
-
+        // A valued store is not ready while another rule visit is outstanding.
+        executive.emitFinding(init);
         assertThat(findings).isEmpty();
+
+        // Completing the visit makes the same valued root reportable.
+        executive.incrementVisitedRules();
+        executive.emitFinding(init);
+        assertThat(findings).extracting(Finding::detectionStore).containsExactly(init);
     }
 
     @Nonnull

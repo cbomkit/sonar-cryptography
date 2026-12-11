@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.detection.Finding;
 import com.ibm.engine.language.cxx.CxxDetachedAstNode;
 import com.ibm.engine.language.cxx.CxxTraceTarget;
 import com.ibm.mapper.model.INode;
@@ -31,6 +32,7 @@ import com.ibm.plugin.CxxVerifier;
 import com.ibm.plugin.TestBase;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.Grammar;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -43,6 +45,7 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
 class CxxCrossFileFindingLocationTest extends TestBase {
     private static final String FIXTURES = "rules/detection/crossfile/";
     private final List<String> findings = new ArrayList<>();
+    private final List<String> reportingLocations = new ArrayList<>();
     private final List<String> detachedFiles = new ArrayList<>();
 
     @ParameterizedTest
@@ -59,6 +62,10 @@ class CxxCrossFileFindingLocationTest extends TestBase {
 
         // Each source file must contribute exactly its own cipher, including after AST release.
         assertThat(findings).containsExactlyInAnyOrder("AES-128-SIV", "AES-192-SIV");
+        assertThat(reportingLocations)
+                .containsExactlyInAnyOrder(
+                        "AES-128-SIV:CipherFetchFirstCaller.cc:6",
+                        "AES-192-SIV:CipherFetchSecondCaller.cc:6");
         CallContextStats stats = CxxAggregator.getLanguageSupport().callContextStats();
         assertThat(stats.detached()).isPositive();
         assertThat(stats.retainedWithTree()).isZero();
@@ -79,6 +86,20 @@ class CxxCrossFileFindingLocationTest extends TestBase {
                                     SquidAstVisitorContext<? extends Grammar>>
                             detectionStore,
             @Nonnull List<INode> nodes) {
+        // The selected store supplies both the reporting file and its first local value's marker.
+        final AstNode marker = new Finding<>(detectionStore).getMarkerTree();
+        final var file = detectionStore.getScanContext().getInputFile().uri();
+        nodes.forEach(node ->
+                reportingLocations.add(
+                        node.asString()
+                                + ":"
+                                + Path.of(file).getFileName()
+                                + ":"
+                                + marker.getTokenLine()));
+        if (marker instanceof CxxDetachedAstNode) {
+            assertThat(marker.getToken().getURI()).isEqualTo(file);
+        }
+
         // Record both the reported ciphers and the original files of detached argument values.
         nodes.forEach(node -> findings.add(node.asString()));
         detectionStore.getDetectionValues().stream()

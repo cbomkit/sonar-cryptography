@@ -38,22 +38,24 @@ import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
- * A context initialized again with another algorithm is another use of it: each cipher or digest it
- * is initialized with is reported with the calls made on the context until the next one.
+ * Repeated initializations retain their detected ciphers and digests. The context creation has no
+ * local value, so sibling parameter settings remain separate findings rather than being merged into
+ * the algorithms.
  */
 class OpenSSLEvpCipherContextReuseTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
-                    // 4: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}], "
-                                    + "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:DESede3-CBC}]]",
-                            "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, "
-                                    + "Mode:CBC, Oid:2.16.840.1.101.3.4.1.2]",
-                            "BlockCipher:DESede168-CBC[BlockSize:64, Decrypt:DECRYPT, KeyLength:168, "
-                                    + "Mode:CBC]"),
                     // Standalone finding at line 5.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
+                            "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
+                                    + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Standalone finding at line 7.
+                    finding(
+                            "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:DESede3-CBC}]",
+                            "BlockCipher:DESede168-CBC[BlockSize:64, Decrypt:DECRYPT, KeyLength:168, Mode:CBC]"),
+                    // Valued finding at line 5.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
                             "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
@@ -63,7 +65,7 @@ class OpenSSLEvpCipherContextReuseTest extends TestBase {
                             "CipherContext{ValueAction:AES-128-CBC}",
                             "BlockCipher:AES-128-CBC[BlockSize:128, KeyLength:128, Mode:CBC, "
                                     + "Oid:2.16.840.1.101.3.4.1.2]"),
-                    // Standalone finding at line 7.
+                    // Valued finding at line 7.
                     finding(
                             "CipherContext{CipherAction:DECRYPT}[CipherContext{ValueAction:DESede3-CBC}]",
                             "BlockCipher:DESede168-CBC[BlockSize:64, Decrypt:DECRYPT, KeyLength:168, Mode:CBC]"),
@@ -71,12 +73,13 @@ class OpenSSLEvpCipherContextReuseTest extends TestBase {
                     finding(
                             "CipherContext{ValueAction:DESede3-CBC}",
                             "BlockCipher:DESede168-CBC[BlockSize:64, KeyLength:168, Mode:CBC]"),
-                    // 11: EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();
-                    finding(
-                            "CipherContext{}[CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC4}], "
-                                    + "AlgorithmParameterContext{KeySize:128}]",
-                            "StreamCipher:RC4-128[Encrypt:ENCRYPT, KeyLength:128]"),
                     // Standalone finding at line 12.
+                    finding(
+                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC4}]",
+                            "StreamCipher:RC4[Encrypt:ENCRYPT]"),
+                    // Valued finding at line 13.
+                    finding("AlgorithmParameterContext{KeySize:128}", "KeyLength:128"),
+                    // Valued finding at line 12.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:RC4}]",
                             "StreamCipher:RC4[Encrypt:ENCRYPT]"),

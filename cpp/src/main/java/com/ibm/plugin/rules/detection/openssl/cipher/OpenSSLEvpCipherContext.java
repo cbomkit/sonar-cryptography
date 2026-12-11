@@ -33,9 +33,9 @@ import javax.annotation.Nonnull;
 /**
  * Detection rule for the creation of an OpenSSL cipher context, {@code EVP_CIPHER_CTX_new()}. The
  * context is followed to the calls made on it: its initialization with a cipher ({@link
- * OpenSSLEvpCipherInit}) and the parameters set on it ({@link OpenSSLEvpCipherParameters}), which
- * are reported together, as the JCA {@code Cipher.getInstance} rules report the {@code Cipher.init}
- * made on the cipher:
+ * OpenSSLEvpCipherInit}) and the parameters set on it ({@link OpenSSLEvpCipherParameters}).
+ * Creation has no value of its own, so its valued children become separate findings at their own
+ * locations:
  *
  * <pre>{@code
  * EVP_CIPHER_CTX *ctx = EVP_CIPHER_CTX_new();

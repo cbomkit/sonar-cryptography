@@ -81,12 +81,8 @@ public class DetectionExecutive<R, T, S, P> implements IStatusReporting<R, T, S,
     }
 
     /**
-     * The stores to report as findings. A store with a value is one finding. A store without a
-     * value whose rule follows the object it detects (it has depending rules, e.g. the creation of
-     * a context by a C function, whose arguments and the calls made on it describe the context) is
-     * one finding as well, reporting the values below it together - unless its own value was found
-     * elsewhere (a child store of the same rule, e.g. resolved through a called function): then, as
-     * otherwise, the stores with a value below it are reported separately.
+     * Selects valued stores as finding roots, keeping their descendants attached. Empty stores
+     * delegate selection to their children, and entirely empty subtrees produce no finding.
      */
     @Nonnull
     private List<DetectionStore<R, T, S, P>> getRootStoresWithValue(
@@ -95,19 +91,10 @@ public class DetectionExecutive<R, T, S, P> implements IStatusReporting<R, T, S,
                 || detectionStore.getActionValue().isPresent()) {
             return List.of(detectionStore);
         }
-        final List<DetectionStore<R, T, S, P>> storesWithValue =
-                detectionStore.getChildren().stream()
-                        .map(this::getRootStoresWithValue)
-                        .flatMap(Collection::stream)
-                        .toList();
-        if (!storesWithValue.isEmpty()
-                && !detectionStore.getDetectionRule().nextDetectionRules().isEmpty()
-                && detectionStore.getChildren().stream()
-                        .noneMatch(child ->
-                                child.getDetectionRule() == detectionStore.getDetectionRule())) {
-            return List.of(detectionStore);
-        }
-        return storesWithValue;
+        return detectionStore.getChildren().stream()
+                .map(this::getRootStoresWithValue)
+                .flatMap(Collection::stream)
+                .toList();
     }
 
     public void subscribe(@Nonnull Consumer<Finding<R, T, S, P>> listener) {

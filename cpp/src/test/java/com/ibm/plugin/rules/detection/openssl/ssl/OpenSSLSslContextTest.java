@@ -38,40 +38,13 @@ import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
- * A TLS context created with {@code SSL_CTX_new} or {@code SSL_CTX_new_ex} is reported as one
- * protocol ({@link OpenSSLSslContext}): the protocol of its method, with the version, cipher
- * suites, groups, signature algorithms and ephemeral DH group configured on it and on the
- * connections created from it with {@code SSL_new}. A version range gives one protocol per version.
+ * Empty TLS context and connection stores select their valued method and configuration children as
+ * findings. Each child retains its descendants and reports at its own value location.
  */
 class OpenSSLSslContextTest extends TestBase {
 
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
-                    // 4: SSL_CTX *ctx = SSL_CTX_new(TLS_server_method());
-                    finding(
-                            "ProtocolContext{}[ProtocolContext{CipherSuite:ECDHE-RSA-AES256-GCM-SHA384}, "
-                                    + "ProtocolContext{CipherSuite:TLS_AES_256_GCM_SHA384}, "
-                                    + "ProtocolContext{Protocol:TLSv1.2}, ProtocolContext{Algorithm:X25519}, "
-                                    + "ProtocolContext{Algorithm:ECDSA+SHA256}, ProtocolContext{ValueAction:TLS}]",
-                            "TLS:TLSv1.2[CipherSuiteCollection:[CipherSuite:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384[AssetCollection:[KeyAgreement:ECDH[Oid:1.3.132.1.12], "
-                                    + "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
-                                    + "Oid:2.16.840.1.101.3.4.1.46], "
-                                    + "PublicKeyEncryption:RSA[MessageDigest:SHA-384[BlockSize:1024, "
-                                    + "Digest:DIGEST, DigestSize:384, Oid:2.16.840.1.101.3.4.2.2], "
-                                    + "Oid:1.2.840.113549.1.1.1]], IdentifierCollection:[Identifier:0xC0, "
-                                    + "Identifier:0x30]], "
-                                    + "CipherSuite:TLS_AES_256_GCM_SHA384[AssetCollection:[AuthenticatedEncryption:AES-256-GCM[BlockSize:128, "
-                                    + "KeyLength:256, Mode:GCM, Oid:2.16.840.1.101.3.4.1.46], "
-                                    + "MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, DigestSize:384, "
-                                    + "Oid:2.16.840.1.101.3.4.2.2]], IdentifierCollection:[Identifier:0x13, "
-                                    + "Identifier:0x02]]], "
-                                    + "MergeableCollection:[KeyAgreement:x25519[EllipticCurve:Curve25519, "
-                                    + "Oid:1.3.101.110], Signature:ECDSA-SHA-256[MessageDigest:SH"
-                                    + "A-256[BlockSize:512, Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.10045.4.3.2]], Version:1.2]"),
-                    // Standalone finding at line 4.
-                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
-                    // Standalone finding at line 5.
-                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
                     // Standalone finding at line 6.
                     finding(
                             "ProtocolContext{CipherSuite:ECDHE-RSA-AES256-GCM-SHA384}",
@@ -90,6 +63,8 @@ class OpenSSLSslContextTest extends TestBase {
                                     + "Oid:2.16.840.1.101.3.4.1.46], MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, "
                                     + "DigestSize:384, Oid:2.16.840.1.101.3.4.2.2]], "
                                     + "IdentifierCollection:[Identifier:0x13, Identifier:0x02]]]]"),
+                    // Standalone finding at line 5.
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
                     // Standalone finding at line 8.
                     finding(
                             "ProtocolContext{Algorithm:X25519}",
@@ -101,19 +76,41 @@ class OpenSSLSslContextTest extends TestBase {
                             "MergeableCollection:[Signature:ECDSA-SHA-256[MessageDigest:SHA-256[BlockSize:512, "
                                     + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
                                     + "Oid:1.2.840.10045.4.3.2]]"),
-                    // 13: SSL_CTX *ctx = SSL_CTX_new(TLS_client_method());
-                    finding(
-                            "ProtocolContext{}[ProtocolContext{}[ProtocolContext{CipherSuite:TLS_AES_128_GCM_SHA256}, "
-                                    + "ProtocolContext{Algorithm:X25519}], ProtocolContext{ValueAction:TLS}]",
-                            "TLS:TLS[CipherSuiteCollection:[CipherSuite:TLS_AES_128_GCM_SHA256[AssetCollection:[AuthenticatedEncryption:AES-128-GCM[BlockSize:128, "
-                                    + "KeyLength:128, Mode:GCM, Oid:2.16.840.1.101.3.4.1.6], "
-                                    + "MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, DigestSize:256, "
-                                    + "Oid:2.16.840.1.101.3.4.2.1]], IdentifierCollection:[Identifier:0x13, "
-                                    + "Identifier:0x01]]], "
-                                    + "MergeableCollection:[KeyAgreement:x25519[EllipticCurve:Curve25519, "
-                                    + "Oid:1.3.101.110]]]"),
+                    // Standalone finding at line 4.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
                     // Standalone finding at line 13.
                     finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 27.
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Valued finding at line 6.
+                    finding(
+                            "ProtocolContext{CipherSuite:ECDHE-RSA-AES256-GCM-SHA384}",
+                            "TLS:TLS[CipherSuiteCollection:[CipherSuite:TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384["
+                                    + "AssetCollection:[KeyAgreement:ECDH[Oid:1.3.132.1.12], "
+                                    + "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.46], "
+                                    + "PublicKeyEncryption:RSA[MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, "
+                                    + "DigestSize:384, Oid:2.16.840.1.101.3.4.2.2], Oid:1.2.840.113549.1.1.1]], "
+                                    + "IdentifierCollection:[Identifier:0xC0, Identifier:0x30]]]]"),
+                    // Valued finding at line 7.
+                    finding(
+                            "ProtocolContext{CipherSuite:TLS_AES_256_GCM_SHA384}",
+                            "TLS:TLS[CipherSuiteCollection:[CipherSuite:TLS_AES_256_GCM_SHA384[AssetCollection:["
+                                    + "AuthenticatedEncryption:AES-256-GCM[BlockSize:128, KeyLength:256, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.46], MessageDigest:SHA-384[BlockSize:1024, Digest:DIGEST, "
+                                    + "DigestSize:384, Oid:2.16.840.1.101.3.4.2.2]], "
+                                    + "IdentifierCollection:[Identifier:0x13, Identifier:0x02]]]]"),
+                    // Standalone finding at line 16.
+                    finding(
+                            "ProtocolContext{Algorithm:X25519}",
+                            "MergeableCollection:[KeyAgreement:x25519[EllipticCurve:Curve25519, "
+                                    + "Oid:1.3.101.110]]"),
+                    // Valued finding at line 9.
+                    finding(
+                            "ProtocolContext{Algorithm:ECDSA+SHA256}",
+                            "MergeableCollection:[Signature:ECDSA-SHA-256[MessageDigest:SHA-256[BlockSize:512, "
+                                    + "Digest:DIGEST, DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], "
+                                    + "Oid:1.2.840.10045.4.3.2]]"),
                     // Standalone finding at line 15.
                     finding(
                             "ProtocolContext{CipherSuite:TLS_AES_128_GCM_SHA256}",
@@ -122,50 +119,44 @@ class OpenSSLSslContextTest extends TestBase {
                                     + "Oid:2.16.840.1.101.3.4.1.6], MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1]], "
                                     + "IdentifierCollection:[Identifier:0x13, Identifier:0x01]]]]"),
-                    // Standalone finding at line 16.
+                    // Valued finding at line 16.
                     finding(
                             "ProtocolContext{Algorithm:X25519}",
                             "MergeableCollection:[KeyAgreement:x25519[EllipticCurve:Curve25519, "
                                     + "Oid:1.3.101.110]]"),
-                    // 20: SSL_CTX *ctx = SSL_CTX_new_ex(libctx, NULL, DTLSv1_2_method());
+                    // Standalone finding at line 26.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Standalone finding at line 33.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Valued finding at line 15.
                     finding(
-                            "ProtocolContext{}[ProtocolContext{}[KeyContext{ValueAction:DH-2048-256}], "
-                                    + "ProtocolContext{ValueAction:DTLSv1.2}]",
-                            "TLS:DTLSv1.2[PublicKeyEncryption:FFDH-2048[KeyLength:2048, "
-                                    + "Oid:1.2.840.113549.1.3.1], Version:1.2]"),
+                            "ProtocolContext{CipherSuite:TLS_AES_128_GCM_SHA256}",
+                            "TLS:TLS[CipherSuiteCollection:[CipherSuite:TLS_AES_128_GCM_SHA256[AssetCollection:["
+                                    + "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, KeyLength:128, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.6], MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1]], "
+                                    + "IdentifierCollection:[Identifier:0x13, Identifier:0x01]]]]"),
+                    // Valued finding at line 16.
+                    finding(
+                            "ProtocolContext{Algorithm:X25519}",
+                            "MergeableCollection:[KeyAgreement:x25519[EllipticCurve:Curve25519, "
+                                    + "Oid:1.3.101.110]]"),
+                    // Standalone finding at line 21.
+                    finding(
+                            "KeyContext{ValueAction:DH-2048-256}",
+                            "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
                     // Standalone finding at line 20.
+                    finding("ProtocolContext{ValueAction:DTLSv1.2}", "TLS:DTLSv1.2[Version:1.2]"),
+                    // Valued finding at line 20.
                     finding("ProtocolContext{ValueAction:DTLSv1.2}", "TLS:DTLSv1.2[Version:1.2]"),
                     // Standalone finding at line 21.
                     finding(
                             "KeyContext{ValueAction:DH-2048-256}",
                             "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
-                    // Standalone finding at line 21.
+                    // Valued finding at line 21.
                     finding(
                             "KeyContext{ValueAction:DH-2048-256}",
                             "PublicKeyEncryption:FFDH-2048[KeyLength:2048, Oid:1.2.840.113549.1.3.1]"),
-                    // 26: SSL_CTX *ctx = SSL_CTX_new(TLS_method());
-                    finding(
-                            "ProtocolContext{}[ProtocolContext{CipherSuite:AES128-GCM-SHA256}, "
-                                    + "ProtocolContext{Protocol:TLSv1.2}, ProtocolContext{Protocol:TLSv1.3}, "
-                                    + "ProtocolContext{ValueAction:TLS}]",
-                            "TLS:TLSv1.2[CipherSuiteCollection:[CipherSuite:TLS_RSA_WITH_AES_128_GCM_SHA256[AssetCollection:[KeyAgreement:RSA[Oid:1.2.840.113549.1.1.1], "
-                                    + "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, KeyLength:128, Mode:GCM, "
-                                    + "Oid:2.16.840.1.101.3.4.1.6], "
-                                    + "PublicKeyEncryption:RSA[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
-                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.1.1.1]], "
-                                    + "IdentifierCollection:[Identifier:0x00, Identifier:0x9C]]], Version:1.2]",
-                            "TLS:TLSv1.3[CipherSuiteCollection:[CipherSuite:TLS_RSA_WITH_AES_128_GCM_SHA256[AssetCollection:[KeyAgreement:RSA[Oid:1.2.840.113549.1.1.1], "
-                                    + "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, KeyLength:128, Mode:GCM, "
-                                    + "Oid:2.16.840.1.101.3.4.1.6], "
-                                    + "PublicKeyEncryption:RSA[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
-                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.1.1.1]], "
-                                    + "IdentifierCollection:[Identifier:0x00, Identifier:0x9C]]], Version:1.3]"),
-                    // Standalone finding at line 26.
-                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
-                    // Standalone finding at line 27.
-                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
-                    // Standalone finding at line 28.
-                    finding("ProtocolContext{Protocol:TLSv1.3}", "TLS:TLSv1.3[Version:1.3]"),
                     // Standalone finding at line 29.
                     finding(
                             "ProtocolContext{CipherSuite:AES128-GCM-SHA256}",
@@ -176,16 +167,37 @@ class OpenSSLSslContextTest extends TestBase {
                                     + "PublicKeyEncryption:RSA[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
                                     + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.1.1.1]], "
                                     + "IdentifierCollection:[Identifier:0x00, Identifier:0x9C]]]]"),
-                    // 33: SSL_CTX *ctx = SSL_CTX_new(TLS_method());
+                    // Valued finding at line 27.
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Standalone finding at line 28.
+                    finding("ProtocolContext{Protocol:TLSv1.3}", "TLS:TLSv1.3[Version:1.3]"),
+                    // Valued finding at line 26.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Valued finding at line 26.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Valued finding at line 27.
+                    finding("ProtocolContext{Protocol:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Valued finding at line 28.
+                    finding("ProtocolContext{Protocol:TLSv1.3}", "TLS:TLSv1.3[Version:1.3]"),
+                    // Valued finding at line 29.
                     finding(
-                            "ProtocolContext{}[ProtocolContext{}[ProtocolContext{ValueAction:TLSv1.2}], "
-                                    + "ProtocolContext{ValueAction:TLS}]",
-                            "TLS:TLSv1.2[Version:1.2]"),
-                    // Standalone finding at line 33.
+                            "ProtocolContext{CipherSuite:AES128-GCM-SHA256}",
+                            "TLS:TLS[CipherSuiteCollection:[CipherSuite:TLS_RSA_WITH_AES_128_GCM_SHA256["
+                                    + "AssetCollection:[KeyAgreement:RSA[Oid:1.2.840.113549.1.1.1], "
+                                    + "AuthenticatedEncryption:AES-128-GCM[BlockSize:128, KeyLength:128, Mode:GCM, "
+                                    + "Oid:2.16.840.1.101.3.4.1.6], "
+                                    + "PublicKeyEncryption:RSA[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                                    + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.1.1.1]], "
+                                    + "IdentifierCollection:[Identifier:0x00, Identifier:0x9C]]]]"),
+                    // Standalone finding at line 34.
+                    finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
+                    // Valued finding at line 33.
+                    finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
+                    // Valued finding at line 33.
                     finding("ProtocolContext{ValueAction:TLS}", "TLS:TLS"),
                     // Standalone finding at line 34.
                     finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
-                    // Standalone finding at line 34.
+                    // Valued finding at line 34.
                     finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"));
 
     private int findings = 0;

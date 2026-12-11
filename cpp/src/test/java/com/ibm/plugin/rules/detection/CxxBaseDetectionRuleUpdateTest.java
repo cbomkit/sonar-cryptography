@@ -78,7 +78,7 @@ class CxxBaseDetectionRuleUpdateTest {
 
         // A known size is forwarded without requiring an asset or inventing an algorithm.
         assertThat(rule.translations).containsExactly(List.of("KeyLength:128"));
-        assertThat(rule.lines).containsExactly(2);
+        assertThat(rule.lines).containsExactly(3);
         assertThat(rule.issues).isEmpty();
         assertThat(CxxAggregator.getDetectedNodes())
                 .extracting(ExpectedFinding::describe)

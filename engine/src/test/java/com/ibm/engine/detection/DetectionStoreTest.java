@@ -20,19 +20,25 @@
 package com.ibm.engine.detection;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.RETURNS_DEEP_STUBS;
 import static org.mockito.Mockito.mock;
 
 import com.ibm.engine.executive.IStatusReporting;
 import com.ibm.engine.language.IScanContext;
+import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.CipherContext;
+import com.ibm.engine.model.factory.OperationModeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
+import com.ibm.engine.rule.DetectableParameter;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import java.util.List;
+import java.util.NoSuchElementException;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
-/** The calls a detection store records, and the tree a finding is reported on. */
+/** Detected values retain their own locations and parameter-child relationships. */
 class DetectionStoreTest {
 
     private final IDetectionRule<String> contextRule =
@@ -68,25 +74,58 @@ class DetectionStoreTest {
             mock(IStatusReporting.class);
 
     @Test
-    void recordsEveryCallTheRuleMatchesOnce() {
-        final String first = "init(ctx, cipher)";
-        final String second = "init(ctx, NULL)";
-        final DetectionStore<Object, String, Object, Object> store = store(initRule);
+    void severalMatchesRetainTheirValuesAndLocationsInOneStore() {
+        final DetectionStore<Object, String, Object, Object> store = store(contextRule);
+        final DetectableParameter<String> mode =
+                new DetectableParameter<>(
+                        "int", 0, false, new OperationModeFactory<>(), List.of(), null);
 
-        store.onReceivingNewDetection(new MethodDetection<>(first, null));
-        store.onReceivingNewDetection(new MethodDetection<>(second, null));
-        store.onReceivingNewDetection(new MethodDetection<>(first, null));
+        // Repeated matches append located values without needing a history of matched expressions.
+        store.onReceivingNewDetection(
+                new ValueDetection<>(
+                        new ResolvedValue<>(1, "first mode"),
+                        mode,
+                        "init(first mode)",
+                        "first mode"));
+        store.onReceivingNewDetection(
+                new ValueDetection<>(
+                        new ResolvedValue<>(2, "second mode"),
+                        mode,
+                        "init(second mode)",
+                        "second mode"));
 
-        assertThat(store.getDetectedExpressions()).containsExactly(first, second);
-        assertThat(store.getDetectedExpression()).contains(first);
+        // The first local value anchors the finding; later values keep their distinct locations.
+        assertThat(store.getDetectionValues())
+                .extracting(IValue::asString)
+                .containsExactly("1", "2");
+        assertThat(store.getDetectionValues())
+                .extracting(IValue::getLocation)
+                .containsExactly("first mode", "second mode");
+        assertThat(new Finding<>(store).getMarkerTree()).isEqualTo("first mode");
     }
 
     @Test
-    void recordsNoCallBeforeAMatch() {
-        final DetectionStore<Object, String, Object, Object> store = store(initRule);
+    void parameterNestingPreservesTheValueAndItsLocation() {
+        final DetectionStore<Object, String, Object, Object> parent = store(initRule);
+        parent.onReceivingNewDetection(new MethodDetection<>("cipher()", "cipher"));
+        final DetectableParameter<String> mode =
+                new DetectableParameter<>(
+                        "int", 0, false, new OperationModeFactory<>(), List.of(), -1);
 
-        assertThat(store.getDetectedExpressions()).isEmpty();
-        assertThat(store.getDetectedExpression()).isEmpty();
+        // The rule's declared nesting attaches the value below its action.
+        parent.onReceivingNewDetection(
+                new ValueDetection<>(new ResolvedValue<>(1, "mode"), mode, "init(mode)", "mode"));
+        assertThat(parent.getChildrenForMethod())
+                .singleElement()
+                .satisfies(child -> {
+                    assertThat(child.getDetectionValues())
+                            .extracting(IValue::asString)
+                            .containsExactly("1");
+                    assertThat(child.getDetectionValues())
+                            .extracting(IValue::getLocation)
+                            .containsExactly("mode");
+                });
+        assertThat(new Finding<>(parent).getMarkerTree()).isEqualTo("cipher");
     }
 
     @Test
@@ -98,18 +137,19 @@ class DetectionStoreTest {
     }
 
     @Test
-    void findingWithoutValueIsReportedOnTheCallItMatched() {
+    void matchedCallWithoutLocalValuesCannotProvideAFindingMarker() {
         final DetectionStore<Object, String, Object, Object> context = store(contextRule);
         context.onReceivingNewDetection(new MethodDetection<>("ctx_new()", null));
         final DetectionStore<Object, String, Object, Object> init = store(initRule);
         init.onReceivingNewDetection(new MethodDetection<>("init()", null));
         context.attach(init);
 
-        assertThat(new Finding<>(context).getMarkerTree()).isEqualTo("ctx_new()");
+        assertThatThrownBy(() -> new Finding<>(context).getMarkerTree())
+                .isInstanceOf(NoSuchElementException.class);
     }
 
     @Test
-    void findingWithoutValueOrCallIsReportedOnTheFirstValueBelowIt() {
+    void descendantValuesCannotProvideAFindingMarkerForAnEmptyRoot() {
         final DetectionStore<Object, String, Object, Object> root = store(contextRule);
         final DetectionStore<Object, String, Object, Object> empty = store(contextRule);
         final DetectionStore<Object, String, Object, Object> init = store(initRule);
@@ -117,7 +157,8 @@ class DetectionStoreTest {
         empty.attach(init);
         root.attach(empty);
 
-        assertThat(new Finding<>(root).getMarkerTree()).isEqualTo("init()");
+        assertThatThrownBy(() -> new Finding<>(root).getMarkerTree())
+                .isInstanceOf(NoSuchElementException.class);
     }
 
     @Nonnull

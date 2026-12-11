@@ -127,7 +127,7 @@ class CxxFindingCompositionTest {
     }
 
     @Test
-    void settingsStayWithTheirOwnContext() throws IOException {
+    void repeatedSettingsStayWithTheirOwnContext() throws IOException {
         final List<Boundary> findings =
                 scan(
                         """
@@ -136,6 +136,7 @@ class CxxFindingCompositionTest {
                             EVP_PKEY_CTX *second = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL);
                             EVP_PKEY_CTX_set_rsa_keygen_bits(first, 2048);
                             EVP_PKEY_CTX_set_rsa_keygen_bits(second, 4096);
+                            EVP_PKEY_CTX_set_rsa_keygen_bits(first, 3072);
                         }
                         """);
 
@@ -144,7 +145,7 @@ class CxxFindingCompositionTest {
                 .containsExactly(
                         new Boundary(
                                 2,
-                                "KeyContext{ValueAction:RSA}[KeyContext{KeySize:2048}]",
+                                "KeyContext{ValueAction:RSA}[KeyContext{KeySize:2048, KeySize:3072}]",
                                 List.of()),
                         new Boundary(
                                 3,
@@ -181,7 +182,7 @@ class CxxFindingCompositionTest {
     }
 
     @Test
-    void emptyCipherParentGroupsKnownSettingsAtTheContextCreation() throws IOException {
+    void emptyCipherParentSelectsItsValuedSetting() throws IOException {
         final List<Boundary> findings =
                 scan(
                         """
@@ -194,10 +195,7 @@ class CxxFindingCompositionTest {
         // The executive preserves the known size even without an algorithm value.
         assertThat(findings)
                 .containsExactly(
-                        new Boundary(
-                                2,
-                                "CipherContext{}[AlgorithmParameterContext{KeySize:128}]",
-                                List.of()));
+                        new Boundary(3, "AlgorithmParameterContext{KeySize:128}", List.of()));
     }
 
     @Test

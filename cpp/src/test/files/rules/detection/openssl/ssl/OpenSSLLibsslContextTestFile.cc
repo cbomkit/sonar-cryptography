@@ -1,15 +1,15 @@
 #include <openssl/ssl.h>
 
 void tls_server_context(DH *dh, EC_KEY *ecdh) {
-    SSL_CTX *ctx = SSL_CTX_new(TLS_server_method()); // Noncompliant {{(TLS) TLS}} {{(TLS) TLSv1.2}}
-    SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION); // Noncompliant {{(TLS) TLSv1.2}}
-    SSL_CTX_set_cipher_list(ctx, "ECDHE-RSA-AES256-GCM-SHA384"); // Noncompliant {{(TLS) TLS}}
+    SSL_CTX *ctx = SSL_CTX_new(TLS_server_method()); // Noncompliant {{(TLS) TLS}} {{(TLS) TLS}}
+    SSL_CTX_set_min_proto_version(ctx, TLS1_2_VERSION); // Noncompliant {{(TLS) TLSv1.2}} {{(TLS) TLSv1.2}}
+    SSL_CTX_set_cipher_list(ctx, "ECDHE-RSA-AES256-GCM-SHA384"); // Noncompliant {{(TLS) TLS}} {{(TLS) TLS}}
     SSL_CTX_set1_groups_list(ctx, "X25519:P-256");
 }
 
 void tls_client_with_method_variable() {
-    const SSL_METHOD *method = TLS_client_method(); // Noncompliant {{(TLS) TLS}}
-    SSL_CTX *ctx = SSL_CTX_new(method); // Noncompliant {{(TLS) TLS}}
+    const SSL_METHOD *method = TLS_client_method(); // Noncompliant {{(TLS) TLS}} {{(TLS) TLS}}
+    SSL_CTX *ctx = SSL_CTX_new(method);
 }
 
 void ephemeral_dh_parameters(SSL_CTX *ctx) {

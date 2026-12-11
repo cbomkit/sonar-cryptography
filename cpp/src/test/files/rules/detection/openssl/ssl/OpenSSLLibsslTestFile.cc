@@ -43,8 +43,8 @@ void test_ssl() {
 
     SSL_CTX_new(NULL);
     // the method passed to SSL_CTX_new is reported once, with the context
-    const SSL_METHOD* tls12_method = TLSv1_2_method(); // Noncompliant {{(TLS) TLSv1.2}}
-    SSL_CTX_new(tls12_method); // Noncompliant {{(TLS) TLSv1.2}}
+    const SSL_METHOD* tls12_method = TLSv1_2_method(); // Noncompliant {{(TLS) TLSv1.2}} {{(TLS) TLSv1.2}}
+    SSL_CTX_new(tls12_method);
     SSL_CTX_set_cipher_list(ctx, "HIGH");
     SSL_set_cipher_list(s, "HIGH");
     SSL_CTX_set_ciphersuites(ctx, "TLS_AES_128_GCM_SHA256"); // Noncompliant {{(TLS) TLS}}

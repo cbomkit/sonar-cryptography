@@ -115,10 +115,8 @@ class OpenSSLLibsslTest extends TestBase {
                     finding("ProtocolContext{ValueAction:QUIC}", "Protocol:QUIC"),
                     // Standalone finding at line 46.
                     finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
-                    // 47: SSL_CTX_new(tls12_method);
-                    finding(
-                            "ProtocolContext{}[ProtocolContext{ValueAction:TLSv1.2}]",
-                            "TLS:TLSv1.2[Version:1.2]"),
+                    // Valued finding at line 46.
+                    finding("ProtocolContext{ValueAction:TLSv1.2}", "TLS:TLSv1.2[Version:1.2]"),
                     // Partial finding at line 48.
                     finding("ProtocolContext{CipherSuite:HIGH}"),
                     // Partial finding at line 49.

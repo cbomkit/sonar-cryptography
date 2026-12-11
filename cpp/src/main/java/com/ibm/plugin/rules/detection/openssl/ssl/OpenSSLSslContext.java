@@ -35,9 +35,9 @@ import javax.annotation.Nonnull;
  * {@code SSL_CTX_new_ex(libctx, propq, method)}. The protocol is given by the method; the context
  * is followed to its configuration ({@link OpenSSLLibssl.ContextSettings}) and to the connections
  * created from it with {@code SSL_new(ctx)}, followed to theirs ({@link
- * OpenSSLLibssl.ConnectionSettings}). A TLS setup is so reported as one protocol, with its
- * versions, cipher suites, groups and signature algorithms, as the JCA {@code Cipher.getInstance}
- * rules report the operations made on the cipher:
+ * OpenSSLLibssl.ConnectionSettings}). Creation has no value of its own. The method and valued
+ * configuration children are selected as separate findings, retaining their own descendants and
+ * source locations:
  *
  * <pre>{@code
  * SSL_CTX *ctx = SSL_CTX_new(TLS_server_method());

@@ -40,7 +40,7 @@ import javax.annotation.Nonnull;
  * creation of the context ({@link OpenSSLEvpCipherContext}), as the JCA {@code Cipher.init} rules
  * are depending rules of {@code Cipher.getInstance}. A context is often created by the caller of
  * the function that initializes it, so they are detection rules on their own as well; an
- * initialization reports independently and also contributes to its context creation finding.
+ * initialization reports independently and also participates in its context's dependent-rule graph.
  */
 @SuppressWarnings("java:S1192")
 public final class OpenSSLEvpCipherInit extends DetectionRuleSet<AstNode> {
