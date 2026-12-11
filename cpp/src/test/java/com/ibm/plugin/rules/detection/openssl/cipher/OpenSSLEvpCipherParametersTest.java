@@ -42,8 +42,8 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
  * EVP_CIPHER_CTX_ctrl} command, by name or by value, selects whether its argument is the key
  * length, the RC2 effective key bits, the IV length or the tag length ({@link
  * OpenSSLCipherCtrlFactory}); other commands set no parameter. {@code EVP_CIPHER_CTX_set_padding}
- * enables the standard block padding, PKCS#7, or disables padding ({@link
- * OpenSSLCipherPaddingFactory}).
+ * captures the numeric flag; translation enables PKCS#7 for nonzero values and reports no padding
+ * for zero.
  */
 class OpenSSLEvpCipherParametersTest extends TestBase {
 
@@ -158,7 +158,7 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                             "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
                                     + "Oid:2.16.840.1.101.3.4.1.2]"),
                     // Valued finding at line 46.
-                    finding("AlgorithmParameterContext{Padding:PKCS7}", "Padding:PKCS7"),
+                    finding("AlgorithmParameterContext{AlgorithmParameter:1}", "Padding:PKCS7"),
                     // Standalone finding at line 51.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
@@ -174,6 +174,8 @@ class OpenSSLEvpCipherParametersTest extends TestBase {
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",
                             "BlockCipher:AES-128-CBC[BlockSize:128, Encrypt:ENCRYPT, KeyLength:128, Mode:CBC, "
                                     + "Oid:2.16.840.1.101.3.4.1.2]"),
+                    // Disabling padding is captured, but produces no padding node.
+                    finding("AlgorithmParameterContext{AlgorithmParameter:0}"),
                     // Valued finding at line 51.
                     finding(
                             "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:AES-128-CBC}]",

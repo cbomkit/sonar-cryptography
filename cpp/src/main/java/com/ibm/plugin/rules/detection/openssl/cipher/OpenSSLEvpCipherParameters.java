@@ -20,14 +20,18 @@
 package com.ibm.plugin.rules.detection.openssl.cipher;
 
 import com.ibm.engine.language.cxx.CxxLanguageTranslation;
+import com.ibm.engine.model.AlgorithmParameter;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.AlgorithmParameterContext;
+import com.ibm.engine.model.factory.AlgorithmParameterFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.metadata.OpenSSLDetectionMetadata;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
+import java.util.Map;
 import javax.annotation.Nonnull;
 
 /**
@@ -62,8 +66,13 @@ public final class OpenSSLEvpCipherParameters extends DetectionRuleSet<AstNode> 
                     .forMethods("EVP_CIPHER_CTX_set_padding")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLCipherPaddingFactory())
-                    .buildForContext(new AlgorithmParameterContext())
+                    .shouldBeDetectedAs(
+                            new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
+                    .buildForContext(
+                            new AlgorithmParameterContext(
+                                    Map.of(
+                                            OpenSSLDetectionMetadata.KIND,
+                                            OpenSSLDetectionMetadata.PADDING_FLAG_KIND)))
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 

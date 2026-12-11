@@ -19,10 +19,10 @@
  */
 package com.ibm.plugin.translation.translator.contexts;
 
+import com.ibm.engine.model.AlgorithmParameter;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.InitializationVectorSize;
 import com.ibm.engine.model.KeySize;
-import com.ibm.engine.model.Padding;
 import com.ibm.engine.model.TagSize;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
@@ -58,10 +58,12 @@ public final class CxxAlgorithmParameterContextTranslator implements IContextTra
             return Optional.of(
                     new InitializationVectorLength(
                             initializationVectorSize.getValue(), detectionLocation));
-        } else if (value instanceof Padding<AstNode> padding
-                && "PKCS7".equals(padding.asString())) {
-            // the standard block padding (EVP_CIPHER_CTX_set_padding)
-            return Optional.of(new PKCS7(detectionLocation));
+        } else if (value instanceof AlgorithmParameter<AstNode> parameter
+                && detectionContext
+                        .get(OpenSSLDetectionMetadata.KIND)
+                        .filter(OpenSSLDetectionMetadata.PADDING_FLAG_KIND::equals)
+                        .isPresent()) {
+            return blockPadding(parameter.asString(), detectionLocation);
         } else if (value instanceof ValueAction<AstNode> setting) {
             // the setting of an RSA padding whose digest is given as the argument of the setter,
             // e.g. EVP_PKEY_CTX_set_rsa_oaep_md(ctx, md) and EVP_PKEY_CTX_set_rsa_mgf1_md(ctx, md)
@@ -74,5 +76,17 @@ public final class CxxAlgorithmParameterContextTranslator implements IContextTra
             };
         }
         return Optional.empty();
+    }
+
+    /** Zero disables OpenSSL block padding; a resolved nonzero flag enables PKCS#7. */
+    @Nonnull
+    private Optional<INode> blockPadding(
+            @Nonnull String flag, @Nonnull DetectionLocation location) {
+        try {
+            return Long.parseLong(flag) == 0 ? Optional.empty() : Optional.of(new PKCS7(location));
+        } catch (NumberFormatException ignored) {
+            // Unresolved names do not establish whether padding is enabled.
+            return Optional.empty();
+        }
     }
 }

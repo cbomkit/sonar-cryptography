@@ -70,7 +70,7 @@ class OpenSSLEvpCipherInitTest extends TestBase {
                             "BlockCipher:DESede168-CBC[BlockSize:64, KeyLength:168, Mode:CBC]"),
                     // 17: EVP_CipherInit_ex(ctx, cipher, NULL, key, iv, 1);
                     finding(
-                            "CipherContext{CipherAction:ENCRYPT}[CipherContext{ValueAction:DESede3-CBC}]",
+                            "CipherContext{OperationMode:1}[CipherContext{ValueAction:DESede3-CBC}]",
                             "BlockCipher:DESede168-CBC[BlockSize:64, Encrypt:ENCRYPT, KeyLength:168, "
                                     + "Mode:CBC]"));
 

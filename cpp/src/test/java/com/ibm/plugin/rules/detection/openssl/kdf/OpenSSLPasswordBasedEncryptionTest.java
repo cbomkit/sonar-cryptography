@@ -80,14 +80,14 @@ class OpenSSLPasswordBasedEncryptionTest extends TestBase {
                     // 20: EVP_PBE_CipherInit(OBJ_nid2obj(NID_pbeWithSHA1AndDES_CBC), pass, 8,
                     // param, ctx, 0);
                     finding(
-                            "CipherContext{CipherAction:DECRYPT}[KeyDerivationFunctionContext{ValueAction:PBE-SHA1-DES}]",
+                            "CipherContext{OperationMode:0}[KeyDerivationFunctionContext{ValueAction:PBE-SHA1-DES}]",
                             "PasswordBasedEncryption:PBES1-DES-56-CBC-SHA-1[BlockCipher:DES-56-CBC[BlockSize:64, "
                                     + "KeyLength:56, Mode:CBC], Decrypt:DECRYPT, "
                                     + "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
                                     + "Oid:1.3.14.3.2.26], Oid:1.2.840.113549.1.5.10]"),
                     // 25: EVP_PBE_CipherInit_ex(scheme, pass, 8, param, ctx, 1, NULL, NULL);
                     finding(
-                            "CipherContext{CipherAction:ENCRYPT}[KeyDerivationFunctionContext{ValueAction:PBE-SHA1-RC4-128}]",
+                            "CipherContext{OperationMode:1}[KeyDerivationFunctionContext{ValueAction:PBE-SHA1-RC4-128}]",
                             "PasswordBasedEncryption:PKCS12-RC4-128-SHA-1[Encrypt:ENCRYPT, "
                                     + "MessageDigest:SHA-1[BlockSize:512, Digest:DIGEST, DigestSize:160, "
                                     + "Oid:1.3.14.3.2.26], StreamCipher:RC4-128[KeyLength:128]]"));

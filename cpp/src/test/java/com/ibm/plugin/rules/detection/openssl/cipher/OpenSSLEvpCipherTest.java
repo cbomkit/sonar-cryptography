@@ -684,11 +684,11 @@ class OpenSSLEvpCipherTest extends TestBase {
                     // Partial finding at line 171.
                     finding("CipherContext{CipherAction:DECRYPT}", "Decrypt:DECRYPT"),
                     // Partial finding at line 172.
-                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    finding("CipherContext{OperationMode:1}", "Encrypt:ENCRYPT"),
                     // Partial finding at line 173.
-                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    finding("CipherContext{OperationMode:1}", "Encrypt:ENCRYPT"),
                     // Partial finding at line 174.
-                    finding("CipherContext{CipherAction:ENCRYPT}", "Encrypt:ENCRYPT"),
+                    finding("CipherContext{OperationMode:1}", "Encrypt:ENCRYPT"),
                     // 175: EVP_ASYM_CIPHER_fetch(NULL, "RSA", NULL);
                     finding(
                             "CipherContext{Algorithm:RSA}",

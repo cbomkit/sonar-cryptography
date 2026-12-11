@@ -23,6 +23,7 @@ import com.ibm.engine.language.cxx.CxxLanguageTranslation;
 import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.factory.CipherActionFactory;
+import com.ibm.engine.model.factory.OperationModeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
@@ -129,7 +130,7 @@ public final class OpenSSLEvpCipherInit extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLCipherOperationFactory())
+                    .shouldBeDetectedAs(new OperationModeFactory<>())
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
@@ -147,7 +148,7 @@ public final class OpenSSLEvpCipherInit extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLCipherOperationFactory())
+                    .shouldBeDetectedAs(new OperationModeFactory<>())
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
@@ -164,7 +165,7 @@ public final class OpenSSLEvpCipherInit extends DetectionRuleSet<AstNode> {
                     .withMethodParameter("*")
                     .withMethodParameter("*")
                     .withMethodParameter("*")
-                    .shouldBeDetectedAs(new OpenSSLCipherOperationFactory())
+                    .shouldBeDetectedAs(new OperationModeFactory<>())
                     .withMethodParameter("*")
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)

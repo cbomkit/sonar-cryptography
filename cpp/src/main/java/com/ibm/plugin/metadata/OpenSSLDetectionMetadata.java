@@ -44,6 +44,9 @@ public final class OpenSSLDetectionMetadata {
     /** A signature context containing the name of the digest used by MGF1. */
     public static final String MGF1_DIGEST_NAME_KIND = "MGF1_DIGEST_NAME";
 
+    /** An algorithm-parameter context containing the numeric block-padding enable flag. */
+    public static final String PADDING_FLAG_KIND = "PADDING_FLAG";
+
     /** A cipher context whose key size comes from a legacy key-setup call. */
     public static final String LEGACY_CIPHER_KIND = "LEGACY";
 

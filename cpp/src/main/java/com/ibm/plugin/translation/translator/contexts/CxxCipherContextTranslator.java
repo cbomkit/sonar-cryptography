@@ -23,6 +23,7 @@ import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeySize;
+import com.ibm.engine.model.OperationMode;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.rule.IBundle;
@@ -47,6 +48,16 @@ public final class CxxCipherContextTranslator implements IContextTranslation<Ast
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
 
+        // OpenSSL's enc argument is 1 for encryption, 0 for decryption, and -1 to retain the mode.
+        if (value instanceof OperationMode<AstNode> operationMode) {
+            return switch (operationMode.get()) {
+                case 1 -> Optional.of(new Encrypt(detectionLocation));
+                case 0 -> Optional.of(new Decrypt(detectionLocation));
+                default -> Optional.empty();
+            };
+        }
+
+        // APIs whose names specify the direction already provide an explicit action.
         if (value instanceof CipherAction<AstNode> cipherAction) {
             return switch (cipherAction.getAction()) {
                 case ENCRYPT -> Optional.of(new Encrypt(detectionLocation));

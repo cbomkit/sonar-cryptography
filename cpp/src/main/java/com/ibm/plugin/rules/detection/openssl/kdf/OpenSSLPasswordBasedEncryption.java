@@ -24,12 +24,12 @@ import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.engine.model.factory.IterationCountFactory;
+import com.ibm.engine.model.factory.OperationModeFactory;
 import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLCipherOperationFactory;
 import com.ibm.plugin.rules.detection.openssl.cipher.OpenSSLEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.legacy.OpenSSLNidLookupFactory;
 import com.sonar.cxx.sslr.api.AstNode;
@@ -131,7 +131,7 @@ public final class OpenSSLPasswordBasedEncryption extends DetectionRuleSet<AstNo
                     .withMethodParameter("*") // param
                     .withMethodParameter("*") // ctx
                     .withMethodParameter("*") // en_de
-                    .shouldBeDetectedAs(new OpenSSLCipherOperationFactory())
+                    .shouldBeDetectedAs(new OperationModeFactory<>())
                     .buildForContext(new CipherContext())
                     .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
@@ -149,7 +149,7 @@ public final class OpenSSLPasswordBasedEncryption extends DetectionRuleSet<AstNo
                     .withMethodParameter("*") // param
                     .withMethodParameter("*") // ctx
                     .withMethodParameter("*") // en_de
-                    .shouldBeDetectedAs(new OpenSSLCipherOperationFactory())
+                    .shouldBeDetectedAs(new OperationModeFactory<>())
                     .withMethodParameter("*") // libctx
                     .withMethodParameter("*") // propq
                     .buildForContext(new CipherContext())

@@ -36,13 +36,12 @@ public class AlgorithmParameterFactory<T> implements IValueFactory<T> {
     @Nonnull
     @Override
     public Optional<IValue<T>> apply(@Nonnull ResolvedValue<Object, T> objectTResolvedValue) {
-        if (objectTResolvedValue.value() instanceof String str) {
-            return Optional.of(
-                    new AlgorithmParameter<>(str, this.kind, objectTResolvedValue.tree()));
-        } else if (objectTResolvedValue.value() instanceof Integer integer) {
+        // Preserve textual and integral parameters without narrowing large resolved integers.
+        final Object value = objectTResolvedValue.value();
+        if (value instanceof String || value instanceof Integer || value instanceof Long) {
             return Optional.of(
                     new AlgorithmParameter<>(
-                            integer.toString(), this.kind, objectTResolvedValue.tree()));
+                            value.toString(), this.kind, objectTResolvedValue.tree()));
         }
         return Optional.empty();
     }
