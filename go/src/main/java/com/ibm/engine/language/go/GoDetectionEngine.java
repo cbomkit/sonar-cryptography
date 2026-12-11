@@ -145,7 +145,7 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         } else if (tree instanceof MemberSelectTree memberSelectTree) {
             // Handle function reference passed as a parameter (e.g., sha256.New in hmac.New)
             // The MemberSelectTree represents a function reference without invocation
-            handler.addCallToCallStack(memberSelectTree, detectionStore.getScanContext());
+            handler.addCallToCallStack(memberSelectTree, detectionStore.getScanContext(), null);
             if (detectionStore
                     .getDetectionRule()
                     .match(memberSelectTree, handler.getLanguageSupport().translation())) {
@@ -155,7 +155,7 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 instanceof
                 FunctionInvocationWIthIdentifiersTree functionInvocationWIthIdentifiersTree) {
             handler.addCallToCallStack(
-                    functionInvocationWIthIdentifiersTree, detectionStore.getScanContext());
+                    functionInvocationWIthIdentifiersTree, detectionStore.getScanContext(), null);
             if (detectionStore
                     .getDetectionRule()
                     .match(
@@ -191,7 +191,7 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         }
 
         // Match and analyze this call in the same scope as its enclosing statement.
-        handler.addCallToCallStack(invocation, detectionStore.getScanContext());
+        handler.addCallToCallStack(invocation, detectionStore.getScanContext(), null);
         if (detectionStore
                 .getDetectionRule()
                 .match(invocation, handler.getLanguageSupport().translation())) {

@@ -22,14 +22,18 @@ package com.ibm.engine.detection;
 import com.ibm.engine.callstack.CallContext;
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.engine.callstack.CallStackAgent;
+import com.ibm.engine.callstack.DetachedCall;
 import com.ibm.engine.hooks.HookDetectionObservable;
 import com.ibm.engine.hooks.HookRepository;
 import com.ibm.engine.hooks.IHook;
 import com.ibm.engine.hooks.IHookDetectionObserver;
 import com.ibm.engine.language.ILanguageSupport;
 import com.ibm.engine.language.IScanContext;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 
 public class Handler<R, T, S, P> {
@@ -50,8 +54,26 @@ public class Handler<R, T, S, P> {
         return languageSupport;
     }
 
-    public void addCallToCallStack(@Nonnull T tree, @Nonnull IScanContext<R, T> scanContext) {
-        this.callStackAgent.addCall(tree, scanContext);
+    /**
+     * Records a call for hook matching. A rule can visit a call that another rule already recorded.
+     * Supplying a factory lets the call stack skip argument resolution and snapshot construction on
+     * those later visits.
+     *
+     * <p>Pass {@code null} as the factory to keep the live syntax tree for replay, as Go, Python,
+     * and C# do. Java supplies a factory for method invocations. Its factory can return {@code
+     * null} when a particular call cannot be detached. In both cases the call stack indexes the
+     * call by its resolved target names, and hooks use the live tree for matching.
+     *
+     * @param tree the live syntax tree for this call site
+     * @param scanContext the scan context of the file containing the call
+     * @param prepareSnapshot optional factory invoked with the resolved target names when {@link
+     *     CallStackAgent#addCall} first records the site
+     */
+    public void addCallToCallStack(
+            @Nonnull T tree,
+            @Nonnull IScanContext<R, T> scanContext,
+            @Nullable Function<List<String>, DetachedCall<R, T>> prepareSnapshot) {
+        this.callStackAgent.addCall(tree, scanContext, prepareSnapshot);
     }
 
     public void onNewHookSubscription(
@@ -81,10 +103,6 @@ public class Handler<R, T, S, P> {
     public void notifyAllHookDetectionObservers(
             @Nonnull CallContext<R, T> callContext, @Nonnull IHook<R, T, S, P> hook) {
         this.hookDetectionObservable.notify(callContext, hook);
-    }
-
-    public void addRecordedCall(@Nonnull CallContext<R, T> recordedCall) {
-        this.callStackAgent.add(recordedCall);
     }
 
     public void detachCallsForFile(@Nonnull InputFile inputFile) {
