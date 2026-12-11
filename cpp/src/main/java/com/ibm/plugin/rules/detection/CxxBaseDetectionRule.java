@@ -124,6 +124,11 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
         CxxSymbolExtensionRelease.register(getContext(), this);
     }
 
+    @Override
+    public void destroy() {
+        CxxSymbolExtensionRelease.unregister(getContext(), this);
+    }
+
     /**
      * Called when a file finishes analysis. Traverses the AST to find detection targets.
      *

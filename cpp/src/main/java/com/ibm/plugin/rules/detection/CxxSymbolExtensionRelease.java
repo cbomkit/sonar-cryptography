@@ -42,7 +42,9 @@ import org.sonar.cxx.squidbridge.api.AstNodeTypeExtension;
  *
  * <p>Rules register in {@code init()}, which sonar-cxx calls once per scan, and report in {@code
  * leaveFile}. Rules are grouped by the {@link SquidAstVisitorContext} of their scan, since all
- * checks of one scan share that context.
+ * checks of one scan share that context. Each rule unregisters in {@code destroy()}; the last rule
+ * removes the scan's entry. Explicit removal breaks the reference from a registry value through its
+ * rules back to the context used as the weak key.
  */
 final class CxxSymbolExtensionRelease {
 
@@ -65,6 +67,26 @@ final class CxxSymbolExtensionRelease {
                 .computeIfAbsent(context, c -> new CxxSymbolExtensionRelease())
                 .registeredRules
                 .add(rule);
+    }
+
+    /** Releases a finished check and removes the scan's entry when its last check retires. */
+    static synchronized void unregister(
+            @Nonnull SquidAstVisitorContext<?> context, @Nonnull CxxBaseDetectionRule rule) {
+        // A retired rule must no longer keep its scanner context reachable through the registry.
+        final CxxSymbolExtensionRelease release = BY_CONTEXT.get(context);
+        if (release == null) {
+            return;
+        }
+        release.registeredRules.remove(rule);
+        release.rulesDoneWithFile.remove(rule);
+
+        // Release any unfinished file once every check has retired, then drop the scan state.
+        if (release.registeredRules.isEmpty()) {
+            if (release.currentFile != null) {
+                removeEntries(release.currentFile);
+            }
+            BY_CONTEXT.remove(context);
+        }
     }
 
     /**
