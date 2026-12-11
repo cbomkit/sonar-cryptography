@@ -65,16 +65,23 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
         infoMap.putKey("SnovaSigner").putType("org.bouncycastle.pqc.crypto.snova.");
     }
 
+    // GeMSS moved under pqc.legacy in Bouncy Castle 1.81
+    private static final String GEMSS_LEGACY = "org.bouncycastle.pqc.legacy.crypto.gemss.";
+
     private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {
         List<IDetectionRule<Tree>> constructorsList = new LinkedList<>();
 
         for (Map.Entry<String, BouncyCastleInfoMap.Info> entry : infoMap.entrySet()) {
             String signer = entry.getKey();
             String type = entry.getValue().getType();
+            final String[] types =
+                    signer.equals("GeMSSSigner")
+                            ? new String[] {type + signer, GEMSS_LEGACY + signer}
+                            : new String[] {type + signer};
             constructorsList.add(
                     new DetectionRuleBuilder<Tree>()
                             .createDetectionRule()
-                            .forObjectTypes(type + signer)
+                            .forObjectTypes(types)
                             .forConstructor()
                             .shouldBeDetectedAs(new ValueActionFactory<>(signer))
                             // We want to capture all possible constructors (some have arguments)

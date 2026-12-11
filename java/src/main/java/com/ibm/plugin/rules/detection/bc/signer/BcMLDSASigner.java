@@ -31,10 +31,13 @@ import org.sonar.plugins.java.api.tree.Tree;
 
 public final class BcMLDSASigner extends DetectionRuleSet<Tree> {
 
+    // Bouncy Castle 1.82 added a copy of the signer under crypto.signers
     private static final IDetectionRule<Tree> CONSTRUCTOR_1 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("org.bouncycastle.pqc.crypto.mldsa.MLDSASigner")
+                    .forObjectTypes(
+                            "org.bouncycastle.pqc.crypto.mldsa.MLDSASigner",
+                            "org.bouncycastle.crypto.signers.MLDSASigner")
                     .forConstructor()
                     .shouldBeDetectedAs(new ValueActionFactory<>("MLDSASigner"))
                     .withoutParameters()

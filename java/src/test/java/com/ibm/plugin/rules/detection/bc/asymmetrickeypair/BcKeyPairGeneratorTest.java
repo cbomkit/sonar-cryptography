@@ -30,6 +30,7 @@ import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyEncapsulationMechanism;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
+import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.plugin.TestBase;
@@ -55,7 +56,7 @@ class BcKeyPairGeneratorTest extends TestBase {
                 .onFile(
                         "src/test/files/rules/detection/bc/asymmetrickeypair/BcKeyPairGeneratorTestFile.java")
                 .withChecks(this)
-                .withClassPath(BouncyCastleJars.latestJar)
+                .withClassPath(BouncyCastleJars.bcprov181Jar)
                 .verifyIssues();
         assertThat(seen)
                 .containsExactlyInAnyOrder(
@@ -67,7 +68,12 @@ class BcKeyPairGeneratorTest extends TestBase {
                         "ML-KEM-768",
                         "SLH-DSA-SHAKE-256f",
                         "X-Wing",
-                        "ML-DSA");
+                        "ML-DSA",
+                        "Cramer-Shoup",
+                        "ECCSI",
+                        "NewHope",
+                        "McEliece",
+                        "McEliece");
     }
 
     @Override
@@ -128,6 +134,13 @@ class BcKeyPairGeneratorTest extends TestBase {
                             "X-Wing",
                             null,
                             "1.3.6.1.4.1.62253.25722");
+            case "CramerShoupKeyPairGenerator" ->
+                    assertNode(node, PublicKeyEncryption.class, "Cramer-Shoup", null, null);
+            case "ECCSIKeyPairGenerator" -> assertNode(node, Signature.class, "ECCSI", null, null);
+            case "NHKeyPairGenerator" ->
+                    assertNode(node, KeyAgreement.class, "NewHope", null, null);
+            case "McElieceKeyPairGenerator", "McElieceCCA2KeyPairGenerator" ->
+                    assertNode(node, PublicKeyEncryption.class, "McEliece", null, null);
             default -> throw new IllegalStateException("Unexpected finding: " + generator);
         }
     }

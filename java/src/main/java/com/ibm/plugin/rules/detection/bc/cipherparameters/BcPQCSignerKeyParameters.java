@@ -19,13 +19,13 @@
  */
 package com.ibm.plugin.rules.detection.bc.cipherparameters;
 
-import com.ibm.engine.model.AlgorithmParameter;
+import static com.ibm.plugin.rules.detection.bc.cipherparameters.BcParameterSetRules.parameterSetThenKeyBytes;
+
 import com.ibm.engine.model.context.SignatureContext;
-import com.ibm.engine.model.factory.AlgorithmParameterFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
-import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -43,56 +43,34 @@ public final class BcPQCSignerKeyParameters extends DetectionRuleSet<Tree> {
     private static final String PARAMS = "org.bouncycastle.crypto.params.";
 
     @Nonnull
-    private static IDetectionRule<Tree> constructor(
-            @Nonnull String type, @Nonnull String parameterSetType) {
-        return new DetectionRuleBuilder<Tree>()
-                .createDetectionRule()
-                .forObjectExactTypes(type)
-                .forConstructor()
-                .withMethodParameter(parameterSetType)
-                .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
-                .withMethodParameter("byte[]")
-                .buildForContext(new SignatureContext())
-                .inBundle(() -> "Bc")
-                .withoutDependingDetectionRules();
-    }
-
-    /** The SLH-DSA private key built from its seed, PRF, public seed and root. */
-    @Nonnull
-    private static IDetectionRule<Tree> slhDsaPrivateKeyFromComponents(
-            @Nonnull String type, @Nonnull String parameterSetType) {
-        return new DetectionRuleBuilder<Tree>()
-                .createDetectionRule()
-                .forObjectExactTypes(type)
-                .forConstructor()
-                .withMethodParameter(parameterSetType)
-                .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
-                .withMethodParameter("byte[]")
-                .withMethodParameter("byte[]")
-                .withMethodParameter("byte[]")
-                .withMethodParameter("byte[]")
-                .buildForContext(new SignatureContext())
-                .inBundle(() -> "Bc")
-                .withoutDependingDetectionRules();
-    }
-
-    @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
         final String slhDsa = PQC + "slhdsa.SLHDSAParameters";
         final String slhDsaParams = PARAMS + "SLHDSAParameters";
         final String mayo = PQC + "mayo.MayoParameters";
         final String snova = PQC + "snova.SnovaParameters";
-        return List.of(
-                constructor(PQC + "slhdsa.SLHDSAPrivateKeyParameters", slhDsa),
-                slhDsaPrivateKeyFromComponents(PQC + "slhdsa.SLHDSAPrivateKeyParameters", slhDsa),
-                constructor(PQC + "slhdsa.SLHDSAPublicKeyParameters", slhDsa),
-                constructor(PARAMS + "SLHDSAPrivateKeyParameters", slhDsaParams),
-                slhDsaPrivateKeyFromComponents(PARAMS + "SLHDSAPrivateKeyParameters", slhDsaParams),
-                constructor(PARAMS + "SLHDSAPublicKeyParameters", slhDsaParams),
-                constructor(PQC + "mayo.MayoPrivateKeyParameters", mayo),
-                constructor(PQC + "mayo.MayoPublicKeyParameters", mayo),
-                constructor(PQC + "snova.SnovaPrivateKeyParameters", snova),
-                constructor(PQC + "snova.SnovaPublicKeyParameters", snova));
+        // the SLH-DSA private key is also built from its seed, PRF, public seed and root
+        final List<Integer> slhDsaPrivate = List.of(1, 4);
+        final List<Integer> oneKey = List.of(1);
+        return Stream.of(
+                        rules(PQC + "slhdsa.SLHDSAPrivateKeyParameters", slhDsa, slhDsaPrivate),
+                        rules(PQC + "slhdsa.SLHDSAPublicKeyParameters", slhDsa, oneKey),
+                        rules(PARAMS + "SLHDSAPrivateKeyParameters", slhDsaParams, slhDsaPrivate),
+                        rules(PARAMS + "SLHDSAPublicKeyParameters", slhDsaParams, oneKey),
+                        rules(PQC + "mayo.MayoPrivateKeyParameters", mayo, oneKey),
+                        rules(PQC + "mayo.MayoPublicKeyParameters", mayo, oneKey),
+                        rules(PQC + "snova.SnovaPrivateKeyParameters", snova, oneKey),
+                        rules(PQC + "snova.SnovaPublicKeyParameters", snova, oneKey))
+                .flatMap(List::stream)
+                .toList();
+    }
+
+    @Nonnull
+    private static List<IDetectionRule<Tree>> rules(
+            @Nonnull String type,
+            @Nonnull String parameterSetType,
+            @Nonnull List<Integer> keyByteArrayCounts) {
+        return parameterSetThenKeyBytes(
+                type, parameterSetType, new SignatureContext(), keyByteArrayCounts);
     }
 }

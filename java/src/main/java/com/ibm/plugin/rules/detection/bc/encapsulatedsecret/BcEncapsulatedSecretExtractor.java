@@ -135,7 +135,7 @@ public final class BcEncapsulatedSecretExtractor extends DetectionRuleSet<Tree> 
                         .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
-        // new since bc 1.79
+        // new since bc 1.79; bc 1.82 added a copy under crypto.kems
         constructorsList.add(
                 new DetectionRuleBuilder<Tree>()
                         .createDetectionRule()
@@ -148,6 +148,33 @@ public final class BcEncapsulatedSecretExtractor extends DetectionRuleSet<Tree> 
                         .buildForContext(new KeyContext(Map.of("kind", "KEM")))
                         .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
+
+        constructorsList.add(
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes("org.bouncycastle.crypto.kems.MLKEMExtractor")
+                        .forConstructor()
+                        .shouldBeDetectedAs(new ValueActionFactory<>("MLKEMExtractor"))
+                        .withMethodParameter(
+                                "org.bouncycastle.crypto.params.MLKEMPrivateKeyParameters")
+                        .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
+                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                        .inBundle(() -> "Bc")
+                        .withoutDependingDetectionRules());
+
+        // copies bc 1.82 added under crypto.kems
+        for (String extractor : List.of("CMCEKEMExtractor", "FrodoKEMExtractor")) {
+            constructorsList.add(
+                    new DetectionRuleBuilder<Tree>()
+                            .createDetectionRule()
+                            .forObjectTypes("org.bouncycastle.crypto.kems." + extractor)
+                            .forConstructor()
+                            .shouldBeDetectedAs(new ValueActionFactory<>(extractor))
+                            .withAnyParameters()
+                            .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                            .inBundle(() -> "Bc")
+                            .withoutDependingDetectionRules());
+        }
 
         return constructorsList;
     }

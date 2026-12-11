@@ -55,7 +55,8 @@ public final class BcCipherParametersBases extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(BcMLDSAKeyParameters.class).stream(),
                         RuleSets.rulesOf(BcMLDSAPrivateKeyParameters.class).stream(),
                         RuleSets.rulesOf(BcMLDSAPublicKeyParameters.class).stream(),
-                        RuleSets.rulesOf(BcPQCSignerKeyParameters.class).stream())
+                        RuleSets.rulesOf(BcPQCSignerKeyParameters.class).stream(),
+                        RuleSets.rulesOf(BcRelocatedMLKeyParameters.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

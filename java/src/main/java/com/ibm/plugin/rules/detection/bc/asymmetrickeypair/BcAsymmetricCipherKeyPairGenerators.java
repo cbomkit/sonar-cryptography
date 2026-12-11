@@ -47,8 +47,9 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
 
     /**
      * Generator class names and every package each one lives in. Bouncy Castle has moved some
-     * generators between releases: GeMSS and Rainbow under {@code pqc.legacy}, and since 1.82 the
-     * ML-DSA, ML-KEM, SLH-DSA and FrodoKEM ones under {@code crypto.generators} as well.
+     * generators between releases: GeMSS and Rainbow under {@code pqc.legacy}, and since 1.82
+     * copies of the ML-DSA, ML-KEM, SLH-DSA, FrodoKEM, Classic McEliece, LMS, HSS, XMSS and XMSS^MT
+     * ones under {@code crypto.generators}.
      */
     private static final Map<String, List<String>> GENERATOR_PACKAGES = new LinkedHashMap<>();
 
@@ -64,6 +65,8 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
         GENERATOR_PACKAGES.put("SM2KeyPairGenerator", List.of(GENERATORS));
         GENERATOR_PACKAGES.put("DSTU4145KeyPairGenerator", List.of(GENERATORS));
         GENERATOR_PACKAGES.put("GOST3410KeyPairGenerator", List.of(GENERATORS));
+        GENERATOR_PACKAGES.put("CramerShoupKeyPairGenerator", List.of(GENERATORS));
+        GENERATOR_PACKAGES.put("ECCSIKeyPairGenerator", List.of(GENERATORS));
         GENERATOR_PACKAGES.put("Ed25519KeyPairGenerator", List.of(GENERATORS));
         GENERATOR_PACKAGES.put("Ed448KeyPairGenerator", List.of(GENERATORS));
         GENERATOR_PACKAGES.put("X25519KeyPairGenerator", List.of(GENERATORS));
@@ -76,15 +79,16 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
         GENERATOR_PACKAGES.put("MayoKeyPairGenerator", List.of(PQC + "mayo."));
         GENERATOR_PACKAGES.put("SnovaKeyPairGenerator", List.of(PQC + "snova."));
         GENERATOR_PACKAGES.put("BIKEKeyPairGenerator", List.of(PQC + "bike."));
-        GENERATOR_PACKAGES.put("CMCEKeyPairGenerator", List.of(PQC + "cmce."));
+        GENERATOR_PACKAGES.put("CMCEKeyPairGenerator", List.of(PQC + "cmce.", GENERATORS));
         GENERATOR_PACKAGES.put("DilithiumKeyPairGenerator", List.of(PQC + "crystals.dilithium."));
         GENERATOR_PACKAGES.put("KyberKeyPairGenerator", List.of(PQC + "crystals.kyber."));
         GENERATOR_PACKAGES.put("FalconKeyPairGenerator", List.of(PQC + "falcon."));
         GENERATOR_PACKAGES.put("FrodoKeyPairGenerator", List.of(PQC + "frodo."));
         GENERATOR_PACKAGES.put("FrodoKEMKeyPairGenerator", List.of(GENERATORS));
         GENERATOR_PACKAGES.put("HQCKeyPairGenerator", List.of(PQC + "hqc."));
-        GENERATOR_PACKAGES.put("HSSKeyPairGenerator", List.of(PQC + "lms."));
-        GENERATOR_PACKAGES.put("LMSKeyPairGenerator", List.of(PQC + "lms."));
+        GENERATOR_PACKAGES.put("HSSKeyPairGenerator", List.of(PQC + "lms.", GENERATORS));
+        GENERATOR_PACKAGES.put("LMSKeyPairGenerator", List.of(PQC + "lms.", GENERATORS));
+        GENERATOR_PACKAGES.put("NHKeyPairGenerator", List.of(PQC + "newhope."));
         GENERATOR_PACKAGES.put("NTRUKeyPairGenerator", List.of(PQC + "ntru."));
         GENERATOR_PACKAGES.put("NTRULPRimeKeyPairGenerator", List.of(PQC + "ntruprime."));
         GENERATOR_PACKAGES.put("SNTRUPrimeKeyPairGenerator", List.of(PQC + "ntruprime."));
@@ -92,8 +96,8 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
         GENERATOR_PACKAGES.put("SABERKeyPairGenerator", List.of(PQC + "saber."));
         GENERATOR_PACKAGES.put("SPHINCS256KeyPairGenerator", List.of(PQC + "sphincs."));
         GENERATOR_PACKAGES.put("SPHINCSPlusKeyPairGenerator", List.of(PQC + "sphincsplus."));
-        GENERATOR_PACKAGES.put("XMSSKeyPairGenerator", List.of(PQC + "xmss."));
-        GENERATOR_PACKAGES.put("XMSSMTKeyPairGenerator", List.of(PQC + "xmss."));
+        GENERATOR_PACKAGES.put("XMSSKeyPairGenerator", List.of(PQC + "xmss.", GENERATORS));
+        GENERATOR_PACKAGES.put("XMSSMTKeyPairGenerator", List.of(PQC + "xmss.", GENERATORS));
         GENERATOR_PACKAGES.put("GeMSSKeyPairGenerator", List.of(PQC + "gemss.", LEGACY + "gemss."));
         GENERATOR_PACKAGES.put(
                 "RainbowKeyPairGenerator",
@@ -105,6 +109,8 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
         GENERATOR_PACKAGES.put("QTESLAKeyPairGenerator", List.of(LEGACY + "qtesla."));
         GENERATOR_PACKAGES.put("NTRUEncryptionKeyPairGenerator", List.of(LEGACY + "ntru."));
         GENERATOR_PACKAGES.put("NTRUSigningKeyPairGenerator", List.of(LEGACY + "ntru."));
+        GENERATOR_PACKAGES.put("McElieceKeyPairGenerator", List.of(LEGACY + "mceliece."));
+        GENERATOR_PACKAGES.put("McElieceCCA2KeyPairGenerator", List.of(LEGACY + "mceliece."));
     }
 
     @Nonnull

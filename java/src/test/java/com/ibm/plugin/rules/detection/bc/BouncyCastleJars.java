@@ -40,8 +40,9 @@ public class BouncyCastleJars {
     public static Collection<File> latestJar = bcprov180Jar;
 
     /**
-     * The {@code bcprov} test dependency of this module, a release from 1.82 on that adds copies of
-     * the ML-DSA, ML-KEM and SLH-DSA classes under {@code org.bouncycastle.crypto}.
+     * The {@code bcprov} test dependency of this module. From 1.82 on, Bouncy Castle copies
+     * post-quantum classes from {@code org.bouncycastle.pqc.crypto} into {@code
+     * org.bouncycastle.crypto}; the hash-based signers arrived there in 1.86.
      */
     public static Collection<File> testDependencyJar() {
         try {

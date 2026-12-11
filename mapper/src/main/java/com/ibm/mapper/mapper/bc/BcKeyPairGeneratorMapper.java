@@ -29,10 +29,12 @@ import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Unknown;
 import com.ibm.mapper.model.algorithms.BIKE;
 import com.ibm.mapper.model.algorithms.ClassicMcEliece;
+import com.ibm.mapper.model.algorithms.CramerShoup;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.DSTU4145;
 import com.ibm.mapper.model.algorithms.Dilithium;
+import com.ibm.mapper.model.algorithms.ECCSI;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.Ed448;
 import com.ibm.mapper.model.algorithms.ElGamal;
@@ -46,7 +48,9 @@ import com.ibm.mapper.model.algorithms.LMS;
 import com.ibm.mapper.model.algorithms.MAYO;
 import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.MLKEM;
+import com.ibm.mapper.model.algorithms.McEliece;
 import com.ibm.mapper.model.algorithms.NaccacheStern;
+import com.ibm.mapper.model.algorithms.NewHope;
 import com.ibm.mapper.model.algorithms.Picnic;
 import com.ibm.mapper.model.algorithms.QTESLA;
 import com.ibm.mapper.model.algorithms.RSA;
@@ -116,6 +120,8 @@ public final class BcKeyPairGeneratorMapper implements IMapper {
             case "SM2KeyPairGenerator" -> Optional.of(new SM2(detectionLocation));
             case "DSTU4145KeyPairGenerator" -> Optional.of(new DSTU4145(detectionLocation));
             case "GOST3410KeyPairGenerator" -> Optional.of(new GOSTR341094(detectionLocation));
+            case "CramerShoupKeyPairGenerator" -> Optional.of(new CramerShoup(detectionLocation));
+            case "ECCSIKeyPairGenerator" -> Optional.of(new ECCSI(detectionLocation));
             // post-quantum signatures
             case "MLDSAKeyPairGenerator" -> Optional.of(new MLDSA(detectionLocation));
             case "SLHDSAKeyPairGenerator" -> Optional.of(new SPHINCSPlus(detectionLocation));
@@ -152,6 +158,9 @@ public final class BcKeyPairGeneratorMapper implements IMapper {
             case "SABERKeyPairGenerator" -> Optional.of(new SABER(detectionLocation));
             case "NTRUEncryptionKeyPairGenerator" ->
                     Optional.of(new NTRUEncrypt(detectionLocation));
+            case "NHKeyPairGenerator" -> Optional.of(new NewHope(detectionLocation));
+            case "McElieceKeyPairGenerator", "McElieceCCA2KeyPairGenerator" ->
+                    Optional.of(new McEliece(detectionLocation));
             default -> {
                 final Algorithm algorithm =
                         new Algorithm(generator, Unknown.class, detectionLocation);

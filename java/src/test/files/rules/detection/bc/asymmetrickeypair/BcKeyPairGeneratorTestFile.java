@@ -1,5 +1,7 @@
 import java.security.SecureRandom;
+import org.bouncycastle.crypto.generators.CramerShoupKeyPairGenerator;
 import org.bouncycastle.crypto.generators.DSAKeyPairGenerator;
+import org.bouncycastle.crypto.generators.ECCSIKeyPairGenerator;
 import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator;
 import org.bouncycastle.crypto.generators.SM2KeyPairGenerator;
 import org.bouncycastle.crypto.generators.X25519KeyPairGenerator;
@@ -11,11 +13,14 @@ import org.bouncycastle.pqc.crypto.mldsa.MLDSAParameters;
 import org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyGenerationParameters;
 import org.bouncycastle.pqc.crypto.mlkem.MLKEMKeyPairGenerator;
 import org.bouncycastle.pqc.crypto.mlkem.MLKEMParameters;
+import org.bouncycastle.pqc.crypto.newhope.NHKeyPairGenerator;
 import org.bouncycastle.pqc.crypto.slhdsa.SLHDSAKeyGenerationParameters;
 import org.bouncycastle.pqc.crypto.slhdsa.SLHDSAKeyPairGenerator;
 import org.bouncycastle.pqc.crypto.slhdsa.SLHDSAParameters;
 import org.bouncycastle.pqc.crypto.xwing.XWingKeyGenerationParameters;
 import org.bouncycastle.pqc.crypto.xwing.XWingKeyPairGenerator;
+import org.bouncycastle.pqc.legacy.crypto.mceliece.McElieceCCA2KeyPairGenerator;
+import org.bouncycastle.pqc.legacy.crypto.mceliece.McElieceKeyPairGenerator;
 
 public class BcKeyPairGeneratorTestFile {
 
@@ -50,5 +55,13 @@ public class BcKeyPairGeneratorTestFile {
         // the parameter set is not known statically, so none is reported
         MLDSAKeyPairGenerator mldsa = new MLDSAKeyPairGenerator(); // Noncompliant {{(Signature) ML-DSA}}
         mldsa.init(new MLDSAKeyGenerationParameters(random, parameters));
+    }
+
+    void lessCommon() {
+        CramerShoupKeyPairGenerator cramerShoup = new CramerShoupKeyPairGenerator(); // Noncompliant {{(PublicKeyEncryption) Cramer-Shoup}}
+        ECCSIKeyPairGenerator eccsi = new ECCSIKeyPairGenerator(); // Noncompliant {{(Signature) ECCSI}}
+        NHKeyPairGenerator newHope = new NHKeyPairGenerator(); // Noncompliant {{(KeyAgreement) NewHope}}
+        McElieceKeyPairGenerator mcEliece = new McElieceKeyPairGenerator(); // Noncompliant {{(PublicKeyEncryption) McEliece}}
+        McElieceCCA2KeyPairGenerator mcElieceCca2 = new McElieceCCA2KeyPairGenerator(); // Noncompliant {{(PublicKeyEncryption) McEliece}}
     }
 }
