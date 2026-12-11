@@ -174,7 +174,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
                     && !isInvocationOnVariable(invocation, traceSymbol)) {
                 return;
             }
-            handler.addCallToCallStack(invocation, detectionStore.getScanContext());
+            handler.addCallToCallStack(invocation, detectionStore.getScanContext(), null);
             if (detectionStore
                     .getDetectionRule()
                     .match(invocation, handler.getLanguageSupport().translation())) {
@@ -185,7 +185,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
                     && !isInitForVariable(creation, traceSymbol)) {
                 return;
             }
-            handler.addCallToCallStack(creation, detectionStore.getScanContext());
+            handler.addCallToCallStack(creation, detectionStore.getScanContext(), null);
             if (detectionStore
                     .getDetectionRule()
                     .match(creation, handler.getLanguageSupport().translation())) {
@@ -208,7 +208,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
                     && !isInvocationOnVariable(invocation, traceSymbol)) {
                 return;
             }
-            handler.addCallToCallStack(invocation, detectionStore.getScanContext());
+            handler.addCallToCallStack(invocation, detectionStore.getScanContext(), null);
             if (detectionStore
                     .getDetectionRule()
                     .match(invocation, handler.getLanguageSupport().translation())) {
@@ -219,7 +219,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
                     && !isInitForVariable(creation, traceSymbol)) {
                 return;
             }
-            handler.addCallToCallStack(creation, detectionStore.getScanContext());
+            handler.addCallToCallStack(creation, detectionStore.getScanContext(), null);
             if (detectionStore
                     .getDetectionRule()
                     .match(creation, handler.getLanguageSupport().translation())) {

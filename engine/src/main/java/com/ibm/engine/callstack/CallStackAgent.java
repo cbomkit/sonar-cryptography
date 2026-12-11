@@ -33,7 +33,9 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 
 public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S, P> {
@@ -51,8 +53,43 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
         this.languageSupport = languageSupport;
     }
 
-    public void addCall(@Nonnull T tree, @Nonnull IScanContext<R, T> scanContext) {
-        add(new RetainedCall<>(tree, scanContext, null));
+    public void addCall(
+            @Nonnull T tree,
+            @Nonnull IScanContext<R, T> scanContext,
+            @Nullable Function<List<String>, DetachedCall<R, T>> prepareSnapshot) {
+        // Calls without a resolved target cannot be matched during replay.
+        var callTargetNames = targetNames(tree);
+        if (callTargetNames.isEmpty()) {
+            return;
+        }
+        final String primary = callTargetNames.getFirst();
+        var bucket = invokedCallStack.computeIfAbsent(primary, ignored -> new ArrayList<>());
+
+        // Only the first visit to a live site prepares its record, even for concurrent insertions.
+        final CallContext<R, T> callContext;
+        synchronized (bucket) {
+            for (var existing : bucket) {
+                if (tree.equals(existing.tree())) {
+                    return;
+                }
+            }
+
+            // Retain the live tree for this file and save its snapshot for cross-file replay.
+            var snapshot = prepareSnapshot == null ? null : prepareSnapshot.apply(callTargetNames);
+            callContext = new RetainedCall<>(tree, scanContext, snapshot);
+            bucket.add(callContext);
+        }
+
+        // Index the other targets before notifying listeners that may install a hook immediately.
+        for (int i = 1; i < callTargetNames.size(); i++) {
+            String name = callTargetNames.get(i);
+            if (!primary.equals(name)) {
+                secondaryTargets
+                        .computeIfAbsent(name, ignored -> ConcurrentHashMap.newKeySet())
+                        .add(primary);
+            }
+        }
+        this.notify(callContext);
     }
 
     /**
@@ -80,46 +117,12 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
         return CallContextStats.from(invokedCallStack.values());
     }
 
-    /** Records a call (retained or detached) and notifies live hook subscriptions. */
-    public void add(@Nonnull CallContext<R, T> callContext) {
-        // Store each call once under its first resolved target.
-        final List<String> names = targetNames(callContext);
-        if (names.isEmpty() || !addedToCallContext(names.getFirst(), callContext)) {
-            return;
-        }
-
-        // Index the other targets before notifying listeners that may install a hook immediately.
-        final String primary = names.getFirst();
-        for (int i = 1; i < names.size(); i++) {
-            String name = names.get(i);
-            if (!primary.equals(name)) {
-                secondaryTargets
-                        .computeIfAbsent(name, ignored -> ConcurrentHashMap.newKeySet())
-                        .add(primary);
-            }
-        }
-        this.notify(callContext);
-    }
-
-    private List<String> targetNames(@Nonnull CallContext<R, T> call) {
-        // A prepared snapshot already contains the names that will survive detachment.
-        if (call instanceof DetachedCall<R, T> detached) {
-            return detached.methodNames();
-        }
-        RetainedCall<R, T> retained = (RetainedCall<R, T>) call;
-        if (retained.detachedForm() != null) {
-            return retained.detachedForm().methodNames();
-        }
-
-        // Retained calls without a snapshot use the live translation, including enum references.
+    private List<String> targetNames(@Nonnull T tree) {
         var context = MatchContext.createForHookContext();
         var translation = languageSupport.translation();
-        var names = translation.getMethodNames(context, retained.tree());
+        var names = translation.getMethodNames(context, tree);
         return names.isEmpty()
-                ? translation
-                        .getEnumClassName(context, retained.tree())
-                        .map(List::of)
-                        .orElseGet(List::of)
+                ? translation.getEnumClassName(context, tree).map(List::of).orElseGet(List::of)
                 : names;
     }
 
@@ -208,27 +211,5 @@ public class CallStackAgent<R, T, S, P> implements INewHookSubscription<R, T, S,
         final T tree = callContext.tree();
         return tree != null
                 && methodMatcher.match(tree, languageSupport.translation(), hook.matchContext());
-    }
-
-    private boolean addedToCallContext(String key, @Nonnull CallContext<R, T> callContext) {
-        final T tree = callContext.tree();
-        final boolean[] added = {true};
-        invokedCallStack.compute(
-                key,
-                (k, v) -> {
-                    final List<CallContext<R, T>> callContexts =
-                            (v == null) ? new ArrayList<>() : v;
-                    if (tree != null) {
-                        for (CallContext<R, T> existing : callContexts) {
-                            if (tree.equals(existing.tree())) {
-                                added[0] = false;
-                                return callContexts;
-                            }
-                        }
-                    }
-                    callContexts.add(callContext);
-                    return callContexts;
-                });
-        return added[0];
     }
 }

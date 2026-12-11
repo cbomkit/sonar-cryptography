@@ -22,7 +22,6 @@ package com.ibm.engine.language.java;
 import com.ibm.engine.callstack.ArgSnapshot;
 import com.ibm.engine.callstack.DetachedCall;
 import com.ibm.engine.callstack.DetachedScanContext;
-import com.ibm.engine.callstack.RetainedCall;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.DetectionStoreWithHook;
 import com.ibm.engine.detection.Handler;
@@ -123,7 +122,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             }
         } else if (tree.is(Tree.Kind.ENUM)) {
             ClassTree enumClass = (ClassTree) tree;
-            handler.addCallToCallStack(enumClass, detectionStore.getScanContext());
+            handler.addCallToCallStack(enumClass, detectionStore.getScanContext(), null);
         }
     }
 
@@ -135,19 +134,21 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
      */
     private void recordCall(@Nonnull MethodInvocationTree invocation) {
         final IScanContext<JavaCheck, Tree> scanContext = detectionStore.getScanContext();
-        // Record retained (with the live tree) so same-file hook detections resolve and report
-        // through the live context. If detachable, pre-build the tree-free form now, while the file
-        // is live; CallStackAgent swaps to it at leaveFile so the AST can be collected.
-        DetachedCall<JavaCheck, Tree> detachedForm = null;
-        if (handler.getLanguageSupport().isDetachableCall(invocation)) {
-            detachedForm = buildDetachedCall(invocation, scanContext);
-        }
-        handler.addRecordedCall(new RetainedCall<>(invocation, scanContext, detachedForm));
+        handler.addCallToCallStack(
+                invocation,
+                scanContext,
+                callTargetNames -> buildDetachedCall(invocation, scanContext, callTargetNames));
     }
 
     @Nullable private DetachedCall<JavaCheck, Tree> buildDetachedCall(
             @Nonnull MethodInvocationTree invocation,
-            @Nonnull IScanContext<JavaCheck, Tree> scanContext) {
+            @Nonnull IScanContext<JavaCheck, Tree> scanContext,
+            @Nonnull List<String> callTargetNames) {
+        // Calls with arguments that cannot be detached keep the live tree for replay.
+        if (!handler.getLanguageSupport().isDetachableCall(invocation)) {
+            return null;
+        }
+
         // A detached call is only ever matched in hook context (MethodMatcher.matchKeys), so its
         // type keys must be snapshotted with hook-context semantics (exact type matching) to
         // reproduce the live retained-call path, which matches via the hook's isHookContext=true
@@ -157,8 +158,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         final ILanguageTranslation<Tree> translation = handler.getLanguageSupport().translation();
         final Optional<IType> invokedType =
                 translation.getInvokedObjectTypeString(matchContext, invocation);
-        final List<String> names = translation.getMethodNames(matchContext, invocation);
-        if (invokedType.isEmpty() || names.isEmpty()) {
+        if (invokedType.isEmpty()) {
             return null;
         }
         final List<IType> parameterTypes =
@@ -191,7 +191,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                         scanContext.getFilePath(),
                         new JavaDetachedIssueReporter(inputFile));
         return new DetachedCall<>(
-                invokedType.get(), names, parameterTypes, arguments, detachedScanContext);
+                invokedType.get(), callTargetNames, parameterTypes, arguments, detachedScanContext);
     }
 
     /**

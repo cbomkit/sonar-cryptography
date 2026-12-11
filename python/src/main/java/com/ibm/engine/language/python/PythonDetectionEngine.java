@@ -66,7 +66,7 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         }
 
         // Record calls for parameter and return-value hooks.
-        handler.addCallToCallStack(call, detectionStore.getScanContext());
+        handler.addCallToCallStack(call, detectionStore.getScanContext(), null);
 
         // Both calls have the same tree kind in Python, so the rule determines the branch.
         IDetectionRule<Tree> rule = detectionStore.getDetectionRule();

@@ -69,8 +69,8 @@ class CallTargetReplayTest {
         var snapshot = new DetachedCall<>(owner, TARGETS, parameters, List.of(), caller);
         var live = new RetainedCall<>("factory(name)", caller, snapshot);
         agent.subscribe(observed::add);
-        agent.add(live);
-        agent.add(live);
+        agent.addCall("factory(name)", caller, callTargetNames -> snapshot);
+        agent.addCall("factory(name)", caller, callTargetNames -> snapshot);
         assertThat(observed).containsExactly(live);
 
         // A hook in the wrapper can find the live call by its secondary name.
@@ -103,7 +103,7 @@ class CallTargetReplayTest {
             when(translation.getInvokedObjectTypeString(context, site))
                     .thenReturn(Optional.of(owner));
             when(translation.getMethodParameterTypes(context, site)).thenReturn(parameters);
-            agent.addCall(site, caller);
+            agent.addCall(site, caller, null);
         }
 
         // Replay a hook registered after the caller sites have been recorded.
