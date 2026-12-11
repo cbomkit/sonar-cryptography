@@ -34,6 +34,7 @@ import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SM2;
+import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -72,6 +73,7 @@ public class BcSignatureMapper implements IMapper {
             case "SM2Signer" -> Optional.of(new SM2(detectionLocation));
             case "X931Signer" -> Optional.of(new ANSIX931(detectionLocation));
             case "MLDSASigner", "HashMLDSASigner" -> Optional.of(new MLDSA(detectionLocation));
+            case "HashSLHDSASigner" -> Optional.of(new SPHINCSPlus(detectionLocation));
             default -> {
                 final Algorithm algorithm =
                         new Algorithm(signerString, Signature.class, detectionLocation);

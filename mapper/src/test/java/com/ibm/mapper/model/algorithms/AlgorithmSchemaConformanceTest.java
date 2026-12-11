@@ -25,6 +25,7 @@ import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
 import com.ibm.mapper.model.algorithms.ascon.AsconHash;
@@ -91,6 +92,7 @@ class AlgorithmSchemaConformanceTest {
                     Map.entry("padding", "[A-Za-z0-9]+"),
                     Map.entry("kdf", "[A-Za-z0-9\\-]+"),
                     Map.entry("mac", "[A-Za-z0-9\\-]+"),
+                    Map.entry("cost", "\\d+"),
                     Map.entry("namedGroup", "[A-Za-z0-9.\\-]+"));
 
     /** Translates a CycloneDX pattern-format string into an anchored-free Java regex body. */
@@ -216,6 +218,40 @@ class AlgorithmSchemaConformanceTest {
         assertConforms("ML-DSA-(44|65|87)", new MLDSA(65, TEST));
         assertConforms("ML-KEM-(512|768|1024)", new MLKEM(768, TEST));
         assertConforms("FFMQV[-{namedGroup}]", new MQV(TEST));
+        assertConforms("x25519|x448", new X25519(TEST));
+        assertConforms("x25519|x448", new X448(TEST));
+    }
+
+    @Test
+    void slhDsaConforms() {
+        final String pure = "SLH-DSA-(SHA2|SHAKE)-(128s|128f|192s|192f|256s|256f)";
+        assertConforms(pure, new SPHINCSPlus("SHA2-128s", TEST));
+        assertConforms(pure, new SPHINCSPlus("SHAKE-256f", TEST));
+
+        final SPHINCSPlus preHash = new SPHINCSPlus("SHA2-256f", TEST);
+        preHash.put(new SHA2(512, TEST));
+        final String hashPattern =
+                "HashSLH-DSA-(SHA2|SHAKE)-(128s|128f|192s|192f|256s|256f)[-{hashAlgorithm}]";
+        assertConforms(hashPattern, preHash);
+
+        final SPHINCSPlus shakePreHash = new SPHINCSPlus("SHAKE-128s", TEST);
+        shakePreHash.put(new SHAKE(128, TEST));
+        assertConforms(hashPattern, shakePreHash);
+    }
+
+    @Test
+    void passwordHashesConform() {
+        final BCrypt bcrypt = new BCrypt(TEST);
+        bcrypt.put(new ParameterSetIdentifier("12", TEST));
+        assertConforms("bcrypt[-{cost}]", bcrypt);
+        assertConforms("bcrypt[-{cost}]", new BCrypt(TEST));
+
+        final String argon2 =
+                "Argon2(id|i|d)[-{memoryKiB}][-{passes}][-{parallelism}][-{saltLenBytes}]"
+                        + "[-{secretLenBytes}][-{associatedDataLenBytes}][-{tagLenBytes}]";
+        assertConforms(argon2, new Argon2("id", TEST));
+        assertConforms(argon2, new Argon2("i", TEST));
+        assertConforms(argon2, new Argon2("d", TEST));
     }
 
     @Test

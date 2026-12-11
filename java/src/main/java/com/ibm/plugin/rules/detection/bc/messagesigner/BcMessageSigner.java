@@ -61,6 +61,8 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
         infoMap.putKey("SPHINCSPlusSigner")
                 // .putName("SPHINCS+")
                 .putType("org.bouncycastle.pqc.crypto.sphincsplus.");
+        infoMap.putKey("MayoSigner").putType("org.bouncycastle.pqc.crypto.mayo.");
+        infoMap.putKey("SnovaSigner").putType("org.bouncycastle.pqc.crypto.snova.");
     }
 
     private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {
@@ -106,6 +108,20 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
                                         .withOverrides(
                                                 new DigestContext(
                                                         Map.of("kind", "ASSET_COLLECTION"))))
+                        .buildForContext(new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
+                        .inBundle(() -> "Bc")
+                        .withDependingDetectionRules(RuleSets.rulesOf(BcMessageSignerInit.class)));
+
+        // Bouncy Castle 1.82 added a copy of the SLH-DSA signer under crypto.signers
+        constructorsList.add(
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes(
+                                "org.bouncycastle.pqc.crypto.slhdsa.SLHDSASigner",
+                                "org.bouncycastle.crypto.signers.SLHDSASigner")
+                        .forConstructor()
+                        .shouldBeDetectedAs(new ValueActionFactory<>("SLHDSASigner"))
+                        .withoutParameters()
                         .buildForContext(new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
                         .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMessageSignerInit.class)));

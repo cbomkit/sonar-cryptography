@@ -31,6 +31,7 @@ import com.ibm.mapper.model.algorithms.HQC;
 import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSAKEM;
 import com.ibm.mapper.model.algorithms.SABER;
+import com.ibm.mapper.model.algorithms.XWing;
 import com.ibm.mapper.model.algorithms.ies.ECIESKEM;
 import com.ibm.mapper.model.algorithms.kyber.Kyber;
 import com.ibm.mapper.model.algorithms.ntru.NTRU;
@@ -178,6 +179,16 @@ public class BcKemMapper implements IMapper {
                 var sntruPrime = new StreamlinedNTRUPrime(detectionLocation);
                 sntruPrime.put(new Encapsulate(detectionLocation));
                 yield Optional.of(sntruPrime);
+            }
+            case "XWingKEMExtractor" -> {
+                var xwing = new XWing(detectionLocation);
+                xwing.put(new Decapsulate(detectionLocation));
+                yield Optional.of(xwing);
+            }
+            case "XWingKEMGenerator" -> {
+                var xwing = new XWing(detectionLocation);
+                xwing.put(new Encapsulate(detectionLocation));
+                yield Optional.of(xwing);
             }
             default -> {
                 final Algorithm algorithm =

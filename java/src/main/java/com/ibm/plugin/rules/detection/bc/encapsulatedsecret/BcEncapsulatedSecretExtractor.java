@@ -52,6 +52,7 @@ public final class BcEncapsulatedSecretExtractor extends DetectionRuleSet<Tree> 
         infoMap.putKey("NTRULPRimeKEMExtractor").putType("org.bouncycastle.pqc.crypto.ntruprime.");
         infoMap.putKey("SABERKEMExtractor").putType("org.bouncycastle.pqc.crypto.saber.");
         infoMap.putKey("SNTRUPrimeKEMExtractor").putType("org.bouncycastle.pqc.crypto.ntruprime.");
+        infoMap.putKey("XWingKEMExtractor").putType("org.bouncycastle.pqc.crypto.xwing.");
     }
 
     private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {

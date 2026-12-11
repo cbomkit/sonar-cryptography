@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2025 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -17,38 +17,41 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.ibm.plugin.rules.detection.bc.asymmetrickeypair;
+package com.ibm.plugin.rules.detection.bc.basicagreement;
 
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
-import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
-import com.ibm.plugin.rules.detection.bc.keygenerationparameters.BcRSAKeyGenerationParameters;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
-public final class BcRSAKeyPairGeneratorInit extends DetectionRuleSet<Tree> {
+/**
+ * Detects the {@code RawAgreement} implementations for X25519 and X448. Unlike the {@code
+ * BasicAgreement} classes, these fix the algorithm in their class, so their {@code init} parameters
+ * add nothing to the finding.
+ */
+public final class BcRawAgreement extends DetectionRuleSet<Tree> {
 
-    private static final String CLASS = "RSAKeyPairGenerator";
-
-    private static final IDetectionRule<Tree> INIT =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("org.bouncycastle.crypto.generators." + CLASS)
-                    .forMethods("init")
-                    .withMethodParameter("org.bouncycastle.crypto.KeyGenerationParameters")
-                    .addDependingDetectionRules(
-                            RuleSets.rulesOf(BcRSAKeyGenerationParameters.class))
-                    .buildForContext(new KeyContext(Map.of("kind", "PKE")))
-                    .inBundle(() -> "Bc")
-                    .withoutDependingDetectionRules();
+    @Nonnull
+    private static IDetectionRule<Tree> constructor(@Nonnull String agreement) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes("org.bouncycastle.crypto.agreement." + agreement)
+                .forConstructor()
+                .shouldBeDetectedAs(new ValueActionFactory<>(agreement))
+                .withoutParameters()
+                .buildForContext(new KeyContext(Map.of("kind", "DH")))
+                .inBundle(() -> "Bc")
+                .withoutDependingDetectionRules();
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(INIT);
+        return List.of(constructor("X25519Agreement"), constructor("X448Agreement"));
     }
 }

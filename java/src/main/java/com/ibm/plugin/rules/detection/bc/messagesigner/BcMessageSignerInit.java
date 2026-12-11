@@ -35,7 +35,7 @@ public final class BcMessageSignerInit extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> CONSTRUCTOR_1 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("org.bouncycastle.crypto.MessageSigner")
+                    .forObjectTypes("org.bouncycastle.pqc.crypto.MessageSigner")
                     .forMethods("init")
                     .withMethodParameter("boolean")
                     .shouldBeDetectedAs(new BooleanFactory<>())

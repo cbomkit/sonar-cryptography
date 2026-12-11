@@ -53,6 +53,7 @@ public final class BcEncapsulatedSecretGenerator extends DetectionRuleSet<Tree> 
         infoMap.putKey("NTRULPRimeKEMGenerator").putType("org.bouncycastle.pqc.crypto.ntruprime.");
         infoMap.putKey("SABERKEMGenerator").putType("org.bouncycastle.pqc.crypto.saber.");
         infoMap.putKey("SNTRUPrimeKEMGenerator").putType("org.bouncycastle.pqc.crypto.ntruprime.");
+        infoMap.putKey("XWingKEMGenerator").putType("org.bouncycastle.pqc.crypto.xwing.");
     }
 
     private static @Nonnull List<IDetectionRule<Tree>> simpleConstructors() {
