@@ -1,0 +1,63 @@
+# Export detection rules
+
+Run the explicit exporter from the detector checkout with JDK 21+ and Python 3.
+
+```sh
+python3 tools/export-rule-manifest.py --module java --output target/java-rule-manifest.json
+```
+
+The command compiles the selected language module with Maven, obtains its
+classpath, and invokes `RuleManifestExporter.main`. It writes the instantiated
+rule graph, library catalogue, per-library entry rules, and detector revision to
+a JSON manifest. The target library is inventoried by the separate coverage CLI.
+
+The selected module determines its complete detection registry automatically.
+Omitting `--library` exports all registered module entry rules and their
+receiver/parameter dependencies. To export a single library, supply its ID
+or current bundle name. For example, these commands select Bouncy Castle and
+Python's pyca library.
+
+```sh
+python3 tools/export-rule-manifest.py --module java --library bcprov \
+  --output target/bcprov-rule-manifest.json
+python3 tools/export-rule-manifest.py --module python --library pyca \
+  --output target/pyca-rule-manifest.json
+```
+
+`--project /path/to/checkout` selects another detector checkout as the build
+input. The output records that checkout's revision and working-copy state.
+Normal library measurement uses a saved manifest and runs independently of
+Maven and this checkout.
+
+The rule-manifest schema is maintained by the independent
+`cbomkit-coverage-cli` project under
+`src/cbomkit_coverage/schemas/rule-manifest.schema.json`. Its CLI validates the
+export before measuring coverage.
+
+```sh
+/path/to/cbomkit-coverage-cli/.venv/bin/cbomkit-coverage validate \
+  rule-manifest target/java-rule-manifest.json
+```
+
+The manifest contains a `libraries` catalogue and `libraryRoots` mapping.
+The coverage CLI uses the profile's library ID to select the appropriate entry
+rules and their complete dependency closure from a module-wide manifest.
+A filtered export retains dependencies that have another bundle identifier.
+
+Library grouping currently uses existing bundle identifiers. `Bc` maps to
+`bcprov`; `Pyca` and `CryptographyDiffieHellman` map to `pyca`. Other bundle IDs
+are normalized to lowercase. These bundle groups can be broader than individual
+SDKs, such as the current `Auth` group. The mapping is encapsulated in the
+exporter's `libraryId` method for later metadata integration.
+
+Known artifact metadata is provided for Bouncy Castle and pyca. Other groups
+are exported with null artifact coordinates. For a filtered export, optional
+`--adapter`, `--ecosystem`, and `--artifact` flags can supply that metadata.
+Metadata overrides require `--library`.
+
+The current manifest exports all reachable rules in its selected scope. Optional declaring-set and
+library-version fields are reserved by the schema. Integration with
+`@LibraryVersions` and `RuleSets.declaringRuleSet` is a follow-up once the
+versioning feature is ready. Source changes for that feature are independent
+of this exporter. Coverage rule-selection policy is encapsulated in the
+standalone CLI's `selection.py`.
