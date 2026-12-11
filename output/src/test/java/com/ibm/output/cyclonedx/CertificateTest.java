@@ -1,0 +1,263 @@
+/*
+ * Sonar Cryptography Plugin
+ * Copyright (C) 2026 PQCA
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.output.cyclonedx;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.mapper.model.Certificate;
+import com.ibm.mapper.model.Oid;
+import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.ECDSA;
+import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.curves.Secp256r1;
+import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOutputFile;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.security.cert.CertificateFactory;
+import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Base64;
+import java.util.List;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import org.cyclonedx.Version;
+import org.cyclonedx.generators.BomGeneratorFactory;
+import org.cyclonedx.parsers.JsonParser;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+
+class CertificateTest {
+    private final ObjectMapper json = new ObjectMapper();
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void preservesPemAndDerMetadataAndResolvesBothRoles(boolean emitLinkedAssetsFirst)
+            throws Exception {
+        // Both public fixtures contain the same EC subject certificate, signed by an RSA issuer.
+        List<JsonNode> reports = new ArrayList<>();
+        for (String format : List.of("PEM", "DER")) {
+            String path =
+                    "certificates/ec-subject-rsa-issuer."
+                            + format.toLowerCase(java.util.Locale.ROOT);
+            X509Certificate decoded;
+            try (InputStream input = Files.newInputStream(Path.of("src/test/files", path))) {
+                decoded =
+                        (X509Certificate)
+                                CertificateFactory.getInstance("X.509").generateCertificate(input);
+            }
+            assertThat(decoded.getPublicKey().getAlgorithm()).isEqualTo("EC");
+            assertThat(decoded.getSigAlgOID()).isEqualTo("1.2.840.113549.1.1.11");
+            DetectionLocation location =
+                    format.equals("DER")
+                            ? new DetectionLocation(path)
+                            : new DetectionLocation(path, 1, 0);
+            PublicKey subjectKey =
+                    new PublicKey(
+                            location,
+                            "DER",
+                            new ECDSA(new Secp256r1(location), location),
+                            decoded.getPublicKey().getEncoded());
+            RSA issuerSignature = new RSA(Signature.class, location);
+            issuerSignature.put(new SHA2(256, location));
+            issuerSignature.put(new Oid(decoded.getSigAlgOID(), location));
+            Certificate certificate =
+                    new Certificate(
+                            location,
+                            decoded.getSubjectX500Principal().getName(),
+                            decoded.getIssuerX500Principal().getName(),
+                            decoded.getNotBefore().toInstant(),
+                            decoded.getNotAfter().toInstant(),
+                            format,
+                            subjectKey,
+                            issuerSignature);
+
+            // Separate add calls exercise both insertion orders and canonical algorithm merging.
+            CBOMOutputFile output = new CBOMOutputFile();
+            if (emitLinkedAssetsFirst) {
+                output.add(List.of(subjectKey.deepCopy(), issuerSignature.deepCopy()));
+            }
+            output.add(List.of(certificate.deepCopy()));
+            output.add(List.of(certificate.deepCopy()));
+            if (!emitLinkedAssetsFirst) {
+                output.add(List.of(subjectKey.deepCopy(), issuerSignature.deepCopy()));
+            }
+            JsonNode report = document(output);
+            reports.add(report);
+            JsonNode emitted =
+                    components(report)
+                            .filter(component ->
+                                    "certificate"
+                                            .equals(
+                                                    component
+                                                            .at("/cryptoProperties/assetType")
+                                                            .asText()))
+                            .findFirst()
+                            .orElseThrow();
+            JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
+            assertThat(emitted.required("type").asText()).isEqualTo("cryptographic-asset");
+            assertThat(emitted.required("bom-ref").asText())
+                    .isEqualTo(certificate.getUuid().toString());
+            assertThat(properties.required("subjectName").asText())
+                    .isEqualTo(decoded.getSubjectX500Principal().getName());
+            assertThat(properties.required("issuerName").asText())
+                    .isEqualTo(decoded.getIssuerX500Principal().getName());
+            assertThat(properties.required("notValidBefore").asText())
+                    .isEqualTo(decoded.getNotBefore().toInstant().toString());
+            assertThat(properties.required("notValidAfter").asText())
+                    .isEqualTo(decoded.getNotAfter().toInstant().toString());
+            assertThat(properties.required("certificateFormat").asText()).isEqualTo(format);
+
+            // Follow each reference in the serialized report rather than matching component names.
+            JsonNode key = resolve(report, properties.required("subjectPublicKeyRef").asText());
+            JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+            assertThat(material.required("type").asText()).isEqualTo("public-key");
+            assertThat(Base64.getDecoder().decode(material.required("value").asText()))
+                    .containsExactly(decoded.getPublicKey().getEncoded());
+            JsonNode keyAlgorithm = resolve(report, material.required("algorithmRef").asText());
+            assertThat(keyAlgorithm.required("name").asText()).isEqualTo("ECDSA-secp256r1");
+            JsonNode signature =
+                    resolve(report, properties.required("signatureAlgorithmRef").asText());
+            assertThat(signature.required("name").asText()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+            assertThat(signature.at("/cryptoProperties/oid").asText())
+                    .isEqualTo(decoded.getSigAlgOID());
+            assertThat(signature.required("bom-ref"))
+                    .isNotEqualTo(keyAlgorithm.required("bom-ref"));
+            assertDependencies(report, emitted, key, signature);
+            assertDependencies(report, key, keyAlgorithm);
+
+            // File-only DER evidence has no invented line, offset, or source context.
+            var occurrence = json.createObjectNode().put("location", path);
+            if (format.equals("PEM")) {
+                occurrence.put("line", 1).put("offset", 0);
+            }
+            assertThat(emitted.at("/evidence/occurrences"))
+                    .isEqualTo(json.createArrayNode().add(occurrence));
+            assertThat(
+                            components(report)
+                                    .filter(component ->
+                                            "certificate"
+                                                    .equals(
+                                                            component
+                                                                    .at(
+                                                                            "/cryptoProperties/assetType")
+                                                                    .asText()))
+                                    .count())
+                    .isEqualTo(1);
+        }
+
+        // Encoding changes neither decoded metadata nor the public key and signature reached.
+        JsonNode pem = certificateProperties(reports.getFirst());
+        JsonNode der = certificateProperties(reports.getLast());
+        for (String field :
+                List.of("subjectName", "issuerName", "notValidBefore", "notValidAfter")) {
+            assertThat(pem.required(field)).isEqualTo(der.required(field));
+        }
+        for (String role : List.of("subjectPublicKeyRef", "signatureAlgorithmRef")) {
+            JsonNode pemAsset = resolve(reports.getFirst(), pem.required(role).asText());
+            JsonNode derAsset = resolve(reports.getLast(), der.required(role).asText());
+            assertThat(pemAsset.required("name").asText().split("@")[0])
+                    .isEqualTo(derAsset.required("name").asText().split("@")[0]);
+            assertThat(pemAsset.at("/cryptoProperties/relatedCryptoMaterialProperties/value"))
+                    .isEqualTo(
+                            derAsset.at("/cryptoProperties/relatedCryptoMaterialProperties/value"));
+        }
+    }
+
+    @Test
+    void doesNotInferMissingRelationshipsFromOtherAssetsAtTheSameLocation() throws Exception {
+        // Nearby keys and algorithms are context, not evidence of certificate relationships.
+        DetectionLocation location = new DetectionLocation("certificates/unknown.der");
+        Certificate certificate =
+                new Certificate(location, null, null, null, null, null, null, null);
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(
+                List.of(
+                        certificate,
+                        new PublicKey(location, "DER", new ECDSA(location)),
+                        new RSA(Signature.class, location)));
+        JsonNode report = document(output);
+
+        // Unknown metadata stays absent even though plausible target components exist.
+        assertThat(certificateProperties(report).size()).isZero();
+        JsonNode emitted = resolve(report, certificate.getUuid().toString());
+        assertDependencies(report, emitted);
+    }
+
+    private JsonNode document(CBOMOutputFile output) throws Exception {
+        // Validate the actual serialized report against the requested CycloneDX schema.
+        String serialized =
+                BomGeneratorFactory.createJson(Version.VERSION_16, output.getBom()).toJsonString();
+        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        return json.readTree(serialized);
+    }
+
+    private Stream<JsonNode> components(JsonNode report) {
+        return StreamSupport.stream(report.required("components").spliterator(), false);
+    }
+
+    private JsonNode certificateProperties(JsonNode report) {
+        return components(report)
+                .filter(component ->
+                        "certificate".equals(component.at("/cryptoProperties/assetType").asText()))
+                .findFirst()
+                .orElseThrow()
+                .at("/cryptoProperties/certificateProperties");
+    }
+
+    private JsonNode resolve(JsonNode report, String ref) {
+        List<JsonNode> matches =
+                components(report)
+                        .filter(component -> ref.equals(component.required("bom-ref").asText()))
+                        .toList();
+        assertThat(matches).hasSize(1);
+        return matches.getFirst();
+    }
+
+    private void assertDependencies(JsonNode report, JsonNode parent, JsonNode... children) {
+        // Follow the dependency graph too, including deduplication when a node is added twice.
+        List<JsonNode> dependencies =
+                StreamSupport.stream(report.required("dependencies").spliterator(), false)
+                        .filter(dependency ->
+                                dependency.required("ref").equals(parent.required("bom-ref")))
+                        .toList();
+        if (children.length == 0) {
+            assertThat(dependencies).isEmpty();
+            return;
+        }
+        assertThat(dependencies).hasSize(1);
+        List<String> refs =
+                StreamSupport.stream(
+                                dependencies.getFirst().required("dependsOn").spliterator(), false)
+                        .map(JsonNode::asText)
+                        .toList();
+        assertThat(refs)
+                .containsExactlyInAnyOrder(
+                        java.util.Arrays.stream(children)
+                                .map(child -> child.required("bom-ref").asText())
+                                .toArray(String[]::new));
+    }
+}
