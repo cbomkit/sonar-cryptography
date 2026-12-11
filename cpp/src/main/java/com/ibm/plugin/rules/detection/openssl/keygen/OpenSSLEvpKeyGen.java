@@ -107,9 +107,10 @@ public final class OpenSSLEvpKeyGen extends DetectionRuleSet<AstNode> {
                             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
                     .withMethodParameter("*")
                     .withMethodParameter("*")
+                    .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpKeyUsage.class))
                     .buildForContext(new KeyContext())
                     .inBundle(() -> BUNDLE)
-                    .withDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpKeyUsage.class));
+                    .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<AstNode>> KEY_GENERATION_CONTEXT_RULES =
             Stream.of(

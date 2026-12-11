@@ -44,6 +44,13 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
  */
 class OpenSSLKeyUsageTest extends TestBase {
 
+    private static final ExpectedFinding GENERATED_RSA_SIGNING_KEY =
+            finding(
+                    "KeyContext{ValueAction:RSA}[KeyContext{KeyAction:PRIVATE_KEY_GENERATION}[SignatureContext{SignatureAction:SIGN}[DigestContext{ValueAction:SHA-256}]]]",
+                    "PrivateKey:RSA[KeyGeneration:KEYGENERATION, "
+                            + "Signature:RSA-PKCS1-1.5-SHA-256[MessageDigest:SHA-256[BlockSize:512, Digest:DIGEST, "
+                            + "DigestSize:256, Oid:2.16.840.1.101.3.4.2.1], Oid:1.2.840.113549.1.1.11, Sign:SIGN]]");
+
     private static final List<ExpectedFinding> FINDINGS =
             List.of(
                     // 5: EVP_PKEY *pkey = EVP_PKEY_Q_keygen(NULL, NULL, "EC", "P-256");
@@ -136,7 +143,9 @@ class OpenSSLKeyUsageTest extends TestBase {
                             "PrivateKeyContext{Algorithm:X25519}[KeyContext{}[KeyContext{KeyAction:ENCAPSULATION}]]",
                             "PrivateKey:x25519[KeyEncapsulationMechanism:DHKEM[Encapsulate:ENCAPSULATE, "
                                     + "KeyAgreement:x25519[EllipticCurve:Curve25519, "
-                                    + "Oid:1.3.101.110]], KeyGeneration:KEYGENERATION]"));
+                                    + "Oid:1.3.101.110]], KeyGeneration:KEYGENERATION]"),
+                    GENERATED_RSA_SIGNING_KEY,
+                    GENERATED_RSA_SIGNING_KEY);
 
     private int findings = 0;
 

@@ -16,7 +16,7 @@ void rsa_pss_verify(const unsigned char *msg, size_t len, const unsigned char *s
     EVP_PKEY_keygen(kctx, &pkey);
     EVP_MD_CTX *mdctx = EVP_MD_CTX_new();
     EVP_PKEY_CTX *pctx = NULL;
-    EVP_DigestVerifyInit(mdctx, &pctx, EVP_sha384(), NULL, pkey);
+    int ok = EVP_DigestVerifyInit(mdctx, &pctx, EVP_sha384(), NULL, pkey);
     EVP_PKEY_CTX_set_rsa_padding(pctx, RSA_PKCS1_PSS_PADDING);
     EVP_PKEY_CTX_set_rsa_pss_saltlen(pctx, 32);
     EVP_PKEY_CTX_set_rsa_mgf1_md_name(pctx, "SHA256", NULL);
@@ -89,4 +89,20 @@ void x25519_encapsulate(unsigned char *wrapped, size_t *wrappedlen, unsigned cha
     EVP_PKEY_CTX *ctx = EVP_PKEY_CTX_new(pkey, NULL);
     EVP_PKEY_encapsulate_init(ctx, NULL);
     EVP_PKEY_encapsulate(ctx, wrapped, wrappedlen, secret, secretlen);
+}
+
+void sign_with_status_assigned(EVP_MD_CTX *mdctx) {
+    EVP_PKEY *pkey = NULL;
+    EVP_PKEY_CTX *kctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); // Noncompliant {{(PrivateKey) RSA}}
+    EVP_PKEY_keygen_init(kctx);
+    int ok = EVP_PKEY_keygen(kctx, &pkey);
+    EVP_DigestSignInit(mdctx, NULL, EVP_sha256(), NULL, pkey);
+}
+
+void sign_with_status_discarded(EVP_MD_CTX *mdctx) {
+    EVP_PKEY *pkey = NULL;
+    EVP_PKEY_CTX *kctx = EVP_PKEY_CTX_new_id(EVP_PKEY_RSA, NULL); // Noncompliant {{(PrivateKey) RSA}}
+    EVP_PKEY_keygen_init(kctx);
+    EVP_PKEY_keygen(kctx, &pkey);
+    EVP_DigestSignInit(mdctx, NULL, EVP_sha256(), NULL, pkey);
 }

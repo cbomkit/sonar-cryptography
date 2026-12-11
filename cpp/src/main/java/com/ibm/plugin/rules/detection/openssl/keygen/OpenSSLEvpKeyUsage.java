@@ -283,7 +283,7 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
                             RuleSets.rulesOf(OpenSSLEvpSignature.SigningContext.class).stream())
                     .toList();
 
-    // EVP_DigestSignInit(mdctx, pctx, md, e, pkey) / EVP_DigestVerifyInit(...)
+    // DigestSignInit and DigestVerifyInit return their signing settings context through pctx.
     private static final IDetectionRule<AstNode> EVP_DIGEST_SIGN_INIT =
             digestSignInit("EVP_DigestSignInit", SignatureAction.Action.SIGN);
 
@@ -308,13 +308,14 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
                 .shouldBeDetectedAs(new SignatureActionFactory<>(action))
                 .withMethodParameter("*")
                 .withMethodParameter("*")
+                .addDependingDetectionRules(SIGNING_CONTEXT_SETTINGS)
                 .withMethodParameter("*")
                 .addDependingDetectionRules(RuleSets.rulesOf(OpenSSLEvpMessageDigest.class))
                 .withMethodParameter("*")
                 .withMethodParameter("*")
                 .buildForContext(new SignatureContext())
                 .inBundle(() -> BUNDLE)
-                .withDependingDetectionRules(SIGNING_CONTEXT_SETTINGS);
+                .withoutDependingDetectionRules();
     }
 
     @Nonnull
@@ -327,6 +328,7 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
                 .shouldBeDetectedAs(new SignatureActionFactory<>(action))
                 .withMethodParameter("*")
                 .withMethodParameter("*")
+                .addDependingDetectionRules(SIGNING_CONTEXT_SETTINGS)
                 .withMethodParameter("*")
                 .shouldBeDetectedAs(
                         new OpenSSLNameCanonicalizerFactory(
@@ -342,7 +344,7 @@ public final class OpenSSLEvpKeyUsage extends DetectionRuleSet<AstNode> {
                                         CxxSignatureContextTranslator.KIND,
                                         CxxSignatureContextTranslator.DIGEST_NAME_KIND)))
                 .inBundle(() -> BUNDLE)
-                .withDependingDetectionRules(SIGNING_CONTEXT_SETTINGS);
+                .withoutDependingDetectionRules();
     }
 
     // Operations taking the key as an argument, with the digest they use where they are given one

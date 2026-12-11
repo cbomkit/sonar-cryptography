@@ -470,9 +470,6 @@ public class CxxDetectionEngine implements IDetectionEngine<AstNode, CxxTraceTar
     @Nonnull
     private Optional<TraceSymbol<CxxTraceTarget>> getResultSymbol(@Nonnull AstNode expression) {
         Symbol symbol = CxxAstNodeHelper.getAssignedSymbol(expression);
-        if (symbol == null && CxxAstNodeHelper.isFunctionCall(expression)) {
-            symbol = outputArgumentSymbol(expression);
-        }
         if (symbol != null) {
             return Optional.of(TraceSymbol.createFrom(new CxxTraceTarget.Named(symbol)));
         }
@@ -545,25 +542,6 @@ public class CxxDetectionEngine implements IDetectionEngine<AstNode, CxxTraceTar
             }
         }
         return false;
-    }
-
-    /**
-     * A C function returns an object through an output argument, the address of a variable, e.g.
-     * {@code EVP_PKEY_keygen(ctx, &pkey)}. The variable is the result of a call that is not
-     * assigned and has exactly one such argument.
-     */
-    @Nullable private Symbol outputArgumentSymbol(@Nonnull AstNode functionCall) {
-        Symbol output = null;
-        for (AstNode argument : CxxAstNodeHelper.getFunctionCallArguments(functionCall)) {
-            final Symbol addressed = addressedVariable(argument);
-            if (addressed != null) {
-                if (output != null) {
-                    return null;
-                }
-                output = addressed;
-            }
-        }
-        return output;
     }
 
     /** The variable {@code v} of an argument {@code &v}, or null for any other argument. */
