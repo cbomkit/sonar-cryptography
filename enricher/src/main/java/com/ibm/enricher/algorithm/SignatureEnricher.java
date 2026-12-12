@@ -23,11 +23,14 @@ import com.ibm.enricher.IEnricher;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDSA;
+import com.ibm.mapper.model.algorithms.HashMLDSA;
+import com.ibm.mapper.model.algorithms.HashSLHDSA;
 import com.ibm.mapper.model.algorithms.MD2;
 import com.ibm.mapper.model.algorithms.MD5;
 import com.ibm.mapper.model.algorithms.MLDSA;
@@ -36,6 +39,7 @@ import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SHA3;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
+import com.ibm.mapper.model.algorithms.shake.SHAKE;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.Optional;
@@ -84,6 +88,11 @@ public class SignatureEnricher implements IEnricher {
     /**
      * Adds the OID of an SLH-DSA parameter set: arcs 20 to 31 for pure SLH-DSA, and 35 to 46 for
      * HashSLH-DSA when its digest is the one FIPS 205 pairs with that parameter set.
+     *
+     * <p>Which of the two a node is depends only on its class. A digest under a pure SLH-DSA node
+     * hashes the message before it is signed, which leaves the signature pure SLH-DSA. A
+     * HashSLH-DSA node without a digest had a pure parameter set; Bouncy Castle's {@code
+     * HashSLHDSASigner} then uses the paired digest, which is added here.
      */
     @Nonnull
     private Signature enrichSLHDSA(@Nonnull SPHINCSPlus slhDsa) {
@@ -96,100 +105,90 @@ public class SignatureEnricher implements IEnricher {
         if (index < 0) {
             return slhDsa;
         }
-        final Optional<INode> preHash = slhDsa.getPreHash();
         final int arc;
-        if (preHash.isEmpty()) {
-            arc = 20 + index;
-        } else if (preHash.get().asString().equals(slhDsaPreHash(name))) {
+        if (slhDsa instanceof HashSLHDSA hashSlhDsa) {
+            final MessageDigest paired = slhDsaPreHash(name, slhDsa.getDetectionContext());
+            final Optional<INode> preHash = hashSlhDsa.getPreHash();
+            if (preHash.isEmpty()) {
+                hashSlhDsa.put(paired);
+            } else if (!preHash.get().asString().equals(paired.asString())) {
+                return slhDsa;
+            }
             arc = 35 + index;
         } else {
-            return slhDsa;
+            arc = 20 + index;
         }
         slhDsa.put(new Oid("2.16.840.1.101.3.4.3." + arc, slhDsa.getDetectionContext()));
         return slhDsa;
     }
 
+    /**
+     * Returns the digest that FIPS 205 pairs with a parameter set in the HashSLH-DSA OIDs: SHA-256
+     * for SHA2-128s and SHA2-128f, SHA-512 for the other SHA2 sets, SHAKE128 for SHAKE-128s and
+     * SHAKE-128f, and SHAKE256 for the other SHAKE sets. Bouncy Castle's {@code HashSLHDSASigner}
+     * pre-hashes a pure parameter set with the same digest in every release.
+     */
     @Nonnull
-    private static String slhDsaPreHash(@Nonnull String parameterSet) {
+    private static MessageDigest slhDsaPreHash(
+            @Nonnull String parameterSet, @Nonnull DetectionLocation detectionLocation) {
         if (parameterSet.startsWith("SHA2-128")) {
-            return "SHA-256";
+            return new SHA2(256, detectionLocation, NodeOrigin.ENRICHED);
         } else if (parameterSet.startsWith("SHA2-")) {
-            return "SHA-512";
+            return new SHA2(512, detectionLocation, NodeOrigin.ENRICHED);
         } else if (parameterSet.startsWith("SHAKE-128")) {
-            return "SHAKE128";
+            return new SHAKE(128, detectionLocation, NodeOrigin.ENRICHED);
         }
-        return "SHAKE256";
+        return new SHAKE(256, detectionLocation, NodeOrigin.ENRICHED);
     }
 
+    /** FIPS 204 parameter sets, in the order of their OID arcs under 2.16.840.1.101.3.4.3. */
+    private static final List<String> ML_DSA_PARAMETER_SETS = List.of("44", "65", "87");
+
+    /**
+     * Adds the OID of an ML-DSA parameter set: arcs 17 to 19 for pure ML-DSA, and 32 to 34 for
+     * HashML-DSA with SHA-512, the only digest FIPS 204 assigns HashML-DSA OIDs for.
+     *
+     * <p>As for SLH-DSA, the class alone decides which of the two a node is. A HashML-DSA node
+     * without a digest had a pure parameter set; Bouncy Castle's {@code HashMLDSASigner} then uses
+     * SHA-512, which is added here.
+     *
+     * <p>Bouncy Castle 1.81 alone hashed with SHAKE256 instead, whatever the parameter set, and its
+     * signatures do not verify with other releases. The release a project uses is not known here,
+     * so that release is not modelled.
+     */
     @Nonnull
-    private Signature enrichMLDSA(@Nonnull MLDSA mldsa) {
-        final Optional<INode> parameterSetIdentifierOptional =
-                mldsa.hasChildOfType(ParameterSetIdentifier.class);
-        if (parameterSetIdentifierOptional.isPresent()
-                && parameterSetIdentifierOptional.get()
-                        instanceof ParameterSetIdentifier parameterSetIdentifier) {
-            final Optional<MessageDigest> optionalPreHash = mldsa.getDigest();
-
-            final DetectionLocation detectionLocation =
-                    parameterSetIdentifier.getDetectionContext();
-            switch (parameterSetIdentifier.asString()) {
-                case "44" ->
-                        optionalPreHash.ifPresentOrElse(
-                                hash -> {
-                                    if (hash instanceof SHA2 sha2
-                                            && sha2.getDigestSize().isPresent()
-                                            && sha2.getDigestSize().get().getValue().equals(512)) {
-                                        mldsa.put(
-                                                new Oid(
-                                                        "2.16.840.1.101.3.4.3.32",
-                                                        detectionLocation));
-                                    }
-                                },
-                                () ->
-                                        mldsa.put(
-                                                new Oid(
-                                                        "2.16.840.1.101.3.4.3.17",
-                                                        detectionLocation)));
-
-                case "65" ->
-                        optionalPreHash.ifPresentOrElse(
-                                hash -> {
-                                    if (hash instanceof SHA2 sha2
-                                            && sha2.getDigestSize().isPresent()
-                                            && sha2.getDigestSize().get().getValue().equals(512)) {
-                                        mldsa.put(
-                                                new Oid(
-                                                        "2.16.840.1.101.3.4.3.33",
-                                                        detectionLocation));
-                                    }
-                                },
-                                () ->
-                                        mldsa.put(
-                                                new Oid(
-                                                        "2.16.840.1.101.3.4.3.18",
-                                                        detectionLocation)));
-                case "87" ->
-                        optionalPreHash.ifPresentOrElse(
-                                hash -> {
-                                    if (hash instanceof SHA2 sha2
-                                            && sha2.getDigestSize().isPresent()
-                                            && sha2.getDigestSize().get().getValue().equals(512)) {
-                                        mldsa.put(
-                                                new Oid(
-                                                        "2.16.840.1.101.3.4.3.34",
-                                                        detectionLocation));
-                                    }
-                                },
-                                () ->
-                                        mldsa.put(
-                                                new Oid(
-                                                        "2.16.840.1.101.3.4.3.19",
-                                                        detectionLocation)));
-                default -> // the base OID for NIST Signature
-                        mldsa.put(new Oid("2.16.840.1.101.3.4.3", detectionLocation));
-            }
+    private Signature enrichMLDSA(@Nonnull MLDSA mlDsa) {
+        final Optional<INode> parameterSet = mlDsa.hasChildOfType(ParameterSetIdentifier.class);
+        if (parameterSet.isEmpty()) {
+            return mlDsa;
         }
-        return mldsa;
+        final int index = ML_DSA_PARAMETER_SETS.indexOf(parameterSet.get().asString());
+        if (index < 0) {
+            if (!(mlDsa instanceof HashMLDSA)) {
+                // the base OID for NIST signatures
+                mlDsa.put(new Oid("2.16.840.1.101.3.4.3", mlDsa.getDetectionContext()));
+            }
+            return mlDsa;
+        }
+        final int arc;
+        if (mlDsa instanceof HashMLDSA hashMlDsa) {
+            final Optional<INode> preHash = hashMlDsa.getPreHash();
+            if (preHash.isEmpty()) {
+                hashMlDsa.put(new SHA2(512, mlDsa.getDetectionContext(), NodeOrigin.ENRICHED));
+            } else if (!isSha512(preHash.get())) {
+                return mlDsa;
+            }
+            arc = 32 + index;
+        } else {
+            arc = 17 + index;
+        }
+        mlDsa.put(new Oid("2.16.840.1.101.3.4.3." + arc, mlDsa.getDetectionContext()));
+        return mlDsa;
+    }
+
+    private static boolean isSha512(@Nonnull INode digest) {
+        return digest instanceof SHA2 sha2
+                && sha2.getDigestSize().map(size -> size.getValue() == 512).orElse(false);
     }
 
     @SuppressWarnings("java:S3776")

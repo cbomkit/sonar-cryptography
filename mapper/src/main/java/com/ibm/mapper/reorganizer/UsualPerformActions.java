@@ -70,6 +70,13 @@ public final class UsualPerformActions {
      * both. In detail, it will put all the children nodes of the parent as children of the child
      * node, and will replace the parent node by the child node in the tree of nodes.
      *
+     * <p>The merged node keeps the more specific class of the two. That is the child's, unless the
+     * parent's class is a variant of it, i.e. a subclass of the child's own algorithm class, such
+     * as {@code Ed25519} of {@code EdDSA}: then the parent is kept instead, and takes the child's
+     * children. Either way the merged node holds the same children, with the parent's taking
+     * precedence. A plain {@link Algorithm} is not an algorithm family, so a child of exactly that
+     * class is always the one kept.
+     *
      * @param kind - The kind of the parent and child nodes
      * @return A reorganization action (a {@code Function3})
      */
@@ -78,6 +85,16 @@ public final class UsualPerformActions {
             Class<? extends IPrimitive> kind) {
         return (node, parent, roots) -> {
             Algorithm newKindNode = (Algorithm) node.getChildren().get(kind);
+
+            if (isVariantOf(node, newKindNode)) {
+                node.removeChildOfType(kind);
+                for (INode child : newKindNode.getChildren().values()) {
+                    if (node.hasChildOfType(child.getKind()).isEmpty()) {
+                        node.put(child);
+                    }
+                }
+                return roots;
+            }
 
             for (Map.Entry<Class<? extends INode>, INode> childKeyValue :
                     node.getChildren().entrySet()) {
@@ -103,6 +120,17 @@ public final class UsualPerformActions {
                 return roots;
             }
         };
+    }
+
+    /**
+     * Whether {@code parent} is a variant of {@code child}'s algorithm, i.e. an instance of a
+     * strict subclass of the child's class. A plain {@link Algorithm} names no algorithm family, so
+     * nothing is a variant of it.
+     */
+    private static boolean isVariantOf(@Nonnull INode parent, @Nonnull Algorithm child) {
+        return child.getClass() != Algorithm.class
+                && child.getClass().isInstance(parent)
+                && parent.getClass() != child.getClass();
     }
 
     /**

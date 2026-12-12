@@ -23,9 +23,9 @@ import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ParameterSetIdentifier;
-import com.ibm.mapper.model.algorithms.MLDSA;
+import com.ibm.mapper.model.algorithms.HashMLDSA;
+import com.ibm.mapper.model.algorithms.HashSLHDSA;
 import com.ibm.mapper.model.algorithms.SHA2;
-import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.model.algorithms.shake.SHAKE;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Locale;
@@ -65,11 +65,11 @@ public final class BcParameterMapper implements IMapper {
             case "ml_dsa_65" -> Optional.of(new ParameterSetIdentifier("65", detectionLocation));
             case "ml_dsa_87" -> Optional.of(new ParameterSetIdentifier("87", detectionLocation));
             case "ml_dsa_44_with_sha512" ->
-                    Optional.of(new MLDSA(44, new SHA2(512, detectionLocation)));
+                    Optional.of(new HashMLDSA(44, new SHA2(512, detectionLocation)));
             case "ml_dsa_65_with_sha512" ->
-                    Optional.of(new MLDSA(65, new SHA2(512, detectionLocation)));
+                    Optional.of(new HashMLDSA(65, new SHA2(512, detectionLocation)));
             case "ml_dsa_87_with_sha512" ->
-                    Optional.of(new MLDSA(87, new SHA2(512, detectionLocation)));
+                    Optional.of(new HashMLDSA(87, new SHA2(512, detectionLocation)));
             default ->
                     mapSlhDsa(algorithmParameter, detectionLocation)
                             .or(() -> mapMultivariate(algorithmParameter, detectionLocation))
@@ -82,8 +82,13 @@ public final class BcParameterMapper implements IMapper {
 
     /**
      * Maps an {@code SLHDSAParameters} constant such as {@code sha2_128s}, or a pre-hash one such
-     * as {@code sha2_128s_with_sha256}, to the FIPS 205 parameter set. A pre-hash constant yields
-     * an SLH-DSA node carrying the digest, which the signer's node absorbs when they are merged.
+     * as {@code sha2_128s_with_sha256}, to the FIPS 205 parameter set. A pre-hash constant yields a
+     * HashSLH-DSA node carrying the digest, which the signer's node absorbs when they are merged;
+     * the merge keeps this node, so it must be the one that marks the signature as pre-hash.
+     *
+     * <p>A pre-hash constant therefore makes even the pure {@code SLHDSASigner} report HashSLH-DSA,
+     * and the same holds for ML-DSA. Bouncy Castle rejects that pairing at {@code init}, so no
+     * signature is made; the key's parameter set is reported as written rather than dropped.
      */
     @Nonnull
     private static Optional<INode> mapSlhDsa(
@@ -109,9 +114,9 @@ public final class BcParameterMapper implements IMapper {
         if (digest == null) {
             return Optional.empty();
         }
-        final SPHINCSPlus slhDsa = new SPHINCSPlus(parameterSet, detectionLocation);
-        slhDsa.put(digest);
-        return Optional.of(slhDsa);
+        final HashSLHDSA hashSlhDsa = new HashSLHDSA(parameterSet, detectionLocation);
+        hashSlhDsa.put(digest);
+        return Optional.of(hashSlhDsa);
     }
 
     /**

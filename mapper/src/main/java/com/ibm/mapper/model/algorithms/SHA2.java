@@ -23,6 +23,7 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
@@ -51,6 +52,14 @@ public final class SHA2 extends Algorithm implements MessageDigest {
     public SHA2(int digestSize, @Nonnull DetectionLocation detectionLocation) {
         super(NAME + digestSize, MessageDigest.class, detectionLocation);
         this.put(new DigestSize(digestSize, detectionLocation));
+    }
+
+    public SHA2(
+            int digestSize,
+            @Nonnull DetectionLocation detectionLocation,
+            @Nonnull NodeOrigin origin) {
+        super(NAME + digestSize, MessageDigest.class, detectionLocation, origin);
+        this.put(new DigestSize(digestSize, detectionLocation, origin));
     }
 
     public SHA2(

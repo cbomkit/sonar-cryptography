@@ -216,6 +216,14 @@ class AlgorithmSchemaConformanceTest {
         assertConforms("ECDSA[-{ellipticCurve}][-{hashAlgorithm}]", ecdsa);
 
         assertConforms("ML-DSA-(44|65|87)", new MLDSA(65, TEST));
+        final String hashMlDsa = "HashML-DSA-(44|65|87)[-{hashAlgorithm}]";
+        assertConforms(hashMlDsa, new HashMLDSA(44, new SHA2(512, TEST)));
+        // the digest is optional in the pattern, and not yet known before enrichment
+        assertConforms(hashMlDsa, new HashMLDSA(87, TEST));
+        // a digest hashing the message before pure ML-DSA signs it is not in the name
+        final MLDSA digested = new MLDSA(65, TEST);
+        digested.put(new SHA2(512, TEST));
+        assertConforms("ML-DSA-(44|65|87)", digested);
         assertConforms("ML-KEM-(512|768|1024)", new MLKEM(768, TEST));
         assertConforms("FFMQV[-{namedGroup}]", new MQV(TEST));
         assertConforms("x25519|x448", new X25519(TEST));
@@ -228,15 +236,23 @@ class AlgorithmSchemaConformanceTest {
         assertConforms(pure, new SPHINCSPlus("SHA2-128s", TEST));
         assertConforms(pure, new SPHINCSPlus("SHAKE-256f", TEST));
 
-        final SPHINCSPlus preHash = new SPHINCSPlus("SHA2-256f", TEST);
+        // a digest hashing the message before pure SLH-DSA signs it is not in the name
+        final SPHINCSPlus digested = new SPHINCSPlus("SHA2-128s", TEST);
+        digested.put(new SHA2(256, TEST));
+        assertConforms(pure, digested);
+
+        final HashSLHDSA preHash = new HashSLHDSA("SHA2-256f", TEST);
         preHash.put(new SHA2(512, TEST));
         final String hashPattern =
                 "HashSLH-DSA-(SHA2|SHAKE)-(128s|128f|192s|192f|256s|256f)[-{hashAlgorithm}]";
         assertConforms(hashPattern, preHash);
 
-        final SPHINCSPlus shakePreHash = new SPHINCSPlus("SHAKE-128s", TEST);
+        final HashSLHDSA shakePreHash = new HashSLHDSA("SHAKE-128s", TEST);
         shakePreHash.put(new SHAKE(128, TEST));
         assertConforms(hashPattern, shakePreHash);
+
+        // the digest is optional in the pattern, and not yet known before enrichment
+        assertConforms(hashPattern, new HashSLHDSA("SHA2-128s", TEST));
     }
 
     @Test

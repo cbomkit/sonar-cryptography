@@ -20,6 +20,7 @@ import org.bouncycastle.crypto.params.SLHDSAParameters;
 import org.bouncycastle.crypto.params.SLHDSAPrivateKeyParameters;
 import org.bouncycastle.crypto.signers.HSSSigner;
 import org.bouncycastle.crypto.signers.HashMLDSASigner;
+import org.bouncycastle.crypto.signers.HashSLHDSASigner;
 import org.bouncycastle.crypto.signers.LMSSigner;
 import org.bouncycastle.crypto.signers.MLDSASigner;
 import org.bouncycastle.crypto.signers.SLHDSASigner;
@@ -45,7 +46,14 @@ public class BcRelocatedPQCTestFile {
         MLDSASigner mldsa = new MLDSASigner(); // Noncompliant {{(Signature) ML-DSA-87}}
         mldsa.init(true, new MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_87, key));
 
-        HashMLDSASigner hashMldsa = new HashMLDSASigner(); // Noncompliant {{(Signature) ML-DSA}}
+        HashMLDSASigner hashMldsa = new HashMLDSASigner(); // Noncompliant {{(Signature) HashML-DSA}}
+
+        // the pre-hash signers pick their digest themselves when the key's set is pure
+        HashSLHDSASigner hashSlhdsaPure = new HashSLHDSASigner(); // Noncompliant {{(Signature) HashSLH-DSA-SHA2-128s-SHA-256}}
+        hashSlhdsaPure.init(true, new SLHDSAPrivateKeyParameters(SLHDSAParameters.sha2_128s, key));
+
+        HashMLDSASigner hashMldsaPure = new HashMLDSASigner(); // Noncompliant {{(Signature) HashML-DSA-65-SHA-512}}
+        hashMldsaPure.init(true, new MLDSAPrivateKeyParameters(MLDSAParameters.ml_dsa_65, key));
 
         LMSSigner lms = new LMSSigner(); // Noncompliant {{(Signature) LMS}}
         HSSSigner hss = new HSSSigner(); // Noncompliant {{(Signature) HSS}}

@@ -25,6 +25,7 @@ import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.model.AlgorithmParameter;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyEncapsulationMechanism;
@@ -63,6 +64,7 @@ class BcKeyPairGeneratorTest extends TestBase {
                         "Ed25519",
                         "x25519",
                         "SM2",
+                        "EC",
                         "DSA",
                         "ML-DSA-65",
                         "ML-KEM-768",
@@ -96,6 +98,11 @@ class BcKeyPairGeneratorTest extends TestBase {
             case "X25519KeyPairGenerator" ->
                     assertNode(node, KeyAgreement.class, "x25519", null, "1.3.101.110");
             case "SM2KeyPairGenerator" -> assertNode(node, Signature.class, "SM2", null, null);
+            case "ECKeyPairGenerator" -> {
+                // the curve is set at init, which this generator does not call
+                assertNode(node, PublicKeyEncryption.class, "EC", null, "1.2.840.10045.2.1");
+                assertThat(node.getChildren().get(EllipticCurve.class)).isNull();
+            }
             case "DSAKeyPairGenerator" ->
                     assertNode(node, Signature.class, "DSA", null, "1.2.840.10040.4.1");
             case "MLDSAKeyPairGenerator" -> {
