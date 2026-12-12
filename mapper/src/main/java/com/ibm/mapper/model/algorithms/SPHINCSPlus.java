@@ -20,7 +20,6 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ParameterSetIdentifier;
@@ -47,38 +46,32 @@ import javax.annotation.Nonnull;
  * <ul>
  *   <li>SPHINCS+
  * </ul>
+ *
+ * <p>This class is pure SLH-DSA; the pre-hash variant is {@link HashSLHDSA}. A digest child does
+ * not make a node pre-hash. On pure SLH-DSA it is a digest applied to the message before signing,
+ * as Bouncy Castle's {@code DigestingMessageSigner} does, and the signature stays pure SLH-DSA, so
+ * such a digest is kept as a child but is part of neither the name nor the OID.
  */
 public class SPHINCSPlus extends Algorithm implements Signature {
 
     private static final String NAME = "SLH-DSA";
 
-    /**
-     * Returns {@code SLH-DSA[-{parameterSet}]}, or for the pre-hash variant {@code
-     * HashSLH-DSA[-{parameterSet}][-{hashAlgorithm}]} as in the CycloneDX registry.
-     */
+    /** Returns {@code SLH-DSA[-{parameterSet}]} as in the CycloneDX registry. */
     @Override
     public @Nonnull String asString() {
-        final Optional<INode> preHash = getPreHash();
-        StringBuilder builtName = new StringBuilder(preHash.isPresent() ? "Hash" : "");
-        builtName.append(this.name);
+        StringBuilder builtName = new StringBuilder(this.name);
         Optional<INode> parameterSetIdentifier = this.hasChildOfType(ParameterSetIdentifier.class);
         parameterSetIdentifier.ifPresent(node -> builtName.append("-").append(node.asString()));
-        preHash.ifPresent(node -> builtName.append("-").append(node.asString()));
         return builtName.toString();
     }
 
-    /**
-     * Returns the digest of the pre-hash variant. The SHAKE pre-hashes are extendable-output
-     * functions, which are held under their own kind rather than as a {@link MessageDigest}.
-     */
-    @Nonnull
-    public Optional<INode> getPreHash() {
-        return this.hasChildOfType(MessageDigest.class)
-                .or(() -> this.hasChildOfType(ExtendableOutputFunction.class));
+    public SPHINCSPlus(@Nonnull DetectionLocation detectionLocation) {
+        this(detectionLocation, NAME);
     }
 
-    public SPHINCSPlus(@Nonnull DetectionLocation detectionLocation) {
-        super(NAME, Signature.class, detectionLocation);
+    /** For {@link HashSLHDSA}, which differs from pure SLH-DSA in name only. */
+    protected SPHINCSPlus(@Nonnull DetectionLocation detectionLocation, @Nonnull String name) {
+        super(name, Signature.class, detectionLocation);
     }
 
     public SPHINCSPlus(MessageDigest messageDigest) {

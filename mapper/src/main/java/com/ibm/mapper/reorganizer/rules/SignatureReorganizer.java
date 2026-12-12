@@ -39,7 +39,6 @@ import com.ibm.mapper.reorganizer.builder.ReorganizerRuleBuilder;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -234,13 +233,7 @@ public final class SignatureReorganizer {
                 .perform((node, parent, roots) -> {
                     Optional.ofNullable(parent)
                             .flatMap(p -> p.hasChildOfType(underNodeClazz))
-                            .ifPresent(n -> {
-                                for (Map.Entry<Class<? extends INode>, INode> childKeyValue :
-                                        node.getChildren().entrySet()) {
-                                    n.put(childKeyValue.getValue());
-                                    node.removeChildOfType(childKeyValue.getKey());
-                                }
-                            });
+                            .ifPresent(n -> moveChildren(node, n));
                     return null;
                 });
     }
@@ -285,15 +278,16 @@ public final class SignatureReorganizer {
                     return false;
                 })
                 .perform((node, parent, roots) -> {
-                    Optional.ofNullable(parent)
-                            .ifPresent(p -> {
-                                for (Map.Entry<Class<? extends INode>, INode> childKeyValue :
-                                        node.getChildren().entrySet()) {
-                                    p.put(childKeyValue.getValue());
-                                    node.removeChildOfType(childKeyValue.getKey());
-                                }
-                            });
+                    Optional.ofNullable(parent).ifPresent(p -> moveChildren(node, p));
                     return null;
                 });
+    }
+
+    /** Moves every child of {@code from} to {@code to}, iterating over a copy of the children. */
+    private static void moveChildren(@Nonnull INode from, @Nonnull INode to) {
+        for (INode child : List.copyOf(from.getChildren().values())) {
+            to.put(child);
+            from.removeChildOfType(child.getKind());
+        }
     }
 }

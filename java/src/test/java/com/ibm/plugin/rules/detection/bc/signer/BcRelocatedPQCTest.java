@@ -22,12 +22,18 @@ package com.ibm.plugin.rules.detection.bc.signer;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.model.AlgorithmParameter;
 import com.ibm.engine.model.context.PRNGContext;
+import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyEncapsulationMechanism;
+import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.HashMLDSA;
+import com.ibm.mapper.model.algorithms.HashSLHDSA;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.KeyGeneration;
@@ -74,6 +80,8 @@ class BcRelocatedPQCTest extends TestBase {
                         "SLHDSASigner",
                         "MLDSASigner",
                         "HashMLDSASigner",
+                        "HashSLHDSASigner:sha2_128s",
+                        "HashMLDSASigner:ml_dsa_65",
                         "LMSSigner",
                         "HSSSigner",
                         "XMSSSigner",
@@ -94,7 +102,14 @@ class BcRelocatedPQCTest extends TestBase {
         }
         assertThat(nodes).hasSize(1);
         final INode node = nodes.get(0);
-        final String detected = detectionStore.getDetectionValues().get(0).asString();
+        final String signer = detectionStore.getDetectionValues().get(0).asString();
+        final DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> parameter =
+                getStoreOfValueType(AlgorithmParameter.class, detectionStore.getChildren());
+        // the pre-hash signers are keyed by their parameter set too, to tell their cases apart
+        final String detected =
+                parameter != null && signer.startsWith("Hash")
+                        ? signer + ":" + parameter.getDetectionValues().get(0).asString()
+                        : signer;
         seen.add(detected);
 
         switch (detected) {
@@ -115,9 +130,38 @@ class BcRelocatedPQCTest extends TestBase {
                 assertThat(node.getChildren().get(Sign.class)).isNotNull();
             }
             case "HashMLDSASigner" -> {
-                // never initialised here: no parameter set, so neither one nor an OID is reported
-                assertNode(node, Signature.class, "ML-DSA", null);
+                // never initialised here: pre-hash is certain, but no parameter set, digest or OID
+                assertNode(node, Signature.class, "HashML-DSA", null);
+                assertThat(node).isInstanceOf(HashMLDSA.class);
                 assertThat(node.getChildren().get(ParameterSetIdentifier.class)).isNull();
+                assertThat(node.getChildren().get(MessageDigest.class)).isNull();
+            }
+            case "HashSLHDSASigner:sha2_128s" -> {
+                // a pure set: the enricher adds the digest FIPS 205 pairs with it
+                assertNode(
+                        node,
+                        Signature.class,
+                        "HashSLH-DSA-SHA2-128s-SHA-256",
+                        "2.16.840.1.101.3.4.3.35");
+                assertThat(node).isInstanceOf(HashSLHDSA.class);
+                assertThat(node.getChildren().get(Sign.class)).isNotNull();
+                assertThat(node.getChildren().get(ParameterSetIdentifier.class).asString())
+                        .isEqualTo("SHA2-128s");
+                assertThat(node.getChildren().get(MessageDigest.class).getOrigin())
+                        .isEqualTo(NodeOrigin.ENRICHED);
+                assertThat(node.getChildren().get(ExtendableOutputFunction.class)).isNull();
+            }
+            case "HashMLDSASigner:ml_dsa_65" -> {
+                // a pure set: the enricher adds SHA-512, which Bouncy Castle then uses
+                assertNode(
+                        node, Signature.class, "HashML-DSA-65-SHA-512", "2.16.840.1.101.3.4.3.33");
+                assertThat(node).isInstanceOf(HashMLDSA.class);
+                assertThat(node.getChildren().get(Sign.class)).isNotNull();
+                assertThat(node.getChildren().get(ParameterSetIdentifier.class).asString())
+                        .isEqualTo("65");
+                assertThat(node.getChildren().get(MessageDigest.class).getOrigin())
+                        .isEqualTo(NodeOrigin.ENRICHED);
+                assertThat(node.getChildren().get(ExtendableOutputFunction.class)).isNull();
             }
             case "LMSSigner" -> assertNode(node, Signature.class, "LMS", null);
             case "HSSSigner" -> assertNode(node, Signature.class, "HSS", null);

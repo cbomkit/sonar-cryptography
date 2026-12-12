@@ -123,6 +123,8 @@ class AlgorithmNameCompositionTest {
     @Test
     void mlDsaAndMlKemParameterSets() {
         assertThat(new MLDSA(65, TEST).asString()).isEqualTo("ML-DSA-65");
+        assertThat(new HashMLDSA(44, new SHA2(512, TEST)).asString())
+                .isEqualTo("HashML-DSA-44-SHA-512");
         assertThat(new MLKEM(768, TEST).asString()).isEqualTo("ML-KEM-768");
     }
 

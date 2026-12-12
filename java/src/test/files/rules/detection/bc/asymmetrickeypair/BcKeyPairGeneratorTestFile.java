@@ -2,6 +2,7 @@ import java.security.SecureRandom;
 import org.bouncycastle.crypto.generators.CramerShoupKeyPairGenerator;
 import org.bouncycastle.crypto.generators.DSAKeyPairGenerator;
 import org.bouncycastle.crypto.generators.ECCSIKeyPairGenerator;
+import org.bouncycastle.crypto.generators.ECKeyPairGenerator;
 import org.bouncycastle.crypto.generators.Ed25519KeyPairGenerator;
 import org.bouncycastle.crypto.generators.SM2KeyPairGenerator;
 import org.bouncycastle.crypto.generators.X25519KeyPairGenerator;
@@ -33,6 +34,8 @@ public class BcKeyPairGeneratorTestFile {
 
         // a subclass of ECKeyPairGenerator, reported once as SM2
         SM2KeyPairGenerator sm2 = new SM2KeyPairGenerator(); // Noncompliant {{(Signature) SM2}}
+
+        ECKeyPairGenerator ec = new ECKeyPairGenerator(); // Noncompliant {{(PublicKeyEncryption) EC}}
 
         DSAKeyPairGenerator dsa = new DSAKeyPairGenerator(); // Noncompliant {{(Signature) DSA}}
     }

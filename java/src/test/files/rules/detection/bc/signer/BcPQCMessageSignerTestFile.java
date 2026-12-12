@@ -27,6 +27,29 @@ public class BcPQCMessageSignerTestFile {
         signer.init(true, new SLHDSAPrivateKeyParameters(SLHDSAParameters.shake_128s_with_shake128, key));
     }
 
+    void hashSlhDsaPureParameterSet(byte[] key) {
+        // HashSLHDSASigner pre-hashes with a pure parameter set too, using SHA-256 for SHA2-128s
+        HashSLHDSASigner signer = new HashSLHDSASigner(); // Noncompliant {{(Signature) HashSLH-DSA-SHA2-128s-SHA-256}}
+        signer.init(true, new SLHDSAPrivateKeyParameters(SLHDSAParameters.sha2_128s, key));
+    }
+
+    void hashSlhDsaPureShakeParameterSet(byte[] key) {
+        HashSLHDSASigner signer = new HashSLHDSASigner(); // Noncompliant {{(Signature) HashSLH-DSA-SHAKE-256f-SHAKE256}}
+        signer.init(false, new SLHDSAPublicKeyParameters(SLHDSAParameters.shake_256f, key));
+    }
+
+    void hashSlhDsaParameterSetUnknown(SLHDSAPrivateKeyParameters key) {
+        // the key is not built here: the signer still pre-hashes, but with no known digest
+        HashSLHDSASigner signer = new HashSLHDSASigner(); // Noncompliant {{(Signature) HashSLH-DSA}}
+        signer.init(true, key);
+    }
+
+    void pureSignerWithPreHashKey(byte[] key) {
+        // Bouncy Castle rejects this pairing at init; the key's parameter set is reported as written
+        SLHDSASigner signer = new SLHDSASigner(); // Noncompliant {{(Signature) HashSLH-DSA-SHA2-128s-SHA-256}}
+        signer.init(true, new SLHDSAPrivateKeyParameters(SLHDSAParameters.sha2_128s_with_sha256, key));
+    }
+
     void mayo(byte[] key) {
         MayoSigner signer = new MayoSigner(); // Noncompliant {{(Signature) MAYO_2}}
         signer.init(true, new MayoPrivateKeyParameters(MayoParameters.mayo2, key));
