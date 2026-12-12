@@ -45,7 +45,6 @@ public final class BcChaCha20Poly1305 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(AEAD))
                     .withoutParameters()
                     .buildForContext(new CipherContext(Map.of("kind", "CHACHA20POLY1305")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcAEADCipherInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -61,7 +60,6 @@ public final class BcChaCha20Poly1305 extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.Mac")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcMac.class))
                     .buildForContext(new CipherContext(Map.of("kind", "CHACHA20POLY1305")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcAEADCipherInit.class));
 
     @Nonnull

@@ -36,7 +36,7 @@ class JcaOAEPPaddingMapperTest {
     @Test
     void base() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaOAEPPaddingMapper jcaOAEPPaddingMapper = new JcaOAEPPaddingMapper();
         Optional<OAEP> oaepPAdding =
@@ -58,7 +58,7 @@ class JcaOAEPPaddingMapperTest {
     @Test
     void oaepDefault() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaOAEPPaddingMapper jcaOAEPPaddingMapper = new JcaOAEPPaddingMapper();
         Optional<OAEP> oaepPAdding =

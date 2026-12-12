@@ -76,8 +76,8 @@ public abstract class ScannerService implements IScannerService {
 
     /**
      * The library releases the project uses, e.g. {@code bcprov@1.81}, for any of its languages.
-     * Only rules for these releases run, besides the rules for no particular library. {@code null},
-     * the default, runs every rule.
+     * Only rules for these releases run, besides the platform rules (e.g. JCA). {@code null}, the
+     * default, runs every rule.
      */
     public void setLibraries(@Nullable String libraries) {
         if (libraries != null && !libraries.isBlank()) {

@@ -23,7 +23,6 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.SecretKey;
@@ -45,7 +44,6 @@ public final class PycaSecretKeyContextTranslator implements IContextTranslation
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

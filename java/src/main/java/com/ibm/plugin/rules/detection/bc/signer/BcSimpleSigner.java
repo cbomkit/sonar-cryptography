@@ -56,7 +56,6 @@ public final class BcSimpleSigner extends DetectionRuleSet<Tree> {
                             // We want to capture all possible constructors (some have arguments)
                             .withAnyParameters()
                             .buildForContext(new SignatureContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class)));
         }
         return constructorsList;

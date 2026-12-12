@@ -58,7 +58,6 @@ public final class BcISO9796d1Encoding
                                 RuleSet.of(BcAsymCipherEngine.class)
                                         .withOverrides(engineDetectionValueContext))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         return constructorsList;

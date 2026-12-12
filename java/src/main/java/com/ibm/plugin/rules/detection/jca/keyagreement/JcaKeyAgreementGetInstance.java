@@ -27,12 +27,14 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaKeyAgreementGetInstance extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> KEY_AGREEMENT1 =
             new DetectionRuleBuilder<Tree>()
@@ -42,7 +44,6 @@ public final class JcaKeyAgreementGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new KeyAgreementContext())
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(JcaKeyAgreementInit.class).stream(),
@@ -59,7 +60,6 @@ public final class JcaKeyAgreementGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter("java.security.Provider")
                     .buildForContext(new KeyAgreementContext())
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(JcaKeyAgreementInit.class).stream(),
@@ -76,7 +76,6 @@ public final class JcaKeyAgreementGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(STRING_TYPE)
                     .buildForContext(new KeyAgreementContext())
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(JcaKeyAgreementInit.class).stream(),

@@ -44,7 +44,6 @@ public final class BcDSAInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.CipherParameters")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -42,7 +42,6 @@ public final class JwtAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWT"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.JWT))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NIMBUS_SIGNED_JWT =
@@ -53,7 +52,6 @@ public final class JwtAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWT"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.JWT))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> AUTH0_JWT_VERIFIER =
@@ -64,7 +62,6 @@ public final class JwtAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWT"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.JWT))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     @LibraryVersions(library = "jjwt", note = "every release")

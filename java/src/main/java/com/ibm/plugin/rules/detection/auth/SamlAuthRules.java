@@ -42,7 +42,6 @@ public final class SamlAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SAML"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.SAML))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> OPENSAML_PROFILE_VALIDATOR =
@@ -53,7 +52,6 @@ public final class SamlAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SAML"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.SAML))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SPRING_SAML2_PROVIDER =
@@ -65,7 +63,6 @@ public final class SamlAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SAML"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.SAML))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     @LibraryVersions(library = "opensaml", note = "every release")

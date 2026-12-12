@@ -48,7 +48,6 @@ public final class BcIESParameters extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_IES_WITH_CIPHER_PARAMETERS =
@@ -64,7 +63,6 @@ public final class BcIESParameters extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

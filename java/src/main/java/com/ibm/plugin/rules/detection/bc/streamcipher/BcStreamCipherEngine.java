@@ -72,7 +72,6 @@ public final class BcStreamCipherEngine extends DetectionRuleSet<Tree> {
                             .withAnyParameters()
                             .buildForContext(
                                     new CipherContext(Map.of("kind", "STREAM_CIPHER_ENGINE")))
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(
                                     RuleSets.rulesOf(BcStreamCipherInit.class)));
         }

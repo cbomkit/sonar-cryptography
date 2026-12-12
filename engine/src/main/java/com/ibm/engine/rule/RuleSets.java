@@ -69,9 +69,41 @@ public final class RuleSets {
 
     private static final Set<String> DECLARED_LIBRARIES = ConcurrentHashMap.newKeySet();
 
+    /** Whether each declared id is a platform, so no id is declared as both. */
+    private static final ConcurrentMap<String, Class<?>> PLATFORM_DECLARATIONS =
+            new ConcurrentHashMap<>();
+
+    private static final ConcurrentMap<String, Class<?>> LIBRARY_DECLARATIONS =
+            new ConcurrentHashMap<>();
+
+    private static void recordLibrary(@Nonnull Class<?> type) {
+        final RuleSetVersions versions = versionsOf(type);
+        versions.libraryId()
+                .ifPresent(library -> {
+                    final Class<?> other =
+                            (versions.platform() ? LIBRARY_DECLARATIONS : PLATFORM_DECLARATIONS)
+                                    .get(library);
+                    if (other != null) {
+                        throw new IllegalStateException(
+                                type.getName()
+                                        + " declares '"
+                                        + library
+                                        + "' as a "
+                                        + (versions.platform() ? "platform" : "library")
+                                        + ", but "
+                                        + other.getName()
+                                        + " declares it as a "
+                                        + (versions.platform() ? "library" : "platform"));
+                    }
+                    (versions.platform() ? PLATFORM_DECLARATIONS : LIBRARY_DECLARATIONS)
+                            .putIfAbsent(library, type);
+                    DECLARED_LIBRARIES.add(library);
+                });
+    }
+
     private static void recordOrigin(
             @Nonnull Class<?> type, @Nonnull List<? extends IDetectionRule<?>> rules) {
-        versionsOf(type).libraryId().ifPresent(DECLARED_LIBRARIES::add);
+        recordLibrary(type);
         // A set may keep helper rules (e.g. the init call that follows a constructor) in its
         // own fields and attach them to its rules directly, so they are never returned from any
         // buildRules(). They belong to this set too: record everything reachable from its rules
@@ -102,7 +134,9 @@ public final class RuleSets {
         return Optional.ofNullable(ORIGINS.get(rule));
     }
 
-    /** The libraries the rule sets built so far declare in {@code @LibraryVersions}. */
+    /**
+     * The libraries and platforms the rule sets built so far declare in {@code @LibraryVersions}.
+     */
     @Nonnull
     public static Set<String> declaredLibraries() {
         return Set.copyOf(DECLARED_LIBRARIES);
@@ -114,8 +148,18 @@ public final class RuleSets {
     }
 
     /**
-     * Returns the version range a rule set declares with {@link
-     * com.ibm.engine.rule.version.LibraryVersions}, or an unbounded range if it declares none.
+     * The library or platform of the rule set that declares this rule, the one place a rule's
+     * library is defined. Empty for a rule built outside the registry or in a set that names none.
+     */
+    @Nonnull
+    public static Optional<String> libraryOf(@Nonnull IDetectionRule<?> rule) {
+        return versionsOfRule(rule).libraryId();
+    }
+
+    /**
+     * Returns the library and range a rule set declares with {@link
+     * com.ibm.engine.rule.version.LibraryVersions}, or no library and an unbounded range if it
+     * declares none.
      */
     @Nonnull
     public static RuleSetVersions versionsOf(@Nonnull Class<?> type) {

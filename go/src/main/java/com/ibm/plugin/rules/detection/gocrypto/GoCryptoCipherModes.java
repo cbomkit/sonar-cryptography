@@ -24,10 +24,12 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
 
     // cipher.NewGCM(cipher cipher.Block) (cipher.AEAD, error)
@@ -40,7 +42,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GCM"))
                     .withMethodParameter("cipher.Block")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewGCMWithNonceSize(cipher cipher.Block, size int) (cipher.AEAD, error)
@@ -54,7 +55,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("int")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewGCMWithRandomNonce(cipher cipher.Block) (cipher.AEAD, error)
@@ -67,7 +67,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GCM"))
                     .withMethodParameter("cipher.Block")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewGCMWithTagSize(cipher cipher.Block, tagSize int) (cipher.AEAD, error)
@@ -81,7 +80,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("int")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewCBCEncrypter(block cipher.Block, iv []byte) cipher.BlockMode
@@ -95,7 +93,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewCBCDecrypter(block cipher.Block, iv []byte) cipher.BlockMode
@@ -109,7 +106,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewCFBEncrypter(block cipher.Block, iv []byte) cipher.Stream
@@ -123,7 +119,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewCFBDecrypter(block cipher.Block, iv []byte) cipher.Stream
@@ -137,7 +132,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewCTR(block cipher.Block, iv []byte) cipher.Stream
@@ -151,7 +145,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // cipher.NewOFB(block cipher.Block, iv []byte) cipher.Stream
@@ -165,7 +158,6 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cipher.Block")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

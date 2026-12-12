@@ -21,6 +21,7 @@ package com.ibm.plugin.translation;
 
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.language.go.GoScanContext;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.enricher.Enricher;
 import com.ibm.mapper.ITranslationProcess;
 import com.ibm.mapper.model.INode;
@@ -60,7 +61,9 @@ public final class GoTranslationProcess
 
         // 3. Enrich
         final List<INode> enrichedValues =
-                ENRICHER.enrich(rootDetectionStore.getDetectionRule().bundle(), reorganizedValues);
+                ENRICHER.enrich(
+                        RuleSets.libraryOf(rootDetectionStore.getDetectionRule()),
+                        reorganizedValues);
         Utils.printNodeTree("  enriched  ", enrichedValues);
 
         return Collections.unmodifiableCollection(enrichedValues).stream().toList();

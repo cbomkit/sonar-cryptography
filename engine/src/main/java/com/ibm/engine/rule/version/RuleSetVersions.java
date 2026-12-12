@@ -25,24 +25,25 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * The versions a {@link DetectionRuleSet} targets, read from its {@link LibraryVersions}
- * annotation. A rule set without the annotation has no library and an {@linkplain VersionRange#ANY
- * unbounded} range.
+ * The library and versions a {@link DetectionRuleSet} targets, read from its {@link
+ * LibraryVersions} annotation. A rule set without the annotation names no library, so its rules
+ * have none; every rule set that declares rules is meant to carry one.
  */
 public record RuleSetVersions(
         @Nonnull Class<?> ruleSet,
         @Nullable String library,
+        boolean platform,
         @Nonnull VersionRange range,
         @Nonnull String note) {
 
     public static final RuleSetVersions NONE =
-            new RuleSetVersions(Object.class, null, VersionRange.ANY, "");
+            new RuleSetVersions(Object.class, null, false, VersionRange.ANY, "");
 
     @Nonnull
     public static RuleSetVersions of(@Nonnull Class<?> ruleSet) {
         final LibraryVersions annotation = ruleSet.getAnnotation(LibraryVersions.class);
         if (annotation == null) {
-            return new RuleSetVersions(ruleSet, null, VersionRange.ANY, "");
+            return new RuleSetVersions(ruleSet, null, false, VersionRange.ANY, "");
         }
         if (annotation.library().isBlank()) {
             throw new IllegalArgumentException(
@@ -52,6 +53,7 @@ public record RuleSetVersions(
             return new RuleSetVersions(
                     ruleSet,
                     annotation.library(),
+                    annotation.platform(),
                     VersionRange.of(annotation.since(), annotation.until()),
                     annotation.note());
         } catch (IllegalArgumentException e) {
@@ -65,7 +67,7 @@ public record RuleSetVersions(
         return Optional.ofNullable(library);
     }
 
-    /** Whether the rule set applies to every release, which is the case without the annotation. */
+    /** Whether the rule set applies to every release, which is the case without bounds. */
     public boolean isUnrestricted() {
         return range.isUnbounded();
     }

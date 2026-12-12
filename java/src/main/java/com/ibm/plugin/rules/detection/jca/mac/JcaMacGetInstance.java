@@ -26,10 +26,12 @@ import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaMacGetInstance extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> MAC_GET_INSTANCE_1 =
@@ -40,7 +42,6 @@ public final class JcaMacGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> MAC_GET_INSTANCE_2 =
@@ -52,7 +53,6 @@ public final class JcaMacGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(STRING_TYPE)
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> MAC_GET_INSTANCE_3 =
@@ -65,7 +65,6 @@ public final class JcaMacGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .withMethodParameter("java.security.Provider")
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

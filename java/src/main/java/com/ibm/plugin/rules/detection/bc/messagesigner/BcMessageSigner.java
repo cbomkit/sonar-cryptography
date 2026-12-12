@@ -227,7 +227,6 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
                                 .withAnyParameters()
                                 .buildForContext(
                                         new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
-                                .inBundle(() -> "Bc")
                                 .withDependingDetectionRules(
                                         RuleSets.rulesOf(BcMessageSignerInit.class)))
                 .toList();
@@ -242,7 +241,6 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>("SLHDSASigner"))
                 .withoutParameters()
                 .buildForContext(new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
-                .inBundle(() -> "Bc")
                 .withDependingDetectionRules(RuleSets.rulesOf(BcMessageSignerInit.class));
     }
 
@@ -264,7 +262,6 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
                                 .withOverrides(
                                         new DigestContext(Map.of("kind", "ASSET_COLLECTION"))))
                 .buildForContext(new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
-                .inBundle(() -> "Bc")
                 .withDependingDetectionRules(RuleSets.rulesOf(BcMessageSignerInit.class));
     }
 

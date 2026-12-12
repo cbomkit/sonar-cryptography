@@ -70,7 +70,6 @@ public final class GoCryptoPBKDF2 extends DetectionRuleSet<Tree> {
                     .withMethodParameter("func() hash.Hash") // h
                     .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoHash.class))
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // crypto/pbkdf2.Key[Hash hash.Hash](h func() Hash, password string, salt []byte, iter,
@@ -95,7 +94,6 @@ public final class GoCryptoPBKDF2 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @LibraryVersions(library = "golang.org/x/crypto", note = "every release")
@@ -107,7 +105,8 @@ public final class GoCryptoPBKDF2 extends DetectionRuleSet<Tree> {
         }
     }
 
-    static final class Platform extends DetectionRuleSet<Tree> {
+    @LibraryVersions(library = "go", platform = true, note = "every release")
+    static final class StandardLibrary extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
@@ -118,7 +117,7 @@ public final class GoCryptoPBKDF2 extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(XCrypto.class, Platform.class)
+        return Stream.of(XCrypto.class, StandardLibrary.class)
                 .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }

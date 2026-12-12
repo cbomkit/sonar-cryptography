@@ -138,8 +138,26 @@ class VersionRangeTest {
     void readsTheAnnotationOfARuleSet() {
         final RuleSetVersions versions = RuleSets.versionsOf(Annotated.class);
         assertThat(versions.libraryId()).contains("bcprov");
+        assertThat(versions.platform()).isFalse();
         assertThat(versions.range()).isEqualTo(VersionRange.of("1.81", "1.82"));
         assertThat(versions.note()).isEqualTo("moved");
+    }
+
+    @LibraryVersions(library = "jdk", platform = true, note = "every release")
+    static final class Platform extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of();
+        }
+    }
+
+    @Test
+    void readsThatARuleSetIsForAPlatform() {
+        final RuleSetVersions versions = RuleSets.versionsOf(Platform.class);
+        assertThat(versions.libraryId()).contains("jdk");
+        assertThat(versions.platform()).isTrue();
+        assertThat(versions.isUnrestricted()).isTrue();
     }
 
     @Test

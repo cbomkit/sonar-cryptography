@@ -32,9 +32,11 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetChaCha20Poly1305 extends DetectionRuleSet<CSharpTree> {
 
     // chaCha20Poly1305.Encrypt(nonce, plaintext, ciphertext, tag [, associatedData])
@@ -54,7 +56,6 @@ public final class DotNetChaCha20Poly1305 extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("associatedData", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // chaCha20Poly1305.Decrypt(nonce, ciphertext, tag, plaintext [, associatedData])
@@ -74,7 +75,6 @@ public final class DotNetChaCha20Poly1305 extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("plaintext", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("associatedData", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> CHACHA20POLY1305_OP_RULES =
@@ -91,7 +91,6 @@ public final class DotNetChaCha20Poly1305 extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(CHACHA20POLY1305_OP_RULES);
 
     @Nonnull

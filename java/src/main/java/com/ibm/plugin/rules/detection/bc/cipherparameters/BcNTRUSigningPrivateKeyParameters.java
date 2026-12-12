@@ -59,7 +59,6 @@ public final class BcNTRUSigningPrivateKeyParameters extends DetectionRuleSet<Tr
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     /*
@@ -88,7 +87,6 @@ public final class BcNTRUSigningPrivateKeyParameters extends DetectionRuleSet<Tr
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<Tree>> BASE_CONSTRUCTORS =
@@ -105,7 +103,6 @@ public final class BcNTRUSigningPrivateKeyParameters extends DetectionRuleSet<Tr
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUSigningKeyGenerationParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR_2 =
@@ -119,7 +116,6 @@ public final class BcNTRUSigningPrivateKeyParameters extends DetectionRuleSet<Tr
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUSigningKeyGenerationParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR_3 =
@@ -134,7 +130,6 @@ public final class BcNTRUSigningPrivateKeyParameters extends DetectionRuleSet<Tr
                     .addDependingDetectionRules(
                             RuleSets.rulesOf(BcNTRUSigningPublicKeyParameters.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

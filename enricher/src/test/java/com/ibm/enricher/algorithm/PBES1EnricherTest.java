@@ -45,7 +45,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 class PBES1EnricherTest extends TestBase {
 
     private static final DetectionLocation LOC =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
     static Stream<Arguments> oidTable() {
         return Stream.of(

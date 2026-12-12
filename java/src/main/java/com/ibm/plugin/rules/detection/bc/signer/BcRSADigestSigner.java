@@ -45,7 +45,6 @@ public final class BcRSADigestSigner extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -58,7 +57,6 @@ public final class BcRSADigestSigner extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .withMethodParameter("org.bouncycastle.asn1.ASN1ObjectIdentifier")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     @Nonnull

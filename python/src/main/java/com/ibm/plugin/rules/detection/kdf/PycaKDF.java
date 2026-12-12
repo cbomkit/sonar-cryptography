@@ -57,7 +57,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(0)
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "x963")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KBKDFCMAC =
@@ -80,7 +79,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "cmac")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KBKDFHMAC =
@@ -103,7 +101,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "hmac")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> HKDF_EXPAND =
@@ -118,7 +115,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(0)
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "hkdf")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> HKDF =
@@ -134,7 +130,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "hkdf")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONCAT_KDF_HMAC =
@@ -150,7 +145,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "concatkdf")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONCAT_KDF =
@@ -165,7 +159,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(0)
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "concatkdf")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SCRYPT =
@@ -182,7 +175,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .withMethodParameter("int")
                     .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PBKDF2 =
@@ -201,7 +193,6 @@ public final class PycaKDF extends DetectionRuleSet<Tree> {
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ITERATIONS))
                     .asChildOfParameterWithId(0)
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "pbkdf2")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

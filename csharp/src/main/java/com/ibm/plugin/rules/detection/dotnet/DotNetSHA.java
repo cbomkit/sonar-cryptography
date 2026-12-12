@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -67,6 +68,7 @@ import javax.annotation.Nonnull;
  * that was the case in 8 of the 14 files that use a one-shot helper.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -82,7 +84,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MD5"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // MD5.Create("MD5") — named factory (obsolete in .NET 7+, still detectable)
@@ -94,7 +95,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MD5"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new MD5CryptoServiceProvider() — legacy CAPI implementation
@@ -106,7 +106,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MD5"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new MD5Cng() — CNG-backed implementation
@@ -118,7 +117,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MD5"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // =========================================================================
@@ -134,7 +132,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // SHA1.Create("SHA1") — named factory (obsolete in .NET 7+, still detectable)
@@ -146,7 +143,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA1Managed() — pure-managed implementation
@@ -158,7 +154,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA1Cng() — CNG-backed implementation
@@ -170,7 +165,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA1CryptoServiceProvider() — legacy CAPI implementation
@@ -182,7 +176,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // =========================================================================
@@ -198,7 +191,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA256"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // SHA256.Create("SHA256") — named factory (obsolete in .NET 7+, still detectable)
@@ -210,7 +202,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA256"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA256Managed() — pure-managed implementation
@@ -222,7 +213,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA256"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA256Cng() — CNG-backed implementation
@@ -234,7 +224,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA256"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA256CryptoServiceProvider() — legacy CAPI implementation
@@ -246,7 +235,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA256"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // =========================================================================
@@ -262,7 +250,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA384"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // SHA384.Create("SHA384") — named factory (obsolete in .NET 7+, still detectable)
@@ -274,7 +261,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA384"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA384Managed() — pure-managed implementation
@@ -286,7 +272,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA384"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA384Cng() — CNG-backed implementation
@@ -298,7 +283,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA384"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA384CryptoServiceProvider() — legacy CAPI implementation
@@ -310,7 +294,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA384"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // =========================================================================
@@ -326,7 +309,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // SHA512.Create("SHA512") — named factory (obsolete in .NET 7+, still detectable)
@@ -338,7 +320,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA512Managed() — pure-managed implementation
@@ -350,7 +331,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA512Cng() — CNG-backed implementation
@@ -362,7 +342,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new SHA512CryptoServiceProvider() — legacy CAPI implementation
@@ -374,7 +353,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // =========================================================================
@@ -393,7 +371,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RIPEMD160"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // RIPEMD160.Create("System.Security.Cryptography.RIPEMD160") — named factory
@@ -405,7 +382,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RIPEMD160"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new RIPEMD160Managed() — pure-managed implementation
@@ -417,7 +393,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RIPEMD160"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     /**
@@ -435,7 +410,6 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>(digest))
                 .withAnyParameters()
                 .buildForContext(new DigestContext())
-                .inBundle(() -> "DotNet")
                 .withoutDependingDetectionRules();
     }
 

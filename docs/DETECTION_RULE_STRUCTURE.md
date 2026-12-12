@@ -41,7 +41,6 @@ new DetectionRuleBuilder<T>()
          [.addDependingDetectionRules(detectionRules)]?
      ]+
      .buildForContext(detectionValueContext)
-     .inBundle(bundle)
      .withDependingDetectionRules(detectionRules) | .withoutDependingDetectionRules()
 ```
 
@@ -118,7 +117,6 @@ new DetectionRuleBuilder<Tree>()
     .withNamedMethodParameter("b", "int")
     .withOptionalNamedMethodParameter("c", "str")
     .buildForContext(new DigestContext())
-    .inBundle(() -> "Test")
     .withoutDependingDetectionRules();
 ```
 
@@ -160,9 +158,7 @@ In the second case, using `buildForContext(new SecretKeyContext())`, you can cap
 Additionally, you can add more precise information in your context if necessary, using the constructor `DetectionContext(@Nonnull Map<String, String> properties)` to add (multiple) properties to any context.
 For example, to specify that your AES cipher is a block cipher, you can use the specific context `buildForContext(new CipherContext(Map.of("kind", "BLOCK_CIPHER"))`. This context first coarsely categorizes your finding as related to ciphers, and specifies more precisely that it is a block cipher.
 
-After, we have `inBundle(IBundle bundle)` that requires us to link our rule to a bundle identifier ([`IBundle`](../engine/src/main/java/com/ibm/engine/rule/IBundle.java)).
-We typically use a short identifier of the cryptography library for the bundle, like "Jca" for JCA and "Bc" for BouncyCastle.
-This will then be useful when we translate the detected findings: we use the bundle identifier to distinguish between the cryptography libraries and apply an adequate translation.
+A rule does not name its library itself: the [`DetectionRuleSet`](../engine/src/main/java/com/ibm/engine/rule/DetectionRuleSet.java) that declares it does, with [`@LibraryVersions`](../engine/src/main/java/com/ibm/engine/rule/version/LibraryVersions.java) (see [below](#rules-for-apis-that-only-some-library-releases-have)). That one annotation is what the engine selects rules by, what translators and enrichers use to tell libraries apart (`DetectionLocation.libraryIfAny()`), and what the CBOM records.
 
 And finally, we can finish the specification of the detection rules by adding top level dependent detection rules with `withDependingDetectionRules(List<IDetectionRule<T>> detectionRules)` (or not, using `withoutDependingDetectionRules()` instead).
 These are similar to the parameter dependent rules, but instead of applying these rules on a parameter, they are applied to the object itself, i.e. to the object with which the rule matched in the first place[^2].
@@ -200,7 +196,6 @@ new DetectionRuleBuilder<Tree>()
         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
         .asChildOfParameterWithId(-1)
     .buildForContext(context)
-    .inBundle(() -> "Bc")
     .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class));
 ```
 
@@ -231,7 +226,6 @@ new DetectionRuleBuilder<T>()
     .shouldBeDetectedAs(actionFactory)
     .withoutParameters() | withAnyParameters()
     .buildForContext(detectionValueContext)
-    .inBundle(bundle)
     .withDependingDetectionRules(detectionRules) | .withoutDependingDetectionRules()
 ```
 
@@ -265,7 +259,8 @@ public final class BcMLDSASigner extends DetectionRuleSet<Tree> {
 
 - The range is half-open, `[since, until)`: `since` is the first release with the API, `until` the first one without it. Leave a bound out for an open range. Versions are dot-separated numbers.
 - Set `until` only once a release has removed or moved the API, to that release. While the newest release still has the API, leave `until` out. Each bound then records a past change, so a new library release never requires raising one; it only requires adding an `until` where it removes something.
-- Tag every rule set of a library, with no bounds where the API never changed (`@LibraryVersions(library = "bcprov", note = "every release")`), so an analysis that does not list the library skips all its rules. Leave the annotation out only for platform rules, such as JCA, which every analysis runs. Use the library's package-manager name as its id (`spring-security`, `nimbus-jose-jwt`), one id per separately versioned library. A rule set carries one library, so a role that covers several (e.g. JWT verification in three libraries) gets a nested set per library. In Java, Python and Go, [`JavaLibraryTagsTest`](../java/src/test/java/com/ibm/plugin/rules/detection/version/JavaLibraryTagsTest.java), [`PythonLibraryTagsTest`](../python/src/test/java/com/ibm/plugin/rules/detection/version/PythonLibraryTagsTest.java) and [`GoLibraryTagsTest`](../go/src/test/java/com/ibm/plugin/rules/detection/version/GoLibraryTagsTest.java) map each package to its library (Go: each module; its standard library is the platform). C# rules mostly match any receiver, so [`CSharpLibraryTagsTest`](../csharp/src/test/java/com/ibm/plugin/rules/detection/version/CSharpLibraryTagsTest.java) maps each rules package (`dotnet`, `openssl`, ...) to its library instead, and keeps one library per package and fails for a rule set whose types belong to no known package, to several libraries, or to a library other than the one it names; add a new library's packages there.
+- Tag every rule set that declares rules, with no bounds where the API never changed (`@LibraryVersions(library = "bcprov", note = "every release")`), so an analysis that does not list the library skips all its rules. The annotation is the only place a rule's library is declared: the engine selects by it, and translators and enrichers that differ by library read it from the location (`DetectionLocation.libraryIfAny()`). Use the library's package-manager name as its id (`spring-security`, `nimbus-jose-jwt`), one id per separately versioned library.
+- Mark an API the runtime provides as a platform: `@LibraryVersions(library = "jdk", platform = true, note = "every release")`. The platform ids are `jdk`, `servlet` and `jax-rs` in Java, `go` in Go, and `dotnet` and `windows` in C#. A platform's rule sets run under any selection that does not name the platform, so a scan for `bcprov@1.81` still runs the JCA rules. Naming it, e.g. `jdk@17`, also selects by the set's range. Only registries that just combine other sets may leave the annotation out; a rule set with rules of its own and no annotation does not run once any library is listed. A rule set carries one library, so a role that covers several (e.g. JWT verification in three libraries) gets a nested set per library. In Java, Python and Go, [`JavaLibraryTagsTest`](../java/src/test/java/com/ibm/plugin/rules/detection/version/JavaLibraryTagsTest.java), [`PythonLibraryTagsTest`](../python/src/test/java/com/ibm/plugin/rules/detection/version/PythonLibraryTagsTest.java) and [`GoLibraryTagsTest`](../go/src/test/java/com/ibm/plugin/rules/detection/version/GoLibraryTagsTest.java) map each package to its library (Go: each module; its standard library is the platform). C# rules mostly match any receiver, so [`CSharpLibraryTagsTest`](../csharp/src/test/java/com/ibm/plugin/rules/detection/version/CSharpLibraryTagsTest.java) maps each rules package (`dotnet`, `openssl`, ...) to its library instead, and keeps one library per package and fails for a rule set whose types belong to no known package, to several libraries, or to a library other than the one it names; add a new library's packages there.
 - Each rule set carries one range. When a role mixes ranges, give each range a nested class, named after its bounds (`AllReleases`, `Until184`, `Since181`, `From179Until186`), and let the enclosing set list them all. A class that moved appears once per package, each in the nested class of the range it lived there.
 - Build nested sets through `RuleSets.rulesOf` (or `RuleSet.of(...).withOverrides(...)` for a `ContextualDetectionRuleSet`), so each rule stays attributed to the set that declares it: `RuleSets.declaringRuleSet(rule)` then returns that set, and `RuleSets.versionsOf(set)` its range.
 
@@ -273,8 +268,8 @@ For Bouncy Castle, [`BouncyCastleVersionRangeTest`](../java/src/test/java/com/ib
 
 The ranges take effect in two ways:
 
-- **Selection.** When an analysis is given the releases a project uses (`sonar.cryptoScanner.libraries=bcprov@1.81` in the plugin, `ScannerService.setLibraries(...)` in the standalone library), a rule set tagged for a library runs only if that library is given and its range includes the given release. Rule sets without `@LibraryVersions` (platform rules) always run; with nothing given, every rule runs. The engine applies this wherever it starts or follows a rule: a top-level rule in `DetectionExecutive`, and the rules a finding leads to, through its calls, parameters and hooks, in `Handler.selected(...)`. The selection is held for the running analysis in [`LibrarySelections`](../engine/src/main/java/com/ibm/engine/rule/version/LibrarySelections.java), per language support class where the standalone library scans languages concurrently. The library ids a user can select are the ones the rule sets declare in `@LibraryVersions`, collected while rule sets are built (`RuleSets.declaredLibraries()`), so a new library needs no registration beyond its annotations. A language module therefore exposes `buildDetectionRules()`, which the plugin calls for every available language before it reads the setting.
-- **The CBOM.** Each finding of a tagged rule set records its range on its location (`DetectionLocation.libraryRange()`), and the CBOM writes it as a `cbomkit:library` component property in Maven range notation, e.g. `bcprov@[1.84,)` or `bcprov@(,1.87)` (`bcprov@*` for a set tagged without a range). A component that an untagged rule found too also lists `*`, so the ranges never suggest the asset depends on those releases alone. Translators build locations through `ITranslator.locationOf(...)`, which attaches the range, so a language needs no code of its own for this either.
+- **Selection.** When an analysis is given the releases a project uses (`sonar.cryptoScanner.libraries=bcprov@1.81` in the plugin, `ScannerService.setLibraries(...)` in the standalone library), a library's rule set runs only if that library is given and its range includes the given release. A platform's rule set runs unless its platform is given with a release outside its range. With nothing given, every rule runs. The engine applies this wherever it starts or follows a rule: a top-level rule in `DetectionExecutive`, and the rules a finding leads to, through its calls, parameters and hooks, in `Handler.selected(...)`. The selection is held for the running analysis in [`LibrarySelections`](../engine/src/main/java/com/ibm/engine/rule/version/LibrarySelections.java), per language support class where the standalone library scans languages concurrently. The library ids a user can select are the ones the rule sets declare in `@LibraryVersions`, collected while rule sets are built (`RuleSets.declaredLibraries()`), so a new library needs no registration beyond its annotations. A language module therefore exposes `buildDetectionRules()`, which the plugin calls for every available language before it reads the setting.
+- **The CBOM.** Each finding of a library's rule set records the library and range on its location (`DetectionLocation.libraryRange()`), and the CBOM writes it as a `cbomkit:library` component property in Maven range notation, e.g. `bcprov@[1.84,)` or `bcprov@(,1.87)` (`bcprov@*` for a set tagged without a range). Platform findings record no range. A component that a platform rule found too also lists `*`, so the ranges never suggest the asset depends on those releases alone. Translators build locations through `ITranslator.locationOf(...)`, which attaches the range, so a language needs no code of its own for this either.
 
 Detecting the release from the project's build is not supported yet ([#650](https://github.com/cbomkit/sonar-cryptography/issues/650)).
 

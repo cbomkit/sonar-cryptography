@@ -79,7 +79,6 @@ public final class Dcm4cheDicom extends DetectionRuleSet<Tree> {
     private static final String PROTOCOL_ENUM = "org.dcm4che3.net.Connection$Protocol";
     private static final String STRING = "java.lang.String";
     private static final String DICOM = "DICOM";
-    private static final String BUNDLE = "Dcm4che";
 
     @Nonnull
     private static ProtocolContext context() {
@@ -95,7 +94,6 @@ public final class Dcm4cheDicom extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(DICOM))
                     .withoutParameters()
                     .buildForContext(context())
-                    .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
     /** {@code new ApplicationEntity("STORESCU")} -- the same, with the AE title given. */
@@ -107,7 +105,6 @@ public final class Dcm4cheDicom extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(DICOM))
                     .withMethodParameter(STRING)
                     .buildForContext(context())
-                    .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
     /**
@@ -128,7 +125,6 @@ public final class Dcm4cheDicom extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(DICOM))
                     .withAnyParameters()
                     .buildForContext(context())
-                    .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
     /**
@@ -146,7 +142,6 @@ public final class Dcm4cheDicom extends DetectionRuleSet<Tree> {
                     .withMethodParameter(PROTOCOL_ENUM)
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
     @Nonnull

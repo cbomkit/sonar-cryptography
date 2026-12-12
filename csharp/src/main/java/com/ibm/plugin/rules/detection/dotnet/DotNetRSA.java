@@ -36,6 +36,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -80,6 +81,7 @@ import javax.annotation.Nonnull;
  * variable) simply yields no value, exactly as if nothing had been captured at all.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -95,7 +97,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -118,7 +119,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.Decrypt(data, padding) / rsa.Decrypt(data, destination, padding)
@@ -134,7 +134,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.TryEncrypt(data, destination, padding, out bytesWritten)
@@ -151,7 +150,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.TryDecrypt(data, destination, padding, out bytesWritten)
@@ -168,7 +166,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> CIPHER_OP_RULES =
@@ -202,7 +199,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("offset", "int")
                     .withOptionalNamedMethodParameter("count", "int")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.TrySignData(data, destination, hashAlgorithm, padding, out bytesWritten)
@@ -222,7 +218,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.SignHash(hash, hashAlgorithm, padding)
@@ -240,7 +235,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.TrySignHash(hash, destination, hashAlgorithm, padding, out bytesWritten)
@@ -260,7 +254,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.VerifyData(data, signature, hashAlgorithm, padding) [+ offset/length or Stream overloads]
@@ -281,7 +274,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("offset", "int")
                     .withOptionalNamedMethodParameter("count", "int")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rsa.VerifyHash(hash, signature, hashAlgorithm, padding)
@@ -300,7 +292,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("signature", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> SIGNATURE_OP_RULES =
@@ -338,7 +329,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // RSA.Create(int keySizeInBits) / RSA.Create(string algName) [obsolete] /
@@ -359,7 +349,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // new RSACryptoServiceProvider()
@@ -371,7 +360,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // new RSACryptoServiceProvider(int dwKeySize) / (CspParameters) — a CspParameters argument
@@ -386,7 +374,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // new RSACryptoServiceProvider(int dwKeySize, CspParameters parameters)
@@ -401,7 +388,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // CspParameters
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // new RSACng() — CNG-backed implementation.
@@ -413,7 +399,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // new RSACng(CngKey) / new RSACng(int keySizeInBits) — a CngKey argument never resolves to an
@@ -428,7 +413,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // new RSAOpenSsl()
@@ -440,7 +424,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     // new RSAOpenSsl(int keySizeInBits) / (IntPtr) / (RSAParameters) / (SafeEvpPKeyHandle) — only
@@ -455,7 +438,6 @@ public final class DotNetRSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RSA_DEPENDING_RULES);
 
     /**

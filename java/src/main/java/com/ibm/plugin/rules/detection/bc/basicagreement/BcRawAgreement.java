@@ -47,7 +47,6 @@ public final class BcRawAgreement extends DetectionRuleSet<Tree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>(agreement))
                 .withoutParameters()
                 .buildForContext(new KeyContext(Map.of("kind", "DH")))
-                .inBundle(() -> "Bc")
                 .withoutDependingDetectionRules();
     }
 

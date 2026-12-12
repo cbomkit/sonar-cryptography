@@ -107,7 +107,6 @@ public final class MailKit extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("useSsl", "bool")
                     .withOptionalNamedMethodParameter("cancellationToken", MethodMatcher.ANY)
                     .buildForContext(new ProtocolContext(Map.of("kind", "MAILKIT")))
-                    .inBundle(() -> "MailKit")
                     .withoutDependingDetectionRules();
 
     @Nonnull

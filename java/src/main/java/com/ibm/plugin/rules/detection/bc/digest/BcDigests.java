@@ -124,7 +124,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                             // We want to capture all possible constructors (some have arguments)
                             .withAnyParameters()
                             .buildForContext(context)
-                            .inBundle(() -> "Bc")
                             .withoutDependingDetectionRules());
         }
         return constructorsList;
@@ -145,7 +144,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(regularConstructors(detectionValueContext))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         constructorsList.add(
@@ -158,7 +156,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .withMethodParameter("int")
                         .shouldBeDetectedAs(new DigestSizeFactory<>(Size.UnitType.BYTE))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         // add custom constructors for SHAKE to get the digest size
@@ -170,7 +167,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .shouldBeDetectedAs(new ValueActionFactory<>("SHAKEDigest"))
                         .withoutParameters()
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         constructorsList.add(
@@ -183,7 +179,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .shouldBeDetectedAs(new DigestSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         return constructorsList;

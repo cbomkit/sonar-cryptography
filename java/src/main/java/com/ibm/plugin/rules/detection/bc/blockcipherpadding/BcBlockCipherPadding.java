@@ -54,7 +54,6 @@ public final class BcBlockCipherPadding extends DetectionRuleSet<Tree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(padding))
                             .withoutParameters()
                             .buildForContext(new CipherContext(Map.of("kind", "PADDING")))
-                            .inBundle(() -> "Bc")
                             .withoutDependingDetectionRules());
         }
         return constructorsList;

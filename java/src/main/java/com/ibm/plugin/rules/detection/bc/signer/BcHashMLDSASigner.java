@@ -77,7 +77,6 @@ public final class BcHashMLDSASigner extends DetectionRuleSet<Tree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>("HashMLDSASigner"))
                 .withoutParameters()
                 .buildForContext(new SignatureContext())
-                .inBundle(() -> "Bc")
                 .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
     }
 }

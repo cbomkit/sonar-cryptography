@@ -35,7 +35,7 @@ class SHA2EnricherTest extends TestBase {
     @Test
     void oid1() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final SHA2 sha256 = new SHA2(256, testDetectionLocation);
         this.logBefore(sha256);
 
@@ -51,7 +51,7 @@ class SHA2EnricherTest extends TestBase {
     @Test
     void oid2() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final SHA2 sha512256 =
                 new SHA2(256, new SHA2(512, testDetectionLocation), testDetectionLocation);
         this.logBefore(sha512256);
@@ -68,7 +68,7 @@ class SHA2EnricherTest extends TestBase {
     @Test
     void blockSize() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final SHA2 sha256 = new SHA2(256, testDetectionLocation);
         this.logBefore(sha256);
 

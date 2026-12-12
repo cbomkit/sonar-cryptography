@@ -84,7 +84,6 @@ public final class Dcm4cheConnectionTls extends DetectionRuleSet<Tree> {
             rule = rule.withMethodParameter(STRING).shouldBeDetectedAs(new CipherSuiteFactory<>());
         }
         return rule.buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                .inBundle(() -> "Dcm4che")
                 .withoutDependingDetectionRules();
     }
 
@@ -101,7 +100,6 @@ public final class Dcm4cheConnectionTls extends DetectionRuleSet<Tree> {
             rule = rule.withMethodParameter(STRING).shouldBeDetectedAs(new ProtocolFactory<>());
         }
         return rule.buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                .inBundle(() -> "Dcm4che")
                 .withoutDependingDetectionRules();
     }
 

@@ -26,6 +26,7 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.RuleSetVersions;
 import com.ibm.plugin.rules.detection.JavaDetectionRules;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -45,9 +46,10 @@ import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every rule set names the library its rules are for, so a selection that does not list a library
- * skips all of its rules. Platform rules, for the JDK and for the Servlet and JAX-RS APIs an
- * application server provides, name none and always run.
+ * Every rule set names the library or platform its rules are for, so a selection that does not list
+ * a library skips all of its rules. Platform rules, for the JDK and for the Servlet and JAX-RS APIs
+ * an application server provides, are marked {@code platform} and run under any selection that does
+ * not name them.
  */
 class JavaLibraryTagsTest {
 
@@ -66,60 +68,83 @@ class JavaLibraryTagsTest {
         LIBRARY_BY_PACKAGE.put("org.opensaml.", "opensaml");
     }
 
-    private static final List<String> PLATFORM_PACKAGES =
-            List.of(
-                    "java.",
-                    "javax.crypto.",
-                    "javax.net.ssl.",
-                    "javax.servlet.",
-                    "jakarta.servlet.",
-                    "javax.ws.rs.",
-                    "jakarta.ws.rs.");
+    private static final Map<String, String> PLATFORM_BY_PACKAGE = new LinkedHashMap<>();
+
+    static {
+        PLATFORM_BY_PACKAGE.put("java.", "jdk");
+        PLATFORM_BY_PACKAGE.put("javax.crypto.", "jdk");
+        PLATFORM_BY_PACKAGE.put("javax.net.ssl.", "jdk");
+        PLATFORM_BY_PACKAGE.put("javax.servlet.", "servlet");
+        PLATFORM_BY_PACKAGE.put("jakarta.servlet.", "servlet");
+        PLATFORM_BY_PACKAGE.put("javax.ws.rs.", "jax-rs");
+        PLATFORM_BY_PACKAGE.put("jakarta.ws.rs.", "jax-rs");
+    }
 
     @Test
     void everyRuleSetNamesTheLibraryOfItsTypes() {
         final Map<Class<?>, Set<String>> librariesByRuleSet = new LinkedHashMap<>();
+        final Map<Class<?>, Set<String>> platformsByRuleSet = new LinkedHashMap<>();
         final Set<String> unknown = new TreeSet<>();
         for (IDetectionRule<?> rule : reachableRules()) {
             final Class<?> ruleSet = RuleSets.declaringRuleSet(rule).orElseThrow();
             final Set<String> libraries =
                     librariesByRuleSet.computeIfAbsent(ruleSet, k -> new TreeSet<>());
+            final Set<String> platforms =
+                    platformsByRuleSet.computeIfAbsent(ruleSet, k -> new TreeSet<>());
             for (String type : types(rule)) {
-                final Optional<String> library = libraryOf(type);
+                final Optional<String> library = idOf(LIBRARY_BY_PACKAGE, type);
+                final Optional<String> platform = idOf(PLATFORM_BY_PACKAGE, type);
                 if (library.isPresent()) {
                     libraries.add(library.get());
-                } else if (PLATFORM_PACKAGES.stream().noneMatch(type::startsWith)) {
+                } else if (platform.isPresent()) {
+                    platforms.add(platform.get());
+                } else {
                     unknown.add(type);
                 }
             }
         }
         assertThat(unknown)
-                .as("types of neither a platform package nor a known library; add their package")
+                .as("types of neither a known platform nor a known library; add their package")
                 .isEmpty();
 
         final Map<String, String> problems = new TreeMap<>();
         librariesByRuleSet.forEach((ruleSet, libraries) -> {
-            final String declared = RuleSets.versionsOf(ruleSet).library();
-            if (libraries.size() > 1) {
-                problems.put(name(ruleSet), "mixes " + libraries + "; split it per library");
-            } else if (!Objects.equals(libraries.stream().findFirst().orElse(null), declared)) {
+            final RuleSetVersions versions = RuleSets.versionsOf(ruleSet);
+            // a library's types decide; a set naming only platform types is for that platform
+            final Set<String> expected =
+                    libraries.isEmpty() ? platformsByRuleSet.get(ruleSet) : libraries;
+            if (expected.size() > 1) {
+                problems.put(name(ruleSet), "mixes " + expected + "; split it per library");
+            } else if (!Objects.equals(
+                            expected.stream().findFirst().orElse(null), versions.library())
+                    || versions.platform() == !libraries.isEmpty()) {
                 problems.put(
                         name(ruleSet),
                         "names "
-                                + (declared == null ? "no library" : declared)
+                                + describe(versions)
                                 + " but matches "
-                                + (libraries.isEmpty() ? "platform types" : libraries));
+                                + (libraries.isEmpty() ? "platform " : "library ")
+                                + expected);
             }
         });
         assertThat(problems).as("rule sets with the wrong @LibraryVersions library").isEmpty();
     }
 
     @Nonnull
-    private static Optional<String> libraryOf(@Nonnull String type) {
-        return LIBRARY_BY_PACKAGE.entrySet().stream()
+    private static Optional<String> idOf(
+            @Nonnull Map<String, String> idByPackage, @Nonnull String type) {
+        return idByPackage.entrySet().stream()
                 .filter(entry -> type.startsWith(entry.getKey()))
                 .map(Map.Entry::getValue)
                 .findFirst();
+    }
+
+    @Nonnull
+    private static String describe(@Nonnull RuleSetVersions versions) {
+        if (versions.library() == null) {
+            return "no library";
+        }
+        return (versions.platform() ? "platform " : "library ") + versions.library();
     }
 
     /** The types a rule is invoked on and takes as parameters, without primitives and arrays. */

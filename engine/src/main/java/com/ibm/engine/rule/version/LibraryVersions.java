@@ -26,14 +26,18 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * Declares which releases of a library or platform a {@link com.ibm.engine.rule.DetectionRuleSet}
- * targets.
+ * Declares the library or platform a {@link com.ibm.engine.rule.DetectionRuleSet} is for, and which
+ * of its releases the set targets. This is the one place a rule's library is declared: the engine
+ * selects rules by it, translators and enrichers dispatch on it, and the CBOM records it.
  *
- * <p>Put it on every rule set of a library, so a selection that does not list the library skips
- * them all. Without bounds, the rule set targets every release, which is right for APIs that have
- * not changed. Add bounds where the classes exist only in some releases: a class added in a
- * release, moved to another package, or removed. A rule set without the annotation is a platform
- * rule (e.g. JCA), which every analysis runs.
+ * <p>Every rule set that declares rules carries it. Without bounds, the rule set targets every
+ * release, which is right for APIs that have not changed. Add bounds where the classes exist only
+ * in some releases: a class added in a release, moved to another package, or removed.
+ *
+ * <p>Set {@link #platform()} for an API the runtime provides rather than a dependency, such as the
+ * JDK's JCA or Go's standard library. A selection that lists library releases runs a library's rule
+ * sets only if it lists the library, and a platform's unless it lists the platform with a release
+ * outside the set's range.
  *
  * <p>The range is half-open, {@code [since, until)}. {@code since} is the first release that has
  * the API, {@code until} the first release that no longer has it under the names the rule set
@@ -45,6 +49,9 @@ import java.lang.annotation.Target;
  * <pre>{@code
  * @LibraryVersions(library = "bcprov", since = "1.84", note = "copied to crypto.signers")
  * static final class Since184 extends DetectionRuleSet<Tree> { ... }
+ *
+ * @LibraryVersions(library = "jdk", platform = true, note = "every release")
+ * public final class JcaCipherGetInstance extends DetectionRuleSet<Tree> { ... }
  * }</pre>
  */
 @Documented
@@ -53,10 +60,17 @@ import java.lang.annotation.Target;
 public @interface LibraryVersions {
 
     /**
-     * The library or platform, as a stable lowercase id such as {@code bcprov}, {@code jdk}, {@code
-     * python} or {@code go}.
+     * The library or platform, as a stable id: the package-manager name of a library, such as
+     * {@code bcprov}, {@code cryptography} or {@code golang.org/x/crypto}, or the name of a
+     * platform, such as {@code jdk} or {@code go}.
      */
     String library();
+
+    /**
+     * Whether {@link #library()} is a platform the runtime provides, whose rules run under any
+     * selection that does not name it.
+     */
+    boolean platform() default false;
 
     /** First release that has the API, inclusive. Empty for no lower bound. */
     String since() default "";

@@ -62,7 +62,6 @@ public final class BcPBEParametersGenerator extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new ValueActionFactory<>("PKCS5S2ParametersGenerator"))
                         .withoutParameters()
                         .buildForContext(new CipherContext(Map.of("kind", "PBE")))
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         /*
@@ -81,7 +80,6 @@ public final class BcPBEParametersGenerator extends DetectionRuleSet<Tree> {
                                 new ValueActionFactory<>("OpenSSLPBEParametersGenerator[MD5]"))
                         .withoutParameters()
                         .buildForContext(new CipherContext(Map.of("kind", "PBE")))
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         /* All constructors with a Digest argument */
@@ -95,7 +93,6 @@ public final class BcPBEParametersGenerator extends DetectionRuleSet<Tree> {
                             .withMethodParameter("org.bouncycastle.crypto.Digest")
                             .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                             .buildForContext(new CipherContext(Map.of("kind", "PBE")))
-                            .inBundle(() -> "Bc")
                             .withoutDependingDetectionRules());
         }
 

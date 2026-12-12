@@ -28,7 +28,9 @@ import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.engine.rule.version.VersionRange;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
@@ -112,7 +114,6 @@ class RuleSetsTest {
                             .shouldBeDetectedAs(new ValueActionFactory<>("own"))
                             .withoutParameters()
                             .buildForContext(new DigestContext())
-                            .inBundle(() -> "Test")
                             .withoutDependingDetectionRules());
         }
     }
@@ -175,7 +176,6 @@ class RuleSetsTest {
                 .shouldBeDetectedAs(new ValueActionFactory<>(owner))
                 .withoutParameters()
                 .buildForContext(new DigestContext())
-                .inBundle(() -> "Test")
                 .withDependingDetectionRules(next);
     }
 
@@ -189,7 +189,6 @@ class RuleSetsTest {
                         .shouldBeDetectedAs(new ValueActionFactory<>("loose"))
                         .withoutParameters()
                         .buildForContext(new DigestContext())
-                        .inBundle(() -> "Test")
                         .withoutDependingDetectionRules();
         assertThat(RuleSets.declaringRuleSet(rule)).isEmpty();
         assertThat(RuleSets.versionsOfRule(rule).isUnrestricted()).isTrue();
@@ -211,5 +210,65 @@ class RuleSetsTest {
         assertThat(RuleSets.versionsOfRule(rule).range()).isEqualTo(VersionRange.of("2.0", ""));
         assertThat(RuleSets.versionsOfRule(RuleSets.rulesOf(OwnRule.class).get(0)).isUnrestricted())
                 .isTrue();
+    }
+
+    @LibraryVersions(library = "test-platform", platform = true, note = "test")
+    static final class PlatformRule extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of(rule("test.Platform", List.of()));
+        }
+    }
+
+    /** Takes rules from sets of two libraries and names a library of its own. */
+    @LibraryVersions(library = "test-aggregator", note = "test")
+    static final class LibraryAggregator extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return Stream.of(Versioned.class, PlatformRule.class)
+                    .flatMap(set -> RuleSets.rulesOf(set).stream())
+                    .toList();
+        }
+    }
+
+    @Test
+    void readsTheLibraryOfARuleFromTheSetThatDeclaresIt() {
+        final List<IDetectionRule<Object>> rules = RuleSets.rulesOf(LibraryAggregator.class);
+        // the aggregator's own library does not override the one each rule's set declares
+        assertThat(rules)
+                .extracting(RuleSets::libraryOf)
+                .containsExactly(Optional.of("test-lib"), Optional.of("test-platform"));
+        assertThat(RuleSets.versionsOfRule(rules.get(1)).platform()).isTrue();
+        assertThat(RuleSets.declaredLibraries()).contains("test-lib", "test-platform");
+        assertThat(RuleSets.libraryOf(RuleSets.rulesOf(OwnRule.class).get(0))).isEmpty();
+    }
+
+    @LibraryVersions(library = "test-mixed", note = "test")
+    static final class MixedAsLibrary extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of();
+        }
+    }
+
+    @LibraryVersions(library = "test-mixed", platform = true, note = "test")
+    static final class MixedAsPlatform extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of();
+        }
+    }
+
+    @Test
+    void rejectsAnIdDeclaredAsBothALibraryAndAPlatform() {
+        RuleSets.rulesOf(MixedAsLibrary.class);
+        assertThatThrownBy(() -> RuleSets.rulesOf(MixedAsPlatform.class))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("'test-mixed' as a platform")
+                .hasMessageContaining(MixedAsLibrary.class.getName());
     }
 }

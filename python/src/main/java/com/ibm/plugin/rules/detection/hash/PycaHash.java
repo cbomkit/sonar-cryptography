@@ -68,7 +68,6 @@ public final class PycaHash extends DetectionRuleSet<Tree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(hash))
                             .withAnyParameters()
                             .buildForContext(new DigestContext())
-                            .inBundle(() -> "Pyca")
                             .withoutDependingDetectionRules());
         }
         return rules;
@@ -82,7 +81,6 @@ public final class PycaHash extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cryptography.hazmat.primitives.hashes.*")
                     .addDependingDetectionRules(hashesRules())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     // Detects hashes.Hash(hashes.SHA256()) and similar direct hash-computation usages.
@@ -94,7 +92,6 @@ public final class PycaHash extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cryptography.hazmat.primitives.hashes.*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

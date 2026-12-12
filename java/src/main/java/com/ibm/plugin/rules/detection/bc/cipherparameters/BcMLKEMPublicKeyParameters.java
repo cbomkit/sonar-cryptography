@@ -47,7 +47,6 @@ public final class BcMLKEMPublicKeyParameters extends DetectionRuleSet<Tree> {
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                     .withMethodParameter("byte[]")
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> MLKEM_PUBLIC_KEY_PARAMETERS_2 =
@@ -61,7 +60,6 @@ public final class BcMLKEMPublicKeyParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("byte[]")
                     .withMethodParameter("byte[]")
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

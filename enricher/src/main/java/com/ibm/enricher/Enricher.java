@@ -19,7 +19,6 @@
  */
 package com.ibm.enricher;
 
-import com.ibm.engine.rule.IBundle;
 import com.ibm.enricher.algorithm.AESEnricher;
 import com.ibm.enricher.algorithm.AbstractAssetCollectionEnricher;
 import com.ibm.enricher.algorithm.HMACEnricher;
@@ -39,13 +38,15 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 
-/** Applies bundle-specific rules before shared enrichment. */
+/** Applies library-specific rules before shared enrichment. */
 public final class Enricher {
+    /** Keyed by the library id a rule set declares in {@code @LibraryVersions}. */
     @Nonnull
-    private static final Map<String, List<IEnricher>> BUNDLE_ENRICHERS =
-            Map.of("Pyca", List.of(new PycaAesXtsEnricher()));
+    private static final Map<String, List<IEnricher>> LIBRARY_ENRICHERS =
+            Map.of("cryptography", List.of(new PycaAesXtsEnricher()));
 
     @Nonnull
     private static final List<IEnricher> SHARED_ENRICHERS =
@@ -63,38 +64,42 @@ public final class Enricher {
                     new KEMEnricher(),
                     new SecretKeyEnricher());
 
-    /** Enriches each tree, falling back to the supplied bundle where no location is available. */
+    /**
+     * Enriches each tree, falling back to the supplied library where a node records none, e.g. a
+     * collection without a location.
+     */
     @Nonnull
-    public List<INode> enrich(@Nonnull IBundle bundle, @Nonnull Collection<? extends INode> nodes) {
-        return enrich(bundle, nodes, BUNDLE_ENRICHERS);
+    public List<INode> enrich(
+            @Nonnull Optional<String> library, @Nonnull Collection<? extends INode> nodes) {
+        return enrich(library, nodes, LIBRARY_ENRICHERS);
     }
 
     @Nonnull
     List<INode> enrich(
-            @Nonnull IBundle bundle,
+            @Nonnull Optional<String> library,
             @Nonnull Collection<? extends INode> nodes,
-            @Nonnull Map<String, List<IEnricher>> bundleEnrichers) {
-        return nodes.stream().map(node -> enrichTree(bundle, node, bundleEnrichers)).toList();
+            @Nonnull Map<String, List<IEnricher>> libraryEnrichers) {
+        return nodes.stream().map(node -> enrichTree(library, node, libraryEnrichers)).toList();
     }
 
     @Nonnull
     private INode enrichTree(
-            @Nonnull IBundle inheritedBundle,
+            @Nonnull Optional<String> inheritedLibrary,
             @Nonnull INode node,
-            @Nonnull Map<String, List<IEnricher>> bundleEnrichers) {
-        // Use the node's bundle when the tree combines findings from different libraries.
-        final IBundle bundle = node.getBundle().orElse(inheritedBundle);
-        final INode enriched = enrichNode(bundle, node, bundleEnrichers);
+            @Nonnull Map<String, List<IEnricher>> libraryEnrichers) {
+        // Use the node's library when the tree combines findings from different libraries.
+        final Optional<String> library = node.getLibrary().or(() -> inheritedLibrary);
+        final INode enriched = enrichNode(library, node, libraryEnrichers);
 
-        // Traverse collection members with the same bundle context.
+        // Traverse collection members with the same library context.
         AbstractAssetCollectionEnricher.enrichMembers(
-                enriched, member -> enrichTree(bundle, member, bundleEnrichers));
+                enriched, member -> enrichTree(library, member, libraryEnrichers));
 
         // Reattach ordinary children after enrichment, which may change their kinds.
         final Collection<INode> enrichedChildren = new ArrayList<>();
         final Collection<INode> markForRemoval = new ArrayList<>();
         for (final INode child : enriched.getChildren().values()) {
-            final INode enrichedChild = enrichTree(bundle, child, bundleEnrichers);
+            final INode enrichedChild = enrichTree(library, child, libraryEnrichers);
             if (!child.is(enrichedChild.getKind())) {
                 markForRemoval.add(child);
             }
@@ -108,16 +113,15 @@ public final class Enricher {
 
     @Nonnull
     private INode enrichNode(
-            @Nonnull IBundle bundle,
+            @Nonnull Optional<String> library,
             @Nonnull INode node,
-            @Nonnull Map<String, List<IEnricher>> bundleEnrichers) {
+            @Nonnull Map<String, List<IEnricher>> libraryEnrichers) {
         // Apply library-specific corrections before deriving shared properties like OIDs.
-        for (final IEnricher enricher :
-                bundleEnrichers.getOrDefault(bundle.getIdentifier(), List.of())) {
+        for (final IEnricher enricher : library.map(libraryEnrichers::get).orElse(List.of())) {
             node = enricher.enrich(node);
         }
 
-        // Apply shared enrichment for every bundle.
+        // Apply shared enrichment for every library.
         for (final IEnricher enricher : SHARED_ENRICHERS) {
             node = enricher.enrich(node);
         }

@@ -72,8 +72,7 @@ class OutputFileJobTest {
     @ValueSource(booleans = {false, true})
     void behaviorAnnotationsRequireExplicitOptIn(Boolean enabled) throws Exception {
         // Seed crypto and auth evidence to exercise both behavior sources in the saved CBOM.
-        DetectionLocation location =
-                new DetectionLocation("Test.java", 1, 0, List.of(), () -> "test");
+        DetectionLocation location = new DetectionLocation("Test.java", 1, 0, List.of(), "test");
         findings.addAll(List.of(new AES(location), new ContextualEvidence("JWT", location)));
         Path cbomFile = tempDir.resolve("cbom.json");
         Configuration config = mock(Configuration.class);

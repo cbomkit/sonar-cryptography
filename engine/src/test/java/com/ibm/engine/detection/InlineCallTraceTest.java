@@ -45,7 +45,7 @@ class InlineCallTraceTest {
         IDetectionRule<String> dependentRule = mock();
         var rule =
                 new DetectionRule<String>(
-                        mock(), false, List.of(), null, mock(), mock(), List.of(dependentRule));
+                        mock(), false, List.of(), null, mock(), List.of(dependentRule));
         var store = new DetectionStore<>(0, rule, mock(), new Handler<>(support), mock());
 
         // Two inline calls share a source line. The third call has no identity from the adapter.

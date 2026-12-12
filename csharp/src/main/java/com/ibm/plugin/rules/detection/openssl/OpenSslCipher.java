@@ -122,7 +122,6 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(function))
                             .withoutParameters()
                             .buildForContext(context())
-                            .inBundle(() -> "OpenSsl")
                             .withoutDependingDetectionRules());
         }
         return List.copyOf(rules);
@@ -146,7 +145,6 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // properties
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_get_cipherbyname(const char *name)} -- the pre-3.0 lookup by name. */
@@ -158,7 +156,6 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("string")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

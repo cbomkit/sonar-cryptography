@@ -47,7 +47,6 @@ public final class BcMLKEMKeyParameters extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

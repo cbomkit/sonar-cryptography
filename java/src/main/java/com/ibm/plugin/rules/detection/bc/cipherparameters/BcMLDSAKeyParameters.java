@@ -47,7 +47,6 @@ public final class BcMLDSAKeyParameters extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

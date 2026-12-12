@@ -49,9 +49,6 @@ public interface IDetectionRule<T> {
     DetectionContext detectionValueContext();
 
     @Nonnull
-    IBundle bundle();
-
-    @Nonnull
     List<IDetectionRule<T>> nextDetectionRules();
 
     interface IDetectionRuleBuilder<T> {
@@ -145,7 +142,7 @@ public interface IDetectionRule<T> {
                 @Nonnull List<IDetectionRule<T>> detectionRules);
 
         @Nonnull
-        AddBundleDetectionRuleBuilder<T> buildForContext(
+        InvokedObjectDependingDetectionRules<T> buildForContext(
                 @Nonnull DetectionContext detectionValueContext);
     }
 
@@ -172,7 +169,7 @@ public interface IDetectionRule<T> {
                 @Nonnull List<IDetectionRule<T>> detectionRules);
 
         @Nonnull
-        AddBundleDetectionRuleBuilder<T> buildForContext(
+        InvokedObjectDependingDetectionRules<T> buildForContext(
                 @Nonnull DetectionContext detectionValueContext);
     }
 
@@ -196,7 +193,7 @@ public interface IDetectionRule<T> {
                 @Nonnull List<IDetectionRule<T>> detectionRules);
 
         @Nonnull
-        AddBundleDetectionRuleBuilder<T> buildForContext(
+        InvokedObjectDependingDetectionRules<T> buildForContext(
                 @Nonnull DetectionContext detectionValueContext);
     }
 
@@ -216,19 +213,14 @@ public interface IDetectionRule<T> {
                 @Nonnull String name, @Nonnull String type);
 
         @Nonnull
-        AddBundleDetectionRuleBuilder<T> buildForContext(
+        InvokedObjectDependingDetectionRules<T> buildForContext(
                 @Nonnull DetectionContext detectionValueContext);
     }
 
     interface FinalDetectionRuleBuilder<T> {
         @Nonnull
-        AddBundleDetectionRuleBuilder<T> buildForContext(
+        InvokedObjectDependingDetectionRules<T> buildForContext(
                 @Nonnull DetectionContext detectionValueContext);
-    }
-
-    interface AddBundleDetectionRuleBuilder<T> {
-        @Nonnull
-        InvokedObjectDependingDetectionRules<T> inBundle(@Nonnull IBundle bundle);
     }
 
     interface InvokedObjectDependingDetectionRules<T> {

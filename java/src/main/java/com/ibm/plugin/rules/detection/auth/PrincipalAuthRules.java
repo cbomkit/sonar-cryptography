@@ -44,7 +44,6 @@ public final class PrincipalAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("PRINCIPAL"))
                     .withoutParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.PRINCIPAL))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> JAXRS_SECURITY_CONTEXT =
@@ -57,7 +56,6 @@ public final class PrincipalAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("PRINCIPAL"))
                     .withoutParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.PRINCIPAL))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SPRING_AUTHENTICATION =
@@ -68,15 +66,25 @@ public final class PrincipalAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("PRINCIPAL"))
                     .withoutParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.PRINCIPAL))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
-    /** The application server provides the Servlet and JAX-RS APIs, so these are platform rules. */
-    static final class Platform extends DetectionRuleSet<Tree> {
+    /** The application server provides the Servlet API, so this is a platform rule. */
+    @LibraryVersions(library = "servlet", platform = true, note = "every release")
+    static final class Servlet extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
-            return List.of(SERVLET_PRINCIPAL, JAXRS_SECURITY_CONTEXT);
+            return List.of(SERVLET_PRINCIPAL);
+        }
+    }
+
+    /** The application server provides the JAX-RS API, so this is a platform rule. */
+    @LibraryVersions(library = "jax-rs", platform = true, note = "every release")
+    static final class JaxRs extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(JAXRS_SECURITY_CONTEXT);
         }
     }
 
@@ -92,7 +100,7 @@ public final class PrincipalAuthRules extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(Platform.class, SpringSecurity.class)
+        return Stream.of(Servlet.class, JaxRs.class, SpringSecurity.class)
                 .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }

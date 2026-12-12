@@ -34,8 +34,8 @@ import org.cyclonedx.model.Property;
 /**
  * Writes the library ranges of a component's findings as {@code cbomkit:library} properties, e.g.
  * {@code bcprov@[1.84,)}. CycloneDX has no properties on an occurrence, so the component lists the
- * range of each of its findings once, and {@value #ANY_RELEASE} if a platform rule, one for no
- * library, found it too. A component found only by platform rules has no property.
+ * range of each of its findings once, and {@value #ANY_RELEASE} if a platform rule, whose findings
+ * record no range, found it too. A component found only by platform rules has no property.
  */
 public final class LibraryRangeProperties {
 

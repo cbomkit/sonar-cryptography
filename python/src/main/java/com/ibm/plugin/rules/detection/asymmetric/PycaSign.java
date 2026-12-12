@@ -44,7 +44,6 @@ public final class PycaSign extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withoutParameters()
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "Ed25519")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SIGN_ED448 =
@@ -56,7 +55,6 @@ public final class PycaSign extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withoutParameters()
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "Ed448")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

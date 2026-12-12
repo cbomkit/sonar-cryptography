@@ -33,6 +33,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.dotnet.factory.DotNetEcKeySizeOrCurveFactory;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +77,7 @@ import javax.annotation.Nonnull;
  * (verification returns a bool directly, so there is no output buffer to size), mirroring RSA.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -91,7 +93,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -116,7 +117,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("count", "int")
                     .withOptionalNamedMethodParameter("signatureFormat", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdsa.TrySignData(data, destination, hashAlgorithm[, format], out bytesWritten)
@@ -134,7 +134,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("signatureFormat", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdsa.SignHash(hash[, format]) — legacy byte[] overload (ECDsaOpenSsl) and modern
@@ -147,7 +146,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdsa.TrySignHash(hash, destination[, format], out bytesWritten)
@@ -159,7 +157,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdsa.VerifyData(data, signature, hashAlgorithm[, format]) [+ offset/length or Stream
@@ -179,7 +176,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("count", "int")
                     .withOptionalNamedMethodParameter("signatureFormat", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdsa.VerifyHash(hash, signature[, format]) — legacy byte[] overload (ECDsaOpenSsl) and
@@ -192,7 +188,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -226,7 +221,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(DotNetEcCurve.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(ECDSA_DEPENDING_RULES);
 
     // new ECDsaCng() / (CngKey) / (ECCurve) / (int) — CNG-backed implementation.
@@ -244,7 +238,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(DotNetEcCurve.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(ECDSA_DEPENDING_RULES);
 
     // new ECDsaOpenSsl() / (ECCurve) / (int) / (IntPtr) / (SafeEvpPKeyHandle) — OpenSSL-backed
@@ -261,7 +254,6 @@ public final class DotNetECDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(DotNetEcCurve.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(ECDSA_DEPENDING_RULES);
 
     @Nonnull

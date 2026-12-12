@@ -21,7 +21,6 @@ package com.ibm.plugin.translation.translator.contexts;
 
 import com.ibm.engine.model.*;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.jca.JcaCipherOperationModeMapper;
 import com.ibm.mapper.mapper.jca.JcaModeMapper;
@@ -47,7 +46,6 @@ public final class CSharpCipherContextTranslator
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<com.ibm.engine.language.csharp.tree.CSharpTree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

@@ -46,7 +46,7 @@ class JcaAlgorithmMapperTest {
     void usesOnlyTheParameterSetNamedInTheAlgorithm(String name, String parameterSet) {
         // Parse the family name or an explicit parameter set.
         final DetectionLocation location =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final INode algorithm = new JcaAlgorithmMapper().parse(name, location).orElseThrow();
 
         // A bare family name leaves the parameter set open.
@@ -58,7 +58,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void blockCipher() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -70,7 +70,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void streamCipher() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -82,7 +82,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void aeCipher() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -94,7 +94,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void keyAgreement() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -106,7 +106,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void mac() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -118,7 +118,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void digest() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -130,7 +130,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void pbe() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -142,7 +142,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void pbkdf() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -154,7 +154,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void prng() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =
@@ -166,7 +166,7 @@ class JcaAlgorithmMapperTest {
     @Test
     void signature() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
         Optional<? extends INode> assetOptional =

@@ -47,7 +47,6 @@ public final class BcIESEngineInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter(
                             "org.bouncycastle.crypto.generators.EphemeralKeyPairGenerator")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -61,7 +60,6 @@ public final class BcIESEngineInit extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
                     .withMethodParameter("org.bouncycastle.crypto.KeyParser")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_3 =
@@ -78,7 +76,6 @@ public final class BcIESEngineInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.CipherParameters")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
                     .buildForContext(new CipherContext(Map.of("kind", "ENCRYPTION_STATUS")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

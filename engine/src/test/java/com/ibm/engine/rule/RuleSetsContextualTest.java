@@ -87,12 +87,6 @@ class RuleSetsContextualTest {
 
         @Nonnull
         @Override
-        public IBundle bundle() {
-            return () -> "stub";
-        }
-
-        @Nonnull
-        @Override
         public List<IDetectionRule<Object>> nextDetectionRules() {
             return List.of();
         }

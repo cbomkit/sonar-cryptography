@@ -68,7 +68,6 @@ public final class BcAEADCipherEngine extends DetectionRuleSet<Tree> {
                                 .shouldBeDetectedAs(new ValueActionFactory<>(engine))
                                 .withoutParameters()
                                 .buildForContext(new CipherContext(Map.of("kind", "AEAD_ENGINE")))
-                                .inBundle(() -> "Bc")
                                 .withDependingDetectionRules(
                                         RuleSets.rulesOf(BcAEADCipherInit.class)));
             } else {
@@ -88,7 +87,6 @@ public final class BcAEADCipherEngine extends DetectionRuleSet<Tree> {
                                                 AlgorithmParameter.Kind.ANY))
                                 .asChildOfParameterWithId(-1)
                                 .buildForContext(new CipherContext(Map.of("kind", "AEAD_ENGINE")))
-                                .inBundle(() -> "Bc")
                                 .withDependingDetectionRules(
                                         RuleSets.rulesOf(BcAEADCipherInit.class)));
             }

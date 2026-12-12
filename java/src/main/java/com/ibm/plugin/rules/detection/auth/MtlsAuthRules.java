@@ -42,7 +42,6 @@ public final class MtlsAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MTLS"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.MTLS))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SSL_SESSION_PEER =
@@ -53,7 +52,6 @@ public final class MtlsAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MTLS"))
                     .withoutParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.MTLS))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SPRING_X509_FILTER =
@@ -65,10 +63,11 @@ public final class MtlsAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MTLS"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.MTLS))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
-    static final class Platform extends DetectionRuleSet<Tree> {
+    /** The JDK provides javax.net.ssl, so these are platform rules. */
+    @LibraryVersions(library = "jdk", platform = true, note = "every release")
+    static final class Jdk extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
@@ -88,7 +87,7 @@ public final class MtlsAuthRules extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(Platform.class, SpringSecurity.class)
+        return Stream.of(Jdk.class, SpringSecurity.class)
                 .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }

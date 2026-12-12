@@ -53,7 +53,7 @@ class MergeDetectionLocationTest extends TestBase {
                 () -> {
                     DetectionLocation detectionLocation2 =
                             new DetectionLocation(
-                                    "test2.java", 2, 2, Collections.emptyList(), () -> "SSL");
+                                    "test2.java", 2, 2, Collections.emptyList(), "jdk");
                     return List.of(new RSA(detectionLocation), new RSA(detectionLocation2));
                 },
                 bom -> {

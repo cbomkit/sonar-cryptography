@@ -95,7 +95,6 @@ public final class BcAsymCipherEngine extends ContextualDetectionRuleSet<Tree, D
                         new ValueActionFactory<>(engine.substring(engine.lastIndexOf('.') + 1)))
                 .withoutParameters()
                 .buildForContext(context)
-                .inBundle(() -> "Bc")
                 .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class));
     }
 }

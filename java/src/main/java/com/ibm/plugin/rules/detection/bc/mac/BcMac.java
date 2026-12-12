@@ -124,7 +124,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                             .addDependingDetectionRules(
                                     RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                             .buildForContext(new MacContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
         }
 
@@ -142,7 +141,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                             .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                             .asChildOfParameterWithId(-1)
                             .buildForContext(new MacContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
         }
 
@@ -157,7 +155,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                             .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                             .asChildOfParameterWithId(-1)
                             .buildForContext(new MacContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
         }
 
@@ -176,7 +173,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                             .addDependingDetectionRules(
                                     RuleSets.rulesOf(BcBlockCipherPadding.class))
                             .buildForContext(new MacContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
         }
 
@@ -198,7 +194,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                             .addDependingDetectionRules(
                                     RuleSets.rulesOf(BcBlockCipherPadding.class))
                             .buildForContext(new MacContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
         }
 
@@ -212,7 +207,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                             .withMethodParameter("org.bouncycastle.crypto.Digest")
                             .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                             .buildForContext(new MacContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
         }
 
@@ -227,7 +221,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                             // We want to capture all possible constructors (some have arguments)
                             .withAnyParameters()
                             .buildForContext(new MacContext())
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
         }
         return constructorsList;
@@ -245,7 +238,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.modes.GCMModeCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -260,7 +252,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -272,7 +263,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.modes.KGCMBlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcKGCMBlockCipher.class))
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -287,7 +277,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -298,7 +287,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new ValueActionFactory<>("Poly1305"))
                         .withoutParameters()
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -316,7 +304,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -336,7 +323,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.paddings.BlockCipherPadding")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherPadding.class))
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -350,7 +336,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .asChildOfParameterWithId(-1)
                         .withMethodParameter("int")
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -364,7 +349,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .asChildOfParameterWithId(-1)
                         .withMethodParameter(BYTE_ARRAY_TYPE)
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -380,7 +364,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         constructorsList.add(
@@ -391,7 +374,6 @@ public final class BcMac extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new ValueActionFactory<>("SkeinMac"))
                         .withMethodParameter("org.bouncycastle.crypto.macs.SkeinMac")
                         .buildForContext(new MacContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcMacInit.class)));
 
         return constructorsList;

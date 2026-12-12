@@ -67,7 +67,6 @@ class DetectionRuleMatchingExactTypesExceptParametersTest extends TestBase {
                                 .withMethodParameterMatchExactType(
                                         "com.ibm.example.DetectionRuleMatchingExactTypesExceptParametersTestFile$Shape")
                                 .buildForContext(new DigestContext())
-                                .inBundle(() -> "testBundle")
                                 .withoutDependingDetectionRules()));
     }
 

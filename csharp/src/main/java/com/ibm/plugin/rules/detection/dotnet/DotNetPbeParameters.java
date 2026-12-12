@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.IterationCountFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -46,6 +47,7 @@ import javax.annotation.Nonnull;
  * and hash together; that one is detected at the export call.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetPbeParameters extends DetectionRuleSet<CSharpTree> {
 
     // new PbeParameters(encryptionAlgorithm, hashAlgorithm, iterationCount)
@@ -63,7 +65,6 @@ public final class DotNetPbeParameters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new IterationCountFactory<>())
                     .asChildOfParameterWithId(0)
                     .buildForContext(new KeyContext(Map.of("kind", "PBE")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // cert.ExportPkcs12(Pkcs12ExportPbeParameters.X, password)
@@ -76,7 +77,6 @@ public final class DotNetPbeParameters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withNamedMethodParameter("password", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "PBE")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

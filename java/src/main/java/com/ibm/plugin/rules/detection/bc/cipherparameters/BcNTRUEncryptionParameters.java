@@ -60,7 +60,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     /*
@@ -90,7 +89,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<Tree>> BASE_CONSTRUCTORS =
@@ -111,7 +109,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUEncryptionParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR_1 =
@@ -125,7 +122,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUEncryptionParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR_2 =
@@ -139,7 +135,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUEncryptionParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR_3 =
@@ -154,7 +149,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUEncryptionParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR_1 =
@@ -168,7 +162,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUEncryptionParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR_2 =
@@ -182,7 +175,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUEncryptionParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR_3 =
@@ -201,7 +193,6 @@ public final class BcNTRUEncryptionParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUEncryptionParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

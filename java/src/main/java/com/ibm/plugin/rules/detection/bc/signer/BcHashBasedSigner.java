@@ -58,7 +58,6 @@ public final class BcHashBasedSigner extends DetectionRuleSet<Tree> {
                                 .withoutParameters()
                                 .buildForContext(
                                         new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
-                                .inBundle(() -> "Bc")
                                 .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class)))
                 .toList();
     }

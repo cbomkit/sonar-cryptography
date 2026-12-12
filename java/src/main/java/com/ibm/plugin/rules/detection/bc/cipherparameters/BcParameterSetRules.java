@@ -68,7 +68,7 @@ final class BcParameterSetRules {
         for (int i = 1; i < keyByteArrays; i++) {
             rule = rule.withMethodParameter("byte[]");
         }
-        return rule.buildForContext(context).inBundle(() -> "Bc").withoutDependingDetectionRules();
+        return rule.buildForContext(context).withoutDependingDetectionRules();
     }
 
     /** {@code new <type>(boolean isPrivate, <parameterSet>)}. */
@@ -85,7 +85,6 @@ final class BcParameterSetRules {
                 .withMethodParameter(parameterSetType)
                 .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                 .buildForContext(context)
-                .inBundle(() -> "Bc")
                 .withoutDependingDetectionRules();
     }
 }

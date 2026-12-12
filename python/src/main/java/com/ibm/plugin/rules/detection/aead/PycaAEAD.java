@@ -49,7 +49,6 @@ public final class PycaAEAD extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext(Map.of("algorithm", "ChaCha20Poly1305")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> DECRYPT_CHACHA20POLY1305 =
@@ -60,7 +59,6 @@ public final class PycaAEAD extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext(Map.of("algorithm", "ChaCha20Poly1305")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> GENERATION_CHACHA20POLY1305 =
@@ -73,7 +71,6 @@ public final class PycaAEAD extends DetectionRuleSet<Tree> {
                     .buildForContext(
                             new SecretKeyContext(
                                     Map.of("algorithm", "ChaCha20Poly1305", "kind", "AEAD")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(
                             List.of(ENCRYPT_CHACHA20POLY1305, DECRYPT_CHACHA20POLY1305));
 

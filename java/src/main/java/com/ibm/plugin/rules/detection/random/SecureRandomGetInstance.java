@@ -29,6 +29,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
@@ -84,6 +85,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  *     could however be used if a FIPS compliant random number generator is required.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_1 =
@@ -94,7 +96,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .shouldBeDetectedAs(new SeedSizeFactory<>())
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_2 =
@@ -105,7 +106,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .shouldBeDetectedAs(new SeedSizeFactory<>())
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_3 =
@@ -116,7 +116,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter("long")
                     .shouldBeDetectedAs(new SeedSizeFactory<>())
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_GET_INSTANCE =
@@ -127,7 +126,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_GET_INSTANCE_STRONG =
@@ -138,7 +136,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DRBG"))
                     .withoutParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     // "NativePRNG" is only the probe key handed to JcaPRNGMapper; the emitted CBOM asset is the
@@ -151,7 +148,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("NativePRNG"))
                     .withoutParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     @Nonnull

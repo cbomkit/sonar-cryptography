@@ -35,7 +35,7 @@ class AlgorithmParameterSetTest {
     void exportsKeyLengthOnlyWhenKnown() {
         // Both findings have a 128-bit block size, and only one has a known key length.
         final DetectionLocation location =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final AES unknown = new AES(new CBC(location), location);
         final AES known = new AES(192, new CBC(location), location);
         final CBOMOutputFile output =

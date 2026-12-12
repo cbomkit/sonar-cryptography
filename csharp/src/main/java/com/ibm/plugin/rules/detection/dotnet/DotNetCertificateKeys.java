@@ -29,6 +29,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -64,6 +65,7 @@ import javax.annotation.Nonnull;
  * {@link DotNetRSA}, {@link DotNetECDsa} and {@link DotNetDSA}, which is why these rules attach
  * those same depending-rule sets.
  */
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetCertificateKeys extends DetectionRuleSet<CSharpTree> {
 
     /**
@@ -88,7 +90,6 @@ public final class DotNetCertificateKeys extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>(algorithmValue))
                 .withoutParameters()
                 .buildForContext(context)
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(dependingRules);
     }
 
@@ -121,7 +122,6 @@ public final class DotNetCertificateKeys extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>(algorithmValue))
                 .withMethodParameter(MethodMatcher.ANY) // the certificate
                 .buildForContext(context)
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(dependingRules);
     }
 

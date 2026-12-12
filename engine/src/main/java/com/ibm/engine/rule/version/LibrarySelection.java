@@ -32,9 +32,11 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * The library releases a user supplies for an analysis, e.g. {@code bcprov@1.81}. Rule sets without
- * {@link LibraryVersions} (platform rules) always run. A tagged rule set runs only if its library
- * is supplied and its range holds the release; with nothing supplied, every rule set runs.
+ * The library releases a user supplies for an analysis, e.g. {@code bcprov@1.81}. With nothing
+ * supplied, every rule set runs. Otherwise a library's rule set runs only if its library is
+ * supplied and its range holds the release, and a platform's ({@link LibraryVersions#platform()})
+ * unless its platform is supplied with a release outside its range. A rule set that names no
+ * library does not run.
  */
 public final class LibrarySelection {
 
@@ -102,9 +104,11 @@ public final class LibrarySelection {
         if (isAll()) {
             return true;
         }
-        return versions.libraryId()
-                .map(library -> releaseOf(library).map(versions.range()::contains).orElse(false))
-                .orElse(true);
+        final Optional<Version> release = versions.libraryId().flatMap(this::releaseOf);
+        if (release.isPresent()) {
+            return versions.range().contains(release.get());
+        }
+        return versions.platform();
     }
 
     public boolean selects(@Nonnull IDetectionRule<?> rule) {
