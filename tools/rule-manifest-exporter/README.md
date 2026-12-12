@@ -29,13 +29,12 @@ input. The output records that checkout's revision and working-copy state.
 Normal library measurement uses a saved manifest and runs independently of
 Maven and this checkout.
 
-The rule-manifest schema is maintained by the independent
-`cbomkit-coverage-cli` project under
-`src/cbomkit_coverage/schemas/rule-manifest.schema.json`. Its CLI validates the
-export before measuring coverage.
+The rule-manifest schema is maintained by the independent `cbomkit-coverage-cli`
+project under `schemas/rule-manifest.schema.json`. Its CLI validates the export
+before measuring coverage.
 
 ```sh
-/path/to/cbomkit-coverage-cli/.venv/bin/cbomkit-coverage validate \
+/path/to/cbomkit-coverage-cli/bin/cbomkit-coverage validate \
   rule-manifest target/java-rule-manifest.json
 ```
 
@@ -55,9 +54,23 @@ are exported with null artifact coordinates. For a filtered export, optional
 `--adapter`, `--ecosystem`, and `--artifact` flags can supply that metadata.
 Metadata overrides require `--library`.
 
-The current manifest exports all reachable rules in its selected scope. Optional declaring-set and
-library-version fields are reserved by the schema. Integration with
-`@LibraryVersions` and `RuleSets.declaringRuleSet` is a follow-up once the
-versioning feature is ready. Source changes for that feature are independent
-of this exporter. Coverage rule-selection policy is encapsulated in the
-standalone CLI's `selection.py`.
+## Library releases
+
+Each rule records the rule set that declares it in `declaringRuleSet`, as
+reported by `RuleSets.declaringRuleSet`. `ruleSets` lists every declaring set.
+A set tagged with `@LibraryVersions` carries its library id and half-open release
+range `[since, until)` under `versions`, with a missing bound written as `null`:
+
+```json
+{
+  "id": "com.ibm.plugin.rules.detection.bc.cipherparameters.BcMLKEMKeyParameters",
+  "versions": {"library": "bcprov", "since": "1.79", "until": "1.86", "note": "..."}
+}
+```
+
+A set without `versions` is a platform set, such as JCA. This is the information
+the engine uses for `sonar.cryptoScanner.libraries`: with `bcprov@1.81`, a rule runs
+if its set is a platform set or names `bcprov` with a range containing 1.81. A
+consumer can therefore reproduce the rules a scan runs for any library release.
+Library grouping by bundle and by `@LibraryVersions` are independent: a bundle's
+roots can be declared by sets of several libraries, as in the auth rules.
