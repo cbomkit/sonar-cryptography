@@ -26,11 +26,13 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaWrapping extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> AES_KEY_WRAPPING =

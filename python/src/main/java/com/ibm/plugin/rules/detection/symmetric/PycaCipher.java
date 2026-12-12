@@ -29,6 +29,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.padding.PycaPadding;
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -37,6 +38,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings({"java:S2386", "java:S1192"})
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaCipher extends DetectionRuleSet<Tree> {
 
     public static final List<String> blockCiphers =

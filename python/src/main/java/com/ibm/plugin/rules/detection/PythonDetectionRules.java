@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.aead.PycaAEAD;
 import com.ibm.plugin.rules.detection.aead.PycaAES;
 import com.ibm.plugin.rules.detection.asymmetric.PycaDSA;
@@ -41,6 +42,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PythonDetectionRules extends DetectionRuleSet<Tree> {
 
     @Nonnull

@@ -221,6 +221,7 @@ the component too, it also lists `*`.
 | Java | Nimbus JOSE + JWT | `nimbus-jose-jwt` |
 | Java | Nimbus OAuth 2.0 / OpenID Connect SDK | `oauth2-oidc-sdk` |
 | Java | OpenSAML | `opensaml` |
+| Python | pyca/cryptography | `cryptography` |
 
 </details>
 
