@@ -23,8 +23,11 @@ import com.ibm.engine.model.context.AuthContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -68,9 +71,29 @@ public final class PrincipalAuthRules extends DetectionRuleSet<Tree> {
                     .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
+    /** The application server provides the Servlet and JAX-RS APIs, so these are platform rules. */
+    static final class Platform extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(SERVLET_PRINCIPAL, JAXRS_SECURITY_CONTEXT);
+        }
+    }
+
+    @LibraryVersions(library = "spring-security", note = "every release")
+    static final class SpringSecurity extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(SPRING_AUTHENTICATION);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(SERVLET_PRINCIPAL, JAXRS_SECURITY_CONTEXT, SPRING_AUTHENTICATION);
+        return Stream.of(Platform.class, SpringSecurity.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

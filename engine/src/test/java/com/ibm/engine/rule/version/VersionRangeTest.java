@@ -52,7 +52,15 @@ class VersionRangeTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("1.82-rc1");
         assertThatThrownBy(() -> Version.of("")).isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> Version.of("v1.2")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Version.of("v")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Version.of("V1.2")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> Version.of("vv1.2")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void readsAGoVersionWithoutItsV() {
+        assertThat(Version.of("v0.31.0")).isEqualTo(Version.of("0.31.0"));
+        assertThat(Version.of("v0.31.0")).hasToString("0.31.0");
     }
 
     @Test

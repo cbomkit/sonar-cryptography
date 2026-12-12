@@ -207,6 +207,23 @@ and the rule's range on the component as a `cbomkit:library` property in Maven r
 `bcprov@[1.84,)`, or `bcprov@*` for a rule that applies to every release. If a platform rule found
 the component too, it also lists `*`.
 
+<details>
+<summary>Library ids</summary>
+
+| Language | Library | Id |
+| --- | --- | --- |
+| Java | Bouncy Castle provider (all `bcprov-*` variants) | `bcprov` |
+| Java | dcm4che | `dcm4che` |
+| Java | Spring Security | `spring-security` |
+| Java | pac4j | `pac4j` |
+| Java | Auth0 java-jwt | `java-jwt` |
+| Java | JJWT | `jjwt` |
+| Java | Nimbus JOSE + JWT | `nimbus-jose-jwt` |
+| Java | Nimbus OAuth 2.0 / OpenID Connect SDK | `oauth2-oidc-sdk` |
+| Java | OpenSAML | `opensaml` |
+
+</details>
+
 ### Visualizing your CBOM
 
 Once you have scanned your source code with the plugin, and obtained a `cbom.json` file, you can use [CBOMkit](https://github.com/cbomkit/cbomkit) service to know more about it.

@@ -23,8 +23,11 @@ import com.ibm.engine.model.context.AuthContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -56,9 +59,29 @@ public final class ApiKeyAuthRules extends DetectionRuleSet<Tree> {
                     .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
+    @LibraryVersions(library = "pac4j", note = "every release")
+    static final class Pac4j extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(PAC4J_DIRECT_CLIENT);
+        }
+    }
+
+    @LibraryVersions(library = "spring-security", note = "every release")
+    static final class SpringSecurity extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(SPRING_REQUEST_HEADER_FILTER);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(PAC4J_DIRECT_CLIENT, SPRING_REQUEST_HEADER_FILTER);
+        return Stream.of(Pac4j.class, SpringSecurity.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }
