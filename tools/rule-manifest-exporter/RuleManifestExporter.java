@@ -25,6 +25,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.RuleSetVersions;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -41,6 +42,7 @@ import java.util.TreeSet;
 public final class RuleManifestExporter {
     private final Map<IDetectionRule<?>, String> ruleIds = new IdentityHashMap<>();
     private final List<Map<String, Object>> rules = new ArrayList<>();
+    private final Map<Class<?>, Map<String, Object>> ruleSets = new LinkedHashMap<>();
 
     private static final Map<String, String> MODULE_REGISTRIES =
             Map.of(
@@ -122,7 +124,7 @@ public final class RuleManifestExporter {
         manifest.put("detector", detector);
         manifest.put("roots", rootIds);
         manifest.put("rules", rules);
-        manifest.put("ruleSets", List.of(Map.of("id", registryName)));
+        manifest.put("ruleSets", new ArrayList<>(ruleSets.values()));
 
         // The launcher publishes this complete manifest atomically at the requested destination.
         Path output = Path.of(args[0]).toAbsolutePath();
@@ -229,6 +231,42 @@ public final class RuleManifestExporter {
         entry.put("context", rule.detectionValueContext().getClass().getSimpleName());
         entry.put("contextProperties", rule.detectionValueContext().toString());
         entry.put("children", rule.nextDetectionRules().stream().map(this::exportRule).toList());
+        entry.put("declaringRuleSet", declaringRuleSet(rule, id));
         return id;
+    }
+
+    private String declaringRuleSet(IDetectionRule<?> rule, String id) {
+        // The engine selects a rule by the @LibraryVersions range of the set that declares it.
+        Class<?> type =
+                RuleSets.declaringRuleSet(rule)
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        id
+                                                + " in bundle "
+                                                + rule.bundle().getIdentifier()
+                                                + " was not built through RuleSets"));
+        ruleSets.computeIfAbsent(type, RuleManifestExporter::describeRuleSet);
+        return type.getName();
+    }
+
+    private static Map<String, Object> describeRuleSet(Class<?> type) {
+        // A set without @LibraryVersions is a platform set and runs for every selection.
+        RuleSetVersions versions = RuleSets.versionsOf(type);
+        Map<String, Object> ruleSet = new LinkedHashMap<>();
+        ruleSet.put("id", type.getName());
+        versions.libraryId()
+                .ifPresent(library -> {
+                    Map<String, Object> range = new LinkedHashMap<>();
+                    range.put("library", library);
+                    range.put(
+                            "since",
+                            versions.range().sinceVersion().map(Object::toString).orElse(null));
+                    range.put(
+                            "until",
+                            versions.range().untilVersion().map(Object::toString).orElse(null));
+                    range.put("note", versions.note());
+                    ruleSet.put("versions", range);
+                });
+        return ruleSet;
     }
 }
