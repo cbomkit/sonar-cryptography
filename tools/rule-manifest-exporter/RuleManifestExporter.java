@@ -116,7 +116,7 @@ public final class RuleManifestExporter {
                         "ruleSet",
                         registryName);
         Map<String, Object> manifest = new LinkedHashMap<>();
-        manifest.put("$schema", "urn:cbomkit:coverage:rule-manifest:1");
+        manifest.put("$schema", "urn:cbomkit:cribrate:rule-manifest:1");
         manifest.put("schemaVersion", 1);
         manifest.put("language", args[1]);
         manifest.put("libraries", libraries);

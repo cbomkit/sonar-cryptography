@@ -9,7 +9,8 @@ python3 tools/export-rule-manifest.py --module java --output target/java-rule-ma
 The command compiles the selected language module with Maven, obtains its
 classpath, and invokes `RuleManifestExporter.main`. It writes the instantiated
 rule graph, library catalogue, per-library entry rules, and detector revision to
-a JSON manifest. The target library is inventoried by the separate coverage CLI.
+a JSON manifest. The target library is inventoried by the separate
+[cribrate](https://github.com/cbomkit/cribrate) CLI.
 
 The selected module determines its complete detection registry automatically.
 Omitting `--library` exports all registered module entry rules and their
@@ -29,19 +30,19 @@ input. The output records that checkout's revision and working-copy state.
 Normal library measurement uses a saved manifest and runs independently of
 Maven and this checkout.
 
-The rule-manifest schema is maintained by the independent `cbomkit-coverage-cli`
-project under `schemas/rule-manifest.schema.json`. Its CLI validates the export
-before measuring coverage.
+The rule-manifest schema is maintained by the independent `cribrate` project
+under `schemas/rule-manifest.schema.json`, with schema ID
+`urn:cbomkit:cribrate:rule-manifest:1`. cribrate validates the export before
+measuring coverage.
 
 ```sh
-/path/to/cbomkit-coverage-cli/bin/cbomkit-coverage validate \
-  rule-manifest target/java-rule-manifest.json
+/path/to/cribrate/bin/cribrate validate rule-manifest target/java-rule-manifest.json
 ```
 
-The manifest contains a `libraries` catalogue and `libraryRoots` mapping.
-The coverage CLI uses the profile's library ID to select the appropriate entry
-rules and their complete dependency closure from a module-wide manifest.
-A filtered export retains dependencies that have another bundle identifier.
+The manifest also contains a bundle-based `libraries` catalogue and
+`libraryRoots` mapping. cribrate ignores both and selects rules by their
+rule-set tags, described under [Library releases](#library-releases). A filtered
+export retains dependencies that have another bundle identifier.
 
 Library grouping currently uses existing bundle identifiers. `Bc` maps to
 `bcprov`; `Pyca` and `CryptographyDiffieHellman` map to `pyca`. Other bundle IDs
