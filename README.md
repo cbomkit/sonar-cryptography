@@ -202,7 +202,9 @@ rule runs:
 sonar-scanner -Dsonar.cryptoScanner.libraries=bcprov@1.81
 ```
 
-Use `library@version`, comma separated for several. Findings of release-specific rules record the rule's range on the component.
+Use `library@version`, comma separated for several. Findings of release-specific rules record the
+rule's range on the component as a `cbomkit:library` property in Maven range notation, e.g.
+`bcprov@[1.84,)`. If a rule for every release found the component too, it also lists `*`.
 
 ### Visualizing your CBOM
 

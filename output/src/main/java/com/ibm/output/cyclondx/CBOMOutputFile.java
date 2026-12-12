@@ -111,6 +111,7 @@ public class CBOMOutputFile implements IOutputFile {
 
     private final boolean behaviorsEnabled;
     @Nonnull private final BehaviorCollector behaviorCollector = new BehaviorCollector();
+    @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
 
     public CBOMOutputFile() {
         this(false);
@@ -417,7 +418,7 @@ public class CBOMOutputFile implements IOutputFile {
             @Nullable String parentBomRef,
             @Nonnull INode node) {
         if (node instanceof ILocatedNode located) {
-            LibraryRangeProperties.add(component, located.getDetectionContext());
+            libraryRanges.observe(componentId, located.getDetectionContext());
         }
         if (components.get(componentId) == null) {
             this.components.putIfAbsent(componentId, component);
@@ -427,7 +428,6 @@ public class CBOMOutputFile implements IOutputFile {
                     (id, kept) -> {
                         mergeOccurrences(kept, component);
                         mergeCryptoProperties(kept, component);
-                        LibraryRangeProperties.merge(kept, component);
                         return kept;
                     });
         }
@@ -536,6 +536,7 @@ public class CBOMOutputFile implements IOutputFile {
         }
 
         bom.setMetadata(metadata);
+        this.components.forEach(libraryRanges::writeTo);
         bom.setComponents(new ArrayList<>(this.components.values()));
         bom.setDependencies(new ArrayList<>(this.dependencies.values()));
         return bom;

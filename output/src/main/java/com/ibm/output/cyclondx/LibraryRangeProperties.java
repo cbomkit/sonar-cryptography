@@ -19,10 +19,14 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Objects;
+import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Property;
@@ -30,47 +34,38 @@ import org.cyclonedx.model.Property;
 /**
  * Writes the library ranges of a component's findings as {@code cbomkit:library} properties, e.g.
  * {@code bcprov@[1.84,)}. CycloneDX has no properties on an occurrence, so the component lists the
- * range of each of its findings once.
+ * range of each of its findings once, and {@value #ANY_RELEASE} if a rule for every release found
+ * it too. A component found only by such rules has no property.
  */
 public final class LibraryRangeProperties {
 
     public static final String PROPERTY_NAME = "cbomkit:library";
+    public static final String ANY_RELEASE = "*";
 
-    private LibraryRangeProperties() {
-        // utility
+    @Nonnull private final Map<String, Set<String>> valuesByComponent = new HashMap<>();
+
+    void observe(@Nonnull String componentId, @Nonnull DetectionLocation location) {
+        valuesByComponent
+                .computeIfAbsent(componentId, id -> new LinkedHashSet<>())
+                .add(location.libraryRangeIfAny().map(LibraryRange::notation).orElse(ANY_RELEASE));
     }
 
-    static void add(@Nonnull Component component, @Nonnull DetectionLocation location) {
-        location.libraryRangeIfAny().ifPresent(range -> addValue(component, range.notation()));
-    }
-
-    static void merge(@Nonnull Component kept, @Nonnull Component incoming) {
-        if (incoming.getProperties() == null) {
+    void writeTo(@Nonnull String componentId, @Nonnull Component component) {
+        final Set<String> values = valuesByComponent.getOrDefault(componentId, Set.of());
+        if (values.stream().allMatch(ANY_RELEASE::equals)) {
             return;
         }
-        for (Property property : incoming.getProperties()) {
-            if (PROPERTY_NAME.equals(property.getName())) {
-                addValue(kept, property.getValue());
-            }
-        }
-    }
-
-    private static void addValue(@Nonnull Component component, @Nonnull String value) {
         final List<Property> properties =
                 component.getProperties() == null
                         ? new ArrayList<>()
                         : new ArrayList<>(component.getProperties());
-        final boolean present =
-                properties.stream()
-                        .anyMatch(property ->
-                                PROPERTY_NAME.equals(property.getName())
-                                        && Objects.equals(value, property.getValue()));
-        if (!present) {
+        properties.removeIf(property -> PROPERTY_NAME.equals(property.getName()));
+        for (String value : values) {
             final Property property = new Property();
             property.setName(PROPERTY_NAME);
             property.setValue(value);
             properties.add(property);
-            component.setProperties(properties);
         }
+        component.setProperties(properties);
     }
 }

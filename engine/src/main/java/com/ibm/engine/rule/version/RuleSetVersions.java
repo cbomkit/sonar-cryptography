@@ -69,12 +69,4 @@ public record RuleSetVersions(
     public boolean isUnrestricted() {
         return range.isUnbounded();
     }
-
-    /**
-     * Whether the rule set applies to the given release of its library. A rule set without a
-     * library applies to every release of every library.
-     */
-    public boolean appliesTo(@Nonnull String libraryId, @Nonnull Version version) {
-        return library == null || !library.equals(libraryId) || range.contains(version);
-    }
 }
