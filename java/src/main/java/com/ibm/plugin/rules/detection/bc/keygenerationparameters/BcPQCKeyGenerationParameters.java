@@ -43,6 +43,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * The parameter-set argument is declared as {@code *} because its type differs between those
  * packages; the exact owner type already fixes which constructor this is.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcPQCKeyGenerationParameters extends DetectionRuleSet<Tree> {
 
     private static final String PQC = "org.bouncycastle.pqc.crypto.";

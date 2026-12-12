@@ -37,6 +37,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcDerivationFunction extends DetectionRuleSet<Tree> {
 
     private static BouncyCastleInfoMap digestDerivationFunctionMap = new BouncyCastleInfoMap();

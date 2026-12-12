@@ -30,6 +30,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -43,6 +44,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * builder is reported because it is where the algorithm is chosen, and an {@code
  * Argon2BytesGenerator} carries nothing of its own.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcPasswordHash extends DetectionRuleSet<Tree> {
 
     private static final String GENERATORS = "org.bouncycastle.crypto.generators.";

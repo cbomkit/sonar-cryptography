@@ -35,6 +35,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * Detects the construction of the Bouncy Castle {@code HashMLDSASigner}, in {@code
  * pqc.crypto.mldsa} and in the copy Bouncy Castle 1.84 added under {@code crypto.signers}.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcHashMLDSASigner extends DetectionRuleSet<Tree> {
 
     @LibraryVersions(

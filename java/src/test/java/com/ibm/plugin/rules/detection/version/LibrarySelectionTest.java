@@ -38,6 +38,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.Version;
@@ -110,19 +111,31 @@ class LibrarySelectionTest extends TestBase {
     }
 
     @Test
+    void skipsEveryBouncyCastleRuleSetWhenOnlyAnotherLibraryIsGiven() {
+        // an id only this test declares stands in for another library
+        LibrarySelections.set(LibrarySelection.parse("other@1.0", Set.of("bcprov", "other")));
+        CheckVerifier.newVerifier()
+                .onFile(FILE)
+                .withChecks(this)
+                .withClassPath(BouncyCastleJars.release("1.85"))
+                .verifyNoIssues();
+        assertThat(ranges).isEmpty();
+    }
+
+    @Test
     void recordsTheRangeOfTheRuleSetInTheCbom() throws Exception {
         scan(null);
         assertThat(ranges)
                 .containsEntry("pqc.crypto.mldsa.MLDSASigner", "bcprov@[1.79,1.86)")
                 .containsEntry("crypto.signers.MLDSASigner", "bcprov@[1.84,)")
-                // a rule set for every release records no range
-                .containsEntry("RSAKeyPairGenerator", null);
+                // a rule set for every release of the library records just the library
+                .containsEntry("RSAKeyPairGenerator", "bcprov@*");
 
         final Bom bom = new CBOMOutputFileFactory().createOutputFormat(nodes).getBom();
         // both signers are ML-DSA: one component, which lists the range of each
         assertThat(libraries(bom, "ML-DSA"))
                 .containsExactly("bcprov@[1.79,1.86)", "bcprov@[1.84,)");
-        assertThat(libraries(bom, "RSA")).isEmpty();
+        assertThat(libraries(bom, "RSA")).containsExactly("bcprov@*");
 
         final String json = BomGeneratorFactory.createJson(Version.VERSION_16, bom).toJsonString();
         assertThat(new JsonParser().validate(json, Version.VERSION_16)).isEmpty();

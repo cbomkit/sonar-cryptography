@@ -40,6 +40,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * the {@code init} call on each. An engine wrapped by an encoding is reported in the context that
  * encoding asks for.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcAsymCipherEngine extends ContextualDetectionRuleSet<Tree, DetectionContext> {
 
     public static final List<String> blockCiphers =

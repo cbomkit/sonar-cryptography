@@ -43,12 +43,14 @@ import org.sonar.plugins.java.api.tree.Tree;
  * BouncyCastleVersionRangeTest} checks against every release. A generator Bouncy Castle moved
  * appears once per package, in the class of the range it lived there.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcEncapsulatedSecretGenerator extends DetectionRuleSet<Tree> {
 
     private static final String PQC = "org.bouncycastle.pqc.crypto.";
     private static final String KEMS = "org.bouncycastle.crypto.kems.";
 
     /** Generators in every release. */
+    @LibraryVersions(library = "bcprov", note = "every release")
     static final class AllReleases extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
