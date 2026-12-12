@@ -71,7 +71,7 @@ public class PythonTranslator extends ITranslator<PythonCheck, Tree, Symbol, Pyt
             @Nonnull final DetectionContext detectionValueContext,
             @Nonnull final String filePath) {
         DetectionLocation detectionLocation =
-                getDetectionContextFrom(value.getLocation(), bundleIdentifier, filePath);
+                locationOf(value.getLocation(), bundleIdentifier, filePath);
         if (detectionLocation == null) {
             return Optional.empty();
         }

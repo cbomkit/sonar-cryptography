@@ -65,7 +65,7 @@ public class GoTranslator extends ITranslator<GoCheck, Tree, Symbol, GoScanConte
             @Nonnull final DetectionContext detectionValueContext,
             @Nonnull final String filePath) {
         DetectionLocation detectionLocation =
-                getDetectionContextFrom(value.getLocation(), bundleIdentifier, filePath);
+                locationOf(value.getLocation(), bundleIdentifier, filePath);
         if (detectionLocation == null) {
             return Optional.empty();
         }

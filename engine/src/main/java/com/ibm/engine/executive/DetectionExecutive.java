@@ -35,6 +35,7 @@ public class DetectionExecutive<R, T, S, P> implements IStatusReporting<R, T, S,
 
     @Nonnull private final DetectionStore<R, T, S, P> rootDetectionStore;
     @Nonnull private final T tree;
+    private final boolean selected;
     private int expectedRuleVisits;
     private int visitedRules = 0;
 
@@ -45,12 +46,15 @@ public class DetectionExecutive<R, T, S, P> implements IStatusReporting<R, T, S,
             @Nonnull final Handler<R, T, S, P> handler) {
         this.tree = tree;
         this.expectedRuleVisits = 1;
+        this.selected = handler.getLibrarySelection().selects(detectionRule);
         this.rootDetectionStore =
                 new DetectionStore<>(0, detectionRule, scanContext, handler, this);
     }
 
     public void start() {
-        this.rootDetectionStore.analyse(tree);
+        if (selected) {
+            this.rootDetectionStore.analyse(tree);
+        }
     }
 
     @Override

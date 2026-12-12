@@ -37,7 +37,9 @@ public final class BouncyCastleJars {
 
     /** Releases in order, oldest first. */
     public static final List<String> RELEASES =
-            List.of("1.78.1", "1.79", "1.80", "1.81", "1.82", "1.83", "1.84", "1.85", "1.86");
+            List.of(
+                    "1.78.1", "1.79", "1.80", "1.81", "1.82", "1.83", "1.84", "1.85", "1.86",
+                    "1.87");
 
     /** The jar of one release, e.g. {@code release("1.81")}. */
     @Nonnull
@@ -50,8 +52,6 @@ public final class BouncyCastleJars {
     public static final Collection<File> bcprov180Jar = release("1.80");
     // MAYO and SNOVA were added in 1.81
     public static final Collection<File> bcprov181Jar = release("1.81");
-    // the hash-based signer copies under crypto.signers were added in 1.86
-    public static final Collection<File> bcprov186Jar = release("1.86");
 
     /** The release most tests run against. */
     public static final Collection<File> latestJar = bcprov180Jar;

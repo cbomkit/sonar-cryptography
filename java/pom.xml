@@ -213,6 +213,7 @@
                                 <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.84"/>
                                 <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.85"/>
                                 <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.86"/>
+                                <test-jar group="org/bouncycastle" artifact="bcprov-jdk18on" version="1.87"/>
 
                                 <!-- Authentication APIs -->
                                 <test-jar group="io/jsonwebtoken" artifact="jjwt-api" version="0.12.6"/>

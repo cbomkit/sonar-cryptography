@@ -20,7 +20,9 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.callstack.CallContextStats;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.INode;
+import com.ibm.plugin.rules.detection.CSharpDetectionRules;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -44,6 +46,10 @@ public final class CSharpLanguageModule {
     @Nonnull
     public List<INode> getDetectedNodes() {
         return CSharpAggregator.getDetectedNodes();
+    }
+
+    public void buildDetectionRules() {
+        RuleSets.rulesOf(CSharpDetectionRules.class);
     }
 
     public void reset() {

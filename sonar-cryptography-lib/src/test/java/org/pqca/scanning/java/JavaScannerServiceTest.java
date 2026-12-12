@@ -21,11 +21,16 @@ package org.pqca.scanning.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
+import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.JavaAggregator;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
+import org.cyclonedx.model.Component;
+import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
 import org.junit.jupiter.api.Test;
 import org.pqca.errors.ClientDisconnected;
@@ -107,5 +112,50 @@ class JavaScannerServiceTest {
         ScanResultDTO scanResult = javaScannerService.scan(projectModules);
         AssertableCBOM assertableCBOM = new AssertableCBOM(scanResult.cbom());
         assertableCBOM.hasNumberOfDetections(0);
+    }
+
+    @Test
+    void skipsRulesForOtherReleasesOfTheGivenLibraries() throws Exception {
+        final File projectDirectory = new File("src/test/files/java/bouncycastle");
+        final List<ProjectModule> projectModules =
+                new JavaIndexService(projectDirectory).index(null);
+
+        // a stub of the class in the fixture's sources stands in for the Bouncy Castle jar
+        final JavaScannerService everyRule = new JavaScannerService(projectDirectory);
+        everyRule.setRequireBuild(false);
+        final ScanResultDTO everyRuleResult = everyRule.scan(projectModules);
+        new AssertableCBOM(everyRuleResult.cbom()).hasNumberOfDetections(1);
+        final Component mlDsa =
+                everyRuleResult.cbom().cycloneDXbom().getComponents().stream()
+                        .filter(component -> component.getName().startsWith("ML-DSA"))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(mlDsa.getProperties())
+                .extracting(Property::getName, Property::getValue)
+                .containsExactly(tuple("cbomkit:library", "bcprov@[1.84,)"));
+
+        final JavaScannerService bc186 = new JavaScannerService(projectDirectory);
+        bc186.setRequireBuild(false);
+        bc186.setLibraries("bcprov@1.86");
+        new AssertableCBOM(bc186.scan(projectModules).cbom()).hasNumberOfDetections(1);
+
+        // bcprov 1.81 predates the rule set, so the class is not detected
+        final JavaScannerService bc181 = new JavaScannerService(projectDirectory);
+        bc181.setRequireBuild(false);
+        bc181.setLibraries("bcprov@1.81");
+        assertThat(bc181.scan(projectModules).cbom().cycloneDXbom().getComponents()).isEmpty();
+
+        assertThat(
+                        LibrarySelections.current(JavaAggregator.getLanguageSupport().getClass())
+                                .isAll())
+                .isTrue();
+    }
+
+    @Test
+    void rejectsAnUnknownLibrary() {
+        final JavaScannerService service = new JavaScannerService(new File("."));
+        assertThatThrownBy(() -> service.setLibraries("bcprv@1.81"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("bcprv");
     }
 }

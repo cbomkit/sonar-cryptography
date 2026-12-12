@@ -241,7 +241,7 @@ public final class DetectionStoreWithHook<R, T, S, P> extends DetectionStore<R, 
         final TraceSymbol<S> traceSymbol =
                 Objects.requireNonNullElseGet(traceSymbolForParameter, TraceSymbol::createStart);
 
-        hook.getParameter().getDetectionRules().stream()
+        handler.selected(hook.getParameter().getDetectionRules()).stream()
                 .map(iDetectionRule ->
                         new DetectionStoreWithHook<>(
                                 level + 1, iDetectionRule, callContext, hookRootDetectionStore))
@@ -257,9 +257,11 @@ public final class DetectionStoreWithHook<R, T, S, P> extends DetectionStore<R, 
                 });
 
         // add additional expected rule visits based on the size of the next detection rules
-        statusReporting.addAdditionalExpectedRuleVisits(detectionRule.nextDetectionRules().size());
+        final List<IDetectionRule<T>> nextDetectionRules =
+                handler.selected(detectionRule.nextDetectionRules());
+        statusReporting.addAdditionalExpectedRuleVisits(nextDetectionRules.size());
 
-        detectionRule.nextDetectionRules().stream()
+        nextDetectionRules.stream()
                 .map(iDetectionRule ->
                         new DetectionStoreWithHook<>(
                                 level + 1, iDetectionRule, callContext, hookRootDetectionStore))

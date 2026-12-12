@@ -35,6 +35,9 @@ public record RuleSetVersions(
         @Nonnull VersionRange range,
         @Nonnull String note) {
 
+    public static final RuleSetVersions NONE =
+            new RuleSetVersions(Object.class, null, VersionRange.ANY, "");
+
     @Nonnull
     public static RuleSetVersions of(@Nonnull Class<?> ruleSet) {
         final LibraryVersions annotation = ruleSet.getAnnotation(LibraryVersions.class);

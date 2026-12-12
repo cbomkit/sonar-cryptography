@@ -110,7 +110,7 @@ class OutputFileJobTest {
     private OutputFileJob jobWithScanner() {
         ScannerRegistration scanner =
                 new ScannerRegistration(
-                        List.of(), () -> findings, findings::clear, Optional::empty);
+                        List.of(), () -> findings, findings::clear, Optional::empty, () -> {});
         return new OutputFileJob(
                 List.of(new LanguageRegistration(List.of(), () -> Optional.of(scanner))));
     }

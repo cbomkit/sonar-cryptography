@@ -38,7 +38,8 @@ import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.sonar.java.checks.verifier.CheckVerifier;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
@@ -48,18 +49,21 @@ import org.sonar.plugins.java.api.tree.Tree;
 /**
  * Bouncy Castle 1.84 to 1.86 copied post-quantum classes from {@code pqc.crypto} into {@code
  * crypto.generators}, {@code crypto.signers}, {@code crypto.kems} and {@code crypto.params}. Each
- * copy is detected, and maps to the same algorithm as the class it copies.
+ * copy is detected, and maps to the same algorithm as the class it copies. The copies must still be
+ * detected in 1.87, which removed the LMS, HSS, XMSS and XMSS^MT originals from {@code pqc.crypto}.
  */
 class BcRelocatedPQCTest extends TestBase {
 
     private final List<String> seen = new ArrayList<>();
 
-    @Test
-    void test() {
+    @ParameterizedTest(name = "bcprov {0}")
+    @ValueSource(strings = {"1.86", "1.87"})
+    void test(@Nonnull String release) {
+        seen.clear();
         CheckVerifier.newVerifier()
                 .onFile("src/test/files/rules/detection/bc/signer/BcRelocatedPQCTestFile.java")
                 .withChecks(this)
-                .withClassPath(BouncyCastleJars.bcprov186Jar)
+                .withClassPath(BouncyCastleJars.release(release))
                 .verifyIssues();
         assertThat(seen)
                 .containsExactlyInAnyOrder(

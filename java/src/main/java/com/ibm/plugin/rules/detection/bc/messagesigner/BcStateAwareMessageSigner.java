@@ -36,8 +36,11 @@ import org.sonar.plugins.java.api.tree.Tree;
 /** Detects the construction of the Bouncy Castle {@code StateAwareMessageSigner}s. */
 public final class BcStateAwareMessageSigner extends DetectionRuleSet<Tree> {
 
-    /** Signers in every release. */
-    static final class AllReleases extends DetectionRuleSet<Tree> {
+    @LibraryVersions(
+            library = "bcprov",
+            until = "1.87",
+            note = "moved to crypto.signers, matched by BcHashBasedSigner")
+    static final class Until187 extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
@@ -82,7 +85,7 @@ public final class BcStateAwareMessageSigner extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(AllReleases.class, Until182.class)
+        return Stream.of(Until182.class, Until187.class)
                 .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }

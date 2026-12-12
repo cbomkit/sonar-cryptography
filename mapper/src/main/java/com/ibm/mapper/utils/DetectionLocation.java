@@ -20,20 +20,28 @@
 package com.ibm.mapper.utils;
 
 import com.ibm.engine.rule.IBundle;
+import com.ibm.engine.rule.version.LibraryRange;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-/** A detection's file path, optional source coordinates, and any evidence from a source rule. */
+/**
+ * A detection's file path, optional source coordinates, and any evidence from a source rule.
+ *
+ * <p>{@code libraryRange} is the detecting rule set's {@code @LibraryVersions} range, if any. It
+ * takes no part in {@link #equals}, so nodes found at the same place still merge.
+ */
 public record DetectionLocation(
         @Nonnull String filePath,
         @Nullable Integer lineNumber,
         @Nullable Integer offSet,
         @Nonnull List<String> keywords,
-        @Nullable IBundle bundle) {
+        @Nullable IBundle bundle,
+        @Nullable LibraryRange libraryRange) {
 
     /** Preserves the file path supplied by a source scanner. */
     public DetectionLocation {
@@ -51,6 +59,15 @@ public record DetectionLocation(
         }
     }
 
+    public DetectionLocation(
+            @Nonnull String filePath,
+            @Nullable Integer lineNumber,
+            @Nullable Integer offSet,
+            @Nonnull List<String> keywords,
+            @Nullable IBundle bundle) {
+        this(filePath, lineNumber, offSet, keywords, bundle, null);
+    }
+
     /** Records a file using its path relative to the scan root. */
     public DetectionLocation(@Nonnull String relativePath) {
         this(scanRelativePath(relativePath), null, null, List.of(), null);
@@ -66,6 +83,16 @@ public record DetectionLocation(
         this(scanRelativePath(relativePath), lineNumber, offSet, List.of(), null);
     }
 
+    @Nonnull
+    public Optional<LibraryRange> libraryRangeIfAny() {
+        return Optional.ofNullable(libraryRange);
+    }
+
+    @Nonnull
+    public DetectionLocation withLibraryRange(@Nonnull LibraryRange range) {
+        return new DetectionLocation(filePath, lineNumber, offSet, keywords, bundle, range);
+    }
+
     private static String scanRelativePath(@Nonnull String relativePath) {
         // Keep file evidence inside the logical scan root without accessing the filesystem.
         Path path = Path.of(relativePath).normalize();
@@ -75,5 +102,20 @@ public record DetectionLocation(
 
         // Use forward slashes for recorded paths on every platform.
         return path.toString().replace(File.separatorChar, '/');
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof DetectionLocation location
+                && filePath.equals(location.filePath)
+                && Objects.equals(lineNumber, location.lineNumber)
+                && Objects.equals(offSet, location.offSet)
+                && keywords.equals(location.keywords)
+                && Objects.equals(bundle, location.bundle);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(filePath, lineNumber, offSet, keywords, bundle);
     }
 }

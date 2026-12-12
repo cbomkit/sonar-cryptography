@@ -29,6 +29,9 @@ import com.ibm.engine.hooks.IHook;
 import com.ibm.engine.hooks.IHookDetectionObserver;
 import com.ibm.engine.language.ILanguageSupport;
 import com.ibm.engine.language.IScanContext;
+import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.version.LibrarySelection;
+import com.ibm.engine.rule.version.LibrarySelections;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -47,6 +50,17 @@ public class Handler<R, T, S, P> {
         this.callStackAgent = new CallStackAgent<>(languageSupport);
         this.hookDetectionObservable = new HookDetectionObservable<>(this);
         this.hookRepository = new HookRepository<>(this);
+    }
+
+    @Nonnull
+    public LibrarySelection getLibrarySelection() {
+        return LibrarySelections.current(languageSupport.getClass());
+    }
+
+    /** Every place that follows rules goes through this, so a deselected rule is never reached. */
+    @Nonnull
+    public List<IDetectionRule<T>> selected(@Nonnull List<IDetectionRule<T>> rules) {
+        return getLibrarySelection().select(rules);
     }
 
     @Nonnull

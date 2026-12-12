@@ -20,6 +20,7 @@
 package org.pqca.scanning.csharp;
 
 import com.ibm.engine.language.csharp.CSharpCheck;
+import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.CSharpAggregator;
 import com.ibm.plugin.CryptoCSharpSensor;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
@@ -56,10 +57,13 @@ public final class CSharpScannerService extends ScannerService {
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
+            final Class<?> language = CSharpAggregator.getLanguageSupport().getClass();
+            LibrarySelections.set(language, librarySelection);
             try {
                 return scanProjects(index);
             } finally {
                 CSharpAggregator.reset();
+                LibrarySelections.reset(language);
             }
         }
     }

@@ -26,6 +26,7 @@ import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.IAsset;
+import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.IProperty;
@@ -415,6 +416,9 @@ public class CBOMOutputFile implements IOutputFile {
             @Nonnull String componentId,
             @Nullable String parentBomRef,
             @Nonnull INode node) {
+        if (node instanceof ILocatedNode located) {
+            LibraryRangeProperties.add(component, located.getDetectionContext());
+        }
         if (components.get(componentId) == null) {
             this.components.putIfAbsent(componentId, component);
         } else {
@@ -423,6 +427,7 @@ public class CBOMOutputFile implements IOutputFile {
                     (id, kept) -> {
                         mergeOccurrences(kept, component);
                         mergeCryptoProperties(kept, component);
+                        LibraryRangeProperties.merge(kept, component);
                         return kept;
                     });
         }

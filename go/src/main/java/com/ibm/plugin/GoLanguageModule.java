@@ -20,7 +20,9 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.callstack.CallContextStats;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.INode;
+import com.ibm.plugin.rules.detection.GoDetectionRules;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -44,6 +46,10 @@ public final class GoLanguageModule {
     @Nonnull
     public List<INode> getDetectedNodes() {
         return GoAggregator.getDetectedNodes();
+    }
+
+    public void buildDetectionRules() {
+        RuleSets.rulesOf(GoDetectionRules.class);
     }
 
     public void reset() {

@@ -19,6 +19,7 @@
  */
 package org.pqca.scanning.java;
 
+import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.JavaAggregator;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
@@ -124,10 +125,13 @@ public final class JavaScannerService extends ScannerService {
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
+            final Class<?> language = JavaAggregator.getLanguageSupport().getClass();
+            LibrarySelections.set(language, librarySelection);
             try {
                 return scanProjects(index);
             } finally {
                 JavaAggregator.reset();
+                LibrarySelections.reset(language);
             }
         }
     }

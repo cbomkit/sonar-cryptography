@@ -19,6 +19,7 @@
  */
 package org.pqca.scanning.go;
 
+import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.CryptoGoSensor;
 import com.ibm.plugin.GoAggregator;
 import com.ibm.plugin.GoScannerRuleDefinition;
@@ -63,10 +64,13 @@ public final class GoScannerService extends ScannerService {
     public ScanResultDTO scan(@Nonnull List<ProjectModule> index) throws ClientDisconnected {
         // Reset the shared Go analysis state after every scan, including an interrupted scan.
         synchronized (ANALYZER_LOCK) {
+            final Class<?> language = GoAggregator.getLanguageSupport().getClass();
+            LibrarySelections.set(language, librarySelection);
             try {
                 return scanProjects(index);
             } finally {
                 GoAggregator.reset();
+                LibrarySelections.reset(language);
             }
         }
     }

@@ -21,6 +21,9 @@ package org.pqca.scanning;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.engine.rule.DetectionRuleSet;
+import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibrarySelection;
 import com.ibm.mapper.model.INode;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
@@ -49,10 +52,19 @@ public abstract class ScannerService implements IScannerService {
     protected static final Logger LOGGER = LoggerFactory.getLogger(ScannerService.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
 
+    // a custom build bundles only some of these
+    private static final List<String> DETECTION_RULE_REGISTRIES =
+            List.of(
+                    "com.ibm.plugin.rules.detection.JavaDetectionRules",
+                    "com.ibm.plugin.rules.detection.PythonDetectionRules",
+                    "com.ibm.plugin.rules.detection.GoDetectionRules",
+                    "com.ibm.plugin.rules.detection.CSharpDetectionRules");
+
     @Nullable protected final IProgressDispatcher progressDispatcher;
     @Nonnull protected final File projectDirectory;
     @Nonnull protected final CBOMOutputFile cbomOutputFile;
     @Nonnull Set<Integer> findings;
+    @Nonnull protected LibrarySelection librarySelection = LibrarySelection.ALL;
 
     protected ScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
@@ -60,6 +72,33 @@ public abstract class ScannerService implements IScannerService {
         this.projectDirectory = projectDirectory;
         this.findings = new HashSet<>();
         this.cbomOutputFile = new CBOMOutputFile();
+    }
+
+    /**
+     * The library releases the project uses, e.g. {@code bcprov@1.81}, for any of its languages.
+     * Only rules for these releases run, besides the rules for no particular library. {@code null},
+     * the default, runs every rule.
+     */
+    public void setLibraries(@Nullable String libraries) {
+        if (libraries != null && !libraries.isBlank()) {
+            buildBundledDetectionRules();
+        }
+        this.librarySelection = LibrarySelection.parse(libraries);
+    }
+
+    // the selectable libraries are those the rule sets of any bundled language declare
+    @SuppressWarnings("unchecked")
+    private static void buildBundledDetectionRules() {
+        for (String registry : DETECTION_RULE_REGISTRIES) {
+            try {
+                RuleSets.rulesOf(
+                        (Class<? extends DetectionRuleSet<Object>>)
+                                Class.forName(registry, true, ScannerService.class.getClassLoader())
+                                        .asSubclass(DetectionRuleSet.class));
+            } catch (ClassNotFoundException | LinkageError notBundled) {
+                LOGGER.debug("{} is not bundled", registry);
+            }
+        }
     }
 
     @Override

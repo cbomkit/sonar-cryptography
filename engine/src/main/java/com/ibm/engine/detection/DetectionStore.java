@@ -303,7 +303,8 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
                 nextDetectionRules = methodDetectionRule.nextDetectionRules();
             }
 
-            final List<IDetectionRule<T>> nextDetectionRulesFinal = nextDetectionRules;
+            final List<IDetectionRule<T>> nextDetectionRulesFinal =
+                    handler.selected(nextDetectionRules);
             final TraceSymbol<S> traceSymbol = getAssignedTraceSymbol(methodDetection.expression());
 
             this.statusReporting.addAdditionalExpectedRuleVisits(nextDetectionRulesFinal.size());
@@ -347,7 +348,7 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
             final TraceSymbol<S> traceSymbolForParameter =
                     getParameterTraceSymbol(valueDetection.expression(), detectableParameter);
             final List<IDetectionRule<T>> nextDetectionRulesForParameter =
-                    valueDetection.detectableParameter().getDetectionRules();
+                    handler.selected(valueDetection.detectableParameter().getDetectionRules());
             this.statusReporting.addAdditionalExpectedRuleVisits(
                     nextDetectionRulesForParameter.size());
             handler.getLanguageSupport()
@@ -367,7 +368,7 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
             if (positionMove.isPresent()) {
                 nextDetectionRules = List.of();
             } else {
-                nextDetectionRules = detectionRule.nextDetectionRules();
+                nextDetectionRules = handler.selected(detectionRule.nextDetectionRules());
             }
             this.statusReporting.addAdditionalExpectedRuleVisits(nextDetectionRules.size());
             handler.getLanguageSupport()
@@ -383,7 +384,7 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
         switch (scope) {
             case EXPRESSION -> {
                 final List<IDetectionRule<T>> parameterDetectionRules =
-                        parameter.getDetectionRules();
+                        handler.selected(parameter.getDetectionRules());
                 this.statusReporting.addAdditionalExpectedRuleVisits(
                         parameterDetectionRules.size());
                 followNextRulesWithExpression(
@@ -392,7 +393,7 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
             case ENCLOSED_METHOD -> {
                 final TraceSymbol<S> traceSymbol = getParameterTraceSymbol(expression, parameter);
                 final List<IDetectionRule<T>> parameterDetectionRules =
-                        parameter.getDetectionRules();
+                        handler.selected(parameter.getDetectionRules());
                 this.statusReporting.addAdditionalExpectedRuleVisits(
                         parameterDetectionRules.size());
                 handler.getLanguageSupport()
