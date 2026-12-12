@@ -44,6 +44,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * <p>Types are matched exactly: {@code SM2KeyPairGenerator} and {@code DSTU4145KeyPairGenerator}
  * extend {@code ECKeyPairGenerator}, and matching subtypes would report them twice.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<Tree> {
 
     private static final String GENERATORS = "org.bouncycastle.crypto.generators.";
@@ -53,6 +54,7 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
     private static final String RELOCATED = "org.bouncycastle.pqc.legacy.";
 
     /** Generators in every release. */
+    @LibraryVersions(library = "bcprov", note = "every release")
     static final class AllReleases extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override

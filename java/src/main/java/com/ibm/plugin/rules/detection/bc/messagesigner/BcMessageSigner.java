@@ -44,12 +44,14 @@ import org.sonar.plugins.java.api.tree.Tree;
  * BouncyCastleVersionRangeTest} checks against every release. A signer Bouncy Castle moved appears
  * once per package, in the class of the range it lived there.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcMessageSigner extends DetectionRuleSet<Tree> {
 
     private static final String PQC = "org.bouncycastle.pqc.crypto.";
     private static final String LEGACY = "org.bouncycastle.pqc.legacy.";
 
     /** Signers in every release. */
+    @LibraryVersions(library = "bcprov", note = "every release")
     static final class AllReleases extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override

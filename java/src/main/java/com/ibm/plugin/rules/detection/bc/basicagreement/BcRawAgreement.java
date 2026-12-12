@@ -24,6 +24,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -34,6 +35,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * BasicAgreement} classes, these fix the algorithm in their class, so their {@code init} parameters
  * add nothing to the finding.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcRawAgreement extends DetectionRuleSet<Tree> {
 
     @Nonnull

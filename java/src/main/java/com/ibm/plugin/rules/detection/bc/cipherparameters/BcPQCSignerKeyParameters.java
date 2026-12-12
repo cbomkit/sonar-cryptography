@@ -39,6 +39,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * class. Bouncy Castle 1.84 also added the SLH-DSA classes under {@code crypto.params}, with a
  * parameter-set type of its own in that package, and 1.86 removed them from {@code pqc.crypto}.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcPQCSignerKeyParameters extends DetectionRuleSet<Tree> {
 
     private static final String PQC = "org.bouncycastle.pqc.crypto.";

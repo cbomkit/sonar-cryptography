@@ -34,6 +34,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 /** Detects the construction of the Bouncy Castle {@code StateAwareMessageSigner}s. */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcStateAwareMessageSigner extends DetectionRuleSet<Tree> {
 
     @LibraryVersions(

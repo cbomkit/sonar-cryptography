@@ -155,6 +155,39 @@ class BouncyCastleVersionRangeTest {
     }
 
     /**
+     * Every Bouncy Castle rule set names its library, so a selection without {@code bcprov} skips
+     * all of them, not only those limited to some releases.
+     */
+    @Test
+    void everyRuleSetNamesTheLibrary() {
+        final List<String> untagged = new ArrayList<>();
+        for (Class<?> ruleSet : bouncyCastleRuleSets()) {
+            if (!LIBRARY.equals(RuleSets.versionsOf(ruleSet).library())) {
+                untagged.add(name(ruleSet));
+            }
+        }
+        assertThat(untagged)
+                .as("rule sets without @LibraryVersions(library = \"bcprov\")")
+                .isEmpty();
+    }
+
+    /** Also those no rule reaches, and the registry itself. */
+    @Nonnull
+    private static Set<Class<?>> bouncyCastleRuleSets() {
+        final Set<Class<?>> ruleSets = new HashSet<>(RULES_BY_RULE_SET.keySet());
+        ruleSets.add(BouncyCastleDetectionRules.class);
+        final Deque<Class<?>> pending = new ArrayDeque<>(ruleSets);
+        while (!pending.isEmpty()) {
+            for (Class<?> nested : pending.pop().getDeclaredClasses()) {
+                if (DetectionRuleSet.class.isAssignableFrom(nested) && ruleSets.add(nested)) {
+                    pending.add(nested);
+                }
+            }
+        }
+        return ruleSets;
+    }
+
+    /**
      * A bound must be a release this test checks: the first one with the API, or the first one
      * without it. An {@code until} past the newest release would be a guess that each new release
      * has to push further, so a range stays open as long as the newest release has the API.

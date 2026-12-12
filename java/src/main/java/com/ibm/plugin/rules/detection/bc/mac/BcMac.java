@@ -31,6 +31,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.aeadcipher.BcKGCMBlockCipher;
 import com.ibm.plugin.rules.detection.bc.blockcipher.BcBlockCipherAndEngines;
 import com.ibm.plugin.rules.detection.bc.blockcipherpadding.BcBlockCipherPadding;
@@ -42,6 +43,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcMac extends DetectionRuleSet<Tree> {
 
     private static final List<String> constructorBlockCipher =

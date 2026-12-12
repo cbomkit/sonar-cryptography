@@ -29,9 +29,11 @@ import java.lang.annotation.Target;
  * Declares which releases of a library or platform a {@link com.ibm.engine.rule.DetectionRuleSet}
  * targets.
  *
- * <p>Put it on a rule set whose classes exist only in some releases: a class added in a release,
- * moved to another package, or removed. A rule set without it targets every release, which is the
- * right default for APIs that have not changed, and for older APIs that scanned code may still use.
+ * <p>Put it on every rule set of a library, so a selection that does not list the library skips
+ * them all. Without bounds, the rule set targets every release, which is right for APIs that have
+ * not changed. Add bounds where the classes exist only in some releases: a class added in a
+ * release, moved to another package, or removed. A rule set without the annotation is a platform
+ * rule (e.g. JCA), which every analysis runs.
  *
  * <p>The range is half-open, {@code [since, until)}. {@code since} is the first release that has
  * the API, {@code until} the first release that no longer has it under the names the rule set
