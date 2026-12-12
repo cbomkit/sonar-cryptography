@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -58,6 +59,7 @@ import javax.annotation.Nonnull;
  * {@code bool} at that position cannot be told from the second argument of any other {@code
  * Connect} in the world.
  */
+@LibraryVersions(library = "mailkit", note = "every release")
 public final class MailKit extends DetectionRuleSet<CSharpTree> {
 
     private static final String SECURE_SOCKET_OPTIONS = "SecureSocketOptions";

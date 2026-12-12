@@ -223,6 +223,10 @@ the component too, it also lists `*`.
 | Java | OpenSAML | `opensaml` |
 | Python | pyca/cryptography | `cryptography` |
 | Go | golang.org/x/crypto | `golang.org/x/crypto` |
+| C# | fo-dicom | `fo-dicom` |
+| C# | MailKit | `mailkit` |
+| C# | Npgsql (its rule also matches MySqlConnector's `SslMode`) | `npgsql` |
+| C# | OpenSSL through P/Invoke | `openssl` |
 
 </details>
 

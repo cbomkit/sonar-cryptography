@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -51,6 +52,7 @@ import javax.annotation.Nonnull;
  * is an opaque literal, and picking settings out of one by substring would report a mode that any
  * number of unrelated strings could contain.
  */
+@LibraryVersions(library = "npgsql", note = "every release; also matches MySqlConnector's SslMode")
 public final class Npgsql extends DetectionRuleSet<CSharpTree> {
 
     /** {@code builder.SslMode = SslMode.Require}, as a synthetic property setter. */
