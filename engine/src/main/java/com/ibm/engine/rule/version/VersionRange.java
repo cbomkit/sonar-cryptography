@@ -66,12 +66,13 @@ public record VersionRange(@Nullable Version since, @Nullable Version until) {
         return Optional.ofNullable(until);
     }
 
+    /** Maven range notation, e.g. {@code [1.79,1.86)}, {@code [1.84,)} or {@code (,1.87)}. */
     @Nonnull
     @Override
     public String toString() {
         if (isUnbounded()) {
-            return "any";
+            return "*";
         }
-        return "[" + (since == null ? "" : since) + ", " + (until == null ? "" : until) + ")";
+        return (since == null ? "(" : "[" + since) + "," + (until == null ? "" : until) + ")";
     }
 }

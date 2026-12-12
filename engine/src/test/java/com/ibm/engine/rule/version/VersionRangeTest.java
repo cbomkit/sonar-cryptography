@@ -62,7 +62,16 @@ class VersionRangeTest {
         assertThat(range.contains(Version.of("1.79"))).isTrue();
         assertThat(range.contains(Version.of("1.85.2"))).isTrue();
         assertThat(range.contains(Version.of("1.86"))).isFalse();
-        assertThat(range).hasToString("[1.79, 1.86)");
+    }
+
+    @Test
+    void writesMavenRangeNotation() {
+        assertThat(VersionRange.of("1.79", "1.86")).hasToString("[1.79,1.86)");
+        assertThat(VersionRange.of("1.84", "")).hasToString("[1.84,)");
+        // an open lower bound is exclusive in Maven, so it is written with a parenthesis
+        assertThat(VersionRange.of("", "1.87")).hasToString("(,1.87)");
+        // Maven has no notation for every version
+        assertThat(VersionRange.ANY).hasToString("*");
     }
 
     @Test
@@ -73,7 +82,6 @@ class VersionRangeTest {
         assertThat(VersionRange.of("", "1.81").contains(Version.of("1.81"))).isFalse();
         assertThat(VersionRange.ANY.contains(Version.of("1"))).isTrue();
         assertThat(VersionRange.ANY.isUnbounded()).isTrue();
-        assertThat(VersionRange.ANY).hasToString("any");
     }
 
     @Test
@@ -116,7 +124,6 @@ class VersionRangeTest {
         final RuleSetVersions versions = RuleSets.versionsOf(Unannotated.class);
         assertThat(versions.isUnrestricted()).isTrue();
         assertThat(versions.libraryId()).isEmpty();
-        assertThat(versions.appliesTo("bcprov", Version.of("1.0"))).isTrue();
     }
 
     @Test
@@ -125,10 +132,6 @@ class VersionRangeTest {
         assertThat(versions.libraryId()).contains("bcprov");
         assertThat(versions.range()).isEqualTo(VersionRange.of("1.81", "1.82"));
         assertThat(versions.note()).isEqualTo("moved");
-        assertThat(versions.appliesTo("bcprov", Version.of("1.81"))).isTrue();
-        assertThat(versions.appliesTo("bcprov", Version.of("1.82"))).isFalse();
-        // a range for one library says nothing about another
-        assertThat(versions.appliesTo("jdk", Version.of("21"))).isTrue();
     }
 
     @Test

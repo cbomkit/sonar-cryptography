@@ -43,6 +43,9 @@ class LibrarySelectionTest {
     @LibraryVersions(library = "other", until = "2.0", note = "test")
     static final class OtherUntil2 {}
 
+    @LibraryVersions(library = "other", note = "test")
+    static final class EveryOther {}
+
     static final class EveryRelease {}
 
     @Test
@@ -77,6 +80,12 @@ class LibrarySelectionTest {
         assertThat(selection.releaseOf("bcprov")).contains(Version.of("1.86"));
         assertThat(selection.releaseOf("other")).contains(Version.of("2.1"));
         assertThat(selection.selects(RuleSetVersions.of(OtherUntil2.class))).isFalse();
+        // a rule set for every release of a library still needs that library to be given
+        assertThat(selection.selects(RuleSetVersions.of(EveryOther.class))).isTrue();
+        assertThat(
+                        LibrarySelection.parse("bcprov@1.86", KNOWN)
+                                .selects(RuleSetVersions.of(EveryOther.class)))
+                .isFalse();
         assertThat(LibrarySelection.parse("other@1.0, bcprov@1.86", KNOWN).toString())
                 .isEqualTo("other@1.0,bcprov@1.86");
     }
@@ -150,7 +159,9 @@ class LibrarySelectionTest {
                                 .notation())
                 .isEqualTo("bcprov@[1.79,1.86)");
         assertThat(LibraryRange.of(RuleSetVersions.of(OtherUntil2.class)).orElseThrow().notation())
-                .isEqualTo("other@[,2.0)");
+                .isEqualTo("other@(,2.0)");
+        assertThat(LibraryRange.of(RuleSetVersions.of(EveryOther.class)).orElseThrow().notation())
+                .isEqualTo("other@*");
         assertThat(LibraryRange.of(RuleSetVersions.of(EveryRelease.class))).isEmpty();
     }
 }
