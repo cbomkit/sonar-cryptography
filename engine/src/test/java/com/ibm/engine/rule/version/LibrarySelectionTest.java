@@ -79,6 +79,8 @@ class LibrarySelectionTest {
                 LibrarySelection.parse(" bcprov@1.86 , other@2.1 ", KNOWN);
         assertThat(selection.releaseOf("bcprov")).contains(Version.of("1.86"));
         assertThat(selection.releaseOf("other")).contains(Version.of("2.1"));
+        assertThat(LibrarySelection.parse("other@v2.1", KNOWN).releaseOf("other"))
+                .contains(Version.of("2.1"));
         assertThat(selection.selects(RuleSetVersions.of(OtherUntil2.class))).isFalse();
         // a rule set for every release of a library still needs that library to be given
         assertThat(selection.selects(RuleSetVersions.of(EveryOther.class))).isTrue();

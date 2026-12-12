@@ -20,6 +20,7 @@
 package com.ibm.engine.rule.version;
 
 import java.util.Arrays;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 
@@ -28,12 +29,13 @@ import javax.annotation.Nonnull;
  * numerically component by component. Missing trailing components count as zero, so {@code 1.81}
  * equals {@code 1.81.0}.
  *
- * <p>Only dot-separated non-negative integers are accepted. Qualifiers such as {@code -rc1} are
- * rejected rather than guessed at, because a version range is only as good as its bounds.
+ * <p>Only dot-separated non-negative integers are accepted, optionally after a {@code v} as Go
+ * writes them ({@code v0.31.0} is {@code 0.31.0}). Qualifiers such as {@code -rc1} are rejected
+ * rather than guessed at, because a version range is only as good as its bounds.
  */
 public final class Version implements Comparable<Version> {
 
-    private static final Pattern FORMAT = Pattern.compile("\\d+(\\.\\d+)*");
+    private static final Pattern FORMAT = Pattern.compile("v?(\\d+(\\.\\d+)*)");
 
     @Nonnull private final int[] components;
     @Nonnull private final String text;
@@ -45,13 +47,15 @@ public final class Version implements Comparable<Version> {
 
     @Nonnull
     public static Version of(@Nonnull String text) {
-        if (!FORMAT.matcher(text).matches()) {
+        final Matcher matcher = FORMAT.matcher(text);
+        if (!matcher.matches()) {
             throw new IllegalArgumentException(
                     "Not a version: '" + text + "' (expected dot-separated numbers, e.g. 1.81)");
         }
+        final String number = matcher.group(1);
         final int[] components =
-                Arrays.stream(text.split("\\.")).mapToInt(Integer::parseInt).toArray();
-        return new Version(components, text);
+                Arrays.stream(number.split("\\.")).mapToInt(Integer::parseInt).toArray();
+        return new Version(components, number);
     }
 
     @Override
