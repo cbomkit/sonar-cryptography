@@ -23,13 +23,17 @@ import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
 /**
- * Detection rules for Go's golang.org/x/crypto/sha3 package.
+ * Detection rules for SHA-3 in Go's golang.org/x/crypto/sha3 package and, since Go 1.24, the
+ * standard library's crypto/sha3. Both name these functions alike.
  *
  * <p>Detects usage of:
  *
@@ -42,114 +46,64 @@ import org.sonar.plugins.go.api.Tree;
  *   <li>sha3.Sum256() - Direct SHA3-256 hash computation
  *   <li>sha3.Sum384() - Direct SHA3-384 hash computation
  *   <li>sha3.Sum512() - Direct SHA3-512 hash computation
- *   <li>sha3.NewShake128() - SHAKE128 extendable output function
- *   <li>sha3.NewShake256() - SHAKE256 extendable output function
+ *   <li>sha3.NewShake128() - SHAKE128 extendable output function (golang.org/x/crypto)
+ *   <li>sha3.NewShake256() - SHAKE256 extendable output function (golang.org/x/crypto)
  * </ul>
  */
 @SuppressWarnings("java:S1192")
 public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
 
-    // sha3.New224() returns a new SHA3-224 hash
-    private static final IDetectionRule<Tree> NEW_224 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("New224")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-224"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
+    private static final String X_CRYPTO = "golang.org/x/crypto/sha3";
+    private static final String STDLIB = "crypto/sha3";
+
+    @Nonnull
+    private static List<IDetectionRule<Tree>> hashes(@Nonnull String sha3Package) {
+        return List.of(
+                newHash(sha3Package, "New224", "SHA3-224"),
+                newHash(sha3Package, "New256", "SHA3-256"),
+                newHash(sha3Package, "New384", "SHA3-384"),
+                newHash(sha3Package, "New512", "SHA3-512"),
+                sum(sha3Package, "Sum224", "SHA3-224"),
+                sum(sha3Package, "Sum256", "SHA3-256"),
+                sum(sha3Package, "Sum384", "SHA3-384"),
+                sum(sha3Package, "Sum512", "SHA3-512"));
+    }
 
     // sha3.New256() returns a new SHA3-256 hash
-    private static final IDetectionRule<Tree> NEW_256 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("New256")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-256"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
+    @Nonnull
+    private static IDetectionRule<Tree> newHash(
+            @Nonnull String sha3Package, @Nonnull String function, @Nonnull String algorithm) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes(sha3Package)
+                .forMethods(function)
+                .shouldBeDetectedAs(new ValueActionFactory<>(algorithm))
+                .withoutParameters()
+                .buildForContext(new DigestContext())
+                .inBundle(() -> "GoCrypto")
+                .withoutDependingDetectionRules();
+    }
 
-    // sha3.New384() returns a new SHA3-384 hash
-    private static final IDetectionRule<Tree> NEW_384 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("New384")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-384"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
-
-    // sha3.New512() returns a new SHA3-512 hash
-    private static final IDetectionRule<Tree> NEW_512 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("New512")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-512"))
-                    .withoutParameters()
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
-
-    // sha3.Sum224(data []byte) [28]byte - computes SHA3-224 hash
-    private static final IDetectionRule<Tree> SUM_224 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("Sum224")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-224"))
-                    .withMethodParameter("*")
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
-
-    // sha3.Sum256(data []byte) [32]byte - computes SHA3-256 hash
-    private static final IDetectionRule<Tree> SUM_256 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("Sum256")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-256"))
-                    .withMethodParameter("*")
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
-
-    // sha3.Sum384(data []byte) [48]byte - computes SHA3-384 hash
-    private static final IDetectionRule<Tree> SUM_384 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("Sum384")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-384"))
-                    .withMethodParameter("*")
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
-
-    // sha3.Sum512(data []byte) [64]byte - computes SHA3-512 hash
-    private static final IDetectionRule<Tree> SUM_512 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
-                    .forMethods("Sum512")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("SHA3-512"))
-                    .withMethodParameter("*")
-                    .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
+    // sha3.Sum256(data []byte) [32]byte - computes a SHA3-256 hash
+    @Nonnull
+    private static IDetectionRule<Tree> sum(
+            @Nonnull String sha3Package, @Nonnull String function, @Nonnull String algorithm) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes(sha3Package)
+                .forMethods(function)
+                .shouldBeDetectedAs(new ValueActionFactory<>(algorithm))
+                .withMethodParameter("*")
+                .buildForContext(new DigestContext())
+                .inBundle(() -> "GoCrypto")
+                .withoutDependingDetectionRules();
+    }
 
     // sha3.NewShake128() returns a new SHAKE128 variable-output-length hash
     private static final IDetectionRule<Tree> NEW_SHAKE_128 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
+                    .forObjectTypes(X_CRYPTO)
                     .forMethods("NewShake128")
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE128"))
                     .withoutParameters()
@@ -161,7 +115,7 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> NEW_SHAKE_256 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/sha3")
+                    .forObjectTypes(X_CRYPTO)
                     .forMethods("NewShake256")
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE256"))
                     .withoutParameters()
@@ -169,19 +123,29 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
                     .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
+    @LibraryVersions(library = "golang.org/x/crypto", note = "every release")
+    static final class XCrypto extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return Stream.concat(hashes(X_CRYPTO).stream(), Stream.of(NEW_SHAKE_128, NEW_SHAKE_256))
+                    .toList();
+        }
+    }
+
+    static final class Platform extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return hashes(STDLIB);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(
-                NEW_224,
-                NEW_256,
-                NEW_384,
-                NEW_512,
-                SUM_224,
-                SUM_256,
-                SUM_384,
-                SUM_512,
-                NEW_SHAKE_128,
-                NEW_SHAKE_256);
+        return Stream.of(XCrypto.class, Platform.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

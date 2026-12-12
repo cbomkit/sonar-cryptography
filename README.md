@@ -222,6 +222,7 @@ the component too, it also lists `*`.
 | Java | Nimbus OAuth 2.0 / OpenID Connect SDK | `oauth2-oidc-sdk` |
 | Java | OpenSAML | `opensaml` |
 | Python | pyca/cryptography | `cryptography` |
+| Go | golang.org/x/crypto | `golang.org/x/crypto` |
 
 </details>
 

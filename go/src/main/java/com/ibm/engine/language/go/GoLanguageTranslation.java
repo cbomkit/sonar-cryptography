@@ -236,6 +236,11 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
             if (typeName.equals(expectedType)) {
                 return true;
             }
+            // Two import paths name different packages even if they end alike, e.g. crypto/hkdf
+            // and golang.org/x/crypto/hkdf
+            if (typeName.contains("/") && expectedType.contains("/")) {
+                return false;
+            }
             // Normalize both types and compare
             String normalizedTypeName = normalizeGoType(typeName);
             String normalizedExpectedType = normalizeGoType(expectedType);
