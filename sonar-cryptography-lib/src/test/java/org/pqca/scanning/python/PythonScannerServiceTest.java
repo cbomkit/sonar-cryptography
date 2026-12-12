@@ -86,6 +86,20 @@ class PythonScannerServiceTest {
     }
 
     @Test
+    void acceptsTheLibrariesOfOtherLanguages() throws ClientDisconnected {
+        final File projectDirectory = new File(PY_TEST_BASE_DIR);
+        final List<ProjectModule> projectModules =
+                new PythonIndexService(projectDirectory).index(null);
+        final PythonScannerService pythonScannerService =
+                new PythonScannerService(projectDirectory);
+
+        // one setting serves every language; bcprov is declared by Java rule sets only
+        pythonScannerService.setLibraries("bcprov@1.81");
+        new AssertableCBOM(pythonScannerService.scan(projectModules).cbom())
+                .hasNumberOfDetections(5);
+    }
+
+    @Test
     void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws ClientDisconnected {
         // Scan the three Cipher calls from the issue fixture.
         final File directory = new File("src/test/files/python/pyca-aes-key-size");

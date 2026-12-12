@@ -30,4 +30,5 @@ record ScannerRegistration(
         @Nonnull List<Class<?>> extensions,
         @Nonnull Supplier<List<INode>> findings,
         @Nonnull Runnable clearScanState,
-        @Nonnull Supplier<Optional<CallContextStats>> heapStats) {}
+        @Nonnull Supplier<Optional<CallContextStats>> heapStats,
+        @Nonnull Runnable buildDetectionRules) {}

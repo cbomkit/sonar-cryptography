@@ -361,7 +361,7 @@ In the Java case, these resource files have to be named with the name of the rul
 #### Registering the extension points
 
 Add a language adapter like [`JavaLanguageModule`](../java/src/main/java/com/ibm/plugin/JavaLanguageModule.java).
-The adapter supplies rule definitions, scanner extensions, and the callbacks that collect and reset findings.
+The adapter supplies rule definitions, scanner extensions, the callbacks that collect and reset findings, and `buildDetectionRules()`, which builds the language's rule sets so the library ids they declare can be selected.
 Set `registrationClass` in the language descriptor to the adapter's fully qualified class name,
 then add a profile in the [plugin POM](../sonar-cryptography-plugin/pom.xml) that depends on the language module.
 The build generates registration for the selected adapters. See the [language assembly decision](spec/language-module-assembly.md) for descriptor fields and build commands.

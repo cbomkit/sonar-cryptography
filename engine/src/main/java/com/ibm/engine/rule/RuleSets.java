@@ -28,6 +28,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import javax.annotation.Nonnull;
@@ -66,8 +67,11 @@ public final class RuleSets {
     private static final Map<IDetectionRule<?>, Class<?>> ORIGINS =
             Collections.synchronizedMap(new IdentityHashMap<>());
 
+    private static final Set<String> DECLARED_LIBRARIES = ConcurrentHashMap.newKeySet();
+
     private static void recordOrigin(
             @Nonnull Class<?> type, @Nonnull List<? extends IDetectionRule<?>> rules) {
+        versionsOf(type).libraryId().ifPresent(DECLARED_LIBRARIES::add);
         // A set may keep helper rules (e.g. the init call that follows a constructor) in its
         // own fields and attach them to its rules directly, so they are never returned from any
         // buildRules(). They belong to this set too: record everything reachable from its rules
@@ -98,14 +102,34 @@ public final class RuleSets {
         return Optional.ofNullable(ORIGINS.get(rule));
     }
 
+    /** The libraries the rule sets built so far declare in {@code @LibraryVersions}. */
+    @Nonnull
+    public static Set<String> declaredLibraries() {
+        return Set.copyOf(DECLARED_LIBRARIES);
+    }
+
+    @Nonnull
+    public static RuleSetVersions versionsOfRule(@Nonnull IDetectionRule<?> rule) {
+        return declaringRuleSet(rule).map(RuleSets::versionsOf).orElse(RuleSetVersions.NONE);
+    }
+
     /**
      * Returns the version range a rule set declares with {@link
      * com.ibm.engine.rule.version.LibraryVersions}, or an unbounded range if it declares none.
      */
     @Nonnull
     public static RuleSetVersions versionsOf(@Nonnull Class<?> type) {
-        return RuleSetVersions.of(type);
+        return VERSIONS.get(type);
     }
+
+    // read for every rule at every visited node while a selection is set
+    private static final ClassValue<RuleSetVersions> VERSIONS =
+            new ClassValue<>() {
+                @Override
+                protected RuleSetVersions computeValue(@Nonnull Class<?> type) {
+                    return RuleSetVersions.of(type);
+                }
+            };
 
     @Nonnull
     @SuppressWarnings("unchecked")

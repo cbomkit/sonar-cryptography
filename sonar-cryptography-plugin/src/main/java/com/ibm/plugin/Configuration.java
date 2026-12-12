@@ -48,6 +48,16 @@ public final class Configuration {
                                         + "and may change in future versions.")
                         .type(PropertyType.BOOLEAN)
                         .defaultValue("false")
+                        .build(),
+                PropertyDefinition.builder(Constants.LIBRARIES)
+                        .onConfigScopes(ConfigScope.PROJECT)
+                        .subCategory(Constants.SUB_CATEGORY_GENERAL)
+                        .name("Library releases")
+                        .description(
+                                "Library releases the project uses, as library@version, comma"
+                                        + " separated, e.g. bcprov@1.81. Detection rules written"
+                                        + " for other releases of these libraries are skipped."
+                                        + " Leave empty to run every rule.")
                         .build());
     }
 }

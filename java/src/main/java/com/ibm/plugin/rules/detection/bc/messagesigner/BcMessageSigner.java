@@ -55,11 +55,7 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
             return Stream.concat(
-                            constructors(
-                                    PQC + "falcon.FalconSigner",
-                                    PQC + "lms.HSSSigner",
-                                    PQC + "lms.LMSSigner")
-                                    .stream(),
+                            constructors(PQC + "falcon.FalconSigner").stream(),
                             Stream.of(sphincs256Constructor()))
                     .toList();
         }
@@ -103,6 +99,18 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
             return constructors(PQC + "crystals.dilithium.DilithiumSigner");
+        }
+    }
+
+    @LibraryVersions(
+            library = "bcprov",
+            until = "1.87",
+            note = "moved to crypto.signers, matched by BcHashBasedSigner")
+    static final class Until187 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(PQC + "lms.HSSSigner", PQC + "lms.LMSSigner");
         }
     }
 
@@ -189,6 +197,7 @@ public final class BcMessageSigner extends DetectionRuleSet<Tree> {
                         Until182.class,
                         Until184.class,
                         Until186.class,
+                        Until187.class,
                         From179Until186.class,
                         Since181.class,
                         From181Until182.class,

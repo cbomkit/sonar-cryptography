@@ -73,6 +73,7 @@ class ScannerManagerTest {
     private static ScannerRegistration scanner(
             @Nonnull INode finding, @Nonnull Optional<CallContextStats> stats) {
         List<INode> findings = new ArrayList<>(List.of(finding));
-        return new ScannerRegistration(List.of(), () -> findings, findings::clear, () -> stats);
+        return new ScannerRegistration(
+                List.of(), () -> findings, findings::clear, () -> stats, () -> {});
     }
 }

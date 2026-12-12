@@ -60,5 +60,17 @@ class PluginTest {
         assertThat(behaviors.defaultValue()).isEqualTo("false");
         assertThat(behaviors.global()).isTrue();
         assertThat(behaviors.configScopes()).containsExactly(ConfigScope.PROJECT);
+
+        // The library releases are a project setting, read before any file is scanned.
+        PropertyDefinition libraries =
+                extensions.stream()
+                        .filter(PropertyDefinition.class::isInstance)
+                        .map(PropertyDefinition.class::cast)
+                        .filter(property -> property.key().equals(Constants.LIBRARIES))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(libraries.configScopes()).containsExactly(ConfigScope.PROJECT);
+        assertThat(libraries.defaultValue()).isEmpty();
+        assertThat(extensions).anyMatch(LibrarySelectionInitializer.class::equals);
     }
 }

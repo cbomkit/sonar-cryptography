@@ -46,6 +46,7 @@ public class CryptographyPlugin implements Plugin {
                     .get()
                     .ifPresent(scanner -> context.addExtensions(scanner.extensions()));
         }
+        context.addExtension(LibrarySelectionInitializer.class);
         context.addExtension(OutputFileJob.class);
     }
 }

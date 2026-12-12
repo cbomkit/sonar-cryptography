@@ -19,6 +19,7 @@
  */
 package org.pqca.scanning.python;
 
+import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.PythonAggregator;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
@@ -55,10 +56,13 @@ public final class PythonScannerService extends ScannerService {
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
+            final Class<?> language = PythonAggregator.getLanguageSupport().getClass();
+            LibrarySelections.set(language, librarySelection);
             try {
                 return scanProjects(index);
             } finally {
                 PythonAggregator.reset();
+                LibrarySelections.reset(language);
             }
         }
     }

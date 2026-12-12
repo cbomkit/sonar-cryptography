@@ -76,14 +76,23 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
                     PQC + "xwing.XWingKeyPairGenerator",
                     PQC + "falcon.FalconKeyPairGenerator",
                     PQC + "hqc.HQCKeyPairGenerator",
-                    PQC + "lms.HSSKeyPairGenerator",
-                    PQC + "lms.LMSKeyPairGenerator",
                     PQC + "newhope.NHKeyPairGenerator",
                     PQC + "ntru.NTRUKeyPairGenerator",
                     PQC + "ntruprime.NTRULPRimeKeyPairGenerator",
                     PQC + "ntruprime.SNTRUPrimeKeyPairGenerator",
                     PQC + "saber.SABERKeyPairGenerator",
-                    PQC + "sphincs.SPHINCS256KeyPairGenerator",
+                    PQC + "sphincs.SPHINCS256KeyPairGenerator");
+        }
+    }
+
+    @LibraryVersions(library = "bcprov", until = "1.87", note = "moved to crypto.generators")
+    static final class Until187 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return constructors(
+                    PQC + "lms.HSSKeyPairGenerator",
+                    PQC + "lms.LMSKeyPairGenerator",
                     PQC + "xmss.XMSSKeyPairGenerator",
                     PQC + "xmss.XMSSMTKeyPairGenerator");
         }
@@ -259,6 +268,7 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
                         Until182.class,
                         Until184.class,
                         Until186.class,
+                        Until187.class,
                         From179Until186.class,
                         Since181.class,
                         From181Until182.class,

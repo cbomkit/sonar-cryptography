@@ -25,6 +25,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
+import com.ibm.engine.rule.version.VersionRange;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.annotation.Nonnull;
@@ -190,5 +192,24 @@ class RuleSetsTest {
                         .inBundle(() -> "Test")
                         .withoutDependingDetectionRules();
         assertThat(RuleSets.declaringRuleSet(rule)).isEmpty();
+        assertThat(RuleSets.versionsOfRule(rule).isUnrestricted()).isTrue();
+    }
+
+    @LibraryVersions(library = "test-lib", since = "2.0", note = "test")
+    static final class Versioned extends DetectionRuleSet<Object> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Object>> buildRules() {
+            return List.of(rule("test.Versioned", List.of()));
+        }
+    }
+
+    @Test
+    void readsTheVersionsOfTheSetThatDeclaresARule() {
+        final IDetectionRule<Object> rule = RuleSets.rulesOf(Versioned.class).get(0);
+        assertThat(RuleSets.versionsOfRule(rule).library()).isEqualTo("test-lib");
+        assertThat(RuleSets.versionsOfRule(rule).range()).isEqualTo(VersionRange.of("2.0", ""));
+        assertThat(RuleSets.versionsOfRule(RuleSets.rulesOf(OwnRule.class).get(0)).isUnrestricted())
+                .isTrue();
     }
 }

@@ -23,6 +23,8 @@ import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.rule.IBundle;
+import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.collections.AbstractAssetCollection;
@@ -39,6 +41,8 @@ import javax.annotation.Nullable;
 public abstract class ITranslator<R, T, S, P> {
 
     public static final String UNKNOWN = "unknown";
+
+    @Nullable private LibraryRange currentLibraryRange;
 
     /**
      * The translation method is responsible for translating the provided detection store. It
@@ -65,8 +69,34 @@ public abstract class ITranslator<R, T, S, P> {
         return traverser.translate();
     }
 
+    /**
+     * Translators build locations through this, not {@link #getDetectionContextFrom}, so every
+     * language attaches the detecting rule set's library range.
+     */
+    @Nullable protected final DetectionLocation locationOf(
+            @Nonnull T location, @Nonnull final IBundle bundle, @Nonnull String filePath) {
+        final DetectionLocation detectionLocation =
+                getDetectionContextFrom(location, bundle, filePath);
+        if (detectionLocation == null || currentLibraryRange == null) {
+            return detectionLocation;
+        }
+        return detectionLocation.withLibraryRange(currentLibraryRange);
+    }
+
     @Nonnull
     private Map<Integer, List<INode>> translateStore(@Nonnull DetectionStore<R, T, S, P> store) {
+        final LibraryRange previous = currentLibraryRange;
+        currentLibraryRange =
+                LibraryRange.of(RuleSets.versionsOfRule(store.getDetectionRule())).orElse(null);
+        try {
+            return translateValues(store);
+        } finally {
+            currentLibraryRange = previous;
+        }
+    }
+
+    @Nonnull
+    private Map<Integer, List<INode>> translateValues(@Nonnull DetectionStore<R, T, S, P> store) {
         final String filePath = store.getScanContext().getRelativePath();
         final IBundle bundle = store.getDetectionRule().bundle();
         final DetectionContext context = store.getDetectionValueContext();

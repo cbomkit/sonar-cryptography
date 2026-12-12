@@ -167,6 +167,7 @@ ScannerRegistration (sonar-cryptography-plugin/src/main/java/com/ibm/plugin/Scan
   findings: Supplier<List<INode>>                 // read the current scan's findings
   clearScanState: Runnable                        // reset the language's aggregator
   heapStats: Supplier<Optional<CallContextStats>> // read on demand; empty for languages without stats
+  buildDetectionRules: Runnable                   // build the rule sets, so their library ids are known
 ```
 
 Both records are package-private and belong to the plugin. Each language
@@ -207,7 +208,9 @@ package com.ibm.plugin;
 
 import com.ibm.engine.callstack.CallContextStats;
 import com.ibm.engine.language.ScannerAnalyzers;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.INode;
+import com.ibm.plugin.rules.detection.JavaDetectionRules;
 import java.util.List;
 import java.util.Optional;
 
@@ -236,6 +239,10 @@ public final class JavaLanguageModule {
 
     public Optional<CallContextStats> callContextStats() {
         return Optional.of(JavaAggregator.getLanguageSupport().callContextStats());
+    }
+
+    public void buildDetectionRules() {
+        RuleSets.rulesOf(JavaDetectionRules.class);
     }
 }
 ```
@@ -275,7 +282,8 @@ final class GeneratedLanguageModules {
                                     module.scannerExtensions(),
                                     module::getDetectedNodes,
                                     module::reset,
-                                    module::callContextStats));
+                                    module::callContextStats,
+                                    module::buildDetectionRules));
                 });
     }
 }

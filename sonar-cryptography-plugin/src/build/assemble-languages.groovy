@@ -203,7 +203,8 @@ final class GeneratedLanguageModules {
                                     module.scannerExtensions(),
                                     module::getDetectedNodes,
                                     module::reset,
-                                    module::callContextStats));
+                                    module::callContextStats,
+                                    module::buildDetectionRules));
                 });
     }
 """

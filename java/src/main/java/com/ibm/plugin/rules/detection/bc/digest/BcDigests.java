@@ -49,7 +49,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                 // The $ indicates a nested class
                 .putType("org.bouncycastle.crypto.digests.Kangaroo$");
         infoMap.putKey("KMAC").putType("org.bouncycastle.crypto.macs.");
-        infoMap.putKey("LMSContext").putType("org.bouncycastle.pqc.crypto.lms.");
 
         /*
          * Digests with standard type (in `org.bouncycastle.crypto.digests`):

@@ -171,6 +171,7 @@ to start your first scan.
 |----------------------------|---------|---------|-------------------------------------------------------------------------------|
 | `sonar.cryptoScanner.cbom` | `cbom`  | Project | Filename (without extension) of the generated CBOM, written as `<name>.json`. |
 | `sonar.cryptoScanner.behaviors` | `false` | Global / Project | Enable **Behaviors (experimental)**: security behavior annotations in the generated CBOM. |
+| `sonar.cryptoScanner.libraries` | (empty) | Project | Library releases the project uses, as `library@version`, comma separated, e.g. `bcprov@1.81`. Only the library rules for these releases run, plus the platform rules. |
 
 These properties can be set in the SonarQube UI under *Project Settings → General*, or passed to the
 scanner directly:
@@ -189,6 +190,19 @@ sonar-scanner -Dsonar.cryptoScanner.behaviors=true
 
 With the setting unset or `false`, the CBOM contains the crypto inventory without the
 `cbomkit:behaviors` property.
+
+### Library releases
+
+Some rules only apply to certain releases of a library (e.g. Bouncy Castle moved its
+post-quantum classes between packages). Set the releases your project uses to run only the
+matching library rules, plus the platform rules (e.g. JCA) that every scan runs; unset, every
+rule runs:
+
+```bash
+sonar-scanner -Dsonar.cryptoScanner.libraries=bcprov@1.81
+```
+
+Use `library@version`, comma separated for several. Findings of release-specific rules record the rule's range on the component.
 
 ### Visualizing your CBOM
 
