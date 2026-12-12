@@ -86,17 +86,19 @@ class PythonScannerServiceTest {
     }
 
     @Test
-    void acceptsTheLibrariesOfOtherLanguages() throws ClientDisconnected {
+    void readsOneSettingForEveryLanguage() throws ClientDisconnected {
         final File projectDirectory = new File(PY_TEST_BASE_DIR);
         final List<ProjectModule> projectModules =
                 new PythonIndexService(projectDirectory).index(null);
-        final PythonScannerService pythonScannerService =
-                new PythonScannerService(projectDirectory);
 
-        // one setting serves every language; bcprov is declared by Java rule sets only
-        pythonScannerService.setLibraries("bcprov@1.81");
-        new AssertableCBOM(pythonScannerService.scan(projectModules).cbom())
-                .hasNumberOfDetections(5);
+        // bcprov is declared by Java rule sets only, and pyca's rules run only if it is listed
+        final PythonScannerService javaOnly = new PythonScannerService(projectDirectory);
+        javaOnly.setLibraries("bcprov@1.81");
+        new AssertableCBOM(javaOnly.scan(projectModules).cbom()).hasNumberOfDetections(0);
+
+        final PythonScannerService both = new PythonScannerService(projectDirectory);
+        both.setLibraries("bcprov@1.81,cryptography@44.0.0");
+        new AssertableCBOM(both.scan(projectModules).cbom()).hasNumberOfDetections(5);
     }
 
     @Test
