@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +91,7 @@ import javax.annotation.Nonnull;
  *       nothing.
  * </ul>
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
 
     /** Marks the action of a cipher-returning {@code EVP_*} function. See {@link OpenSslApi}. */

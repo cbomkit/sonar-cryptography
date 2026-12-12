@@ -32,6 +32,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -100,6 +101,7 @@ import javax.annotation.Nonnull;
  * NumberOfIterations} is not what {@code N} is, and a work factor written into the wrong field is
  * worse than one left out.
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
 
     public static final String RSA = "RSA";
