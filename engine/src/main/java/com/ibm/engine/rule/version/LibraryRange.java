@@ -39,14 +39,9 @@ public record LibraryRange(@Nonnull String library, @Nonnull VersionRange range)
         return versions.libraryId().map(library -> new LibraryRange(library, versions.range()));
     }
 
-    /** E.g. {@code bcprov@[1.84,)}; an empty bound is open. */
+    /** E.g. {@code bcprov@[1.84,)}, or {@code bcprov@*} for every release. */
     @Nonnull
     public String notation() {
-        return library
-                + "@["
-                + range.sinceVersion().map(Version::toString).orElse("")
-                + ","
-                + range.untilVersion().map(Version::toString).orElse("")
-                + ")";
+        return library + "@" + range;
     }
 }
