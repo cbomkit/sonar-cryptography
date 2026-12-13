@@ -43,37 +43,54 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 <a name="supported-languages-and-libraries"></a>
 
-- **Java** — included in the default plugin.
-- **Python** — included in the default plugin.
-- **C#** — included in the default plugin.
-- **Go** — available through the [`go` build profile](#build).
-
-### Library and platform coverage
-
-| Language | Library or platform | API scope | Measured release | Coverage[^coverage] |
+| Language | Library or platform | API scope | Releases | Coverage[^coverage] |
 | --- | --- | --- | --- | ---: |
 | Java | JDK | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 21 | 55.77% |
 | | | [TLS configuration (JSSE)](coverage/profiles/ssl.json) | 21 | 93.33% |
 | | | [`SecureRandom`](coverage/profiles/random.json) | 21 | 44.44% |
-| | Bouncy Castle (`bcprov`) | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 | 87.07% |
-| | | | 1.82 | 87.03% |
-| | | | 1.83 | 86.88% |
-| | | | 1.84 | 86.42% |
-| | | | 1.85.2 | 80.32% |
+| | Bouncy Castle (`bcprov`) | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 to 1.87 | 78.47% |
 | | dcm4che | [Network TLS](coverage/profiles/dcm4che.json) | 5.36.0 | 71.43% |
-| | Auth0 java-jwt | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.2 | 7.41% |
+| | Auth0 java-jwt | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
 | | JJWT | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
-| | Nimbus JOSE + JWT | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11.1 | 28.57% |
-| Python | pyca/cryptography | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.3 | 73.56% |
-| Go | Go standard library | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.27.5 | 62.6% |
-| | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 | 16.44% |
-| C# | .NET | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 11.0.1 | 81.99% |
-| | | [TLS configuration](coverage/profiles/dotnet-tls.json) | 11.0.1 | 88% |
-| | fo-dicom | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.6 | 100% |
+| | Nimbus JOSE + JWT | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
+| Python | pyca/cryptography | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
+| Go[^go-build] | Go standard library | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
+| | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 to v0.61.0 | 16.44% |
+| C# | .NET | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
+| | | [TLS configuration](coverage/profiles/dotnet-tls.json) | 8.0.0 to 11.0.0 | 88% |
+| | fo-dicom | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
 | | MailKit | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 | 60% |
-| | Npgsql | [Transport security](coverage/profiles/npgsql.json) | 10.0.0 | 8.33% |
+| | Npgsql | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
 
-[^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json). Each linked scope profile defines which entry points count for the listed release.
+[^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
+
+[^go-build]: The default plugin includes Java, Python, and C#. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
+
+<details>
+<summary>Coverage by release</summary>
+
+Where coverage differs between the measured releases, this lists each one. A
+newer release can measure lower because it adds API the rules do not cover yet.
+
+| Library or platform | API scope | Release | Coverage |
+| --- | --- | --- | ---: |
+| Bouncy Castle (`bcprov`) | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 | 87.07% |
+| | | 1.82 | 87.03% |
+| | | 1.83 | 86.88% |
+| | | 1.84 | 86.42% |
+| | | 1.85 | 80.32% |
+| | | 1.86 | 78.74% |
+| | | 1.87 | 78.47% |
+| Go standard library | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 | 79.61% |
+| | | 1.25.0 | 78.1% |
+| | | 1.26.0 | 66.13% |
+| | | 1.27.0 | 62.6% |
+| .NET | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 | 84.78% |
+| | | 9.0.0 | 85.21% |
+| | | 10.0.0 | 87.65% |
+| | | 11.0.0 | 81.99% |
+
+</details>
 
 <details>
 <summary>How to find and close coverage gaps</summary>
