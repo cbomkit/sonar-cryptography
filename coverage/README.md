@@ -34,17 +34,18 @@ The job summary lists every lost and gained entry point.
 
 - **Pull requests** fail when they lose coverage. The measured baseline and the
   comparison are uploaded as the `rule-coverage` artifact.
-- **Pushes to main** check the same way. When the measured baseline differs,
-  the workflow opens a pull request, `chore(coverage): record rule coverage`,
-  from the branch `chore/record-rule-coverage`. Later runs update that pull
-  request, and close it once main records the same coverage. The workflow opened
-  it, so its checks wait until a maintainer selects **Approve workflows to run**.
-  Until it is merged, pull requests are compared with the previous baseline.
+- **Pushes to main** check the same way. Their job summary lists coverage gained
+  since `baseline.json` was last recorded.
 
-To accept an intended loss, such as a rule removed on purpose, record it in the
-pull request: run `coverage/check-rule-coverage.sh --update` and commit
-`baseline.json`, or commit the `baseline.json` from the artifact. The loss is
-then visible in the baseline diff and reviewed with the rule change.
+The workflow does not commit the baseline. Record a change in the pull request
+that makes it: run `coverage/check-rule-coverage.sh --update` and commit
+`baseline.json`, or commit the `baseline.json` from the pull request's
+`rule-coverage` artifact. Gained coverage is protected only once it is recorded;
+until then, a later pull request may lose it again without failing.
+
+To accept an intended loss, such as a rule removed on purpose, record it the same
+way. The loss is then visible in the baseline diff and reviewed with the rule
+change.
 
 `baseline.json` holds no timestamps or revisions, so unchanged coverage rewrites
 identical bytes. Each scored type is one line, so its diff shows exactly which

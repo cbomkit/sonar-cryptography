@@ -5,9 +5,8 @@
 #   baseline is uploaded as the rule-coverage artifact, so an intended loss can
 #   be accepted by committing it (or by running coverage/check-rule-coverage.sh
 #   --update).
-# - Pushes to main check the same way, then open a pull request that records the
-#   measured baseline when it differs, so improvements and profile changes are
-#   recorded after review.
+# - Pushes to main check the same way, so main's summary and artifact show
+#   coverage gained since the baseline was last recorded.
 
 name: Rule coverage
 
@@ -22,7 +21,7 @@ permissions:
   contents: read
 
 # Superseded pull request runs are cancelled. Runs on main queue instead, so each
-# push is measured and its baseline recorded.
+# push is measured.
 concurrency:
   group: rule-coverage-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -81,74 +80,3 @@ jobs:
           name: rule-coverage
           path: target/coverage/
           retention-days: 30
-
-  # Opens, or updates, one pull request that records the measured baseline. Each
-  # run on main force-pushes the fixed branch from main, so the pull request always
-  # holds the newest baseline and a merged one is replaced by a fresh one.
-  record:
-    name: Record rule coverage
-    needs: check
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      pull-requests: write
-    env:
-      BRANCH: chore/record-rule-coverage
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: main
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: rule-coverage
-          path: target/coverage
-
-      - name: Open a pull request with the measured baseline
-        env:
-          GH_TOKEN: ${{ github.token }}
-          MEASURED_SHA: ${{ github.sha }}
-        run: |
-          # A newer push measures more recent rules and records the baseline itself.
-          if [ "$(git rev-parse HEAD)" != "$MEASURED_SHA" ]; then
-            echo "main moved past $MEASURED_SHA; its own run records the baseline."
-            exit 0
-          fi
-          existing=$(gh pr list --head "$BRANCH" --base main --state open --json number --jq '.[0].number // empty')
-          if cmp -s target/coverage/baseline.json coverage/baseline.json; then
-            echo "The baseline is current."
-            if [ -n "$existing" ]; then
-              gh pr close "$existing" --delete-branch --comment "main records this coverage already."
-            fi
-            exit 0
-          fi
-
-          cp target/coverage/baseline.json coverage/baseline.json
-          changes=$(jq -r '.measurements[] | select(.status != "unchanged")
-            | "- \(.id): \(.baseline.coveragePercent // "N/A") -> \(.current.coveragePercent // "N/A") (\(.status))"' \
-            target/coverage/comparison.json)
-          printf 'chore(coverage): record rule coverage\n\n%s\n' "$changes" > "$RUNNER_TEMP/message"
-          {
-            echo "Records the rule coverage that main measured at $MEASURED_SHA in \`coverage/baseline.json\`."
-            echo
-            echo "$changes"
-            echo
-            echo "Until this is merged, pull requests are compared with the previous baseline, so coverage gained since then is not yet protected."
-            echo
-            echo "This pull request was opened by the Rule coverage workflow, so its checks wait for approval: select **Approve workflows to run** below."
-          } > "$RUNNER_TEMP/body"
-
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git switch -C "$BRANCH"
-          git add coverage/baseline.json
-          git commit --signoff -F "$RUNNER_TEMP/message"
-          git push --force origin "$BRANCH"
-
-          if [ -n "$existing" ]; then
-            gh pr edit "$existing" --body-file "$RUNNER_TEMP/body"
-          else
-            gh pr create --base main --head "$BRANCH" \
-              --title "chore(coverage): record rule coverage" --body-file "$RUNNER_TEMP/body"
-          fi
