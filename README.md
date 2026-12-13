@@ -307,102 +307,129 @@ It also allows you to explore precisely each cryptography asset and its detailed
 
 ## Example Output
 
-The plugin generates a `cbom.json` file in [CycloneDX CBOM format](https://cyclonedx.org/capabilities/cbom/). Here's an example showing detected cryptographic assets:
+The plugin writes `cbom.json` in [CycloneDX 1.6 CBOM format](https://cyclonedx.org/capabilities/cbom/).
+This example comes from scanning a Java class that generates an AES-128 secret key
+using the JDK and an ML-DSA-44 signing key pair using Bouncy Castle 1.85.2. The scan
+has [experimental behavior annotations](#configuration) enabled.
 
 ```json
 {
   "bomFormat": "CycloneDX",
   "specVersion": "1.6",
+  "serialNumber": "urn:uuid:e847c095-a89a-4f3a-a9f5-7e6b37e0cd58",
   "version": 1,
   "metadata": {
-    "timestamp": "2026-01-20T10:58:39Z",
+    "timestamp": "2026-12-13T11:41:58Z",
     "tools": {
       "services": [
         {
-          "name": "CBOMkit",
-          "provider": { "name": "PQCA" }
+          "provider": { "name": "IBM" },
+          "name": "Sonar Cryptography Plugin",
+          "version": "2.0.0-SNAPSHOT"
+        }
+      ]
+    },
+    "component": {
+      "type": "application",
+      "bom-ref": "scanned-application",
+      "name": "scanned-application",
+      "properties": [
+        {
+          "name": "cbomkit:behaviors",
+          "value": "{\"instances\":[{\"bom-ref\":\"urn:cbomkit:behavior:0fb70075-a644-326b-8857-7ac2ffecdc0a\",\"behavior\":\"security:cryptography:generatesKey\",\"actors\":[\"scanned-application\"]}]}"
         }
       ]
     }
   },
   "components": [
     {
-      "name": "SHA256",
       "type": "cryptographic-asset",
-      "bom-ref": "0f4f522b-ef99-43b7-9f98-6e83b3b233ca",
+      "bom-ref": "bc7027c4-5022-4a3d-92b1-86f020089c57",
+      "name": "AES-128",
       "evidence": {
         "occurrences": [
           {
-            "line": 51,
-            "location": "src/main/java/com/example/EncryptionConfig.java",
-            "additionalContext": "java.security.MessageDigest#getInstance"
+            "location": "src/main/java/com/example/CryptoConfig.java",
+            "line": 14,
+            "offset": 33,
+            "additionalContext": "javax.crypto.KeyGenerator#getInstance(Ljava/lang/String;)Ljavax/crypto/KeyGenerator;"
           }
         ]
       },
       "cryptoProperties": {
-        "oid": "2.16.840.1.101.3.4.2.1",
         "assetType": "algorithm",
         "algorithmProperties": {
-          "primitive": "hash",
-          "cryptoFunctions": ["digest"],
-          "parameterSetIdentifier": "256"
-        }
+          "primitive": "block-cipher",
+          "parameterSetIdentifier": "128",
+          "cryptoFunctions": ["keygen"]
+        },
+        "oid": "2.16.840.1.101.3.4.1"
       }
     },
     {
-      "name": "AES128-GCM",
       "type": "cryptographic-asset",
-      "bom-ref": "e006c3f1-912a-4de5-8399-79bf0f350cb9",
+      "bom-ref": "6ae7eab1-6784-434b-b7e2-7d54708faeaa",
+      "name": "ML-DSA-44",
+      "properties": [
+        { "name": "cbomkit:library", "value": "bcprov@[1.84,)" }
+      ],
       "evidence": {
         "occurrences": [
           {
-            "line": 29,
-            "location": "src/main/java/com/example/aes/AESGCM.java",
-            "additionalContext": "javax.crypto.Cipher#getInstance"
+            "location": "src/main/java/com/example/CryptoConfig.java",
+            "line": 20,
+            "offset": 46,
+            "additionalContext": "org.bouncycastle.crypto.generators.MLDSAKeyPairGenerator#<init>()V"
           }
         ]
       },
       "cryptoProperties": {
-        "oid": "2.16.840.1.101.3.4.1",
         "assetType": "algorithm",
         "algorithmProperties": {
-          "mode": "gcm",
-          "primitive": "ae",
-          "cryptoFunctions": ["decrypt"],
-          "parameterSetIdentifier": "128"
-        }
+          "primitive": "signature",
+          "parameterSetIdentifier": "44",
+          "cryptoFunctions": ["keygen"]
+        },
+        "oid": "2.16.840.1.101.3.4.3.17"
       }
     },
     {
-      "name": "RSA-OAEP",
       "type": "cryptographic-asset",
-      "bom-ref": "ff238e09-dd3d-44c4-ad49-34350f1d9cc7",
+      "bom-ref": "156ad0e6-a570-4fd4-ad1e-368eef5c1695",
+      "name": "secret-key@156ad0e6-a570-4fd4-ad1e-368eef5c1695",
+      "evidence": {
+        "occurrences": [
+          {
+            "location": "src/main/java/com/example/CryptoConfig.java",
+            "line": 14,
+            "offset": 33,
+            "additionalContext": "javax.crypto.KeyGenerator#getInstance(Ljava/lang/String;)Ljavax/crypto/KeyGenerator;"
+          }
+        ]
+      },
       "cryptoProperties": {
-        "oid": "1.2.840.113549.1.1.7",
-        "assetType": "algorithm",
-        "algorithmProperties": {
-          "mode": "ecb",
-          "padding": "oaep",
-          "primitive": "pke",
-          "parameterSetIdentifier": "2048"
+        "assetType": "related-crypto-material",
+        "relatedCryptoMaterialProperties": {
+          "type": "secret-key",
+          "algorithmRef": "bc7027c4-5022-4a3d-92b1-86f020089c57",
+          "size": 128
         }
       }
     }
   ],
   "dependencies": [
     {
-      "ref": "secret-key-ref",
-      "dependsOn": ["AES128-ref"]
+      "ref": "156ad0e6-a570-4fd4-ad1e-368eef5c1695",
+      "dependsOn": ["bc7027c4-5022-4a3d-92b1-86f020089c57"]
     }
   ]
 }
 ```
 
-The CBOM includes:
-- **Algorithms**: Hash functions, ciphers, key exchange mechanisms with their parameters
-- **Keys and secrets**: Private keys, secret keys, and other cryptographic materials
-- **Evidence**: Source file locations where each asset was detected
-- **Dependencies**: Relationships between cryptographic assets (e.g., a secret key depending on an algorithm)
+- `evidence.occurrences` identifies the source file, line, offset, and matched API signature.
+- The secret key's `algorithmRef` and its `dependsOn` entry both point to the AES-128 component's `bom-ref`.
+- `cbomkit:library` records the Bouncy Castle release range for the rule that matched ML-DSA-44. See [Library releases](#library-releases).
+- `cbomkit:behaviors` stores the inferred `generatesKey` behavior as a JSON string on the application metadata. This property requires [explicit opt-in](#configuration).
 
 ## Build
 
