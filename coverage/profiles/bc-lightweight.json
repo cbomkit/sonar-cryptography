@@ -13,7 +13,9 @@
     "1.82",
     "1.83",
     "1.84",
-    "1.85.2"
+    "1.85",
+    "1.86",
+    "1.87"
   ],
   "packages": [
     {
@@ -94,9 +96,7 @@
     "Signature": [
       "org.bouncycastle.crypto.Signer",
       "org.bouncycastle.crypto.DSA",
-      "org.bouncycastle.pqc.crypto.MessageSigner",
-      "org.bouncycastle.pqc.crypto.xmss.XMSS",
-      "org.bouncycastle.pqc.crypto.xmss.XMSSMT"
+      "org.bouncycastle.pqc.crypto.MessageSigner"
     ],
     "Key agreement": [
       "org.bouncycastle.crypto.BasicAgreement",
@@ -210,6 +210,26 @@
       "family": "Signature",
       "reason": "RSA blind signature signer (RFC 9474)",
       "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSS": {
+      "family": "Signature",
+      "reason": "XMSS signature scheme; 1.87 removed it, and crypto.signers.XMSSSigner, added in 1.86, replaces it",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMT": {
+      "family": "Signature",
+      "reason": "XMSS^MT signature scheme; 1.87 removed it, and crypto.signers.XMSSMTSigner, added in 1.86, replaces it",
+      "until": "1.87"
+    },
+    "org.bouncycastle.crypto.engines.SM9Engine": {
+      "family": "Cipher",
+      "reason": "SM9 identity-based encryption engine",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.agreement.SM9KeyExchange": {
+      "family": "Key agreement",
+      "reason": "SM9 identity-based key exchange",
+      "since": "1.86"
     }
   },
   "factoryMethods": [
@@ -289,6 +309,10 @@
     "org.bouncycastle.crypto.engines.AsconPermutationFriend$AsconPermutation": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
     "org.bouncycastle.crypto.engines.CramerShoupCiphertext": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
     "org.bouncycastle.crypto.engines.RomulusEngine$RomulusParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.engines.SM9Engine$Mode": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
     "org.bouncycastle.crypto.engines.Zuc128CoreEngine": "Base implementation or operation context with no public creation API in this profile",
     "org.bouncycastle.crypto.engines.Zuc256CoreEngine": "Base implementation or operation context with no public creation API in this profile",
     "org.bouncycastle.crypto.generators.Argon2BytesGenerator$Block": {
@@ -301,6 +325,10 @@
     },
     "org.bouncycastle.crypto.generators.BaseKDFBytesGenerator": "Base implementation or operation context with no public creation API in this profile",
     "org.bouncycastle.crypto.generators.RSABlindingFactorGenerator": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.generators.SM9Sm3": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "since": "1.86"
+    },
     "org.bouncycastle.crypto.hpke.HPKEContext": "Base implementation or operation context with no public creation API in this profile",
     "org.bouncycastle.crypto.hpke.HPKEContextWithEncapsulation": "Encapsulation and operation context obtained through the separately counted HPKE implementation",
     "org.bouncycastle.crypto.kems.cmce.CMCEEngine": {
@@ -324,6 +352,18 @@
     },
     "org.bouncycastle.crypto.signers.RandomDSAKCalculator": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
     "org.bouncycastle.crypto.signers.StandardDSAEncoding": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.signers.lms.LMSContext": {
+      "reason": "Base implementation or operation context with no public creation API in this profile",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.lms.LMSEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.lms.LMSSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
     "org.bouncycastle.crypto.signers.mldsa.MLDSAEngine": {
       "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
       "since": "1.84"
@@ -336,13 +376,28 @@
       "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
       "since": "1.84"
     },
+    "org.bouncycastle.crypto.signers.xmss.BDS": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.xmss.BDSStateMap": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.xmss.XMSSEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.86"
+    },
     "org.bouncycastle.pqc.crypto.DigestUtils": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
     "org.bouncycastle.pqc.crypto.ExchangePair": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
     "org.bouncycastle.pqc.crypto.aimer.AIMerParameters": {
       "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
       "since": "1.85"
     },
-    "org.bouncycastle.pqc.crypto.crystals.dilithium.DilithiumParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.pqc.crypto.crystals.dilithium.DilithiumParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.86"
+    },
     "org.bouncycastle.pqc.crypto.faest.FaestParameters": {
       "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
       "since": "1.85"
@@ -353,15 +408,34 @@
     },
     "org.bouncycastle.pqc.crypto.hawk.HawkParameters": {
       "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-      "since": "1.85"
+      "since": "1.85",
+      "until": "1.86"
     },
-    "org.bouncycastle.pqc.crypto.lms.Composer": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
-    "org.bouncycastle.pqc.crypto.lms.LMOtsParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.lms.LMSContext": "Base implementation or operation context with no public creation API in this profile",
-    "org.bouncycastle.pqc.crypto.lms.LMSParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.lms.LMSigParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.pqc.crypto.lms.Composer": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMOtsParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMSContext": {
+      "reason": "Base implementation or operation context with no public creation API in this profile",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMSParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMSigParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
     "org.bouncycastle.pqc.crypto.mayo.MayoParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.mldsa.MLDSAParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.pqc.crypto.mldsa.MLDSAParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.86"
+    },
     "org.bouncycastle.pqc.crypto.mqom.MQOMParameters": {
       "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
       "since": "1.85"
@@ -395,13 +469,18 @@
     },
     "org.bouncycastle.pqc.crypto.slhdsa.SLHDSAEngine$Sha2Engine": {
       "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
-      "since": "1.84"
+      "since": "1.84",
+      "until": "1.86"
     },
     "org.bouncycastle.pqc.crypto.slhdsa.SLHDSAEngine$Shake256Engine": {
       "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
-      "since": "1.84"
+      "since": "1.84",
+      "until": "1.86"
     },
-    "org.bouncycastle.pqc.crypto.slhdsa.SLHDSAParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.pqc.crypto.slhdsa.SLHDSAParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.86"
+    },
     "org.bouncycastle.pqc.crypto.snova.SnovaParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
     "org.bouncycastle.pqc.crypto.sphincsplus.SPHINCSPlusParameters": {
       "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
@@ -415,24 +494,78 @@
       "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
       "since": "1.85"
     },
-    "org.bouncycastle.pqc.crypto.xmss.BDS": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.BDSStateMap": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.DefaultXMSSMTOid": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.DefaultXMSSOid": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSMTParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSMTPrivateKeyParameters$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSMTPublicKeyParameters$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSMTSignature": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSMTSignature$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSNode": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSPrivateKeyParameters$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSPublicKeyParameters$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSReducedSignature": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSReducedSignature$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSSignature": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSSignature$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
-    "org.bouncycastle.pqc.crypto.xmss.XMSSUtil": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation"
+    "org.bouncycastle.pqc.crypto.xmss.BDS": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.BDSStateMap": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.DefaultXMSSMTOid": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.DefaultXMSSOid": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTPrivateKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTPublicKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTSignature$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSNode": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSPrivateKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSPublicKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSReducedSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSReducedSignature$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSSignature$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSUtil": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "until": "1.87"
+    }
   },
   "notes": [
     "Each eligible public concrete implementation type counts once, including distinct wrappers and implementations of the same algorithm.",

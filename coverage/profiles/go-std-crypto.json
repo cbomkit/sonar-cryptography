@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "Go standard library cryptographic primitives",
-  "reviewedVersions": ["1.27.5"],
+  "reviewedVersions": ["1.24.0", "1.25.0", "1.26.0", "1.27.0"],
   "library": "go",
   "language": "go",
   "artifact": {
@@ -21,9 +21,9 @@
     {"name": "crypto/elliptic", "recursive": false},
     {"name": "crypto/hkdf", "recursive": false},
     {"name": "crypto/hmac", "recursive": false},
-    {"name": "crypto/hpke", "recursive": false},
+    {"name": "crypto/hpke", "recursive": false, "since": "1.26"},
     {"name": "crypto/md5", "recursive": false},
-    {"name": "crypto/mldsa", "recursive": false},
+    {"name": "crypto/mldsa", "recursive": false, "since": "1.27"},
     {"name": "crypto/mlkem", "recursive": false},
     {"name": "crypto/pbkdf2", "recursive": false},
     {"name": "crypto/rand", "recursive": false},
@@ -49,12 +49,12 @@
     "crypto/dsa": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateParameters", "GenerateKey", "Sign", "Verify"], "reason": "DSA parameter generation, key generation, and signatures"},
     "crypto/ecdsa": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateKey", "Sign", "SignASN1", "Verify", "VerifyASN1", "ParseRawPrivateKey", "ParseUncompressedPublicKey"], "reason": "ECDSA key generation, import, and signatures"},
     "crypto/ed25519": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateKey", "NewKeyFromSeed", "Sign", "Verify", "VerifyWithOptions"], "reason": "Ed25519 key generation and signatures"},
-    "crypto/mldsa": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateKey", "NewPrivateKey", "NewPublicKey", "Verify", "MLDSA44", "MLDSA65", "MLDSA87"], "reason": "ML-DSA parameter sets, key generation, import, and verification"},
+    "crypto/mldsa": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateKey", "NewPrivateKey", "NewPublicKey", "Verify", "MLDSA44", "MLDSA65", "MLDSA87"], "reason": "ML-DSA parameter sets, key generation, import, and verification", "since": "1.27"},
     "crypto/rsa": {"family": "Asymmetric encryption and signature", "methodsOnly": true, "methods": ["GenerateKey", "GenerateMultiPrimeKey", "EncryptOAEP", "EncryptOAEPWithOptions", "DecryptOAEP", "EncryptPKCS1v15", "DecryptPKCS1v15", "DecryptPKCS1v15SessionKey", "SignPKCS1v15", "VerifyPKCS1v15", "SignPSS", "VerifyPSS"], "reason": "RSA key generation, encryption, and signatures"},
     "crypto/ecdh": {"family": "Key agreement", "methodsOnly": true, "methods": ["P256", "P384", "P521", "X25519"], "reason": "ECDH curve selection; key generation is a method of the returned Curve"},
     "crypto/elliptic": {"family": "Elliptic curves", "methodsOnly": true, "methods": ["P224", "P256", "P384", "P521", "GenerateKey"], "reason": "Elliptic curve selection for ECDSA"},
     "crypto/mlkem": {"family": "Key encapsulation", "methodsOnly": true, "methods": ["GenerateKey768", "GenerateKey1024", "NewDecapsulationKey768", "NewDecapsulationKey1024", "NewEncapsulationKey768", "NewEncapsulationKey1024"], "reason": "ML-KEM key generation and import"},
-    "crypto/hpke": {"family": "Hybrid encryption", "methodsOnly": true, "methods": ["NewSender", "NewRecipient", "Seal", "Open", "DHKEM", "MLKEM768", "MLKEM1024", "MLKEM768X25519", "MLKEM768P256", "MLKEM1024P384", "HKDFSHA256", "HKDFSHA384", "HKDFSHA512", "SHAKE128", "SHAKE256", "AES128GCM", "AES256GCM", "ChaCha20Poly1305"], "reason": "HPKE suites and sealing operations"},
+    "crypto/hpke": {"family": "Hybrid encryption", "methodsOnly": true, "methods": ["NewSender", "NewRecipient", "Seal", "Open", "DHKEM", "MLKEM768", "MLKEM1024", "MLKEM768X25519", "MLKEM768P256", "MLKEM1024P384", "HKDFSHA256", "HKDFSHA384", "HKDFSHA512", "SHAKE128", "SHAKE256", "AES128GCM", "AES256GCM", "ChaCha20Poly1305"], "reason": "HPKE suites and sealing operations", "since": "1.26"},
     "crypto/hkdf": {"family": "Key derivation", "methodsOnly": true, "methods": ["Extract", "Expand", "Key"], "reason": "HKDF key derivation"},
     "crypto/pbkdf2": {"family": "Key derivation", "methodsOnly": true, "methods": ["Key"], "reason": "PBKDF2 password-based key derivation"},
     "crypto/hmac": {"family": "MAC", "methodsOnly": true, "methods": ["New"], "reason": "HMAC constructor"},
@@ -73,7 +73,8 @@
   "notes": [
     "Each listed package counts once. Its listed package-level functions and variables are its entry points; recognition requires at least one to match.",
     "Pass a GOROOT directory or go<version>.src.tar.gz with --artifact, or let the CLI download the source release named by --version from go.dev.",
-    "Build constraints are evaluated for linux/amd64 with cgo disabled. Packages and functions added after the measured release are reported missing by the profile until it is narrowed.",
+    "Build constraints are evaluated for linux/amd64 with cgo disabled.",
+    "crypto/hpke (1.26) and crypto/mldsa (1.27) are bounded with since. Listed functions cannot be bounded, so review reports those added later as missing at earlier releases: ecdsa.ParseRawPrivateKey and ecdsa.ParseUncompressedPublicKey (1.25) and rsa.EncryptOAEPWithOptions (1.26). A missing function is absent from that release's inventory and outside its denominator.",
     "golang.org/x/crypto is a separate module; measure it with profiles/go-x-crypto.json."
   ]
 }

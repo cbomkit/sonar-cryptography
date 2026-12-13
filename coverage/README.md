@@ -78,8 +78,8 @@ single release, export the rules and use `cribrate measure`:
 ```sh
 python3 coverage/export-rule-manifest.py --module java --output target/rule-manifests/java.json
 cribrate measure --rules target/rule-manifests/java.json \
-  --profile coverage/profiles/bc-lightweight.json --version 1.85.2 \
-  --output target/bcprov-1.85.2.json
+  --profile coverage/profiles/bc-lightweight.json --version 1.87 \
+  --output target/bcprov-1.87.json
 ```
 
 cribrate downloads each library release and caches it in `~/.cache/cribrate`.
@@ -100,22 +100,29 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 
 | Profile | Manifest | Library | Artifact | Reviewed releases |
 | --- | --- | --- | --- | --- |
-| `bc-lightweight.json` | java | `bcprov` | `org.bouncycastle:bcprov-jdk18on` | 1.81, 1.82, 1.83, 1.84, 1.85.2 |
+| `bc-lightweight.json` | java | `bcprov` | `org.bouncycastle:bcprov-jdk18on` | 1.81 to 1.87 |
 | `dcm4che.json` | java | `dcm4che` | `org.dcm4che:dcm4che-net` (dcm4che repository) | 5.36.0 |
-| `auth-nimbus-jose-jwt.json` | java | `nimbus-jose-jwt` | `com.nimbusds:nimbus-jose-jwt` | 10.11.1 |
-| `auth-java-jwt.json` | java | `java-jwt` | `com.auth0:java-jwt` | 4.6.2 |
+| `auth-nimbus-jose-jwt.json` | java | `nimbus-jose-jwt` | `com.nimbusds:nimbus-jose-jwt` | 10.11 |
+| `auth-java-jwt.json` | java | `java-jwt` | `com.auth0:java-jwt` | 4.6.0 |
 | `auth-jjwt.json` | java | `jjwt` | `io.jsonwebtoken:jjwt-api` | 0.13.0 |
 | `jca.json` | java | `jdk` | JDK `java.base` | 21 |
 | `ssl.json` | java | `jdk` | JDK `java.base` | 21 |
 | `random.json` | java | `jdk` | JDK `java.base` | 21 |
-| `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.3 |
-| `go-std-crypto.json` | go | `go` | Go standard library | 1.27.5 |
-| `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 |
-| `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
-| `dotnet-tls.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
+| `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.0 to 51.0.0 |
+| `go-std-crypto.json` | go | `go` | Go standard library | 1.24.0 to 1.27.0 |
+| `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 to v0.61.0 |
+| `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
+| `dotnet-tls.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
 | `mailkit.json` | csharp | `mailkit` | NuGet `MailKit` | 4.8.0 |
-| `npgsql.json` | csharp | `npgsql` | NuGet `Npgsql` | 10.0.0 |
-| `fo-dicom.json` | csharp | `fo-dicom` | NuGet `fo-dicom` | 5.2.6 |
+| `npgsql.json` | csharp | `npgsql` | NuGet `Npgsql` | 10.0.0, 11.0.0 |
+| `fo-dicom.json` | csharp | `fo-dicom` | NuGet `fo-dicom` | 5.2.0 |
+
+A profile lists the first release of each release line it covers, such as `1.86`
+for Bouncy Castle, `1.27.0` for Go, or `11.0.0` for .NET, and no patch releases,
+which rarely change the public API. The lines run from the oldest one the rules
+are bounded at, such as Go 1.24 and .NET 8, to the newest. MailKit and the JDK
+profiles stay on one release until cribrate can measure their dependency and
+runtime versions per release.
 
 The `jca`, `ssl`, and `random` profiles select the same platform rules and differ
 only in scope, as do `dotnet-crypto` and `dotnet-tls`. The C# OpenSSL and
@@ -130,7 +137,7 @@ needs:
 
 ```sh
 cribrate review --rules target/rule-manifests/java.json \
-  --profile coverage/profiles/bc-lightweight.json --version 1.86
+  --profile coverage/profiles/bc-lightweight.json --version 1.88
 ```
 
 `review` lists new public types without a decision, selected and excluded types

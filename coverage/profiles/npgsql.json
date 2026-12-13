@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "Npgsql transport security configuration",
-  "reviewedVersions": ["10.0.0"],
+  "reviewedVersions": ["10.0.0", "11.0.0"],
   "library": "npgsql",
   "language": "csharp",
   "artifact": {
