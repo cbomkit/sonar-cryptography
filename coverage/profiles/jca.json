@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "Java Cryptography Architecture engines and key specifications",
-  "reviewedVersions": ["21"],
+  "reviewedVersions": ["17", "21", "25"],
   "library": "jdk",
   "language": "java",
   "artifact": {
@@ -80,7 +80,7 @@
   "excludedTypes": {},
   "notes": [
     "Engine classes count once through their getInstance overloads. Key and parameter specifications count through their constructors.",
-    "The JDK is the artifact: --version names the feature release of the selected runtime (JAVA_HOME, or --artifact pointing at a JDK home). Updates of that release match, so 21 measures 21.0.x.",
+    "The JDK is the artifact: --version names the feature release of the selected runtime (JAVA_HOME_<release>, else JAVA_HOME, or --artifact pointing at a JDK home). Updates of that release match, so 21 measures 21.0.x.",
     "Only unqualified exported packages of java.base are inventoried. Provider internals and sun.* packages are outside this profile.",
     "SecureRandom belongs to the random profile and SSL engines to the ssl profile, matching the detector's library grouping."
   ]

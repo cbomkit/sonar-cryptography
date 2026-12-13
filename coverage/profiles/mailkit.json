@@ -2,13 +2,12 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "MailKit transport security entry points",
-  "reviewedVersions": ["4.8.0"],
+  "reviewedVersions": ["4.8.0", "4.9.0", "4.10.0", "4.11.0", "4.12.0", "4.13.0", "4.14.0", "4.15.0", "4.16.0", "4.17.0", "4.18.0", "5.0.0", "5.1.0"],
   "library": "mailkit",
   "language": "csharp",
   "artifact": {
     "ecosystem": "nuget",
-    "coordinates": "MailKit",
-    "dependencies": ["MimeKit@4.8.0"]
+    "coordinates": "MailKit"
   },
   "typeSelection": "explicit",
   "packages": [
@@ -31,6 +30,6 @@
   "notes": [
     "Each mail client counts once; its Connect and ConnectAsync overloads are its entry points.",
     "The bool useSsl overloads are listed as partial gaps because the detector rule requires a SecureSocketOptions argument.",
-    "MimeKit supplies base types for inherited members. Keep its version aligned with the measured MailKit release."
+    "MimeKit, renamed MimeKit.Core in 5.0, is not inspected: it only adds members inherited by SmtpDataFilter, which is outside this profile, so every release is measured from the MailKit package alone."
   ]
 }
