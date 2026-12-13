@@ -17,13 +17,8 @@ def main():
     parser.add_argument("--project", type=Path, default=ROOT, help="Detector checkout to compile")
     parser.add_argument("--module", default="java", choices=["java", "python", "go", "csharp"])
     parser.add_argument("--library", help="Limit module roots to this @LibraryVersions library id")
-    parser.add_argument("--adapter", help="Override the selected library's inventory adapter")
-    parser.add_argument("--ecosystem", help="Override the selected library's artifact ecosystem")
-    parser.add_argument("--artifact", help="Override the selected library's artifact coordinates")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    if not args.library and (args.adapter or args.ecosystem or args.artifact):
-        parser.error("Library metadata overrides require --library")
     project = args.project.resolve(strict=True)
     source = Path(__file__).with_name("rule-manifest-exporter") / "RuleManifestExporter.java"
     output = args.output.resolve()
@@ -70,9 +65,6 @@ def main():
                 str(pending),
                 args.module,
                 args.library or "",
-                args.adapter or "",
-                args.ecosystem or "",
-                args.artifact or "",
                 revision,
                 str(dirty).lower(),
             ],
