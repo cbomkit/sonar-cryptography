@@ -55,7 +55,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "go", platform = true, note = "every release")
+@LibraryVersions(library = "go", platform = true, since = "1.24", note = "added")
 public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
 
     // EncapsulationKey768.Encapsulate() (sharedKey, ciphertext []byte)

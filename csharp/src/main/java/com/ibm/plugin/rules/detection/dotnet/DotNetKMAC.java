@@ -91,7 +91,7 @@ import javax.annotation.Nonnull;
  * equivalent hash-computation methods either.
  */
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "dotnet", platform = true, note = "every release")
+@LibraryVersions(library = "dotnet", platform = true, since = "9", note = "added")
 public final class DotNetKMAC extends DetectionRuleSet<CSharpTree> {
 
     // new Kmac128(key) / new Kmac128(key, customizationString) — and the KmacXof128/256, Kmac256

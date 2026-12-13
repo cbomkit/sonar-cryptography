@@ -228,16 +228,26 @@ the component too, it also lists `*`.
 | C# | Npgsql (its rule also matches MySqlConnector's `SslMode`) | `npgsql` |
 | C# | OpenSSL through P/Invoke | `openssl` |
 
-Platforms, whose rules run unless listed:
+Platforms, whose rules run unless listed with a release they do not apply to:
 
-| Language | Platform | Id |
-| --- | --- | --- |
-| Java | JDK (JCA, JSSE, `SecureRandom`) | `jdk` |
-| Java | Jakarta / Java EE Servlet API | `servlet` |
-| Java | Jakarta / Java EE RESTful Web Services (JAX-RS) | `jax-rs` |
-| Go | Go standard library | `go` |
-| C# | .NET base class library | `dotnet` |
-| C# | Windows (Schannel through SSPI) | `windows` |
+| Language | Platform | Id | Release to list |
+| --- | --- | --- | --- |
+| Java | JDK (JCA, JSSE, `SecureRandom`) | `jdk` | |
+| Java | Jakarta / Java EE Servlet API | `servlet` | |
+| Java | Jakarta / Java EE RESTful Web Services (JAX-RS) | `jax-rs` | |
+| Go | Go standard library | `go` | the `go` directive in `go.mod`, e.g. `go@1.24` |
+| C# | .NET base class library | `dotnet` | the target framework's version, e.g. `dotnet@8` for `net8.0` |
+| C# | .NET Framework only APIs (RIPEMD-160, the CNG hashes, `MACTripleDES`, `ProtectedMemory`) | `dotnet-framework` | |
+| C# | Windows (Schannel through SSPI) | `windows` | |
+
+Some Go and .NET rules apply only from the release that added their API: `go@1.22` skips the Go
+1.24 rules for ML-KEM, the standard library's HKDF, PBKDF2 and SHA-3, and
+`cipher.NewGCMWithRandomNonce`; `dotnet@7` skips the .NET 8 rules for SHA-3, HMAC-SHA3 and
+SP 800-108, `dotnet@8` the .NET 9 KMAC rules, and `dotnet@9` the .NET 10 `ExportPkcs12` rule. Rules
+for APIs that also ship as a NuGet package for earlier targets (ML-KEM, ML-DSA, SLH-DSA, X25519,
+COSE, PKCS, XML signing and DPAPI) run for every release. A `dotnet` release does not select the
+`dotnet-framework` rules: list `dotnet-framework` too, or nothing, to keep them for a project that
+also targets .NET Framework.
 
 </details>
 

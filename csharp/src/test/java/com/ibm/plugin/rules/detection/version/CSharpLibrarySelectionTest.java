@@ -43,7 +43,10 @@ import javax.annotation.Nonnull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
-/** .NET's own rules run under any selection; a library's only when it is listed. */
+/**
+ * .NET's own rules run unless the selection lists a .NET release before the one that added their
+ * API; a library's only when it is listed.
+ */
 class CSharpLibrarySelectionTest extends TestBase {
 
     private static final String FILE = "rules/detection/version/CSharpLibrarySelectionTestFile.cs";
@@ -67,7 +70,7 @@ class CSharpLibrarySelectionTest extends TestBase {
     @Test
     void runsTheRulesOfAListedLibrary() throws Exception {
         scan("mailkit@4.8.0");
-        assertThat(found).containsExactlyInAnyOrder("10:none", "16:mailkit@*");
+        assertThat(found).containsExactlyInAnyOrder("10:none", "16:mailkit@*", "22:none");
     }
 
     @Test
@@ -75,7 +78,20 @@ class CSharpLibrarySelectionTest extends TestBase {
         // an id only this test declares stands in for a library of another language
         RuleSets.rulesOf(Other.class);
         scan("other@1.0");
+        assertThat(found).containsExactlyInAnyOrder("10:none", "22:none");
+    }
+
+    @Test
+    void skipsPlatformRulesForAnEarlierDotNetRelease() throws Exception {
+        // SHA3_256 was added in .NET 8
+        scan("dotnet@7");
         assertThat(found).containsExactly("10:none");
+    }
+
+    @Test
+    void runsPlatformRulesForTheDotNetReleaseThatAddedThem() throws Exception {
+        scan("dotnet@8");
+        assertThat(found).containsExactlyInAnyOrder("10:none", "22:none");
     }
 
     private void scan(@Nonnull String libraries) throws Exception {

@@ -40,8 +40,8 @@ import javax.annotation.Nonnull;
  *
  * <p>Covers the certificate key accessors of {@code System.Security.Cryptography.X509Certificates}
  * — the extension methods on {@code X509Certificate2} declared by {@code RSACertificateExtensions},
- * {@code ECDsaCertificateExtensions}, {@code DSACertificateExtensions} and {@code
- * ECDiffieHellmanCertificateExtensions} (method names verified against the official API reference):
+ * {@code ECDsaCertificateExtensions} and {@code DSACertificateExtensions}, and the ECDH accessors
+ * {@code X509Certificate2} declares itself (method names verified against the reference packs):
  *
  * <ul>
  *   <li>{@code GetRSAPrivateKey()} / {@code GetRSAPublicKey()} → RSA
@@ -177,12 +177,19 @@ public final class DotNetCertificateKeys extends DetectionRuleSet<CSharpTree> {
                                 List.of(),
                                 "GetDSAPrivateKey",
                                 "GetDSAPublicKey"),
-                        keyPairRules(
-                                "ECDH",
-                                "ECDiffieHellmanCertificateExtensions",
-                                List.of(),
-                                "GetECDiffieHellmanPrivateKey",
-                                "GetECDiffieHellmanPublicKey"))
+                        // instance methods of X509Certificate2, not extension methods: there is
+                        // no ECDiffieHellmanCertificateExtensions to call them through statically
+                        List.of(
+                                certificateKeyRule(
+                                        new PrivateKeyContext(Map.of("kind", "ECDH")),
+                                        "ECDH",
+                                        List.of(),
+                                        "GetECDiffieHellmanPrivateKey"),
+                                certificateKeyRule(
+                                        new PublicKeyContext(Map.of("kind", "ECDH")),
+                                        "ECDH",
+                                        List.of(),
+                                        "GetECDiffieHellmanPublicKey")))
                 .flatMap(List::stream)
                 .toList();
     }

@@ -15,4 +15,10 @@ public class LibrarySelection
     {
         client.Connect("imap.example.org", 993, SecureSocketOptions.SslOnConnect);
     }
+
+    /* .NET 8's SHA-3: skipped when an earlier dotnet release is listed. */
+    public void Since8()
+    {
+        var sha3 = SHA3_256.Create();
+    }
 }

@@ -31,10 +31,12 @@ import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -144,7 +146,6 @@ import javax.annotation.Nonnull;
  * an intentional, documented exclusion, not an oversight.
  */
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -365,12 +366,26 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(
-                HKDF_EXTRACT,
-                HKDF_EXPAND,
-                HKDF_DERIVE_KEY,
-                SP800108_CTOR,
-                SP800108_STATIC_DERIVE_BYTES,
-                PASSWORD_DERIVE_BYTES_CTOR);
+        return Stream.of(AllReleases.class, Since8.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(HKDF_EXTRACT, HKDF_EXPAND, HKDF_DERIVE_KEY, PASSWORD_DERIVE_BYTES_CTOR);
+        }
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, since = "8", note = "added")
+    static final class Since8 extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(SP800108_CTOR, SP800108_STATIC_DERIVE_BYTES);
+        }
     }
 }

@@ -26,10 +26,12 @@ import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.IterationCountFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -47,7 +49,6 @@ import javax.annotation.Nonnull;
  * and hash together; that one is detected at the export call.
  */
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetPbeParameters extends DetectionRuleSet<CSharpTree> {
 
     // new PbeParameters(encryptionAlgorithm, hashAlgorithm, iterationCount)
@@ -79,9 +80,29 @@ public final class DotNetPbeParameters extends DetectionRuleSet<CSharpTree> {
                     .buildForContext(new KeyContext(Map.of("kind", "PBE")))
                     .withoutDependingDetectionRules();
 
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(PBE_PARAMETERS);
+        }
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, since = "10", note = "added")
+    static final class Since10 extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(PKCS12_EXPORT);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(PBE_PARAMETERS, PKCS12_EXPORT);
+        return Stream.of(AllReleases.class, Since10.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }
