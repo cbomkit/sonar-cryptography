@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "name": "Java Cryptography Architecture engines and key specifications",
   "reviewedVersions": ["21"],
-  "library": "platform",
+  "library": "jdk",
   "language": "java",
   "artifact": {
     "ecosystem": "jdk",

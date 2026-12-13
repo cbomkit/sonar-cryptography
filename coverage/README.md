@@ -60,14 +60,14 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `auth-nimbus-jose-jwt.json` | java | `nimbus-jose-jwt` | `com.nimbusds:nimbus-jose-jwt` | 10.11.1 |
 | `auth-java-jwt.json` | java | `java-jwt` | `com.auth0:java-jwt` | 4.6.2 |
 | `auth-jjwt.json` | java | `jjwt` | `io.jsonwebtoken:jjwt-api` | 0.13.0 |
-| `jca.json` | java | `platform` | JDK `java.base` | 21 |
-| `ssl.json` | java | `platform` | JDK `java.base` | 21 |
-| `random.json` | java | `platform` | JDK `java.base` | 21 |
+| `jca.json` | java | `jdk` | JDK `java.base` | 21 |
+| `ssl.json` | java | `jdk` | JDK `java.base` | 21 |
+| `random.json` | java | `jdk` | JDK `java.base` | 21 |
 | `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.3 |
-| `go-std-crypto.json` | go | `platform` | Go standard library | 1.27.5 |
+| `go-std-crypto.json` | go | `go` | Go standard library | 1.27.5 |
 | `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 |
-| `dotnet-crypto.json` | csharp | `platform` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
-| `dotnet-tls.json` | csharp | `platform` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
+| `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
+| `dotnet-tls.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
 | `mailkit.json` | csharp | `mailkit` | NuGet `MailKit` | 4.8.0 |
 | `npgsql.json` | csharp | `npgsql` | NuGet `Npgsql` | 10.0.0 |
 | `fo-dicom.json` | csharp | `fo-dicom` | NuGet `fo-dicom` | 5.2.6 |

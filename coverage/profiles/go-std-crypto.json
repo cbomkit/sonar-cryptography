@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "name": "Go standard library cryptographic primitives",
   "reviewedVersions": ["1.27.5"],
-  "library": "platform",
+  "library": "go",
   "language": "go",
   "artifact": {
     "ecosystem": "go",

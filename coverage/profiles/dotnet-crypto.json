@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "name": ".NET base class library cryptography",
   "reviewedVersions": ["11.0.1"],
-  "library": "platform",
+  "library": "dotnet",
   "language": "csharp",
   "artifact": {
     "ecosystem": "nuget",

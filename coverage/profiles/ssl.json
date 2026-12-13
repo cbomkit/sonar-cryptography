@@ -3,7 +3,7 @@
   "schemaVersion": 1,
   "name": "Java Secure Socket Extension configuration",
   "reviewedVersions": ["21"],
-  "library": "platform",
+  "library": "jdk",
   "language": "java",
   "artifact": {
     "ecosystem": "jdk",
