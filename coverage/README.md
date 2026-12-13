@@ -1,37 +1,82 @@
 # Rule coverage
 
 This directory measures how much of each supported library's public API the
-detection rules recognize. It holds the rule manifest exporter and the scope
-profiles. [cribrate](https://github.com/cbomkit/cribrate), a separate CLI,
-compares the exported rules with the API of each library release.
+detection rules recognize. It holds the rule manifest exporter, the scope
+profiles, and the committed coverage baseline. [cribrate](https://github.com/cbomkit/cribrate),
+a separate CLI, compares the exported rules with the API of each library release.
 
 ```text
 coverage/
   export-rule-manifest.py      Exports a language module's rules as a JSON manifest
   rule-manifest-exporter/      JVM entry point the export script runs
   profiles/                    One scope profile per measured library API
+  check-rule-coverage.sh       Exports the rules and compares them with the baseline
+  baseline.json                Coverage of every profile release, generated
 ```
+
+## Coverage check
+
+The [Rule coverage](../.github/workflows/rule-coverage.yml) workflow measures
+every profile at every release in its `reviewedVersions` and compares the result
+with `baseline.json`. Each scored implementation has entry points, such as
+constructors and factories, and the baseline records which of them a rule covers.
+
+| Change | Meaning | Fails the check |
+| --- | --- | --- |
+| lost | Covered in the baseline, still in scope, no longer covered | yes |
+| gained | In scope and uncovered in the baseline, covered now | no |
+| scope added or removed | Entered or left a profile's scope | no |
+
+A profile edit that brings new types into scope lowers the percentage without
+failing, and excluding a type raises it without counting as a gain. A profile or
+release added to or removed from the suite is reported but does not fail either.
+The job summary lists every lost and gained entry point.
+
+- **Pull requests** fail when they lose coverage. The measured baseline and the
+  comparison are uploaded as the `rule-coverage` artifact.
+- **Pushes to main** check the same way. Their job summary lists coverage gained
+  since `baseline.json` was last recorded.
+
+The workflow does not commit the baseline. Record a change in the pull request
+that makes it: run `coverage/check-rule-coverage.sh --update` and commit
+`baseline.json`, or commit the `baseline.json` from the pull request's
+`rule-coverage` artifact. Gained coverage is protected only once it is recorded;
+until then, a later pull request may lose it again without failing.
+
+To accept an intended loss, such as a rule removed on purpose, record it the same
+way. The loss is then visible in the baseline diff and reviewed with the rule
+change.
+
+`baseline.json` holds no timestamps or revisions, so unchanged coverage rewrites
+identical bytes. Each scored type is one line, so its diff shows exactly which
+entry points changed. Never edit it by hand. If two pull requests both change it,
+resolve the conflict by rerunning `coverage/check-rule-coverage.sh --update`.
+
+The workflow pins cribrate, Go, and the JDK, because the Go release that builds
+cribrate and the measured JDK affect the inspected APIs. A local `--update` with
+other versions can differ from CI, so prefer the baseline from the artifact.
+Bump each version in a pull request of its own and commit the baseline its
+artifact holds, so a measurement change appears as its own diff.
 
 ## Measure coverage
 
-Export the rules of every language module, then measure every profile at every
-release in its `reviewedVersions`. This needs JDK 21+, Maven, Python 3, and
-cribrate.
+`check-rule-coverage.sh` exports the rules of every language module and runs
+`cribrate check`. It needs JDK 21, Maven, Python 3, and cribrate on `PATH` (or
+`CRIBRATE=/path/to/cribrate`). Its exit status is 0 when the check passes, 1
+when coverage was lost, and 2 when the check could not run.
 
 ```sh
-for module in java python go csharp; do
-  python3 coverage/export-rule-manifest.py --module $module --output target/rule-manifests/$module.json
-done
-cribrate check --rules target/rule-manifests --profiles coverage/profiles \
-  --baseline target/coverage-baseline.json --update
+go install github.com/cbomkit/cribrate@v0.1.1
+coverage/check-rule-coverage.sh                    # the pull request check
+coverage/check-rule-coverage.sh --update           # record coverage in baseline.json
+coverage/check-rule-coverage.sh --reports target/coverage-reports   # full gap reports
 ```
 
-`check` prints each measurement's coverage and writes the measured coverage as a
-baseline. Comparing a later export with a saved baseline lists every entry point
-that gained or lost a rule. `--reports <dir>` writes each measurement's full
-report with its gaps. To measure a single release, use `cribrate measure`:
+`--reports` writes each measurement's full report with its gaps. To measure a
+single release, export the rules and use `cribrate measure`:
 
 ```sh
+python3 coverage/export-rule-manifest.py --module java --output target/rule-manifests/java.json
 cribrate measure --rules target/rule-manifests/java.json \
   --profile coverage/profiles/bc-lightweight.json --version 1.85.2 \
   --output target/bcprov-1.85.2.json
