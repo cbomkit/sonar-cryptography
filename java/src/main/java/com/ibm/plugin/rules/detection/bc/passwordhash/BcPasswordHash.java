@@ -71,7 +71,6 @@ public final class BcPasswordHash extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(PASSWORD_HASH))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     // BCrypt.generate(byte[] password, byte[] salt, int cost)
@@ -87,7 +86,6 @@ public final class BcPasswordHash extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(PASSWORD_HASH))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     // OpenBSDBCrypt.generate(char[] | byte[] password, byte[] salt, int cost)
@@ -103,7 +101,6 @@ public final class BcPasswordHash extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(PASSWORD_HASH))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     // OpenBSDBCrypt.generate(String version, char[] | byte[] password, byte[] salt, int cost)
@@ -120,7 +117,6 @@ public final class BcPasswordHash extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(PASSWORD_HASH))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     // OpenBSDBCrypt.checkPassword(String bcryptString, char[] | byte[] password): the cost is
@@ -133,7 +129,6 @@ public final class BcPasswordHash extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("OpenBSDBCrypt"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(PASSWORD_HASH))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     // new Argon2Parameters.Builder(int type)
@@ -147,7 +142,6 @@ public final class BcPasswordHash extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "ARGON2")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     // new Argon2Parameters.Builder(), which selects Argon2i
@@ -159,7 +153,6 @@ public final class BcPasswordHash extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("Argon2[i]"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "ARGON2")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

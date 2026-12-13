@@ -48,7 +48,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void shaAndDSA() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final DSA dsa = new DSA(testDetectionLocation);
         dsa.put(new SHA2(384, testDetectionLocation));
         this.logBefore(dsa);
@@ -65,7 +65,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void shaAndECDSA() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final ECDSA ecdsa = new ECDSA(testDetectionLocation);
         ecdsa.put(new SHA3(384, testDetectionLocation));
         this.logBefore(ecdsa);
@@ -82,7 +82,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void shaAndRSA() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final RSA rsa = new RSA(Signature.class, testDetectionLocation);
         rsa.put(new SHA2(224, new SHA2(512, testDetectionLocation), testDetectionLocation));
         this.logBefore(rsa);
@@ -99,7 +99,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void shaAndMLDSA() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final HashMLDSA mldsa = new HashMLDSA(44, new SHA2(512, testDetectionLocation));
         this.logBefore(mldsa);
 
@@ -116,7 +116,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void mlDsa() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SignatureEnricher signatureEnricher = new SignatureEnricher();
         for (int[] setAndArc : new int[][] {{44, 17}, {65, 18}, {87, 19}}) {
             final MLDSA pure = new MLDSA(setAndArc[0], testDetectionLocation);
@@ -139,7 +139,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void hashMlDsaWithPureParameterSetGetsSha512() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SignatureEnricher signatureEnricher = new SignatureEnricher();
         for (int[] setAndArc : new int[][] {{44, 32}, {65, 33}, {87, 34}}) {
             final HashMLDSA hashMlDsa = new HashMLDSA(setAndArc[0], testDetectionLocation);
@@ -156,7 +156,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void hashMlDsaWithoutKnownParameterSetOrDigestGetsNoOid() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SignatureEnricher signatureEnricher = new SignatureEnricher();
 
         final HashMLDSA generic = new HashMLDSA(testDetectionLocation);
@@ -182,7 +182,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void slhDsa() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SignatureEnricher signatureEnricher = new SignatureEnricher();
 
         final SPHINCSPlus sha2 = new SPHINCSPlus("SHA2-128s", testDetectionLocation);
@@ -199,7 +199,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void hashSlhDsa() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SignatureEnricher signatureEnricher = new SignatureEnricher();
 
         final HashSLHDSA sha2 = new HashSLHDSA("SHA2-128f", testDetectionLocation);
@@ -219,7 +219,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void hashSlhDsaWithPureParameterSetGetsThePairedDigest() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SignatureEnricher signatureEnricher = new SignatureEnricher();
 
         final HashSLHDSA sha2 = new HashSLHDSA("SHA2-128s", testDetectionLocation);
@@ -261,7 +261,7 @@ class SignatureEnricherTest extends TestBase {
     void digestUnderPureSlhDsaKeepsThePureOid() {
         // DigestingMessageSigner hashes the message, then signs with pure SLH-DSA
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SPHINCSPlus slhDsa = new SPHINCSPlus("SHA2-128s", testDetectionLocation);
         slhDsa.put(new SHA2(256, testDetectionLocation));
         new SignatureEnricher().enrich(slhDsa);
@@ -273,7 +273,7 @@ class SignatureEnricherTest extends TestBase {
     @Test
     void slhDsaWithoutKnownParameterSetGetsNoOid() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
         final SignatureEnricher signatureEnricher = new SignatureEnricher();
 
         final SPHINCSPlus generic = new SPHINCSPlus(testDetectionLocation);

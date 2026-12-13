@@ -46,7 +46,6 @@ public final class BcKeyParameter extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

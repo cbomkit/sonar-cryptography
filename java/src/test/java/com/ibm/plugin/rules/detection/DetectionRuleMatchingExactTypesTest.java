@@ -67,7 +67,6 @@ class DetectionRuleMatchingExactTypesTest extends TestBase {
                                     return Optional.of(testValue);
                                 })
                                 .buildForContext(new DigestContext())
-                                .inBundle(() -> "testBundle")
                                 .withoutDependingDetectionRules()));
     }
 

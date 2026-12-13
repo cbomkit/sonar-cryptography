@@ -54,7 +54,6 @@ public final class PycaAES extends DetectionRuleSet<Tree> {
                 .withAnyParameters()
                 .buildForContext(
                         new CipherContext(Map.of("algorithm", aesAlgorithm, "kind", "AEAD")))
-                .inBundle(() -> "Pyca")
                 .withoutDependingDetectionRules();
     }
 
@@ -67,7 +66,6 @@ public final class PycaAES extends DetectionRuleSet<Tree> {
                 .withAnyParameters()
                 .buildForContext(
                         new CipherContext(Map.of("algorithm", aesAlgorithm, "kind", "AEAD")))
-                .inBundle(() -> "Pyca")
                 .withoutDependingDetectionRules();
     }
 
@@ -84,7 +82,6 @@ public final class PycaAES extends DetectionRuleSet<Tree> {
                             .buildForContext(
                                     new SecretKeyContext(
                                             Map.of("algorithm", aesAlgorithm, "kind", "AEAD")))
-                            .inBundle(() -> "Pyca")
                             .withDependingDetectionRules(
                                     List.of(decryptAES(aesAlgorithm), encryptAES(aesAlgorithm))));
         }

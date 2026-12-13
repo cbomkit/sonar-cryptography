@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 class DotNetXmlAlgorithmUrisTest {
 
     private static final DetectionLocation LOCATION =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "DotNet");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "dotnet");
 
     private static final String DSIG = "http://www.w3.org/2000/09/xmldsig#";
     private static final String DSIG_MORE = "http://www.w3.org/2001/04/xmldsig-more#";

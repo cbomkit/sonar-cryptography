@@ -66,7 +66,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .withMethodParameter("bytes")
                     .shouldBeDetectedAs(new KeySizeFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> ENCRYPT_CIPHER =
@@ -77,7 +76,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> DECRYPT_CIPHER =
@@ -88,7 +86,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static @Nonnull List<IDetectionRule<Tree>> followingNewCipherRules() {
@@ -110,7 +107,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .asChildOfParameterWithId(0)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> STREAM_CIPHER =
@@ -125,7 +121,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .asChildOfParameterWithId(0)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

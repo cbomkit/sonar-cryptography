@@ -299,7 +299,6 @@ public final class BcAsymmetricCipherKeyPairGenerators extends DetectionRuleSet<
                                 generator.substring(generator.lastIndexOf('.') + 1)))
                 .withAnyParameters()
                 .buildForContext(new KeyContext(Map.of("kind", "KEY_PAIR_GENERATOR")))
-                .inBundle(() -> "Bc")
                 .withDependingDetectionRules(
                         RuleSets.rulesOf(BcAsymmetricCipherKeyPairGeneratorInit.class));
     }

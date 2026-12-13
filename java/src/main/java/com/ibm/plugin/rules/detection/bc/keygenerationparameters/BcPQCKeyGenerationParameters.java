@@ -59,7 +59,6 @@ public final class BcPQCKeyGenerationParameters extends DetectionRuleSet<Tree> {
                 .withMethodParameter(ANY)
                 .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                 .buildForContext(new KeyContext())
-                .inBundle(() -> "Bc")
                 .withoutDependingDetectionRules();
     }
 

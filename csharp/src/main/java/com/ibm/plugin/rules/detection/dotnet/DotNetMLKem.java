@@ -29,6 +29,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -142,6 +143,7 @@ import javax.annotation.Nonnull;
  * PKCS#8/SPKI/PEM export — same convention as RSA/ECDsa/ECDiffieHellman).
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -159,7 +161,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.ENCAPSULATION))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // mlkem.Decapsulate(ciphertext) / mlkem.Decapsulate(ciphertext, sharedSecret)
@@ -171,7 +172,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.DECAPSULATION))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> MLKEM_DEPENDING_RULES =
@@ -193,7 +193,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLKEM_DEPENDING_RULES);
 
     // MLKem.ImportDecapsulationKey(MLKemAlgorithm.MLKem768, decapsulationKeyBytes)
@@ -208,7 +207,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // decapsulation key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLKEM_DEPENDING_RULES);
 
     // MLKem.ImportEncapsulationKey(MLKemAlgorithm.MLKem768, encapsulationKeyBytes)
@@ -223,7 +221,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // encapsulation key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLKEM_DEPENDING_RULES);
 
     // MLKem.ImportPrivateSeed(MLKemAlgorithm.MLKem768, seedBytes)
@@ -238,7 +235,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // seed bytes
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLKEM_DEPENDING_RULES);
 
     // =========================================================================
@@ -257,7 +253,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>("ML-KEM"))
                 .withAnyParameters()
                 .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(MLKEM_DEPENDING_RULES);
     }
 
@@ -291,7 +286,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ML-KEM"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLKEM_DEPENDING_RULES);
 
     // new MLKemOpenSsl(safeEvpPKeyHandle)
@@ -303,7 +297,6 @@ public final class DotNetMLKem extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ML-KEM"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLKEM_DEPENDING_RULES);
 
     @Nonnull

@@ -19,7 +19,6 @@
  */
 package com.ibm.mapper.model;
 
-import com.ibm.engine.rule.IBundle;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -35,9 +34,9 @@ public interface INode {
     @Nonnull
     NodeOrigin getOrigin();
 
-    /** Returns the rule bundle when one was recorded for this node. */
+    /** Returns the library or platform of the rule that detected this node, if one was recorded. */
     @Nonnull
-    default Optional<IBundle> getBundle() {
+    default Optional<String> getLibrary() {
         return Optional.empty();
     }
 

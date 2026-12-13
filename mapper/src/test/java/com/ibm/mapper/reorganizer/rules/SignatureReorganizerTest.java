@@ -38,7 +38,7 @@ import org.junit.jupiter.api.Test;
 class SignatureReorganizerTest {
 
     private static final DetectionLocation LOCATION =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Bc");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "bcprov");
 
     @Test
     void movesEveryChildOfAFunctionalityUnderTheSignature() {

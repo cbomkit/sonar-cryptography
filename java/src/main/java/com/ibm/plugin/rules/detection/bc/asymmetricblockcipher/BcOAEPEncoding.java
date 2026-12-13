@@ -63,7 +63,6 @@ public final class BcOAEPEncoding
                                 RuleSet.of(BcAsymCipherEngine.class)
                                         .withOverrides(engineDetectionValueContext))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -79,7 +78,6 @@ public final class BcOAEPEncoding
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -96,7 +94,6 @@ public final class BcOAEPEncoding
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .withMethodParameter(BYTE_ARRAY_TYPE)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -117,7 +114,6 @@ public final class BcOAEPEncoding
                                         .withOverrides(new DigestContext(Map.of("kind", "MGF1"))))
                         .withMethodParameter(BYTE_ARRAY_TYPE)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         return constructorsList;

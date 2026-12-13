@@ -48,7 +48,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("boolean")
                     .withMethodParameter("boolean")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_CONSTRUCTOR =
@@ -64,7 +63,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.pqc.crypto.saber.SABERParameters")
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR =
@@ -76,7 +74,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR =
@@ -88,7 +85,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

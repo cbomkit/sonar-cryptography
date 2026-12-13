@@ -100,7 +100,6 @@ public final class OpenSslDigest extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // properties
                     .buildForContext(macFetchContext())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** Every {@code const EVP_MD *EVP_<name>(void)} the table knows, in one rule. */
@@ -124,7 +123,6 @@ public final class OpenSslDigest extends DetectionRuleSet<CSharpTree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(function))
                             .withoutParameters()
                             .buildForContext(digestContext())
-                            .inBundle(() -> "OpenSsl")
                             .withoutDependingDetectionRules());
         }
         return List.copyOf(rules);
@@ -141,7 +139,6 @@ public final class OpenSslDigest extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // properties
                     .buildForContext(digestContext())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_get_digestbyname(const char *name)} -- the pre-3.0 lookup by name. */
@@ -153,7 +150,6 @@ public final class OpenSslDigest extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("string")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(digestContext())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -176,7 +172,6 @@ public final class OpenSslDigest extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // md
                     .withMethodParameter(MethodMatcher.ANY) // md_len
                     .buildForContext(macContext())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code HMAC_Init_ex(ctx, key, key_len, md, impl)} -- deprecated in 3.0, still common. */
@@ -192,7 +187,6 @@ public final class OpenSslDigest extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // md
                     .withMethodParameter(MethodMatcher.ANY) // impl
                     .buildForContext(macContext())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code HMAC_Init(ctx, key, key_len, md)} -- deprecated in 1.1.0. */
@@ -207,7 +201,6 @@ public final class OpenSslDigest extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // key_len
                     .withMethodParameter(MethodMatcher.ANY) // md
                     .buildForContext(macContext())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

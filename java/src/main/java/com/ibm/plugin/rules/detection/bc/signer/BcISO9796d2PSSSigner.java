@@ -53,7 +53,6 @@ public final class BcISO9796d2PSSSigner extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -71,7 +70,6 @@ public final class BcISO9796d2PSSSigner extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("boolean")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     @Nonnull

@@ -53,7 +53,6 @@ public final class BcGCMBlockCipher extends DetectionRuleSet<Tree> {
                                                             "kind",
                                                             "BLOCK_CIPHER_ENGINE_FOR_AEAD"))))
                     .buildForContext(new CipherContext(Map.of("kind", "AEAD_BLOCK_CIPHER")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcAEADCipherInit.class));
 
     private static final IDetectionRule<Tree> NEW_INSTANCE_2 =
@@ -72,7 +71,6 @@ public final class BcGCMBlockCipher extends DetectionRuleSet<Tree> {
                                                             "BLOCK_CIPHER_ENGINE_FOR_AEAD"))))
                     .withMethodParameter("org.bouncycastle.crypto.modes.gcm.GCMMultiplier")
                     .buildForContext(new CipherContext(Map.of("kind", "AEAD_BLOCK_CIPHER")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcAEADCipherInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_1 =
@@ -90,7 +88,6 @@ public final class BcGCMBlockCipher extends DetectionRuleSet<Tree> {
                                                             "kind",
                                                             "BLOCK_CIPHER_ENGINE_FOR_AEAD"))))
                     .buildForContext(new CipherContext(Map.of("kind", "AEAD_BLOCK_CIPHER")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcAEADCipherInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -109,7 +106,6 @@ public final class BcGCMBlockCipher extends DetectionRuleSet<Tree> {
                                                             "BLOCK_CIPHER_ENGINE_FOR_AEAD"))))
                     .withMethodParameter("org.bouncycastle.crypto.modes.gcm.GCMMultiplier")
                     .buildForContext(new CipherContext(Map.of("kind", "AEAD_BLOCK_CIPHER")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcAEADCipherInit.class));
 
     @Nonnull

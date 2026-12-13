@@ -59,7 +59,6 @@ public final class PycaFernet extends DetectionRuleSet<Tree> {
                                                         : CipherAction.Action.DECRYPT))
                                 .withAnyParameters()
                                 .buildForContext(new CipherContext(Map.of("algorithm", "Fernet")))
-                                .inBundle(() -> "Pyca")
                                 .withoutDependingDetectionRules());
             }
         }
@@ -74,7 +73,6 @@ public final class PycaFernet extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("algorithm", "Fernet")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(encryptDecryptFernet());
 
     @Nonnull

@@ -184,7 +184,6 @@ public final class BcEncapsulatedSecretExtractor extends DetectionRuleSet<Tree> 
                                                         extractor.lastIndexOf('.') + 1)))
                                 .withAnyParameters()
                                 .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                                .inBundle(() -> "Bc")
                                 .withoutDependingDetectionRules())
                 .toList();
     }
@@ -201,7 +200,6 @@ public final class BcEncapsulatedSecretExtractor extends DetectionRuleSet<Tree> 
                 .withMethodParameter(privateKey)
                 .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
                 .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                .inBundle(() -> "Bc")
                 .withoutDependingDetectionRules();
     }
 
@@ -225,13 +223,13 @@ public final class BcEncapsulatedSecretExtractor extends DetectionRuleSet<Tree> 
                         .asChildOfParameterWithId(-1)
                         .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class));
-        final IDetectionRule.AddBundleDetectionRuleBuilder<Tree> built =
+        final IDetectionRule.InvokedObjectDependingDetectionRules<Tree> built =
                 withOptions
                         ? builder.withMethodParameter("boolean")
                                 .withMethodParameter("boolean")
                                 .withMethodParameter("boolean")
                                 .buildForContext(new KeyContext(Map.of("kind", "KEM")))
                         : builder.buildForContext(new KeyContext(Map.of("kind", "KEM")));
-        return built.inBundle(() -> "Bc").withoutDependingDetectionRules();
+        return built.withoutDependingDetectionRules();
     }
 }

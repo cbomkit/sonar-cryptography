@@ -73,11 +73,7 @@ class FileOccurrenceTest {
                         new RSA(new DetectionLocation(path, 3, 0)),
                         new RSA(
                                 new DetectionLocation(
-                                        "Keys.java",
-                                        5,
-                                        2,
-                                        List.of("getInstance", "RSA"),
-                                        () -> "Jca"))));
+                                        "Keys.java", 5, 2, List.of("getInstance", "RSA"), "jdk"))));
 
         // Compare full objects to distinguish an absent offset from column zero.
         Path result = tempDir.resolve("cbom.json");

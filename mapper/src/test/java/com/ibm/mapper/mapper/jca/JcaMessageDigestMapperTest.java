@@ -34,7 +34,7 @@ class JcaMessageDigestMapperTest {
     @Test
     void base() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaMessageDigestMapper jcaMessageDigestMapper = new JcaMessageDigestMapper();
         Optional<MessageDigest> messageDigestOptional =
@@ -49,7 +49,7 @@ class JcaMessageDigestMapperTest {
     @Test
     void complex() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaMessageDigestMapper jcaMessageDigestMapper = new JcaMessageDigestMapper();
         Optional<MessageDigest> messageDigestOptional =

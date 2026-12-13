@@ -95,7 +95,6 @@ public final class BcDerivationFunction extends DetectionRuleSet<Tree> {
                             .withMethodParameter("org.bouncycastle.crypto.Digest")
                             .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                             .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                            .inBundle(() -> "Bc")
                             .withoutDependingDetectionRules());
         }
 
@@ -111,7 +110,6 @@ public final class BcDerivationFunction extends DetectionRuleSet<Tree> {
                             .withMethodParameter("org.bouncycastle.crypto.Mac")
                             .addDependingDetectionRules(RuleSets.rulesOf(BcMac.class))
                             .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                            .inBundle(() -> "Bc")
                             .withoutDependingDetectionRules());
         }
 
@@ -132,7 +130,6 @@ public final class BcDerivationFunction extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         return constructorsList;
@@ -154,7 +151,6 @@ public final class BcDerivationFunction extends DetectionRuleSet<Tree> {
                             .withMethodParameter("org.bouncycastle.crypto.Digest")
                             .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                             .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                            .inBundle(() -> "Bc")
                             .withoutDependingDetectionRules());
         }
     }

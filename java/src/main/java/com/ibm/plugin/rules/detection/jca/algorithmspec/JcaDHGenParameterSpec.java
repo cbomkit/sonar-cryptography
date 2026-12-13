@@ -25,10 +25,12 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaDHGenParameterSpec extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> DH_GEN_PARAMETER_SPEC =
@@ -40,7 +42,6 @@ public final class JcaDHGenParameterSpec extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .withMethodParameter("int")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

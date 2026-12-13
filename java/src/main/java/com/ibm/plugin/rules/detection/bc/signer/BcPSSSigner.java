@@ -56,7 +56,6 @@ public final class BcPSSSigner extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -75,7 +74,6 @@ public final class BcPSSSigner extends DetectionRuleSet<Tree> {
                                     .withOverrides(new DigestContext(Map.of("kind", "MGF1"))))
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_3 =
@@ -95,7 +93,6 @@ public final class BcPSSSigner extends DetectionRuleSet<Tree> {
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .withMethodParameter("byte")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_4 =
@@ -116,7 +113,6 @@ public final class BcPSSSigner extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_5 =
@@ -138,7 +134,6 @@ public final class BcPSSSigner extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("byte")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_6 =
@@ -155,7 +150,6 @@ public final class BcPSSSigner extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_7 =
@@ -173,7 +167,6 @@ public final class BcPSSSigner extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("byte")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class));
 
     @Nonnull

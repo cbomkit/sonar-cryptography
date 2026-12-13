@@ -77,6 +77,13 @@ class AuthLibrarySelectionTest extends TestBase {
         assertThat(found).containsExactly("JakartaServletAuthTestFile.java:7:none");
     }
 
+    @Test
+    void runsThePlatformRulesOfAListedPlatform() {
+        // a platform rule set without bounds holds every release of its platform
+        scan("servlet@6.0");
+        assertThat(found).containsExactly("JakartaServletAuthTestFile.java:7:none");
+    }
+
     private void scan(@Nullable String libraries) {
         // a scan builds every Java rule set before it reads the selection
         RuleSets.rulesOf(JavaDetectionRules.class);

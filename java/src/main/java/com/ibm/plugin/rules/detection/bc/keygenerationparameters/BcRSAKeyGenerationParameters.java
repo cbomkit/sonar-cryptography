@@ -48,7 +48,6 @@ public final class BcRSAKeyGenerationParameters extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("int")
                     .buildForContext(new KeyContext(Map.of("kind", "PKE")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

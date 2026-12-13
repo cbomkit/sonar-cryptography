@@ -44,7 +44,6 @@ public final class PycaKeyAgreement extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withoutParameters()
                     .buildForContext(new KeyAgreementContext(Map.of("algorithm", "x25519")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> GENERATION_X448 =
@@ -55,7 +54,6 @@ public final class PycaKeyAgreement extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withoutParameters()
                     .buildForContext(new KeyAgreementContext(Map.of("algorithm", "x448")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -63,7 +63,6 @@ public final class PycaDSA extends DetectionRuleSet<Tree> {
                     // immediate
                     // hash, or a hash enclosed in the pre-hash
                     .buildForContext(new SignatureContext(Map.of("algorithm", "DSA")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> GENERATION_DSA =
@@ -74,7 +73,6 @@ public final class PycaDSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "DSA")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_DSA));
 
     private static final IDetectionRule<Tree> PUBLIC_NUMBERS_DSA =
@@ -85,7 +83,6 @@ public final class PycaDSA extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "DSA")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_NUMBERS_DSA =
@@ -96,7 +93,6 @@ public final class PycaDSA extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "DSA")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -55,7 +55,7 @@ import org.junit.jupiter.api.Test;
 class AlgorithmSchemaConformanceTest {
 
     static final DetectionLocation TEST =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "TEST");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "TEST");
 
     /** Matches the hash/digest names this project emits (SHA-256, SHA3-512, MD5, RIPEMD-160, …). */
     private static final String HASH =

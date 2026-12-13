@@ -80,7 +80,6 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>(algorithm))
                 .withoutParameters()
                 .buildForContext(new DigestContext())
-                .inBundle(() -> "GoCrypto")
                 .withoutDependingDetectionRules();
     }
 
@@ -95,7 +94,6 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>(algorithm))
                 .withMethodParameter("*")
                 .buildForContext(new DigestContext())
-                .inBundle(() -> "GoCrypto")
                 .withoutDependingDetectionRules();
     }
 
@@ -108,7 +106,6 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE128"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // sha3.NewShake256() returns a new SHAKE256 variable-output-length hash
@@ -120,7 +117,6 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHAKE256"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @LibraryVersions(library = "golang.org/x/crypto", note = "every release")
@@ -133,7 +129,8 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
         }
     }
 
-    static final class Platform extends DetectionRuleSet<Tree> {
+    @LibraryVersions(library = "go", platform = true, note = "every release")
+    static final class StandardLibrary extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
@@ -144,7 +141,7 @@ public final class GoCryptoSHA3 extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(XCrypto.class, Platform.class)
+        return Stream.of(XCrypto.class, StandardLibrary.class)
                 .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }

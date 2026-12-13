@@ -48,7 +48,6 @@ public final class BcAEADParameters extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new MacSizeFactory<>(Size.UnitType.BIT))
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -64,7 +63,6 @@ public final class BcAEADParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

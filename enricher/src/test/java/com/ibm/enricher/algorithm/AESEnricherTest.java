@@ -40,7 +40,7 @@ class AESEnricherTest extends TestBase {
     @Test
     void copiedModeBranchesAreEnrichedIndependently() {
         DetectionLocation location =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         AES cbc = new AES(128, new CBC(location), location);
         INode ecb = cbc.deepCopy();
         assertThat(ecb).isExactlyInstanceOf(AES.class);
@@ -61,7 +61,7 @@ class AESEnricherTest extends TestBase {
     @Test
     void oid() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final AES aes = new AES(256, new ECB(testDetectionLocation), testDetectionLocation);
         this.logBefore(aes);
 
@@ -80,7 +80,7 @@ class AESEnricherTest extends TestBase {
     @Test
     void ae() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final AES aes =
                 new AES(
                         128,
@@ -104,7 +104,7 @@ class AESEnricherTest extends TestBase {
     @Test
     void recastAesDoesNotShareChildrenWithOriginal() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final AES aes = new AES(128, new GCM(testDetectionLocation), testDetectionLocation);
 
         final AESEnricher aesEnricher = new AESEnricher();

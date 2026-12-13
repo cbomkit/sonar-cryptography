@@ -67,7 +67,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                                     RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                             .buildForContext(
                                     new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(
                                     RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
         }
@@ -87,7 +86,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                         .buildForContext(new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(
                                 RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
 
@@ -103,7 +101,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                         .buildForContext(new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(
                                 RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
 
@@ -119,7 +116,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.paddings.BlockCipherPadding")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherPadding.class))
                         .buildForContext(new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(
                                 RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
 

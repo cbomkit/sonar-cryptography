@@ -16,7 +16,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=ROOT, help="Detector checkout to compile")
     parser.add_argument("--module", default="java", choices=["java", "python", "go", "csharp"])
-    parser.add_argument("--library", help="Limit module roots to this library ID or bundle")
+    parser.add_argument("--library", help="Limit module roots to this @LibraryVersions library id")
     parser.add_argument("--adapter", help="Override the selected library's inventory adapter")
     parser.add_argument("--ecosystem", help="Override the selected library's artifact ecosystem")
     parser.add_argument("--artifact", help="Override the selected library's artifact coordinates")

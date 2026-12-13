@@ -21,9 +21,7 @@ package com.ibm.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
-import static org.mockito.Mockito.mock;
 
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.IOutputFileFactory;
@@ -231,12 +229,15 @@ class MissingAnalyzerTest {
             throws ReflectiveOperationException {
         // Construct a detection location with types visible inside the simulated scanner.
         Class<?> locationClass = loader.loadClass(DetectionLocation.class.getName());
-        Class<?> bundleClass = loader.loadClass(IBundle.class.getName());
         Object location =
                 locationClass
                         .getConstructor(
-                                String.class, Integer.class, Integer.class, List.class, bundleClass)
-                        .newInstance("Test", 1, 0, List.of(), mock(bundleClass));
+                                String.class,
+                                Integer.class,
+                                Integer.class,
+                                List.class,
+                                String.class)
+                        .newInstance("Test", 1, 0, List.of(), "test");
 
         // Use a real AES finding to exercise the aggregators and manager together.
         return loader.loadClass(AES.class.getName())

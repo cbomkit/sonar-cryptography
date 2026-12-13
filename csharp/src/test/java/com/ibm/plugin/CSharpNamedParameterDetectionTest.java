@@ -64,7 +64,6 @@ class CSharpNamedParameterDetectionTest extends TestBase {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SINGLE_NAMED_PARAM_RULE"))
                     .withNamedMethodParameter("marker", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     // Combo(first, marker, note) — positional + required-named + optional-named together.
@@ -78,7 +77,6 @@ class CSharpNamedParameterDetectionTest extends TestBase {
                     .withNamedMethodParameter("marker", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("note", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     // Typed(iterations, hashAlgorithm) — two required named parameters whose declared types are
@@ -94,7 +92,6 @@ class CSharpNamedParameterDetectionTest extends TestBase {
                     .withNamedMethodParameter("hashAlgorithm", "HashAlgorithmName")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     private int observedFindings = 0;

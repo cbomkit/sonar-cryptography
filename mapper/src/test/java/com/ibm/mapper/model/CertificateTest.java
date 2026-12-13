@@ -59,7 +59,7 @@ class CertificateTest {
         assertThat(copy.getSubjectPublicKey().orElseThrow().getUuid()).isEqualTo(key.getUuid());
         assertThat(copy.getKind()).isEqualTo(Certificate.class);
         assertThat(copy.getOrigin()).isEqualTo(NodeOrigin.DETECTED);
-        assertThat(copy.getBundle()).isEmpty();
+        assertThat(copy.getLibrary()).isEmpty();
 
         // Neither relationship shares its mutable node tree with the original.
         PublicKey copiedKey = copy.getSubjectPublicKey().orElseThrow();

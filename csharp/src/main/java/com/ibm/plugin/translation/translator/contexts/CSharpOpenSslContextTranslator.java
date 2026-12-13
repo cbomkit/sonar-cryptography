@@ -29,7 +29,6 @@ import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.SaltSize;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.csharp.CSharpCurveMapper;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
@@ -182,7 +181,6 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<CSharpTree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

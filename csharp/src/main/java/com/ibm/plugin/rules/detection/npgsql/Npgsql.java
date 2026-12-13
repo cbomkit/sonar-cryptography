@@ -64,7 +64,6 @@ public final class Npgsql extends DetectionRuleSet<CSharpTree> {
                     .withNamedMethodParameter("value", "SslMode")
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .buildForContext(new ProtocolContext(Map.of("kind", "SSL_MODE")))
-                    .inBundle(() -> "Npgsql")
                     .withoutDependingDetectionRules();
 
     @Nonnull

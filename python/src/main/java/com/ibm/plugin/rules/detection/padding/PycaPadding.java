@@ -55,7 +55,6 @@ public final class PycaPadding extends DetectionRuleSet<Tree> {
                             .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                             .asChildOfParameterWithId(0)
                             .buildForContext(new CipherContext(Map.of("kind", "padding")))
-                            .inBundle(() -> "Pyca")
                             .withoutDependingDetectionRules());
         }
         // When the block size is specified using a `block_size` attribute
@@ -74,7 +73,6 @@ public final class PycaPadding extends DetectionRuleSet<Tree> {
                                 .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                                 .asChildOfParameterWithId(0)
                                 .buildForContext(new CipherContext(Map.of("kind", "padding")))
-                                .inBundle(() -> "Pyca")
                                 .withoutDependingDetectionRules());
             }
         }

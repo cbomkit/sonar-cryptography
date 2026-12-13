@@ -21,7 +21,6 @@ package com.ibm.plugin.translation.translator.contexts;
 
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Unknown;
@@ -35,13 +34,12 @@ public abstract class JavaAbstractLibraryTranslator implements IContextTranslati
     @Nonnull
     @Override
     public Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        return switch (bundleIdentifier.getIdentifier()) {
-            case "Jca" -> translateJCA(value, detectionContext, detectionLocation);
-            case "Bc" -> translateBC(value, detectionContext, detectionLocation);
+        return switch (detectionLocation.libraryIfAny().orElse("")) {
+            case "jdk" -> translateJCA(value, detectionContext, detectionLocation);
+            case "bcprov" -> translateBC(value, detectionContext, detectionLocation);
             default -> Optional.of(new Unknown(detectionLocation));
         };
     }

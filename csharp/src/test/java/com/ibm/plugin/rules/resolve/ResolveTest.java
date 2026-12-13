@@ -63,7 +63,6 @@ class ResolveTest extends TestBase {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<CSharpTree> KEY_GEN_CREATE_FROM_BYTES =
@@ -75,7 +74,6 @@ class ResolveTest extends TestBase {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<CSharpTree> KEY_GEN_SET_SIZE =
@@ -86,7 +84,6 @@ class ResolveTest extends TestBase {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<CSharpTree> KEY_GEN_CREATE_TRACKED =
@@ -97,7 +94,6 @@ class ResolveTest extends TestBase {
                     .shouldBeDetectedAs(new ValueActionFactory<>("TESTKEY"))
                     .withoutParameters()
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Test")
                     .withDependingDetectionRules(List.of(KEY_GEN_SET_SIZE));
 
     private static final IDetectionRule<CSharpTree> EC_GEN_CREATE =
@@ -109,7 +105,6 @@ class ResolveTest extends TestBase {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     public ResolveTest() {

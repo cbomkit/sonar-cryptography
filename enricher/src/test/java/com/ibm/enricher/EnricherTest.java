@@ -36,6 +36,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -58,7 +59,7 @@ class EnricherTest {
         // Select the rule by identifier and derive the OID from the enriched length.
         final INode enriched =
                 enricher.enrich(
-                                () -> "TestLibrary",
+                                Optional.of("TestLibrary"),
                                 List.of(aes),
                                 Map.of("TestLibrary", List.of(changeKeyLength)))
                         .getFirst();
@@ -68,7 +69,7 @@ class EnricherTest {
     }
 
     @Test
-    void selectsBundlesForChildrenAndCollectionMembers() {
+    void selectsLibrariesForChildrenAndCollectionMembers() {
         // Put findings from two libraries in one tree with a collection that has no location.
         final DetectionLocation registeredLocation = location("TestLibrary");
         final DetectionLocation otherLocation = location("OtherLibrary");
@@ -90,9 +91,11 @@ class EnricherTest {
                 };
         final Enricher enricher = new Enricher();
         enricher.enrich(
-                () -> "OtherLibrary", List.of(root), Map.of("TestLibrary", List.of(recordMatch)));
+                Optional.of("OtherLibrary"),
+                List.of(root),
+                Map.of("TestLibrary", List.of(recordMatch)));
 
-        // The collection inherits the parent's bundle. Located children use their own.
+        // The collection inherits the parent's library. Located children use their own.
         assertThat(matched)
                 .anyMatch(node -> node == root)
                 .anyMatch(node -> node == collection)
@@ -101,13 +104,14 @@ class EnricherTest {
     }
 
     @Test
-    void leavesOtherBundlesXtsKeyLengthsIntact() {
+    void leavesOtherLibrariesXtsKeyLengthsIntact() {
         // Supply a finding whose library already reports the AES key length.
         final DetectionLocation location = location("OtherLibrary");
         final AES aes = new AES(256, new XTS(location), location);
 
-        // The finding's own bundle controls dispatch even under a PyCA root.
-        final INode enriched = new Enricher().enrich(() -> "Pyca", List.of(aes)).getFirst();
+        // The finding's own library controls dispatch even under a PyCA root.
+        final INode enriched =
+                new Enricher().enrich(Optional.of("cryptography"), List.of(aes)).getFirst();
         assertThat(enriched.asString()).isEqualTo("AES-256-XTS");
         assertThat(aes.getKeyLength().orElseThrow().getOrigin()).isEqualTo(NodeOrigin.DETECTED);
     }
@@ -115,15 +119,15 @@ class EnricherTest {
     @ParameterizedTest
     @CsvSource({"256, 128, 1.3.111.2.1619.0.1.1", "512, 256, 1.3.111.2.1619.0.1.2"})
     void normalizesPycaXtsKeyLengthOnce(int combinedBits, int aesBits, String oid) {
-        // Feed PyCA's detected combined key length through the registered bundle rule.
-        final DetectionLocation location = location("Pyca");
+        // Feed PyCA's detected combined key length through the registered library rule.
+        final DetectionLocation location = location("cryptography");
         final Enricher enricher = new Enricher();
         final AES aes = new AES(combinedBits, new XTS(location), location);
-        final List<INode> enriched = enricher.enrich(location.bundle(), List.of(aes));
+        final List<INode> enriched = enricher.enrich(location.libraryIfAny(), List.of(aes));
         assertThat(aes.getKeyLength().map(KeyLength::getValue)).contains(aesBits);
 
         // A second pass preserves both the normalized length and the variant OID.
-        enricher.enrich(location.bundle(), enriched);
+        enricher.enrich(location.libraryIfAny(), enriched);
         assertThat(aes.getKeyLength().map(KeyLength::getValue)).contains(aesBits);
         assertThat(aes.hasChildOfType(Oid.class).map(INode::asString)).contains(oid);
     }
@@ -131,14 +135,14 @@ class EnricherTest {
     @Test
     void leavesUnknownJcaKeyLengthsUnset() {
         // Supply JCA findings without any key length evidence.
-        final DetectionLocation location = location("Jca");
+        final DetectionLocation location = location("jdk");
         final AES aes = new AES(new CBC(location), location);
         final Enricher enricher = new Enricher();
 
         // Verify that shared AES enrichment still emits the base OID.
         final List<INode> enriched =
                 enricher.enrich(
-                        () -> "Jca",
+                        Optional.of("jdk"),
                         List.of(aes, new RSA(location), new DH(location), new DSA(location)));
         assertThat(enriched)
                 .allSatisfy(node -> assertThat(node.hasChildOfType(KeyLength.class)).isEmpty());
@@ -147,7 +151,7 @@ class EnricherTest {
                 .isEqualTo("2.16.840.1.101.3.4.1");
     }
 
-    private DetectionLocation location(String bundleIdentifier) {
-        return new DetectionLocation("testfile", 1, 1, List.of("test"), () -> bundleIdentifier);
+    private DetectionLocation location(String library) {
+        return new DetectionLocation("testfile", 1, 1, List.of("test"), library);
     }
 }

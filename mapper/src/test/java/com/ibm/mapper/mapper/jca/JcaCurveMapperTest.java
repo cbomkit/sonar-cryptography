@@ -32,7 +32,7 @@ class JcaCurveMapperTest {
 
     private final JcaCurveMapper mapper = new JcaCurveMapper();
     private final DetectionLocation location =
-            new DetectionLocation("testfile", 1, 1, List.of(), () -> "Jca");
+            new DetectionLocation("testfile", 1, 1, List.of(), "jdk");
 
     @ParameterizedTest
     @ValueSource(

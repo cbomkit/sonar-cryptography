@@ -47,7 +47,7 @@ class ScannerManagerTest {
     void combinesFindingsAndCountsHeapStatisticsFromScannersThatReportThem() {
         // Give each scanner findings, with two scanners contributing heap statistics.
         DetectionLocation location =
-                new DetectionLocation("Test.java", 1, 0, List.of("aes"), () -> "test");
+                new DetectionLocation("Test.java", 1, 0, List.of("aes"), "test");
         INode first = new AES(128, location);
         INode second = new AES(192, location);
         INode third = new AES(256, location);

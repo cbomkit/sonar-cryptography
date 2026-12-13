@@ -26,6 +26,7 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.RuleSetVersions;
 import com.ibm.plugin.rules.detection.GoDetectionRules;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -46,7 +47,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Every rule set names the module its rules are for, so a selection that does not list a module
- * skips all of its rules. Rules for the standard library name none and always run.
+ * skips all of its rules. Rules for the standard library name the platform {@code go} and run under
+ * any selection that does not name it.
  *
  * <p>A Go rule names a package by its import path, e.g. {@code crypto/aes} or {@code
  * golang.org/x/crypto/sha3}; as in Go, a path whose first element has a dot is in a module, any
@@ -57,6 +59,8 @@ class GoLibraryTagsTest {
 
     private static final Map<String, String> LIBRARY_BY_MODULE =
             Map.of("golang.org/x/crypto", "golang.org/x/crypto");
+
+    private static final String STANDARD_LIBRARY = "go";
 
     @Test
     void everyRuleSetNamesTheModuleOfItsPackages() {
@@ -85,16 +89,22 @@ class GoLibraryTagsTest {
 
         final Map<String, String> problems = new TreeMap<>();
         librariesByRuleSet.forEach((ruleSet, libraries) -> {
-            final String declared = RuleSets.versionsOf(ruleSet).library();
+            final RuleSetVersions versions = RuleSets.versionsOf(ruleSet);
+            final String expected =
+                    libraries.isEmpty() ? STANDARD_LIBRARY : libraries.iterator().next();
             if (!namesAPath.get(ruleSet)) {
                 problems.put(name(ruleSet), "names no import path to tell its module from");
             } else if (libraries.size() > 1) {
                 problems.put(name(ruleSet), "mixes " + libraries + "; split it per module");
-            } else if (!Objects.equals(libraries.stream().findFirst().orElse(null), declared)) {
+            } else if (!Objects.equals(expected, versions.library())
+                    || versions.platform() != libraries.isEmpty()) {
                 problems.put(
                         name(ruleSet),
                         "names "
-                                + (declared == null ? "no library" : declared)
+                                + (versions.library() == null
+                                        ? "no library"
+                                        : (versions.platform() ? "platform " : "library ")
+                                                + versions.library())
                                 + " but matches "
                                 + (libraries.isEmpty() ? "the standard library" : libraries));
             }

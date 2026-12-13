@@ -29,6 +29,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -52,6 +53,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
 
     // rsa.GenerateKey(random io.Reader, bits int) (*PrivateKey, error)
@@ -66,7 +68,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.EncryptOAEP(hash hash.Hash, random io.Reader, pub *PublicKey, msg []byte, label []byte)
@@ -85,7 +86,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.DecryptOAEP(hash hash.Hash, random io.Reader, priv *PrivateKey, ciphertext []byte,
@@ -104,7 +104,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.EncryptPKCS1v15(random io.Reader, pub *PublicKey, msg []byte) ([]byte, error)
@@ -119,7 +118,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(GENERATE_KEY))
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.DecryptPKCS1v15(random io.Reader, priv *PrivateKey, ciphertext []byte) ([]byte, error)
@@ -134,7 +132,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(GENERATE_KEY))
                     .withMethodParameter("[]byte")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.SignPKCS1v15(random io.Reader, priv *PrivateKey, hash crypto.Hash, hashed []byte)
@@ -151,7 +148,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("crypto.Hash")
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.VerifyPKCS1v15(pub *PublicKey, hash crypto.Hash, hashed []byte, sig []byte) error
@@ -167,7 +163,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.SignPSS(rand io.Reader, priv *PrivateKey, hash crypto.Hash, digest []byte,
@@ -185,7 +180,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("*rsa.PSSOptions")
                     .buildForContext(new SignatureContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rsa.VerifyPSS(pub *PublicKey, hash crypto.Hash, digest []byte, sig []byte,
@@ -203,7 +197,6 @@ public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("*rsa.PSSOptions")
                     .buildForContext(new SignatureContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

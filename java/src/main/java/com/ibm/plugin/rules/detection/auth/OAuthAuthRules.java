@@ -44,7 +44,6 @@ public final class OAuthAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("OAUTH"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.OAUTH))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SPRING_OPAQUE_INTROSPECTOR =
@@ -56,7 +55,6 @@ public final class OAuthAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("OAUTH"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.OAUTH))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NIMBUS_ID_TOKEN_VALIDATOR =
@@ -67,7 +65,6 @@ public final class OAuthAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("OAUTH"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.OAUTH))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     @LibraryVersions(library = "spring-security", note = "every release")

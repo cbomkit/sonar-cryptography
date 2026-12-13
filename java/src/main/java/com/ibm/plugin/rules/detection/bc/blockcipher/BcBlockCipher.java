@@ -71,7 +71,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                             .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                             .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherEngine.class))
                             .buildForContext(context)
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(
                                     RuleSets.rulesOf(BcBlockCipherInit.class)));
         }
@@ -95,7 +94,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherEngine.class))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         constructorsList.add(
@@ -107,7 +105,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherEngine.class))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         constructorsList.add(
@@ -122,7 +119,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         constructorsList.add(
@@ -137,7 +133,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         constructorsList.add(
@@ -152,7 +147,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         constructorsList.add(
@@ -167,7 +161,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         constructorsList.add(
@@ -182,7 +175,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         constructorsList.add(
@@ -195,7 +187,6 @@ public final class BcBlockCipher extends ContextualDetectionRuleSet<Tree, Detect
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherEngine.class))
                         .withMethodParameter("boolean")
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class)));
 
         return constructorsList;

@@ -53,7 +53,6 @@ public final class BcEAXBlockCipher extends DetectionRuleSet<Tree> {
                                                             "kind",
                                                             "BLOCK_CIPHER_ENGINE_FOR_AEAD"))))
                     .buildForContext(new CipherContext(Map.of("kind", "AEAD_BLOCK_CIPHER")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcAEADCipherInit.class));
 
     @Nonnull

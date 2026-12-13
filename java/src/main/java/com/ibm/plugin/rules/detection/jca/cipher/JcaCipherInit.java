@@ -28,6 +28,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.jca.algorithmspec.JcaAlgorithmParameterSpec;
 import com.ibm.plugin.rules.detection.jca.keyspec.JcaKeySpec;
 import java.util.List;
@@ -35,6 +36,7 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaCipherInit extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> CIPHER_INIT_1 =
@@ -46,7 +48,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new OperationModeFactory<>())
                     .withMethodParameter("java.security.cert.Certificate")
                     .buildForContext(new CipherContext(Map.of("kind", "PKE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CIPHER_INIT_2 =
@@ -59,7 +60,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("java.security.cert.Certificate")
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new CipherContext(Map.of("kind", "PKE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CIPHER_INIT_3 =
@@ -72,7 +72,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter(KEY_TYPE)
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaKeySpec.class))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CIPHER_INIT_4 =
@@ -86,7 +85,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaKeySpec.class))
                     .withMethodParameter("java.security.AlgorithmParameters")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CIPHER_INIT_5 =
@@ -101,7 +99,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("java.security.spec.AlgorithmParameterSpec")
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaAlgorithmParameterSpec.class))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CIPHER_INIT_6 =
@@ -116,7 +113,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("java.security.AlgorithmParameters")
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CIPHER_INIT_7 =
@@ -132,7 +128,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaAlgorithmParameterSpec.class))
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CIPHER_INIT_8 =
@@ -146,7 +141,6 @@ public final class JcaCipherInit extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaKeySpec.class))
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

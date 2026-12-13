@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 
 class LibrarySelectionTest {
 
-    private static final Set<String> KNOWN = Set.of("bcprov", "other");
+    private static final Set<String> KNOWN = Set.of("bcprov", "other", "jdk");
 
     @LibraryVersions(library = "bcprov", since = "1.84", note = "test")
     static final class Since184 {}
@@ -46,7 +46,13 @@ class LibrarySelectionTest {
     @LibraryVersions(library = "other", note = "test")
     static final class EveryOther {}
 
-    static final class EveryRelease {}
+    @LibraryVersions(library = "jdk", platform = true, note = "test")
+    static final class Platform {}
+
+    @LibraryVersions(library = "jdk", platform = true, since = "17", note = "test")
+    static final class PlatformSince17 {}
+
+    static final class Untagged {}
 
     @Test
     void selectsEveryRuleSetWithoutReleases() {
@@ -54,7 +60,8 @@ class LibrarySelectionTest {
             final LibrarySelection selection = LibrarySelection.parse(empty, KNOWN);
             assertThat(selection.isAll()).isTrue();
             assertThat(selection.selects(RuleSetVersions.of(Since184.class))).isTrue();
-            assertThat(selection.selects(RuleSetVersions.of(EveryRelease.class))).isTrue();
+            assertThat(selection.selects(RuleSetVersions.of(Platform.class))).isTrue();
+            assertThat(selection.selects(RuleSetVersions.of(Untagged.class))).isTrue();
         }
     }
 
@@ -63,14 +70,37 @@ class LibrarySelectionTest {
         final LibrarySelection bc181 = LibrarySelection.parse("bcprov@1.81", KNOWN);
         assertThat(bc181.selects(RuleSetVersions.of(Since184.class))).isFalse();
         assertThat(bc181.selects(RuleSetVersions.of(From179Until186.class))).isTrue();
-        // a rule set for no library always runs, one for a library not given never does
-        assertThat(bc181.selects(RuleSetVersions.of(EveryRelease.class))).isTrue();
+        // a platform's rule set runs, one for a library not given does not
+        assertThat(bc181.selects(RuleSetVersions.of(Platform.class))).isTrue();
         assertThat(bc181.selects(RuleSetVersions.of(OtherUntil2.class))).isFalse();
 
         final LibrarySelection bc186 = LibrarySelection.parse("bcprov@1.86", KNOWN);
         assertThat(bc186.selects(RuleSetVersions.of(Since184.class))).isTrue();
         // until is exclusive
         assertThat(bc186.selects(RuleSetVersions.of(From179Until186.class))).isFalse();
+    }
+
+    @Test
+    void skipsARuleSetThatNamesNoLibrary() {
+        assertThat(
+                        LibrarySelection.parse("bcprov@1.81", KNOWN)
+                                .selects(RuleSetVersions.of(Untagged.class)))
+                .isFalse();
+    }
+
+    @Test
+    void selectsAPlatformByItsReleaseOnlyWhenItIsGiven() {
+        final LibrarySelection bc181 = LibrarySelection.parse("bcprov@1.81", KNOWN);
+        assertThat(bc181.selects(RuleSetVersions.of(PlatformSince17.class))).isTrue();
+
+        assertThat(
+                        LibrarySelection.parse("jdk@11", KNOWN)
+                                .selects(RuleSetVersions.of(PlatformSince17.class)))
+                .isFalse();
+        assertThat(
+                        LibrarySelection.parse("jdk@21", KNOWN)
+                                .selects(RuleSetVersions.of(PlatformSince17.class)))
+                .isTrue();
     }
 
     @Test
@@ -164,6 +194,9 @@ class LibrarySelectionTest {
                 .isEqualTo("other@(,2.0)");
         assertThat(LibraryRange.of(RuleSetVersions.of(EveryOther.class)).orElseThrow().notation())
                 .isEqualTo("other@*");
-        assertThat(LibraryRange.of(RuleSetVersions.of(EveryRelease.class))).isEmpty();
+        // a platform's findings record no range, as findings of a rule for no library did
+        assertThat(LibraryRange.of(RuleSetVersions.of(Platform.class))).isEmpty();
+        assertThat(LibraryRange.of(RuleSetVersions.of(PlatformSince17.class))).isEmpty();
+        assertThat(LibraryRange.of(RuleSetVersions.of(Untagged.class))).isEmpty();
     }
 }

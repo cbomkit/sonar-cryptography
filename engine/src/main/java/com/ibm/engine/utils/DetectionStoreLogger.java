@@ -24,6 +24,7 @@ import com.ibm.engine.model.AlgorithmParameter;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.DetectionContext;
+import com.ibm.engine.rule.RuleSets;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -50,8 +51,9 @@ public class DetectionStoreLogger<R, T, S, P> {
                             LOGGER.debug(
                                     "[id: "
                                             + store.getStoreId().toString().substring(0, 5)
-                                            + ", bundle: "
-                                            + store.getDetectionRule().bundle().getIdentifier()
+                                            + ", library: "
+                                            + RuleSets.libraryOf(store.getDetectionRule())
+                                                    .orElse("none")
                                             + ", level: "
                                             + store.getLevel()
                                             + ", hash: "
@@ -74,8 +76,9 @@ public class DetectionStoreLogger<R, T, S, P> {
                         LOGGER.debug(
                                 "[id: "
                                         + store.getStoreId().toString().substring(0, 5)
-                                        + ", bundle: "
-                                        + store.getDetectionRule().bundle().getIdentifier()
+                                        + ", library: "
+                                        + RuleSets.libraryOf(store.getDetectionRule())
+                                                .orElse("none")
                                         + ", level: "
                                         + store.getLevel()
                                         + ", hash: "

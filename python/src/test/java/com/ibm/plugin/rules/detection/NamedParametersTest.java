@@ -64,7 +64,6 @@ class NamedParametersTest extends TestBase {
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                     .asChildOfParameterWithId(2)
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     private boolean expectCChild = false;

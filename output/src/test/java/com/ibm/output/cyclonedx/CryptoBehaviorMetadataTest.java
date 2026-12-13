@@ -23,7 +23,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.INode;
@@ -56,7 +55,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class CryptoBehaviorMetadataTest {
 
-    private final IBundle bundle = () -> "Test";
+    private final String bundle = "test";
     private final DetectionLocation loc =
             new DetectionLocation("test.java", 1, 1, Collections.emptyList(), bundle);
     private final ObjectMapper json = new ObjectMapper();

@@ -488,9 +488,9 @@ For example, Bouncy Castle asymmetric cipher rules use `AsymmetricCipherOverride
 Once this is done, try to run your unit test and look at the logs.
 If it works, you should see logs[^4] of your detected values, in a tree structure looking like this (but with the values of your test file that you specified to detect in *MyRule*):
 ```
-[id: afeca, bundle: Bc, level: 0, hash: -1948…] (CipherContext<{kind=BLOCK_CIPHER}>, ValueAction) CBCBlockCipher
-[id: cca99, bundle: Bc, level: 1, hash: 10584…]    └─ (CipherContext<{kind=ENCRYPTION_STATUS}>, OperationMode) 0
-[id: bb6ad, bundle: Bc, level: 1, hash: -6352…]    └─ (CipherContext<{kind=BLOCK_CIPHER_ENGINE}>, ValueAction) AESEngine
+[id: afeca, library: bcprov, level: 0, hash: -1948…] (CipherContext<{kind=BLOCK_CIPHER}>, ValueAction) CBCBlockCipher
+[id: cca99, library: bcprov, level: 1, hash: 10584…]    └─ (CipherContext<{kind=ENCRYPTION_STATUS}>, OperationMode) 0
+[id: bb6ad, library: bcprov, level: 1, hash: -6352…]    └─ (CipherContext<{kind=BLOCK_CIPHER_ENGINE}>, ValueAction) AESEngine
 ```
 
 [^4]: If you wrote your own `TestBase`, make sure that you call the `DetectionStoreLogger.print(DetectionStore ds)` method at the right place to display your findings in the logs.
@@ -555,7 +555,7 @@ In your main translator file, you can switch over the detection context of the v
 Look at how it is done in Java for more details.
 
 In each context translation file, you may want to have a different translation process depending on the cryptography library.
-If so, have a look to how it is done in Java, where an abstract class [`JavaAbstractLibraryTranslator`](../java/src/main/java/com/ibm/plugin/translation/translator/contexts/JavaAbstractLibraryTranslator.java) implementing `IContextTranslation` is defined, and performs a switch on the bundle identifier to distinguish between the various cryptography libraries.
+If so, have a look to how it is done in Java, where an abstract class [`JavaAbstractLibraryTranslator`](../java/src/main/java/com/ibm/plugin/translation/translator/contexts/JavaAbstractLibraryTranslator.java) implementing `IContextTranslation` is defined, and performs a switch on the library the detecting rule set declares in `@LibraryVersions` (`DetectionLocation.libraryIfAny()`) to distinguish between the various cryptography libraries.
 Then, the various classes in the `context` folder extend this abstract class, and implement library-specific translation functions.
 
 Then for each context, you want to map each detected value (often a string) to a "standard" representation of this asset.

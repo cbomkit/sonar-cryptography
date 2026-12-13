@@ -49,7 +49,6 @@ public final class BcMLDSAPublicKeyParameters extends DetectionRuleSet<Tree> {
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                     .withMethodParameter("byte[]")
                     .buildForContext(new PublicKeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> MLDSA_PUBLIC_KEY_PARAMETERS_2 =
@@ -63,7 +62,6 @@ public final class BcMLDSAPublicKeyParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("byte[]")
                     .withMethodParameter("byte[]")
                     .buildForContext(new PublicKeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

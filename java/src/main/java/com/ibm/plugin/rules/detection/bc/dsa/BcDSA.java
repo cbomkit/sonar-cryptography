@@ -58,7 +58,6 @@ public final class BcDSA extends DetectionRuleSet<Tree> {
                             // We want to capture all possible constructors (some have arguments)
                             .withAnyParameters()
                             .buildForContext(new SignatureContext(Map.of("kind", "DSA")))
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcDSAInit.class)));
         }
         return constructorsList;

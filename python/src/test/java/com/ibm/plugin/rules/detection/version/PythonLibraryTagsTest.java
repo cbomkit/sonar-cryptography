@@ -81,6 +81,8 @@ class PythonLibraryTagsTest {
             final String declared = RuleSets.versionsOf(ruleSet).library();
             if (libraries.size() > 1) {
                 problems.put(name(ruleSet), "mixes " + libraries + "; split it per library");
+            } else if (RuleSets.versionsOf(ruleSet).platform()) {
+                problems.put(name(ruleSet), "is marked as a platform, which Python has none of");
             } else if (!Objects.equals(libraries.stream().findFirst().orElse(null), declared)) {
                 problems.put(
                         name(ruleSet),

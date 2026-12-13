@@ -164,7 +164,6 @@ public final class BcEncapsulatedSecretGenerator extends DetectionRuleSet<Tree> 
                                                         generator.lastIndexOf('.') + 1)))
                                 .withMethodParameter("java.security.SecureRandom")
                                 .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                                .inBundle(() -> "Bc")
                                 .withDependingDetectionRules(
                                         RuleSets.rulesOf(BcGenerateEncapsulatedSecret.class)))
                 .toList();
@@ -189,13 +188,13 @@ public final class BcEncapsulatedSecretGenerator extends DetectionRuleSet<Tree> 
                         .withMethodParameter("org.bouncycastle.crypto.DerivationFunction")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDerivationFunction.class))
                         .withMethodParameter("java.security.SecureRandom");
-        final IDetectionRule.AddBundleDetectionRuleBuilder<Tree> built =
+        final IDetectionRule.InvokedObjectDependingDetectionRules<Tree> built =
                 withOptions
                         ? builder.withMethodParameter("boolean")
                                 .withMethodParameter("boolean")
                                 .withMethodParameter("boolean")
                                 .buildForContext(new KeyContext(Map.of("kind", "KEM")))
                         : builder.buildForContext(new KeyContext(Map.of("kind", "KEM")));
-        return built.inBundle(() -> "Bc").withoutDependingDetectionRules();
+        return built.withoutDependingDetectionRules();
     }
 }

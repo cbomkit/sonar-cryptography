@@ -33,7 +33,6 @@ import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -71,16 +70,14 @@ public final class RuleManifestExporter {
         Class<? extends DetectionRuleSet> registry =
                 Class.forName(registryName).asSubclass(DetectionRuleSet.class);
         List<IDetectionRule<Object>> moduleRoots = RuleSets.rulesOf((Class) registry);
-        String selectedLibrary = args[2].isEmpty() ? null : libraryId(args[2]);
+        String selectedLibrary = args[2].isEmpty() ? null : args[2];
         Set<String> availableLibraries = new TreeSet<>();
         List<String> rootIds = new ArrayList<>();
         Map<String, List<String>> libraryRoots = new LinkedHashMap<>();
-        Map<String, Set<String>> libraryBundles = new LinkedHashMap<>();
 
         // Filter entry rules by library while retaining their complete dependency graphs.
         for (IDetectionRule<Object> rule : moduleRoots) {
-            String bundle = rule.bundle().getIdentifier();
-            String library = libraryId(bundle);
+            String library = library(rule);
             availableLibraries.add(library);
             if (selectedLibrary != null && !selectedLibrary.equals(library)) {
                 continue;
@@ -88,7 +85,6 @@ public final class RuleManifestExporter {
             String rootId = exportRule(rule);
             rootIds.add(rootId);
             libraryRoots.computeIfAbsent(library, ignored -> new ArrayList<>()).add(rootId);
-            libraryBundles.computeIfAbsent(library, ignored -> new TreeSet<>()).add(bundle);
         }
         if (selectedLibrary != null && rootIds.isEmpty()) {
             throw new IllegalArgumentException(
@@ -102,8 +98,8 @@ public final class RuleManifestExporter {
 
         // Describe each exported library without assigning guessed artifact coordinates.
         List<Map<String, Object>> libraries = new ArrayList<>();
-        for (var entry : libraryBundles.entrySet()) {
-            libraries.add(describeLibrary(entry.getKey(), entry.getValue(), args));
+        for (String library : libraryRoots.keySet()) {
+            libraries.add(describeLibrary(library, args));
         }
         Map<String, Object> detector =
                 Map.of(
@@ -134,17 +130,21 @@ public final class RuleManifestExporter {
                 new GsonBuilder().serializeNulls().setPrettyPrinting().create().toJson(manifest));
     }
 
-    private static String libraryId(String bundle) {
-        // Bridge current bundle names to the library IDs already used by coverage profiles.
-        return switch (bundle.toLowerCase(Locale.ROOT)) {
-            case "bc", "bcprov" -> "bcprov";
-            case "pyca", "cryptographydiffiehellman" -> "pyca";
-            default -> bundle.toLowerCase(Locale.ROOT);
-        };
+    private static String library(IDetectionRule<?> rule) {
+        // A rule's library is the one its declaring set names in @LibraryVersions.
+        Class<?> type =
+                RuleSets.declaringRuleSet(rule)
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        "A root rule was not built through RuleSets"));
+        return RuleSets.versionsOf(type)
+                .libraryId()
+                .orElseThrow(() ->
+                        new IllegalStateException(
+                                type.getName() + " names no library in @LibraryVersions"));
     }
 
-    private static Map<String, Object> describeLibrary(
-            String id, Set<String> bundles, String[] args) {
+    private static Map<String, Object> describeLibrary(String id, String[] args) {
         // Known artifact identities live at this export boundary until richer library metadata
         // exists.
         String adapter = args[1];
@@ -154,7 +154,7 @@ public final class RuleManifestExporter {
             adapter = "java";
             ecosystem = "maven";
             coordinates = "org.bouncycastle:bcprov-jdk18on";
-        } else if (id.equals("pyca")) {
+        } else if (id.equals("cryptography")) {
             adapter = "python";
             ecosystem = "pypi";
             coordinates = "cryptography";
@@ -174,7 +174,6 @@ public final class RuleManifestExporter {
         }
         Map<String, Object> library = new LinkedHashMap<>();
         library.put("id", id);
-        library.put("bundles", new ArrayList<>(bundles));
         library.put("adapter", adapter);
         library.put(
                 "artifact",
@@ -227,7 +226,6 @@ public final class RuleManifestExporter {
         entry.put("names", matcher.getMethodNamesSerializable());
         entry.put("exactOwner", rule.shouldMatchExactTypes());
         entry.put("namedParameters", rule.hasNamedMethodParameters());
-        entry.put("bundle", rule.bundle().getIdentifier());
         entry.put("context", rule.detectionValueContext().getClass().getSimpleName());
         entry.put("contextProperties", rule.detectionValueContext().toString());
         entry.put("children", rule.nextDetectionRules().stream().map(this::exportRule).toList());
@@ -241,19 +239,31 @@ public final class RuleManifestExporter {
                 RuleSets.declaringRuleSet(rule)
                         .orElseThrow(() ->
                                 new IllegalStateException(
-                                        id
-                                                + " in bundle "
-                                                + rule.bundle().getIdentifier()
-                                                + " was not built through RuleSets"));
+                                        id + " was not built through RuleSets"));
         ruleSets.computeIfAbsent(type, RuleManifestExporter::describeRuleSet);
         return type.getName();
     }
 
     private static Map<String, Object> describeRuleSet(Class<?> type) {
-        // A set without @LibraryVersions is a platform set and runs for every selection.
+        // cribrate reads a set without versions as a platform set, which runs for every selection.
+        // Platform sets are written that way, so the manifest only holds while they have no bounds,
+        // and a set that names no library, which a selection never runs, cannot be written at all.
         RuleSetVersions versions = RuleSets.versionsOf(type);
+        if (versions.libraryId().isEmpty()) {
+            throw new IllegalStateException(
+                    type.getName() + " declares rules but names no library in @LibraryVersions");
+        }
         Map<String, Object> ruleSet = new LinkedHashMap<>();
         ruleSet.put("id", type.getName());
+        if (versions.platform()) {
+            if (!versions.isUnrestricted()) {
+                throw new IllegalStateException(
+                        type.getName()
+                                + " is a platform rule set with bounds, which the manifest"
+                                + " cannot express");
+            }
+            return ruleSet;
+        }
         versions.libraryId()
                 .ifPresent(library -> {
                     Map<String, Object> range = new LinkedHashMap<>();

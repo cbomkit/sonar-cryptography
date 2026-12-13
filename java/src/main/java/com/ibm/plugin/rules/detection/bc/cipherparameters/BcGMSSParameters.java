@@ -45,7 +45,6 @@ public final class BcGMSSParameters extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_CONSTRUCTOR =
@@ -57,7 +56,6 @@ public final class BcGMSSParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.pqc.legacy.crypto.gmss.GMSSParameters")
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR =
@@ -70,7 +68,6 @@ public final class BcGMSSParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.pqc.legacy.crypto.gmss.GMSSParameters")
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> BCGMSS_PUBLIC_KEY_CONSTRUCTOR_1 =
@@ -82,7 +79,6 @@ public final class BcGMSSParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.pqc.legacy.crypto.gmss.GMSSParameters")
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> BCGMSS_PUBLIC_KEY_CONSTRUCTOR_2 =
@@ -94,7 +90,6 @@ public final class BcGMSSParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.legacy.crypto.gmss.GMSSPublicKeyParameters")
                     .addDependingDetectionRules(List.of(PUBLIC_KEY_CONSTRUCTOR))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR_1 =
@@ -120,7 +115,6 @@ public final class BcGMSSParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter(
                             "org.bouncycastle.pqc.legacy.crypto.gmss.GMSSDigestProvider")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR_2 =
@@ -153,7 +147,6 @@ public final class BcGMSSParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter(
                             "org.bouncycastle.pqc.legacy.crypto.gmss.GMSSDigestProvider")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

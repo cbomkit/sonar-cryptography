@@ -135,7 +135,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(TLS))
                     .withAnyParameters()
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -165,7 +164,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(function))
                             .withoutParameters()
                             .buildForContext(context())
-                            .inBundle(() -> "OpenSsl")
                             .withoutDependingDetectionRules());
         }
         return List.copyOf(rules);
@@ -197,7 +195,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("int") // version
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -221,7 +218,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("string") // str
                     .shouldBeDetectedAs(new CipherSuiteFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -238,7 +234,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(TLS))
                     .withAnyParameters()
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -54,7 +54,7 @@ class CSharpCurveMapperTest {
 
     private final CSharpCurveMapper mapper = new CSharpCurveMapper();
     private final DetectionLocation location =
-            new DetectionLocation("curves.cs", 1, 1, List.of(), () -> "DotNet");
+            new DetectionLocation("curves.cs", 1, 1, List.of(), "dotnet");
 
     @ParameterizedTest
     @MethodSource("modeledCurves")

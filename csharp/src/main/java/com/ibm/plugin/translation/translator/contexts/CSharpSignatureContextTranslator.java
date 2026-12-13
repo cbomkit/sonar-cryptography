@@ -26,7 +26,6 @@ import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.Padding;
 import com.ibm.engine.model.SignatureAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
@@ -48,7 +47,6 @@ public final class CSharpSignatureContextTranslator implements IContextTranslati
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<CSharpTree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

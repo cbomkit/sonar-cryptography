@@ -55,9 +55,10 @@ public final class Configuration {
                         .name("Library releases")
                         .description(
                                 "Library releases the project uses, as library@version, comma"
-                                        + " separated, e.g. bcprov@1.81. Detection rules written"
-                                        + " for other releases of these libraries are skipped."
-                                        + " Leave empty to run every rule.")
+                                        + " separated, e.g. bcprov@1.81. Only the rules for these"
+                                        + " releases run, plus the platform rules (e.g. JCA); list"
+                                        + " a platform too, e.g. jdk@17, to skip its rules for"
+                                        + " other releases. Leave empty to run every rule.")
                         .build());
     }
 }

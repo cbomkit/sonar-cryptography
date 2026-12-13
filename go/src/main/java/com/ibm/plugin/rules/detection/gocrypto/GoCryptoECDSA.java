@@ -28,6 +28,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -45,6 +46,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoECDSA extends DetectionRuleSet<Tree> {
 
     // ecdsa.GenerateKey(c elliptic.Curve, rand io.Reader) (*PrivateKey, error)
@@ -60,7 +62,6 @@ public final class GoCryptoECDSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("io.Reader")
                     .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoRand.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ecdsa.Sign(rand io.Reader, priv *PrivateKey, hash []byte) (r, s *big.Int, err error)
@@ -76,7 +77,6 @@ public final class GoCryptoECDSA extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(GoCryptoECDSA.GENERATE_KEY))
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ecdsa.Verify(pub *PublicKey, hash []byte, r, s *big.Int) bool
@@ -93,7 +93,6 @@ public final class GoCryptoECDSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*big.Int")
                     .withMethodParameter("*big.Int")
                     .buildForContext(new SignatureContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ecdsa.SignASN1(rand io.Reader, priv *PrivateKey, hash []byte) ([]byte, error)
@@ -110,7 +109,6 @@ public final class GoCryptoECDSA extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(GoCryptoECDSA.GENERATE_KEY))
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ecdsa.VerifyASN1(pub *PublicKey, hash, sig []byte) bool
@@ -126,7 +124,6 @@ public final class GoCryptoECDSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

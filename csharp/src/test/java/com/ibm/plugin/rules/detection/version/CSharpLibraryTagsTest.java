@@ -26,6 +26,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.RuleSetVersions;
 import com.ibm.plugin.rules.detection.CSharpDetectionRules;
 import java.util.ArrayDeque;
 import java.util.Collections;
@@ -43,7 +44,8 @@ import org.junit.jupiter.api.Test;
 /**
  * Every rule set names the library its rules are for, so a selection that does not list a library
  * skips all of its rules. The .NET base class library and Schannel, which ship with .NET and
- * Windows, are platform rules and name none.
+ * Windows, are platform rules: they name {@code dotnet} and {@code windows}, and run under any
+ * selection that does not name them.
  *
  * <p>Most C# rules match any receiver, since the frontend has no type information, so the types a
  * rule names cannot tell which library it is for. A rule set's library follows from the package it
@@ -62,14 +64,16 @@ class CSharpLibraryTagsTest {
         LIBRARY_BY_PACKAGE.put("openssl", "openssl");
     }
 
-    private static final Set<String> PLATFORM_PACKAGES = Set.of("dotnet", "schannel");
+    private static final Map<String, String> PLATFORM_BY_PACKAGE =
+            Map.of("dotnet", "dotnet", "schannel", "windows");
 
     @Test
     void everyRuleSetNamesTheLibraryOfItsPackage() {
         final Map<String, String> problems = new TreeMap<>();
         for (Class<?> ruleSet : ruleSets()) {
             final String name = ruleSet.getName();
-            final String declared = RuleSets.versionsOf(ruleSet).library();
+            final RuleSetVersions versions = RuleSets.versionsOf(ruleSet);
+            final String declared = versions.library();
             if (!name.startsWith(RULES) || name.indexOf('.', RULES.length()) < 0) {
                 if (declared != null) {
                     problems.put(name, "is a registry of every library but names " + declared);
@@ -78,10 +82,19 @@ class CSharpLibraryTagsTest {
             }
             final String rulesPackage =
                     name.substring(RULES.length(), name.indexOf('.', RULES.length()));
-            if (PLATFORM_PACKAGES.contains(rulesPackage)) {
-                if (declared != null) {
-                    problems.put(name, "is a platform rule set but names " + declared);
+            if (PLATFORM_BY_PACKAGE.containsKey(rulesPackage)) {
+                final String platform = PLATFORM_BY_PACKAGE.get(rulesPackage);
+                if (!platform.equals(declared) || !versions.platform()) {
+                    problems.put(
+                            name,
+                            "is a rule set of platform "
+                                    + platform
+                                    + " but names "
+                                    + (declared == null ? "no library" : declared)
+                                    + (versions.platform() ? "" : " as a library"));
                 }
+            } else if (versions.platform()) {
+                problems.put(name, "is a library's rule set but is marked as a platform");
             } else if (!LIBRARY_BY_PACKAGE.containsKey(rulesPackage)) {
                 problems.put(name, "is in " + rulesPackage + ", which names no library; add it");
             } else if (!Objects.equals(LIBRARY_BY_PACKAGE.get(rulesPackage), declared)) {

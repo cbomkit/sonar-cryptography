@@ -62,7 +62,6 @@ public final class BcPKCS1Encoding
                                 RuleSet.of(BcAsymCipherEngine.class)
                                         .withOverrides(engineDetectionValueContext))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -77,7 +76,6 @@ public final class BcPKCS1Encoding
                                         .withOverrides(engineDetectionValueContext))
                         .withMethodParameter(BYTE_ARRAY_TYPE)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -92,7 +90,6 @@ public final class BcPKCS1Encoding
                                         .withOverrides(engineDetectionValueContext))
                         .withMethodParameter("int")
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         return constructorsList;

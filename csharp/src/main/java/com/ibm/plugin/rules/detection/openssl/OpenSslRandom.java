@@ -76,7 +76,6 @@ public final class OpenSslRandom extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // buf
                     .withMethodParameter(MethodMatcher.ANY) // num
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -97,7 +96,6 @@ public final class OpenSslRandom extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // num
                     .withMethodParameter(MethodMatcher.ANY) // strength
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

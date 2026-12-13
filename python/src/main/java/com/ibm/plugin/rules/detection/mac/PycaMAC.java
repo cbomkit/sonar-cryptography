@@ -45,7 +45,6 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cryptography.hazmat.primitives.ciphers.algorithms.*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new MacContext(Map.of("kind", "cmac")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NEW_HMAC =
@@ -59,7 +58,6 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     // pre-hashes)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new MacContext(Map.of("kind", "hmac")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NEW_POLY1305 =
@@ -70,7 +68,6 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("Poly1305"))
                     .withAnyParameters()
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

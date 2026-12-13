@@ -33,7 +33,7 @@ import org.junit.jupiter.api.Test;
 class AlgorithmTest {
 
     private static final DetectionLocation LOCATION =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
     @Test
     void deepCopyKeepsAesTypeAndSeparatesModeBranches() {
@@ -82,7 +82,7 @@ class AlgorithmTest {
     @Test
     void recastConstructor_shouldCopyChildrenMap() {
         DetectionLocation detectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         // Create an original algorithm with a child
         Algorithm original = new Algorithm("AES", BlockCipher.class, detectionLocation);

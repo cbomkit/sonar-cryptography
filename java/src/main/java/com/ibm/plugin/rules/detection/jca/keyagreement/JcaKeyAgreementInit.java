@@ -26,6 +26,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.jca.algorithmspec.JcaAlgorithmParameterSpec;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaKeyAgreementInit extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> KEY_AGREEMENT1 =
@@ -42,7 +44,6 @@ public final class JcaKeyAgreementInit extends DetectionRuleSet<Tree> {
                     .forMethods("init")
                     .withMethodParameter(KEY_TYPE) // TODO: add rule to resolve key
                     .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_AGREEMENT2 =
@@ -54,7 +55,6 @@ public final class JcaKeyAgreementInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("java.security.spec.AlgorithmParameterSpec")
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaAlgorithmParameterSpec.class))
                     .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_AGREEMENT3 =
@@ -67,7 +67,6 @@ public final class JcaKeyAgreementInit extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaAlgorithmParameterSpec.class))
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_AGREEMENT4 =
@@ -78,7 +77,6 @@ public final class JcaKeyAgreementInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter(KEY_TYPE) // TODO: add rule to resolve key
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

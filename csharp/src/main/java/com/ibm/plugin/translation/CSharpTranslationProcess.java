@@ -24,6 +24,7 @@ import com.ibm.engine.language.csharp.CSharpCheck;
 import com.ibm.engine.language.csharp.CSharpScanContext;
 import com.ibm.engine.language.csharp.CSharpSymbol;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.enricher.Enricher;
 import com.ibm.mapper.ITranslationProcess;
 import com.ibm.mapper.model.INode;
@@ -63,7 +64,9 @@ public final class CSharpTranslationProcess
 
         // 3. Enrich
         final List<INode> enrichedValues =
-                ENRICHER.enrich(rootDetectionStore.getDetectionRule().bundle(), reorganizedValues);
+                ENRICHER.enrich(
+                        RuleSets.libraryOf(rootDetectionStore.getDetectionRule()),
+                        reorganizedValues);
         Utils.printNodeTree("  enriched  ", enrichedValues);
 
         return Collections.unmodifiableCollection(enrichedValues).stream().toList();

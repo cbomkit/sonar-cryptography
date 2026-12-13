@@ -22,7 +22,8 @@ package com.ibm.mapper.utils;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 
-import com.ibm.engine.rule.IBundle;
+import com.ibm.engine.rule.version.LibraryRange;
+import com.ibm.engine.rule.version.VersionRange;
 import com.ibm.mapper.model.algorithms.RSA;
 import java.nio.file.Path;
 import java.util.List;
@@ -33,18 +34,33 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class DetectionLocationTest {
     @Test
-    void bundleIsPresentOnlyWhenSupplied(@TempDir Path sourceRoot) {
-        // Source scanners can supply an absolute path and their rule bundle.
-        IBundle bundle = () -> "Jca";
+    void libraryIsPresentOnlyWhenSupplied(@TempDir Path sourceRoot) {
+        // Source scanners can supply an absolute path and their rule's library.
         String sourcePath = sourceRoot.resolve("Keys.java").toString();
-        DetectionLocation source = new DetectionLocation(sourcePath, 1, 0, List.of("RSA"), bundle);
+        DetectionLocation source = new DetectionLocation(sourcePath, 1, 0, List.of("RSA"), "jdk");
         assertThat(source.filePath()).isEqualTo(sourcePath);
-        assertThat(new RSA(source).getBundle()).containsSame(bundle);
+        assertThat(new RSA(source).getLibrary()).contains("jdk");
 
         // A file-backed node carries its evidence without requiring rule metadata.
         DetectionLocation file = new DetectionLocation("data/input.bin");
         assertThat(file.keywords()).isEmpty();
-        assertThat(new RSA(file).getBundle()).isEmpty();
+        assertThat(new RSA(file).getLibrary()).isEmpty();
+    }
+
+    @Test
+    void mergesOnlyLocationsOfTheSameLibrary() {
+        DetectionLocation jdk = new DetectionLocation("Keys.java", 3, 1, List.of("RSA"), "jdk");
+        DetectionLocation bcprov =
+                new DetectionLocation("Keys.java", 3, 1, List.of("RSA"), "bcprov");
+        assertThat(jdk)
+                .isEqualTo(new DetectionLocation("Keys.java", 3, 1, List.of("RSA"), "jdk"))
+                .hasSameHashCodeAs(new DetectionLocation("Keys.java", 3, 1, List.of("RSA"), "jdk"))
+                .isNotEqualTo(bcprov);
+
+        // the range takes no part, so findings of two ranges of one library still merge
+        assertThat(bcprov.withLibraryRange(new LibraryRange("bcprov", VersionRange.of("1.84", ""))))
+                .isEqualTo(bcprov)
+                .hasSameHashCodeAs(bcprov);
     }
 
     @ParameterizedTest

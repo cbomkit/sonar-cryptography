@@ -41,7 +41,7 @@ import org.junit.jupiter.api.Test;
 class MergeParentAndChildOfSameKindTest {
 
     private static final DetectionLocation LOCATION =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Test");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "Test");
 
     private static final IFunctionPerformReorganization MERGE =
             UsualPerformActions.performMergeParentAndChildOfSameKind(Signature.class);

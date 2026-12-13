@@ -115,7 +115,6 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("callingAe", "string")
                     .withOptionalNamedMethodParameter("calledAe", "string")
                     .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
-                    .inBundle(() -> "FoDicom")
                     .withoutDependingDetectionRules();
 
     /**
@@ -149,7 +148,6 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter(
                             "advancedDicomClientConnectionFactory", MethodMatcher.ANY)
                     .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
-                    .inBundle(() -> "FoDicom")
                     .withoutDependingDetectionRules();
 
     /**
@@ -202,7 +200,6 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("logger", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("configure", MethodMatcher.ANY)
                     .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
-                    .inBundle(() -> "FoDicom")
                     .withoutDependingDetectionRules();
 
     @Nonnull

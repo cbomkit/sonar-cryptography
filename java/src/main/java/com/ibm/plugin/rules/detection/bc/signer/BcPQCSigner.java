@@ -51,7 +51,6 @@ public final class BcPQCSigner extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .buildForContext(new SignatureContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class)));
 
         constructorsList.add(
@@ -68,7 +67,6 @@ public final class BcPQCSigner extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .buildForContext(new SignatureContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class)));
 
         return constructorsList;

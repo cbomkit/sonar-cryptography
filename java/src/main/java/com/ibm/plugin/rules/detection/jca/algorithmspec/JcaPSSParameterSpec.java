@@ -28,12 +28,14 @@ import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 // https://docs.oracle.com/javase/8/docs/api/java/security/spec/PSSParameterSpec.html
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaPSSParameterSpec extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> PSS_1 =
@@ -44,7 +46,6 @@ public final class JcaPSSParameterSpec extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .buildForContext(new SignatureContext(Map.of("kind", "PSS")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PSS_2 =
@@ -63,7 +64,6 @@ public final class JcaPSSParameterSpec extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                     .withMethodParameter("int")
                     .buildForContext(new SignatureContext(Map.of("kind", "PSS")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

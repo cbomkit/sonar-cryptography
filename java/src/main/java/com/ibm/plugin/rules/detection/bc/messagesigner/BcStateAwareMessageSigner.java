@@ -55,7 +55,6 @@ public final class BcStateAwareMessageSigner extends DetectionRuleSet<Tree> {
                                     .withoutParameters()
                                     .buildForContext(
                                             new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
-                                    .inBundle(() -> "Bc")
                                     .withDependingDetectionRules(
                                             RuleSets.rulesOf(BcMessageSignerInit.class)))
                     .toList();
@@ -77,7 +76,6 @@ public final class BcStateAwareMessageSigner extends DetectionRuleSet<Tree> {
                             .withMethodParameter("org.bouncycastle.crypto.Digest")
                             .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                             .buildForContext(new SignatureContext(Map.of("kind", "MESSAGE_SIGNER")))
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(
                                     RuleSets.rulesOf(BcMessageSignerInit.class)));
         }

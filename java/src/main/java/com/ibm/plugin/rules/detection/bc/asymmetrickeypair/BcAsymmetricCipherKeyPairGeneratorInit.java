@@ -41,7 +41,6 @@ public final class BcAsymmetricCipherKeyPairGeneratorInit extends DetectionRuleS
                     .withMethodParameter("org.bouncycastle.crypto.KeyGenerationParameters")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcKeyGenerationParameters.class))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

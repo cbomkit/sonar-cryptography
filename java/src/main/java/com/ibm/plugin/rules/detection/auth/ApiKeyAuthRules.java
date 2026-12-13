@@ -44,7 +44,6 @@ public final class ApiKeyAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("API_KEY"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.API_KEY))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SPRING_REQUEST_HEADER_FILTER =
@@ -56,7 +55,6 @@ public final class ApiKeyAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("API_KEY"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.API_KEY))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     @LibraryVersions(library = "pac4j", note = "every release")

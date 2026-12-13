@@ -71,7 +71,6 @@ public final class GoCryptoHKDF extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("[]byte")
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // hkdf.Extract(hash func() hash.Hash, secret, salt []byte) []byte
@@ -91,7 +90,6 @@ public final class GoCryptoHKDF extends DetectionRuleSet<Tree> {
                 .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
                 .asChildOfParameterWithId(-1)
                 .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                .inBundle(() -> "GoCrypto")
                 .withoutDependingDetectionRules();
     }
 
@@ -113,7 +111,6 @@ public final class GoCryptoHKDF extends DetectionRuleSet<Tree> {
                 .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                 .asChildOfParameterWithId(-1)
                 .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                .inBundle(() -> "GoCrypto")
                 .withoutDependingDetectionRules();
     }
 
@@ -126,7 +123,8 @@ public final class GoCryptoHKDF extends DetectionRuleSet<Tree> {
         }
     }
 
-    static final class Platform extends DetectionRuleSet<Tree> {
+    @LibraryVersions(library = "go", platform = true, note = "every release")
+    static final class StandardLibrary extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
@@ -137,7 +135,7 @@ public final class GoCryptoHKDF extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(XCrypto.class, Platform.class)
+        return Stream.of(XCrypto.class, StandardLibrary.class)
                 .flatMap(set -> RuleSets.rulesOf(set).stream())
                 .toList();
     }

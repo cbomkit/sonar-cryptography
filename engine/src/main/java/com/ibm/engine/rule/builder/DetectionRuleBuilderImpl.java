@@ -39,7 +39,6 @@ final class DetectionRuleBuilderImpl<T>
                 IDetectionRule.ParametersDependingRulesBuilder<T>,
                 IDetectionRule.ParametersFinalDetectionRuleBuilder<T>,
                 IDetectionRule.FinalDetectionRuleBuilder<T>,
-                IDetectionRule.AddBundleDetectionRuleBuilder<T>,
                 IDetectionRule.InvokedObjectDependingDetectionRules<T> {
 
     @Nullable private String[] objectTypes;
@@ -47,7 +46,6 @@ final class DetectionRuleBuilderImpl<T>
     @Nonnull private LinkedList<Parameter<T>> parameters = new LinkedList<>();
     @Nullable private CapturedParameterScope capturedParameterScope;
     @Nullable private DetectionContext detectionValueContext;
-    @Nullable private IBundle bundle;
     private boolean shouldMatchExactTypes;
 
     /**
@@ -104,7 +102,6 @@ final class DetectionRuleBuilderImpl<T>
             @Nullable Integer positionMove,
             boolean parameterShouldMatchExactTypes,
             boolean buildingNewDetectionParameter,
-            @Nullable IBundle bundle,
             boolean namedParameterAdded,
             boolean optionalNamedParameterAdded,
             @Nullable String pendingKeywordName,
@@ -126,7 +123,6 @@ final class DetectionRuleBuilderImpl<T>
 
         this.buildingNewDetectionParameter = buildingNewDetectionParameter;
 
-        this.bundle = bundle;
         this.namedParameterAdded = namedParameterAdded;
         this.optionalNamedParameterAdded = optionalNamedParameterAdded;
         this.pendingKeywordName = pendingKeywordName;
@@ -150,7 +146,6 @@ final class DetectionRuleBuilderImpl<T>
                 positionMove,
                 parameterShouldMatchExactTypes,
                 buildingNewDetectionParameter,
-                bundle,
                 namedParameterAdded,
                 optionalNamedParameterAdded,
                 pendingKeywordName,
@@ -280,7 +275,7 @@ final class DetectionRuleBuilderImpl<T>
 
     @Nonnull
     @Override
-    public IDetectionRule.AddBundleDetectionRuleBuilder<T> buildForContext(
+    public IDetectionRule.InvokedObjectDependingDetectionRules<T> buildForContext(
             @Nonnull DetectionContext detectionValueContext) {
         this.detectionValueContext = detectionValueContext;
         return copy();
@@ -307,7 +302,6 @@ final class DetectionRuleBuilderImpl<T>
                 positionMove,
                 parameterShouldMatchExactTypes,
                 buildingNewDetectionParameter,
-                bundle,
                 namedParameterAdded,
                 optionalNamedParameterAdded,
                 pendingKeywordName,
@@ -320,14 +314,6 @@ final class DetectionRuleBuilderImpl<T>
             @Nonnull IValueFactory<T> valueFactory) {
         this.buildingNewDetectionParameter = true;
         this.iValueFactory = valueFactory;
-        return copy();
-    }
-
-    @Nonnull
-    @Override
-    public IDetectionRule.InvokedObjectDependingDetectionRules<T> inBundle(
-            @Nonnull IBundle bundle) {
-        this.bundle = bundle;
         return copy();
     }
 
@@ -351,8 +337,7 @@ final class DetectionRuleBuilderImpl<T>
 
         if (this.objectTypes == null
                 || this.methodNames == null
-                || this.detectionValueContext == null
-                || this.bundle == null) {
+                || this.detectionValueContext == null) {
             throw new IllegalStateException(err);
         }
 
@@ -370,7 +355,6 @@ final class DetectionRuleBuilderImpl<T>
                     shouldMatchExactTypes,
                     iActionFactory,
                     detectionValueContext,
-                    bundle,
                     invokedObjectDependingDetectionRules);
         } else if (capturedParameterScope == CapturedParameterScope.NONE) {
             final MethodMatcher<T> methodMatcher =
@@ -382,7 +366,6 @@ final class DetectionRuleBuilderImpl<T>
                     parameters,
                     iActionFactory,
                     detectionValueContext,
-                    bundle,
                     invokedObjectDependingDetectionRules);
         } else {
             // If any parameter is a named parameter, use the no-type-list MethodMatcher so that
@@ -407,7 +390,6 @@ final class DetectionRuleBuilderImpl<T>
                     parameters,
                     iActionFactory,
                     detectionValueContext,
-                    bundle,
                     invokedObjectDependingDetectionRules);
         }
     }

@@ -23,7 +23,10 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
-/** The library and range a rule set declares with {@link LibraryVersions}. */
+/**
+ * The library and range a library's rule set declares with {@link LibraryVersions}. Platform rule
+ * sets have none, so their findings record no range.
+ */
 public record LibraryRange(@Nonnull String library, @Nonnull VersionRange range) {
 
     public LibraryRange {
@@ -36,6 +39,9 @@ public record LibraryRange(@Nonnull String library, @Nonnull VersionRange range)
 
     @Nonnull
     public static Optional<LibraryRange> of(@Nonnull RuleSetVersions versions) {
+        if (versions.platform()) {
+            return Optional.empty();
+        }
         return versions.libraryId().map(library -> new LibraryRange(library, versions.range()));
     }
 

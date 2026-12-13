@@ -46,7 +46,6 @@ public final class BcSM2Engine extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(ENGINE_NAME))
                     .withoutParameters()
                     .buildForContext(new CipherContext(Map.of("kind", "ASYMMETRIC_CIPHER_ENGINE")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSM2EngineInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_2 =
@@ -58,7 +57,6 @@ public final class BcSM2Engine extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new CipherContext(Map.of("kind", "ASYMMETRIC_CIPHER_ENGINE")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSM2EngineInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_3 =
@@ -71,7 +69,6 @@ public final class BcSM2Engine extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .withMethodParameter("org.bouncycastle.crypto.engines.SM2Engine$Mode")
                     .buildForContext(new CipherContext(Map.of("kind", "ASYMMETRIC_CIPHER_ENGINE")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSM2EngineInit.class));
 
     private static final IDetectionRule<Tree> CONSTRUCTOR_4 =
@@ -82,7 +79,6 @@ public final class BcSM2Engine extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(ENGINE_NAME))
                     .withMethodParameter("org.bouncycastle.crypto.engines.SM2Engine$Mode")
                     .buildForContext(new CipherContext(Map.of("kind", "ASYMMETRIC_CIPHER_ENGINE")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(RuleSets.rulesOf(BcSM2EngineInit.class));
 
     @Nonnull

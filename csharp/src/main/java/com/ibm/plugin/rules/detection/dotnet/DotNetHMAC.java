@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -83,6 +84,7 @@ import javax.annotation.Nonnull;
 // TODO: the `Key` property setter (`hmac.Key = ...`) is not modeled as a depending rule — see
 // class javadoc "Known gap" section above for the rationale.
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
 
     private static IDetectionRule<CSharpTree> hmacRule(String className) {
@@ -95,7 +97,6 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                 .asChildOfParameterWithId(-1)
                 .buildForContext(new MacContext())
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(List.of());
     }
 
@@ -114,7 +115,6 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("strAlgName", "string")
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     /**
@@ -137,7 +137,6 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                 .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                 .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                 .buildForContext(new MacContext())
-                .inBundle(() -> "DotNet")
                 .withoutDependingDetectionRules();
     }
 

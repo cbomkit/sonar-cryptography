@@ -45,7 +45,7 @@ class KeyTest {
     @Test
     void recastConstructor_shouldCopyChildrenMap() {
         DetectionLocation detectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         // Create an original key with a child via its IAlgorithm constructor
         Algorithm algorithm = new Algorithm("AES", BlockCipher.class, detectionLocation);

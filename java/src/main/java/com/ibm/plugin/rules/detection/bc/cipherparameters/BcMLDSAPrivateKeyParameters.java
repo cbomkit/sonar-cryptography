@@ -50,7 +50,6 @@ public final class BcMLDSAPrivateKeyParameters extends DetectionRuleSet<Tree> {
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
                     .withMethodParameter("byte[]")
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> MLDSA_PRIVATE_KEY_PARAMETERS_2 =
@@ -69,7 +68,6 @@ public final class BcMLDSAPrivateKeyParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("byte[]")
                     .withMethodParameter("byte[]")
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> MLDSA_PRIVATE_KEY_PARAMETERS_3 =
@@ -89,7 +87,6 @@ public final class BcMLDSAPrivateKeyParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("byte[]")
                     .withMethodParameter("byte[]")
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> MLDSA_PRIVATE_KEY_PARAMETERS_4 =
@@ -105,7 +102,6 @@ public final class BcMLDSAPrivateKeyParameters extends DetectionRuleSet<Tree> {
                             "org.bouncycastle.pqc.crypto.mldsa.MLDSAPublicKeyParameters")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcMLDSAPublicKeyParameters.class))
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -19,7 +19,6 @@
  */
 package com.ibm.mapper.model;
 
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -32,7 +31,7 @@ public interface ILocatedNode extends INode {
 
     @Nonnull
     @Override
-    default Optional<IBundle> getBundle() {
-        return Optional.ofNullable(getDetectionContext().bundle());
+    default Optional<String> getLibrary() {
+        return getDetectionContext().libraryIfAny();
     }
 }

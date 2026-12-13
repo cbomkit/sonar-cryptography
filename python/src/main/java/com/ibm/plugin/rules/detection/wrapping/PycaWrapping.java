@@ -45,7 +45,6 @@ public final class PycaWrapping extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new CipherContext(Map.of("algorithm", "AES")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

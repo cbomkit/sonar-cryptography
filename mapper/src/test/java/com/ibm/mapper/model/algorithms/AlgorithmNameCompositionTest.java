@@ -42,7 +42,7 @@ import org.junit.jupiter.api.Test;
 class AlgorithmNameCompositionTest {
 
     static final DetectionLocation TEST =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "TEST");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "TEST");
 
     @Test
     void aesComposesKeyLengthAndModeWithHyphens() {

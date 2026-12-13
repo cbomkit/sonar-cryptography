@@ -195,8 +195,8 @@ With the setting unset or `false`, the CBOM contains the crypto inventory withou
 
 Some rules only apply to certain releases of a library (e.g. Bouncy Castle moved its
 post-quantum classes between packages). Set the releases your project uses to run only the
-matching library rules, plus the platform rules (e.g. JCA) that every scan runs; unset, every
-rule runs:
+matching library rules, plus the platform rules (e.g. JCA); unset, every rule runs. Platform
+rules run unless their platform is listed with a release they do not apply to:
 
 ```bash
 sonar-scanner -Dsonar.cryptoScanner.libraries=bcprov@1.81
@@ -227,6 +227,17 @@ the component too, it also lists `*`.
 | C# | MailKit | `mailkit` |
 | C# | Npgsql (its rule also matches MySqlConnector's `SslMode`) | `npgsql` |
 | C# | OpenSSL through P/Invoke | `openssl` |
+
+Platforms, whose rules run unless listed:
+
+| Language | Platform | Id |
+| --- | --- | --- |
+| Java | JDK (JCA, JSSE, `SecureRandom`) | `jdk` |
+| Java | Jakarta / Java EE Servlet API | `servlet` |
+| Java | Jakarta / Java EE RESTful Web Services (JAX-RS) | `jax-rs` |
+| Go | Go standard library | `go` |
+| C# | .NET base class library | `dotnet` |
+| C# | Windows (Schannel through SSPI) | `windows` |
 
 </details>
 
