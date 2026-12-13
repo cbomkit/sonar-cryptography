@@ -1,0 +1,38 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "Nimbus JOSE + JWT signature verification",
+  "reviewedVersions": ["10.11.1"],
+  "library": "nimbus-jose-jwt",
+  "language": "java",
+  "artifact": {
+    "ecosystem": "maven",
+    "coordinates": "com.nimbusds:nimbus-jose-jwt",
+    "dependencies": ["org.bouncycastle:bcprov-jdk18on@1.81", "org.bouncycastle:bcpkix-jdk18on@1.81", "org.bouncycastle:bcutil-jdk18on@1.81"]
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "com.nimbusds.jose", "recursive": false},
+    {"name": "com.nimbusds.jwt", "recursive": false}
+  ],
+  "families": {
+    "Token verification": ["com.nimbusds.jose.JOSEObject"]
+  },
+  "explicitTypes": {
+    "com.nimbusds.jose.JWSObject": {"family": "Token verification", "methodsOnly": true, "methods": ["verify"], "reason": "JWS signature verification"},
+    "com.nimbusds.jose.JWSObjectJSON$Signature": {"family": "Token verification", "methodsOnly": true, "methods": ["verify"], "reason": "Verification of one signature in a JSON-serialized JWS"},
+    "com.nimbusds.jwt.SignedJWT": {"family": "Token verification", "methodsOnly": true, "methods": ["verify"], "reason": "Signed JWT verification"},
+    "com.nimbusds.jose.JWEObject": {"family": "Token decryption", "methodsOnly": true, "methods": ["decrypt"], "reason": "JWE decryption"},
+    "com.nimbusds.jwt.EncryptedJWT": {"family": "Token decryption", "methodsOnly": true, "methods": ["decrypt"], "reason": "Encrypted JWT decryption"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {
+    "com.nimbusds.jose.JWSObjectJSON": "Container for JSON-serialized signatures; each Signature entry counts separately"
+  },
+  "notes": [
+    "The detector's auth group spans several SDKs; this profile measures the Nimbus JOSE + JWT artifact only.",
+    "Each token type counts once through its verification or decryption methods, including inherited overloads.",
+    "Nimbus OpenID Connect validators ship in com.nimbusds:oauth2-oidc-sdk and need a separate profile."
+  ]
+}
