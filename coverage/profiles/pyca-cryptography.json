@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "pyca/cryptography hazmat primitives and Fernet",
-  "reviewedVersions": ["46.0.3"],
+  "reviewedVersions": ["46.0.0", "47.0.0", "48.0.0", "49.0.0", "50.0.0", "51.0.0"],
   "library": "cryptography",
   "language": "python",
   "artifact": {

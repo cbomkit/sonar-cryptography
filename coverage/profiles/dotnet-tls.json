@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": ".NET TLS protocol configuration",
-  "reviewedVersions": ["11.0.1"],
+  "reviewedVersions": ["8.0.0", "9.0.0", "10.0.0", "11.0.0"],
   "library": "dotnet",
   "language": "csharp",
   "artifact": {

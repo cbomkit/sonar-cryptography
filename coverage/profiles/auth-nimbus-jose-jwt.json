@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "Nimbus JOSE + JWT signature verification",
-  "reviewedVersions": ["10.11.1"],
+  "reviewedVersions": ["10.11"],
   "library": "nimbus-jose-jwt",
   "language": "java",
   "artifact": {

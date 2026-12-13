@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "Auth0 java-jwt verification",
-  "reviewedVersions": ["4.6.2"],
+  "reviewedVersions": ["4.6.0"],
   "library": "java-jwt",
   "language": "java",
   "artifact": {
