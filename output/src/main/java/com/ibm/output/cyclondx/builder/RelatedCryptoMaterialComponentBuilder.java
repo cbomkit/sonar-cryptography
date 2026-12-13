@@ -19,6 +19,7 @@
  */
 package com.ibm.output.cyclondx.builder;
 
+import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.Key;
@@ -82,6 +83,13 @@ public class RelatedCryptoMaterialComponentBuilder
                     component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
         }
 
+        // Name a credential by its type, so occurrences of the same type share one component.
+        if (name instanceof Credential credential) {
+            this.component.setName("credential@" + credential.asString());
+            return new RelatedCryptoMaterialComponentBuilder(
+                    component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
+        }
+
         // Reuse the key's identity so model copies and serialized components stay aligned.
         if (name instanceof Key key) {
             this.uuid = key.getUuid();
@@ -140,6 +148,8 @@ public class RelatedCryptoMaterialComponentBuilder
             types = RelatedCryptoMaterialType.INITIALIZATION_VECTOR;
         } else if (type instanceof TagLength) {
             types = RelatedCryptoMaterialType.TAG;
+        } else if (type instanceof Credential) {
+            types = RelatedCryptoMaterialType.CREDENTIAL;
         }
 
         if (types != null) {
