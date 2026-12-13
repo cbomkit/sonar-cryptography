@@ -47,9 +47,11 @@ A profile selects the part of a library's API that the rules are expected to
 recognize: packages, crypto contracts, creation APIs, and reviewed exclusions. It
 names the library by its `@LibraryVersions` id, which selects the rules a scan
 runs for that library, and it declares the artifact to inspect. A profile of a
-platform, such as the JDK or the Go standard library, names `platform`: it
-selects the platform rule sets (`jdk`, `servlet`, `jax-rs`, `go`, `dotnet`,
-`windows`), which the manifest writes without versions.
+platform, such as the JDK or the Go standard library, names its platform id
+(`jdk`, `servlet`, `jax-rs`, `go`, `dotnet`, `dotnet-framework`, `windows`), and
+its `--version` is the platform release, e.g. `1.24` for Go or `8` for .NET. It
+selects that platform's rule sets within their ranges, plus every other
+platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 
 | Profile | Manifest | Library | Artifact | Reviewed releases |
 | --- | --- | --- | --- | --- |
@@ -154,21 +156,29 @@ that metadata. Metadata overrides require `--library`.
 ### Library releases
 
 Each rule records the rule set that declares it in `declaringRuleSet`, as
-reported by `RuleSets.declaringRuleSet`. `ruleSets` lists every declaring set.
-A set tagged with `@LibraryVersions` carries its library id and half-open release
-range `[since, until)` under `versions`, with a missing bound written as `null`:
+reported by `RuleSets.declaringRuleSet`. `ruleSets` lists every declaring set,
+each with the library or platform its `@LibraryVersions` names, whether it is a
+platform, and its half-open release range `[since, until)` under `versions`,
+with a missing bound written as `null`:
 
 ```json
 {
   "id": "com.ibm.plugin.rules.detection.bc.cipherparameters.BcMLKEMKeyParameters",
-  "versions": {"library": "bcprov", "since": "1.79", "until": "1.86", "note": "..."}
+  "versions": {"library": "bcprov", "platform": false, "since": "1.79", "until": "1.86", "note": "..."}
+},
+{
+  "id": "com.ibm.plugin.rules.detection.gocrypto.GoCryptoMLKEM",
+  "versions": {"library": "go", "platform": true, "since": "1.24", "until": null, "note": "added"}
 }
 ```
 
-A set without `versions` is a platform set, such as JCA, which its
-`@LibraryVersions` marks with `platform = true`. This is the information the
-engine uses for `sonar.cryptoScanner.libraries`: with `bcprov@1.81`, a rule runs
-if its set is a platform set or names `bcprov` with a range containing 1.81. A
-consumer can therefore reproduce the rules a scan runs for any library release.
-The exporter fails for a platform set with bounds, which the manifest cannot
-express.
+This is the information the engine uses for `sonar.cryptoScanner.libraries`. A
+library's set runs only if its library is listed with a release in its range. A
+platform's set (JCA, Go's standard library, .NET) runs unless its platform is
+listed with a release outside its range: with `bcprov@1.81` the JCA rules run, and
+with `go@1.22` the Go 1.24 rules do not. A consumer can therefore reproduce the
+rules a scan runs for any set of releases.
+
+Platform sets are written with `"platform": true`. cribrate releases that predate
+the flag read every set with `versions` as a library's and reject the field, so
+this export needs a cribrate that knows it.

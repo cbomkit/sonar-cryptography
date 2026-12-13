@@ -27,9 +27,11 @@ import com.ibm.engine.model.factory.CipherActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -143,7 +145,6 @@ import javax.annotation.Nonnull;
  * not cryptographic identifiers) and its {@code Scope} property setter are not decoded either.
  */
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -271,13 +272,36 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(
-                PROTECTED_DATA_PROTECT,
-                PROTECTED_DATA_UNPROTECT,
-                PROTECTED_DATA_TRY_PROTECT,
-                PROTECTED_DATA_TRY_UNPROTECT,
-                PROTECTED_MEMORY_PROTECT,
-                PROTECTED_MEMORY_UNPROTECT,
-                DPAPI_DATA_PROTECTOR_CTOR);
+        return Stream.of(AllReleases.class, Framework.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+
+    /**
+     * ProtectedData and DpapiDataProtector also ship as the System.Security.Cryptography
+     * .ProtectedData package, for .NET as well as .NET Framework, so they apply to every release.
+     */
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    PROTECTED_DATA_PROTECT,
+                    PROTECTED_DATA_UNPROTECT,
+                    PROTECTED_DATA_TRY_PROTECT,
+                    PROTECTED_DATA_TRY_UNPROTECT,
+                    DPAPI_DATA_PROTECTOR_CTOR);
+        }
+    }
+
+    /** ProtectedMemory was never ported from .NET Framework. */
+    @LibraryVersions(library = "dotnet-framework", platform = true, note = "every release")
+    static final class Framework extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(PROTECTED_MEMORY_PROTECT, PROTECTED_MEMORY_UNPROTECT);
+        }
     }
 }

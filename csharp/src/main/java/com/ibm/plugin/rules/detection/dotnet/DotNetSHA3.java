@@ -78,7 +78,7 @@ import javax.annotation.Nonnull;
  * convention above, are not modeled as depending rules for the fixed-digest classes either.
  */
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "dotnet", platform = true, note = "every release")
+@LibraryVersions(library = "dotnet", platform = true, since = "8", note = "added")
 public final class DotNetSHA3 extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================

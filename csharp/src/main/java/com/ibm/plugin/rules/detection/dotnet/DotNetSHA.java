@@ -25,9 +25,11 @@ import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -68,7 +70,6 @@ import javax.annotation.Nonnull;
  * that was the case in 8 of the 14 files that use a one-shot helper.
  */
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -416,38 +417,59 @@ public final class DotNetSHA extends DetectionRuleSet<CSharpTree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(
-                MD5_CREATE,
-                MD5_CREATE_NAMED,
-                MD5_CSP,
-                MD5_CNG,
-                SHA1_CREATE,
-                SHA1_CREATE_NAMED,
-                SHA1_MANAGED,
-                SHA1_CNG,
-                SHA1_CSP,
-                SHA256_CREATE,
-                SHA256_CREATE_NAMED,
-                SHA256_MANAGED,
-                SHA256_CNG,
-                SHA256_CSP,
-                SHA384_CREATE,
-                SHA384_CREATE_NAMED,
-                SHA384_MANAGED,
-                SHA384_CNG,
-                SHA384_CSP,
-                SHA512_CREATE,
-                SHA512_CREATE_NAMED,
-                SHA512_MANAGED,
-                SHA512_CNG,
-                SHA512_CSP,
-                RIPEMD160_CREATE,
-                RIPEMD160_CREATE_NAMED,
-                RIPEMD160_MANAGED,
-                oneShotRule("MD5", "MD5"),
-                oneShotRule("SHA1", "SHA1"),
-                oneShotRule("SHA256", "SHA256"),
-                oneShotRule("SHA384", "SHA384"),
-                oneShotRule("SHA512", "SHA512"));
+        return Stream.of(AllReleases.class, Framework.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    MD5_CREATE,
+                    MD5_CREATE_NAMED,
+                    MD5_CSP,
+                    SHA1_CREATE,
+                    SHA1_CREATE_NAMED,
+                    SHA1_MANAGED,
+                    SHA1_CSP,
+                    SHA256_CREATE,
+                    SHA256_CREATE_NAMED,
+                    SHA256_MANAGED,
+                    SHA256_CSP,
+                    SHA384_CREATE,
+                    SHA384_CREATE_NAMED,
+                    SHA384_MANAGED,
+                    SHA384_CSP,
+                    SHA512_CREATE,
+                    SHA512_CREATE_NAMED,
+                    SHA512_MANAGED,
+                    SHA512_CSP,
+                    oneShotRule("MD5", "MD5"),
+                    oneShotRule("SHA1", "SHA1"),
+                    oneShotRule("SHA256", "SHA256"),
+                    oneShotRule("SHA384", "SHA384"),
+                    oneShotRule("SHA512", "SHA512"));
+        }
+    }
+
+    /** The CNG hash classes and RIPEMD-160 were never ported from .NET Framework. */
+    @LibraryVersions(library = "dotnet-framework", platform = true, note = "every release")
+    static final class Framework extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    MD5_CNG,
+                    SHA1_CNG,
+                    SHA256_CNG,
+                    SHA384_CNG,
+                    SHA512_CNG,
+                    RIPEMD160_CREATE,
+                    RIPEMD160_CREATE_NAMED,
+                    RIPEMD160_MANAGED);
+        }
     }
 }

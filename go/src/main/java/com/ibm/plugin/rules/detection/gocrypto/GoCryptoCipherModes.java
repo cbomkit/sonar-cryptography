@@ -23,9 +23,11 @@ import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
@@ -58,7 +60,7 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .withoutDependingDetectionRules();
 
     // cipher.NewGCMWithRandomNonce(cipher cipher.Block) (cipher.AEAD, error)
-    // Returns a new GCM mode wrapper that generates random nonces (Go 1.25+)
+    // Returns a new GCM mode wrapper that generates random nonces
     public static final IDetectionRule<Tree> NEW_GCM_WITH_RANDOM_NONCE =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
@@ -160,19 +162,38 @@ public final class GoCryptoCipherModes extends DetectionRuleSet<Tree> {
                     .buildForContext(new CipherContext())
                     .withoutDependingDetectionRules();
 
+    @LibraryVersions(library = "go", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(
+                    NEW_GCM,
+                    NEW_GCM_WITH_NONCE_SIZE,
+                    NEW_GCM_WITH_TAG_SIZE,
+                    NEW_CBC_ENCRYPTER,
+                    NEW_CBC_DECRYPTER,
+                    NEW_CFB_ENCRYPTER,
+                    NEW_CFB_DECRYPTER,
+                    NEW_CTR,
+                    NEW_OFB);
+        }
+    }
+
+    @LibraryVersions(library = "go", platform = true, since = "1.24", note = "added")
+    static final class Since124 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(NEW_GCM_WITH_RANDOM_NONCE);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(
-                NEW_GCM,
-                NEW_GCM_WITH_NONCE_SIZE,
-                NEW_GCM_WITH_RANDOM_NONCE,
-                NEW_GCM_WITH_TAG_SIZE,
-                NEW_CBC_ENCRYPTER,
-                NEW_CBC_DECRYPTER,
-                NEW_CFB_ENCRYPTER,
-                NEW_CFB_DECRYPTER,
-                NEW_CTR,
-                NEW_OFB);
+        return Stream.of(AllReleases.class, Since124.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

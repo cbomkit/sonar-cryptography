@@ -38,6 +38,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
@@ -45,11 +46,13 @@ import org.junit.jupiter.api.Test;
  * Every rule set names the library its rules are for, so a selection that does not list a library
  * skips all of its rules. The .NET base class library and Schannel, which ship with .NET and
  * Windows, are platform rules: they name {@code dotnet} and {@code windows}, and run under any
- * selection that does not name them.
+ * selection that does not name them. The rules for types only .NET Framework has name {@code
+ * dotnet-framework}; {@code DotNetPlatformRangeTest} decides which those are, by the types.
  *
  * <p>Most C# rules match any receiver, since the frontend has no type information, so the types a
  * rule names cannot tell which library it is for. A rule set's library follows from the package it
- * lives in instead, one package per library.
+ * lives in instead, one package per library. A set that only combines nested sets, and declares no
+ * rule of its own, may name none.
  */
 class CSharpLibraryTagsTest {
 
@@ -64,12 +67,13 @@ class CSharpLibraryTagsTest {
         LIBRARY_BY_PACKAGE.put("openssl", "openssl");
     }
 
-    private static final Map<String, String> PLATFORM_BY_PACKAGE =
-            Map.of("dotnet", "dotnet", "schannel", "windows");
+    private static final Map<String, Set<String>> PLATFORMS_BY_PACKAGE =
+            Map.of("dotnet", Set.of("dotnet", "dotnet-framework"), "schannel", Set.of("windows"));
 
     @Test
     void everyRuleSetNamesTheLibraryOfItsPackage() {
         final Map<String, String> problems = new TreeMap<>();
+        final Set<Class<?>> declaring = declaringRuleSets();
         for (Class<?> ruleSet : ruleSets()) {
             final String name = ruleSet.getName();
             final RuleSetVersions versions = RuleSets.versionsOf(ruleSet);
@@ -80,15 +84,19 @@ class CSharpLibraryTagsTest {
                 }
                 continue;
             }
+            if (declared == null && !declaring.contains(ruleSet)) {
+                // only combines nested sets, which name their own
+                continue;
+            }
             final String rulesPackage =
                     name.substring(RULES.length(), name.indexOf('.', RULES.length()));
-            if (PLATFORM_BY_PACKAGE.containsKey(rulesPackage)) {
-                final String platform = PLATFORM_BY_PACKAGE.get(rulesPackage);
-                if (!platform.equals(declared) || !versions.platform()) {
+            if (PLATFORMS_BY_PACKAGE.containsKey(rulesPackage)) {
+                final Set<String> platforms = PLATFORMS_BY_PACKAGE.get(rulesPackage);
+                if (!platforms.contains(declared) || !versions.platform()) {
                     problems.put(
                             name,
                             "is a rule set of platform "
-                                    + platform
+                                    + String.join(" or ", new TreeSet<>(platforms))
                                     + " but names "
                                     + (declared == null ? "no library" : declared)
                                     + (versions.platform() ? "" : " as a library"));
@@ -107,6 +115,29 @@ class CSharpLibraryTagsTest {
             }
         }
         assertThat(problems).as("rule sets with the wrong @LibraryVersions library").isEmpty();
+    }
+
+    /** The rule sets that declare a reachable rule. */
+    @Nonnull
+    private static Set<Class<?>> declaringRuleSets() {
+        final Set<Class<?>> declaring = new LinkedHashSet<>();
+        final Set<IDetectionRule<?>> seen = Collections.newSetFromMap(new IdentityHashMap<>());
+        final Deque<IDetectionRule<?>> pending =
+                new ArrayDeque<>(RuleSets.rulesOf(CSharpDetectionRules.class));
+        while (!pending.isEmpty()) {
+            final IDetectionRule<?> rule = pending.pop();
+            if (!seen.add(rule)) {
+                continue;
+            }
+            RuleSets.declaringRuleSet(rule).ifPresent(declaring::add);
+            pending.addAll(rule.nextDetectionRules());
+            if (rule instanceof DetectionRule<?> detectionRule) {
+                for (Parameter<?> parameter : detectionRule.parameters()) {
+                    pending.addAll(parameter.getDetectionRules());
+                }
+            }
+        }
+        return declaring;
     }
 
     /** The rule sets reachable from the registry, and the ones nested in them. */

@@ -245,38 +245,26 @@ public final class RuleManifestExporter {
     }
 
     private static Map<String, Object> describeRuleSet(Class<?> type) {
-        // cribrate reads a set without versions as a platform set, which runs for every selection.
-        // Platform sets are written that way, so the manifest only holds while they have no bounds,
-        // and a set that names no library, which a selection never runs, cannot be written at all.
+        // Every set that declares rules names its library or platform; a set that names none never
+        // runs under a selection, which the manifest cannot express.
         RuleSetVersions versions = RuleSets.versionsOf(type);
-        if (versions.libraryId().isEmpty()) {
-            throw new IllegalStateException(
-                    type.getName() + " declares rules but names no library in @LibraryVersions");
-        }
+        String library =
+                versions.libraryId()
+                        .orElseThrow(() ->
+                                new IllegalStateException(
+                                        type.getName()
+                                                + " declares rules but names no library in"
+                                                + " @LibraryVersions"));
+        Map<String, Object> range = new LinkedHashMap<>();
+        range.put("library", library);
+        // A platform's set runs unless the selection names the platform with a release outside it.
+        range.put("platform", versions.platform());
+        range.put("since", versions.range().sinceVersion().map(Object::toString).orElse(null));
+        range.put("until", versions.range().untilVersion().map(Object::toString).orElse(null));
+        range.put("note", versions.note());
         Map<String, Object> ruleSet = new LinkedHashMap<>();
         ruleSet.put("id", type.getName());
-        if (versions.platform()) {
-            if (!versions.isUnrestricted()) {
-                throw new IllegalStateException(
-                        type.getName()
-                                + " is a platform rule set with bounds, which the manifest"
-                                + " cannot express");
-            }
-            return ruleSet;
-        }
-        versions.libraryId()
-                .ifPresent(library -> {
-                    Map<String, Object> range = new LinkedHashMap<>();
-                    range.put("library", library);
-                    range.put(
-                            "since",
-                            versions.range().sinceVersion().map(Object::toString).orElse(null));
-                    range.put(
-                            "until",
-                            versions.range().untilVersion().map(Object::toString).orElse(null));
-                    range.put("note", versions.note());
-                    ruleSet.put("versions", range);
-                });
+        ruleSet.put("versions", range);
         return ruleSet;
     }
 }

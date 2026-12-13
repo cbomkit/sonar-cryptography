@@ -105,7 +105,7 @@ public final class GoCryptoPBKDF2 extends DetectionRuleSet<Tree> {
         }
     }
 
-    @LibraryVersions(library = "go", platform = true, note = "every release")
+    @LibraryVersions(library = "go", platform = true, since = "1.24", note = "added")
     static final class StandardLibrary extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override

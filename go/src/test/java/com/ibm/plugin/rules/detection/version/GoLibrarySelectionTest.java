@@ -45,9 +45,9 @@ import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.GoCheck;
 
 /**
- * The standard library's HKDF and SHA-3 always run; golang.org/x/crypto's only when the selection
- * lists it. Each package is matched by its own rules, not by the other's, although both are named
- * alike.
+ * The standard library's HKDF and SHA-3 run unless the selection lists a Go release before 1.24,
+ * which added them; golang.org/x/crypto's only when the selection lists it. Each package is matched
+ * by its own rules, not by the other's, although both are named alike.
  */
 class GoLibrarySelectionTest extends TestBase {
 
@@ -85,6 +85,21 @@ class GoLibrarySelectionTest extends TestBase {
         // an id only this test declares stands in for a library of another language
         RuleSets.rulesOf(Other.class);
         scan("other@1.0");
+        assertThat(found).containsExactlyInAnyOrder("17:none", "18:none");
+    }
+
+    @Test
+    void skipsStandardLibraryRulesForAnEarlierGoRelease() {
+        // crypto/hkdf and crypto/sha3 were added in Go 1.24
+        scan("go@1.22, golang.org/x/crypto@v0.31.0");
+        assertThat(found)
+                .containsExactlyInAnyOrder("21:golang.org/x/crypto@*", "22:golang.org/x/crypto@*");
+    }
+
+    @Test
+    void runsStandardLibraryRulesForTheGoReleaseThatAddedThem() {
+        scan("go@1.24");
+        // a platform's findings record no range
         assertThat(found).containsExactlyInAnyOrder("17:none", "18:none");
     }
 
