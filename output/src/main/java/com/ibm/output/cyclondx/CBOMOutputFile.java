@@ -23,6 +23,7 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.ContextualEvidence;
+import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.IAsset;
@@ -144,7 +145,8 @@ public class CBOMOutputFile implements IOutputFile {
             } else if (node instanceof SaltLength
                     || node instanceof PasswordLength
                     || node instanceof InitializationVectorLength
-                    || node instanceof NonceLength) {
+                    || node instanceof NonceLength
+                    || node instanceof Credential) {
                 final IProperty property = (IProperty) node;
                 createRelatedCryptoMaterialComponent(parentBomRef, property);
             } else if (node instanceof ContextualEvidence evidence) {
