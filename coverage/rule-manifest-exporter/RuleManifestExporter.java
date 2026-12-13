@@ -52,10 +52,9 @@ public final class RuleManifestExporter {
 
     public static void main(String[] args) throws Exception {
         // The module identifies its complete registry and library filtering is optional.
-        if (args.length != 8) {
+        if (args.length != 5) {
             throw new IllegalArgumentException(
-                    "Expected output, module, library filter, adapter, ecosystem, coordinates,"
-                        + " revision, dirty");
+                    "Expected output, module, library filter, revision, dirty");
         }
         new RuleManifestExporter().write(args);
     }
@@ -73,7 +72,6 @@ public final class RuleManifestExporter {
         String selectedLibrary = args[2].isEmpty() ? null : args[2];
         Set<String> availableLibraries = new TreeSet<>();
         List<String> rootIds = new ArrayList<>();
-        Map<String, List<String>> libraryRoots = new LinkedHashMap<>();
 
         // Filter entry rules by library while retaining their complete dependency graphs.
         for (IDetectionRule<Object> rule : moduleRoots) {
@@ -82,9 +80,7 @@ public final class RuleManifestExporter {
             if (selectedLibrary != null && !selectedLibrary.equals(library)) {
                 continue;
             }
-            String rootId = exportRule(rule);
-            rootIds.add(rootId);
-            libraryRoots.computeIfAbsent(library, ignored -> new ArrayList<>()).add(rootId);
+            rootIds.add(exportRule(rule));
         }
         if (selectedLibrary != null && rootIds.isEmpty()) {
             throw new IllegalArgumentException(
@@ -96,27 +92,21 @@ public final class RuleManifestExporter {
                             + availableLibraries);
         }
 
-        // Describe each exported library without assigning guessed artifact coordinates.
-        List<Map<String, Object>> libraries = new ArrayList<>();
-        for (String library : libraryRoots.keySet()) {
-            libraries.add(describeLibrary(library, args));
-        }
+        // A library's artifact is declared by its scope profile in coverage/profiles, not here.
         Map<String, Object> detector =
                 Map.of(
                         "name",
                         "sonar-cryptography",
                         "revision",
-                        args[6],
+                        args[3],
                         "dirty",
-                        Boolean.parseBoolean(args[7]),
+                        Boolean.parseBoolean(args[4]),
                         "ruleSet",
                         registryName);
         Map<String, Object> manifest = new LinkedHashMap<>();
         manifest.put("$schema", "urn:cbomkit:cribrate:rule-manifest:1");
         manifest.put("schemaVersion", 1);
         manifest.put("language", args[1]);
-        manifest.put("libraries", libraries);
-        manifest.put("libraryRoots", libraryRoots);
         manifest.put("detector", detector);
         manifest.put("roots", rootIds);
         manifest.put("rules", rules);
@@ -142,45 +132,6 @@ public final class RuleManifestExporter {
                 .orElseThrow(() ->
                         new IllegalStateException(
                                 type.getName() + " names no library in @LibraryVersions"));
-    }
-
-    private static Map<String, Object> describeLibrary(String id, String[] args) {
-        // Known artifact identities live at this export boundary until richer library metadata
-        // exists.
-        String adapter = args[1];
-        String ecosystem = "";
-        String coordinates = "";
-        if (id.equals("bcprov")) {
-            adapter = "java";
-            ecosystem = "maven";
-            coordinates = "org.bouncycastle:bcprov-jdk18on";
-        } else if (id.equals("cryptography")) {
-            adapter = "python";
-            ecosystem = "pypi";
-            coordinates = "cryptography";
-        }
-        if (!args[3].isEmpty()) {
-            adapter = args[3];
-        }
-        if (!args[4].isEmpty()) {
-            ecosystem = args[4];
-        }
-        if (!args[5].isEmpty()) {
-            coordinates = args[5];
-        }
-        if (ecosystem.isEmpty() != coordinates.isEmpty()) {
-            throw new IllegalArgumentException(
-                    "Artifact metadata needs both ecosystem and coordinates");
-        }
-        Map<String, Object> library = new LinkedHashMap<>();
-        library.put("id", id);
-        library.put("adapter", adapter);
-        library.put(
-                "artifact",
-                ecosystem.isEmpty()
-                        ? null
-                        : Map.of("ecosystem", ecosystem, "coordinates", coordinates));
-        return library;
     }
 
     private String exportRule(IDetectionRule<?> rule) {

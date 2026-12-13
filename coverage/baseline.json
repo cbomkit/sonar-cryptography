@@ -1,7 +1,7 @@
 {
   "$schema": "urn:cbomkit:cribrate:coverage-baseline:1",
   "schemaVersion": 1,
-  "toolVersion": "0.1.1",
+  "toolVersion": "0.1.2",
   "measurements": [
     {
       "profile": "auth-java-jwt",

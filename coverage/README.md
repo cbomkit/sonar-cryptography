@@ -66,7 +66,7 @@ artifact holds, so a measurement change appears as its own diff.
 when coverage was lost, and 2 when the check could not run.
 
 ```sh
-go install github.com/cbomkit/cribrate@v0.1.1
+go install github.com/cbomkit/cribrate@v0.1.2
 coverage/check-rule-coverage.sh                    # the pull request check
 coverage/check-rule-coverage.sh --update           # record coverage in baseline.json
 coverage/check-rule-coverage.sh --reports target/coverage-reports   # full gap reports
@@ -156,8 +156,8 @@ python3 coverage/export-rule-manifest.py --module java --output target/java-rule
 
 The command compiles the selected language module with Maven, obtains its
 classpath, and invokes `RuleManifestExporter.main`. It writes the instantiated
-rule graph, library catalogue, per-library entry rules, and detector revision to
-a JSON manifest.
+rule graph, the rule sets with their `@LibraryVersions` tags, and the detector
+revision to a JSON manifest.
 
 The selected module determines its complete detection registry automatically.
 Omitting `--library` exports all registered module entry rules and their
@@ -187,16 +187,10 @@ measuring coverage.
 cribrate validate rule-manifest target/java-rule-manifest.json
 ```
 
-The manifest also contains a `libraries` catalogue and a `libraryRoots`
-mapping, which group the entry rules by the library their declaring rule set
-names in `@LibraryVersions`. cribrate ignores both and selects rules by their
-rule-set tags, described under [Library releases](#library-releases). A filtered
-export retains dependencies that belong to another library.
-
-Known artifact metadata is provided for Bouncy Castle and pyca/cryptography.
-Other libraries are exported with null artifact coordinates. For a filtered
-export, optional `--adapter`, `--ecosystem`, and `--artifact` flags can supply
-that metadata. Metadata overrides require `--library`.
+cribrate selects rules by their rule-set tags, described under
+[Library releases](#library-releases). A filtered export retains dependencies
+that belong to another library. The manifest names no artifacts: each library's
+artifact is declared once, by its scope profile in `profiles/`.
 
 ### Library releases
 
