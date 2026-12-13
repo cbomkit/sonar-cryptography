@@ -52,8 +52,8 @@ identical bytes. Each scored type is one line, so its diff shows exactly which
 entry points changed. Never edit it by hand. If two pull requests both change it,
 resolve the conflict by rerunning `coverage/check-rule-coverage.sh --update`.
 
-The workflow pins cribrate, Go, and the JDK, because the Go release that builds
-cribrate and the measured JDK affect the inspected APIs. A local `--update` with
+The workflow pins cribrate, Go, and the JDKs, because the Go release that builds
+cribrate and the measured JDKs affect the inspected APIs. A local `--update` with
 other versions can differ from CI, so prefer the baseline from the artifact.
 Bump each version in a pull request of its own and commit the baseline its
 artifact holds, so a measurement change appears as its own diff.
@@ -62,11 +62,12 @@ artifact holds, so a measurement change appears as its own diff.
 
 `check-rule-coverage.sh` exports the rules of every language module and runs
 `cribrate check`. It needs JDK 21, Maven, Python 3, and cribrate on `PATH` (or
-`CRIBRATE=/path/to/cribrate`). Its exit status is 0 when the check passes, 1
+`CRIBRATE=/path/to/cribrate`), plus JDK 17 and 25 in `JAVA_HOME_17` and
+`JAVA_HOME_25` for the JDK profiles. Its exit status is 0 when the check passes, 1
 when coverage was lost, and 2 when the check could not run.
 
 ```sh
-go install github.com/cbomkit/cribrate@v0.1.2
+go install github.com/cbomkit/cribrate@v0.1.3
 coverage/check-rule-coverage.sh                    # the pull request check
 coverage/check-rule-coverage.sh --update           # record coverage in baseline.json
 coverage/check-rule-coverage.sh --reports target/coverage-reports   # full gap reports
@@ -83,8 +84,9 @@ cribrate measure --rules target/rule-manifests/java.json \
 ```
 
 cribrate downloads each library release and caches it in `~/.cache/cribrate`.
-The `jca`, `ssl`, and `random` profiles measure the running JDK, so their
-release `21` requires JDK 21 (`JAVA_HOME`).
+The `jca`, `ssl`, and `random` profiles measure one JDK per release: cribrate
+takes the JDK for release `17` from `JAVA_HOME_17` (or `JAVA_HOME_17_X64`, as
+`actions/setup-java` sets it), and falls back to `JAVA_HOME`.
 
 ## Scope profiles
 
@@ -105,24 +107,23 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `auth-nimbus-jose-jwt.json` | java | `nimbus-jose-jwt` | `com.nimbusds:nimbus-jose-jwt` | 10.11 |
 | `auth-java-jwt.json` | java | `java-jwt` | `com.auth0:java-jwt` | 4.6.0 |
 | `auth-jjwt.json` | java | `jjwt` | `io.jsonwebtoken:jjwt-api` | 0.13.0 |
-| `jca.json` | java | `jdk` | JDK `java.base` | 21 |
-| `ssl.json` | java | `jdk` | JDK `java.base` | 21 |
-| `random.json` | java | `jdk` | JDK `java.base` | 21 |
+| `jca.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
+| `ssl.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
+| `random.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.0 to 51.0.0 |
 | `go-std-crypto.json` | go | `go` | Go standard library | 1.24.0 to 1.27.0 |
 | `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 to v0.61.0 |
 | `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
 | `dotnet-tls.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
-| `mailkit.json` | csharp | `mailkit` | NuGet `MailKit` | 4.8.0 |
+| `mailkit.json` | csharp | `mailkit` | NuGet `MailKit` | 4.8.0 to 5.1.0 |
 | `npgsql.json` | csharp | `npgsql` | NuGet `Npgsql` | 10.0.0, 11.0.0 |
 | `fo-dicom.json` | csharp | `fo-dicom` | NuGet `fo-dicom` | 5.2.0 |
 
 A profile lists the first release of each release line it covers, such as `1.86`
 for Bouncy Castle, `1.27.0` for Go, or `11.0.0` for .NET, and no patch releases,
 which rarely change the public API. The lines run from the oldest one the rules
-are bounded at, such as Go 1.24 and .NET 8, to the newest. MailKit and the JDK
-profiles stay on one release until cribrate can measure their dependency and
-runtime versions per release.
+are bounded at, such as Go 1.24 and .NET 8, to the newest. The JDK profiles
+measure the LTS releases 17, 21, and 25 instead, since each needs its own JDK.
 
 The `jca`, `ssl`, and `random` profiles select the same platform rules and differ
 only in scope, as do `dotnet-crypto` and `dotnet-tls`. The C# OpenSSL and

@@ -2,7 +2,7 @@
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
   "name": "Java SecureRandom",
-  "reviewedVersions": ["21"],
+  "reviewedVersions": ["17", "21", "25"],
   "library": "jdk",
   "language": "java",
   "artifact": {

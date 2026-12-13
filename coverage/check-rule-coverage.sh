@@ -10,6 +10,8 @@
 # 2 the check could not run, including a failed rule export.
 #
 # Needs JDK 21, Maven, Python 3, and cribrate on PATH (or CRIBRATE=/path/to/cribrate).
+# The jca, ssl, and random profiles also measure JDK 17 and 25, found through
+# JAVA_HOME_17 and JAVA_HOME_25.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

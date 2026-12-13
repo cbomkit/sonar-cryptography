@@ -29,11 +29,15 @@ concurrency:
 env:
   # The measured APIs depend on two toolchains besides the rules and profiles: Go
   # build tags of modules follow the Go release that builds cribrate, and the jca,
-  # ssl, and random profiles measure the running JDK. Pin both and cribrate, and
+  # ssl, and random profiles measure one JDK per release. Pin them and cribrate, and
   # bump each in a pull request of its own that commits the baseline it measured.
-  CRIBRATE_VERSION: v0.1.2
+  # JAVA_VERSION builds the exporter and measures release 21; the other JDKs measure
+  # 17 and 25, which cribrate finds through JAVA_HOME_17_X64 and JAVA_HOME_25_X64.
+  CRIBRATE_VERSION: v0.1.3
   GO_VERSION: '1.27.5'
   JAVA_VERSION: '21.0.13.1+2'
+  JAVA_17_VERSION: '17.0.21.1+2'
+  JAVA_25_VERSION: '25.0.5.1+2'
 
 jobs:
   check:
@@ -42,11 +46,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Java builds the exporter and is the measured JDK of the platform profiles.
+      # The last JDK listed is the default: it builds the exporter and measures 21.
       # The runner's Python 3 runs the exporter and inspects pyca/cryptography.
       - uses: actions/setup-java@v6
         with:
-          java-version: ${{ env.JAVA_VERSION }}
+          java-version: |
+            ${{ env.JAVA_17_VERSION }}
+            ${{ env.JAVA_25_VERSION }}
+            ${{ env.JAVA_VERSION }}
           distribution: 'temurin'
           cache: maven
 

@@ -45,9 +45,9 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 | Language | Library or platform | API scope | Releases | Coverage[^coverage] |
 | --- | --- | --- | --- | ---: |
-| Java | JDK | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 21 | 55.77% |
-| | | [TLS configuration (JSSE)](coverage/profiles/ssl.json) | 21 | 93.33% |
-| | | [`SecureRandom`](coverage/profiles/random.json) | 21 | 44.44% |
+| Java | JDK | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 17, 21, 25 | 55.77% |
+| | | [TLS configuration (JSSE)](coverage/profiles/ssl.json) | 17, 21, 25 | 93.33% |
+| | | [`SecureRandom`](coverage/profiles/random.json) | 17, 21, 25 | 44.44% |
 | | Bouncy Castle (`bcprov`) | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 to 1.87 | 78.47% |
 | | dcm4che | [Network TLS](coverage/profiles/dcm4che.json) | 5.36.0 | 71.43% |
 | | Auth0 java-jwt | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
@@ -59,7 +59,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | C# | .NET | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
 | | | [TLS configuration](coverage/profiles/dotnet-tls.json) | 8.0.0 to 11.0.0 | 88% |
 | | fo-dicom | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
-| | MailKit | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 | 60% |
+| | MailKit | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 to 5.1.0 | 60% |
 | | Npgsql | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
