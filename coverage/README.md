@@ -1,0 +1,174 @@
+# Rule coverage
+
+This directory measures how much of each supported library's public API the
+detection rules recognize. It holds the rule manifest exporter and the scope
+profiles. [cribrate](https://github.com/cbomkit/cribrate), a separate CLI,
+compares the exported rules with the API of each library release.
+
+```text
+coverage/
+  export-rule-manifest.py      Exports a language module's rules as a JSON manifest
+  rule-manifest-exporter/      JVM entry point the export script runs
+  profiles/                    One scope profile per measured library API
+```
+
+## Measure coverage
+
+Export the rules of every language module, then measure every profile at every
+release in its `reviewedVersions`. This needs JDK 21+, Maven, Python 3, and
+cribrate.
+
+```sh
+for module in java python go csharp; do
+  python3 coverage/export-rule-manifest.py --module $module --output target/rule-manifests/$module.json
+done
+cribrate check --rules target/rule-manifests --profiles coverage/profiles \
+  --baseline target/coverage-baseline.json --update
+```
+
+`check` prints each measurement's coverage and writes the measured coverage as a
+baseline. Comparing a later export with a saved baseline lists every entry point
+that gained or lost a rule. `--reports <dir>` writes each measurement's full
+report with its gaps. To measure a single release, use `cribrate measure`:
+
+```sh
+cribrate measure --rules target/rule-manifests/java.json \
+  --profile coverage/profiles/bc-lightweight.json --version 1.85.2 \
+  --output target/bcprov-1.85.2.json
+```
+
+cribrate downloads each library release and caches it in `~/.cache/cribrate`.
+The `jca`, `ssl`, and `random` profiles measure the running JDK, so their
+release `21` requires JDK 21 (`JAVA_HOME`).
+
+## Scope profiles
+
+A profile selects the part of a library's API that the rules are expected to
+recognize: packages, crypto contracts, creation APIs, and reviewed exclusions. It
+names the library by its `@LibraryVersions` id, which selects the rules a scan
+runs for that library, and it declares the artifact to inspect. A profile of a
+platform, such as the JDK or the Go standard library, names `platform`: it
+selects the platform rule sets (`jdk`, `servlet`, `jax-rs`, `go`, `dotnet`,
+`windows`), which the manifest writes without versions.
+
+| Profile | Manifest | Library | Artifact | Reviewed releases |
+| --- | --- | --- | --- | --- |
+| `bc-lightweight.json` | java | `bcprov` | `org.bouncycastle:bcprov-jdk18on` | 1.81, 1.82, 1.83, 1.84, 1.85.2 |
+| `dcm4che.json` | java | `dcm4che` | `org.dcm4che:dcm4che-net` (dcm4che repository) | 5.36.0 |
+| `auth-nimbus-jose-jwt.json` | java | `nimbus-jose-jwt` | `com.nimbusds:nimbus-jose-jwt` | 10.11.1 |
+| `auth-java-jwt.json` | java | `java-jwt` | `com.auth0:java-jwt` | 4.6.2 |
+| `auth-jjwt.json` | java | `jjwt` | `io.jsonwebtoken:jjwt-api` | 0.13.0 |
+| `jca.json` | java | `platform` | JDK `java.base` | 21 |
+| `ssl.json` | java | `platform` | JDK `java.base` | 21 |
+| `random.json` | java | `platform` | JDK `java.base` | 21 |
+| `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.3 |
+| `go-std-crypto.json` | go | `platform` | Go standard library | 1.27.5 |
+| `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 |
+| `dotnet-crypto.json` | csharp | `platform` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
+| `dotnet-tls.json` | csharp | `platform` | NuGet `Microsoft.NETCore.App.Ref` | 11.0.1 |
+| `mailkit.json` | csharp | `mailkit` | NuGet `MailKit` | 4.8.0 |
+| `npgsql.json` | csharp | `npgsql` | NuGet `Npgsql` | 10.0.0 |
+| `fo-dicom.json` | csharp | `fo-dicom` | NuGet `fo-dicom` | 5.2.6 |
+
+The `jca`, `ssl`, and `random` profiles select the same platform rules and differ
+only in scope, as do `dotnet-crypto` and `dotnet-tls`. The C# OpenSSL and
+Schannel rules detect native APIs called through P/Invoke, which have no managed
+artifact to inspect, so they have no profile.
+
+### Review a new library release
+
+A profile's decisions describe a library's public API, which changes between
+releases. Before adding a release to `reviewedVersions`, list the decisions it
+needs:
+
+```sh
+cribrate review --rules target/rule-manifests/java.json \
+  --profile coverage/profiles/bc-lightweight.json --version 1.86
+```
+
+`review` lists new public types without a decision, selected and excluded types
+the release no longer contains, and listed methods it no longer declares. Bound
+each changed decision with `since` or `until`, the half-open release range
+`[since, until)` that `@LibraryVersions` also uses, so earlier releases keep
+their scope. Rerun until no drift remains, then add the release.
+
+```json
+"excludedTypes": {
+  "org.bouncycastle.crypto.kems.mlkem.MLKEMEngine": {"reason": "Internal engine", "since": "1.84"}
+}
+```
+
+When a pull request adds rules for a new library, add a profile for it with
+the reviewed release, so its coverage is measured too.
+
+## Export detection rules
+
+```sh
+python3 coverage/export-rule-manifest.py --module java --output target/java-rule-manifest.json
+```
+
+The command compiles the selected language module with Maven, obtains its
+classpath, and invokes `RuleManifestExporter.main`. It writes the instantiated
+rule graph, library catalogue, per-library entry rules, and detector revision to
+a JSON manifest.
+
+The selected module determines its complete detection registry automatically.
+Omitting `--library` exports all registered module entry rules and their
+receiver/parameter dependencies. To export a single library, supply the id
+its rule sets declare in `@LibraryVersions`, e.g. `bcprov`, `cryptography` or
+the platform `jdk`. For example, these commands select Bouncy Castle and
+Python's pyca/cryptography library.
+
+```sh
+python3 coverage/export-rule-manifest.py --module java --library bcprov \
+  --output target/bcprov-rule-manifest.json
+python3 coverage/export-rule-manifest.py --module python --library cryptography \
+  --output target/cryptography-rule-manifest.json
+```
+
+`--project /path/to/checkout` selects another detector checkout as the build
+input. The output records that checkout's revision and working-copy state.
+Normal library measurement uses a saved manifest and runs independently of
+Maven and this checkout.
+
+The rule-manifest schema is maintained by cribrate under
+`schemas/rule-manifest.schema.json`, with schema ID
+`urn:cbomkit:cribrate:rule-manifest:1`. cribrate validates the export before
+measuring coverage.
+
+```sh
+cribrate validate rule-manifest target/java-rule-manifest.json
+```
+
+The manifest also contains a `libraries` catalogue and a `libraryRoots`
+mapping, which group the entry rules by the library their declaring rule set
+names in `@LibraryVersions`. cribrate ignores both and selects rules by their
+rule-set tags, described under [Library releases](#library-releases). A filtered
+export retains dependencies that belong to another library.
+
+Known artifact metadata is provided for Bouncy Castle and pyca/cryptography.
+Other libraries are exported with null artifact coordinates. For a filtered
+export, optional `--adapter`, `--ecosystem`, and `--artifact` flags can supply
+that metadata. Metadata overrides require `--library`.
+
+### Library releases
+
+Each rule records the rule set that declares it in `declaringRuleSet`, as
+reported by `RuleSets.declaringRuleSet`. `ruleSets` lists every declaring set.
+A set tagged with `@LibraryVersions` carries its library id and half-open release
+range `[since, until)` under `versions`, with a missing bound written as `null`:
+
+```json
+{
+  "id": "com.ibm.plugin.rules.detection.bc.cipherparameters.BcMLKEMKeyParameters",
+  "versions": {"library": "bcprov", "since": "1.79", "until": "1.86", "note": "..."}
+}
+```
+
+A set without `versions` is a platform set, such as JCA, which its
+`@LibraryVersions` marks with `platform = true`. This is the information the
+engine uses for `sonar.cryptoScanner.libraries`: with `bcprov@1.81`, a rule runs
+if its set is a platform set or names `bcprov` with a range containing 1.81. A
+consumer can therefore reproduce the rules a scan runs for any library release.
+The exporter fails for a platform set with bounds, which the manifest cannot
+express.
