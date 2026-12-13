@@ -66,7 +66,7 @@ artifact holds, so a measurement change appears as its own diff.
 when coverage was lost, and 2 when the check could not run.
 
 ```sh
-go install github.com/cbomkit/cribrate@v0.1.0
+go install github.com/cbomkit/cribrate@v0.1.1
 coverage/check-rule-coverage.sh                    # the pull request check
 coverage/check-rule-coverage.sh --update           # record coverage in baseline.json
 coverage/check-rule-coverage.sh --reports target/coverage-reports   # full gap reports

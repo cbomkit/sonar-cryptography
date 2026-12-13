@@ -31,7 +31,7 @@ env:
   # build tags of modules follow the Go release that builds cribrate, and the jca,
   # ssl, and random profiles measure the running JDK. Pin both and cribrate, and
   # bump each in a pull request of its own that commits the baseline it measured.
-  CRIBRATE_VERSION: v0.1.0
+  CRIBRATE_VERSION: v0.1.1
   GO_VERSION: '1.27.5'
   JAVA_VERSION: '21.0.13.1+2'
 

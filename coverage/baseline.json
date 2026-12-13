@@ -1,7 +1,7 @@
 {
   "$schema": "urn:cbomkit:cribrate:coverage-baseline:1",
   "schemaVersion": 1,
-  "toolVersion": "0.1.0",
+  "toolVersion": "0.1.1",
   "measurements": [
     {
       "profile": "auth-java-jwt",
@@ -2017,7 +2017,7 @@
     {
       "profile": "dotnet-crypto",
       "version": "11.0.1",
-      "library": "platform",
+      "library": "dotnet",
       "language": "csharp",
       "coveragePercent": 96.91,
       "completePercent": 84.54,
@@ -2131,7 +2131,7 @@
     {
       "profile": "dotnet-tls",
       "version": "11.0.1",
-      "library": "platform",
+      "library": "dotnet",
       "language": "csharp",
       "coveragePercent": 85.71,
       "completePercent": 57.14,
@@ -2175,7 +2175,7 @@
     {
       "profile": "go-std-crypto",
       "version": "1.27.5",
-      "library": "platform",
+      "library": "go",
       "language": "go",
       "coveragePercent": 87.5,
       "completePercent": 58.33,
@@ -2258,7 +2258,7 @@
     {
       "profile": "jca",
       "version": "21",
-      "library": "platform",
+      "library": "jdk",
       "language": "java",
       "coveragePercent": 53.85,
       "completePercent": 50,
@@ -2452,7 +2452,7 @@
     {
       "profile": "random",
       "version": "21",
-      "library": "platform",
+      "library": "jdk",
       "language": "java",
       "coveragePercent": 100,
       "completePercent": 0,
@@ -2470,7 +2470,7 @@
     {
       "profile": "ssl",
       "version": "21",
-      "library": "platform",
+      "library": "jdk",
       "language": "java",
       "coveragePercent": 100,
       "completePercent": 80,
