@@ -195,8 +195,9 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
                 .orElse(true);
     }
 
+    /** Finds the explicit keyword or its positional argument, even when its value is unknown. */
     @Nonnull
-    static Optional<Argument> findArgumentByKeyword(
+    public static Optional<Argument> findArgumentByKeyword(
             @Nonnull String name, int positionalIndex, @Nonnull List<Argument> arguments) {
         int index = findArgumentIndex(name, positionalIndex, arguments);
         return index < 0 ? Optional.empty() : Optional.of(arguments.get(index));

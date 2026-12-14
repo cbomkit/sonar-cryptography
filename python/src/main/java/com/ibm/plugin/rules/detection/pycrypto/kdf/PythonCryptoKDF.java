@@ -28,11 +28,13 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
@@ -129,7 +131,7 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                             new KeyDerivationFunctionContext(Map.of("kind", "pycrypto-hkdf")))
                     .withoutDependingDetectionRules();
 
-    // scrypt - module function call
+    // NIST SP 800-108 counter mode
     private static final IDetectionRule<Tree> SP800_108_COUNTER =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
@@ -147,9 +149,21 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .buildForContext(new KeyDerivationFunctionContext())
                     .withoutDependingDetectionRules();
 
+    @LibraryVersions(library = "pycryptodome", since = "3.17.0", note = "added SP800_108_Counter")
+    static final class Since317 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(SP800_108_COUNTER);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(PBKDF1, PBKDF2, SCRYPT, HKDF, SP800_108_COUNTER);
+        return Stream.concat(
+                        Stream.of(PBKDF1, PBKDF2, SCRYPT, HKDF),
+                        RuleSets.rulesOf(Since317.class).stream())
+                .toList();
     }
 }

@@ -40,7 +40,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "pycryptodome", note = "every release")
+@LibraryVersions(library = "pycryptodome", since = "3.19.0", note = "added DH.key_agreement")
 public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
 
     private PythonCryptoKeyAgreement() {
@@ -91,60 +91,59 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "Curve448")))
                     .withoutDependingDetectionRules();
 
-    // DH.key_agreement - module function call
-    private static final IDetectionRule<Tree> DH_KEY_AGREEMENT =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectExactTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
-                    .forMethods("key_agreement")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("ECDH"))
-                    .withNamedMethodParameter("kdf", ANY) // kdf
-                    .withOptionalNamedMethodParameter(
-                            "static_priv",
-                            ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .addDependingDetectionRules(
-                            Stream.concat(
-                                            RuleSets.rulesOf(PythonCryptoECC.class).stream(),
-                                            Stream.of(
-                                                    IMPORT_X25519_PRIVATE_KEY,
-                                                    IMPORT_X448_PRIVATE_KEY))
-                                    .toList())
-                    .withOptionalNamedMethodParameter(
-                            "static_pub",
-                            ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .addDependingDetectionRules(
-                            Stream.concat(
-                                            RuleSets.rulesOf(PythonCryptoECC.class).stream(),
-                                            Stream.of(
-                                                    IMPORT_X25519_PUBLIC_KEY,
-                                                    IMPORT_X448_PUBLIC_KEY))
-                                    .toList())
-                    .withOptionalNamedMethodParameter(
-                            "eph_priv",
-                            ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .addDependingDetectionRules(
-                            Stream.concat(
-                                            RuleSets.rulesOf(PythonCryptoECC.class).stream(),
-                                            Stream.of(
-                                                    IMPORT_X25519_PRIVATE_KEY,
-                                                    IMPORT_X448_PRIVATE_KEY))
-                                    .toList())
-                    .withOptionalNamedMethodParameter(
-                            "eph_pub",
-                            ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .addDependingDetectionRules(
-                            Stream.concat(
-                                            RuleSets.rulesOf(PythonCryptoECC.class).stream(),
-                                            Stream.of(
-                                                    IMPORT_X25519_PUBLIC_KEY,
-                                                    IMPORT_X448_PUBLIC_KEY))
-                                    .toList())
-                    .buildForContext(new KeyAgreementContext())
-                    .withoutDependingDetectionRules();
+    @LibraryVersions(
+            library = "pycryptodome",
+            since = "3.21.0",
+            note = "added X25519 and X448 private key imports")
+    static final class PrivateKeyImports extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(IMPORT_X25519_PRIVATE_KEY, IMPORT_X448_PRIVATE_KEY);
+        }
+    }
+
+    @LibraryVersions(
+            library = "pycryptodome",
+            since = "3.21.0",
+            note = "added X25519 and X448 public key imports")
+    static final class PublicKeyImports extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(IMPORT_X25519_PUBLIC_KEY, IMPORT_X448_PUBLIC_KEY);
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(DH_KEY_AGREEMENT);
+        // A static or ephemeral key can come from ECC or, since 3.21, a raw DH import.
+        @Nonnull final List<IDetectionRule<Tree>> eccKeys = RuleSets.rulesOf(PythonCryptoECC.class);
+        @Nonnull
+        final List<IDetectionRule<Tree>> privateKeys =
+                Stream.concat(eccKeys.stream(), RuleSets.rulesOf(PrivateKeyImports.class).stream())
+                        .toList();
+        @Nonnull
+        final List<IDetectionRule<Tree>> publicKeys =
+                Stream.concat(eccKeys.stream(), RuleSets.rulesOf(PublicKeyImports.class).stream())
+                        .toList();
+        return List.of(
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectExactTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
+                        .forMethods("key_agreement")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("ECDH"))
+                        .withNamedMethodParameter("kdf", ANY)
+                        .withOptionalNamedMethodParameter("static_priv", ANY)
+                        .addDependingDetectionRules(privateKeys)
+                        .withOptionalNamedMethodParameter("static_pub", ANY)
+                        .addDependingDetectionRules(publicKeys)
+                        .withOptionalNamedMethodParameter("eph_priv", ANY)
+                        .addDependingDetectionRules(privateKeys)
+                        .withOptionalNamedMethodParameter("eph_pub", ANY)
+                        .addDependingDetectionRules(publicKeys)
+                        .buildForContext(new KeyAgreementContext())
+                        .withoutDependingDetectionRules());
     }
 }

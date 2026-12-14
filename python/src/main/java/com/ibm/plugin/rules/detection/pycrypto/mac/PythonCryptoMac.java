@@ -35,6 +35,7 @@ import com.ibm.plugin.rules.detection.pycrypto.hash.PythonCryptoHash;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
@@ -138,9 +139,32 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
                 .withoutDependingDetectionRules();
     }
 
+    @LibraryVersions(library = "pycryptodome", since = "3.7.0", note = "added Poly1305")
+    static final class Since37 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(POLY1305);
+        }
+    }
+
+    @LibraryVersions(library = "pycryptodome", since = "3.12.0", note = "added KMAC128 and KMAC256")
+    static final class Since312 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(KMAC128, KMAC256);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(CMAC, HMAC, KMAC128, KMAC256, POLY1305);
+        return Stream.of(
+                        List.of(CMAC, HMAC),
+                        RuleSets.rulesOf(Since37.class),
+                        RuleSets.rulesOf(Since312.class))
+                .flatMap(List::stream)
+                .toList();
     }
 }

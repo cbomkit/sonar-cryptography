@@ -30,10 +30,12 @@ import com.ibm.engine.model.factory.KeyActionFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
@@ -64,16 +66,17 @@ public final class PythonCryptoDSA extends DetectionRuleSet<Tree> {
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "DSA")))
                     .withoutDependingDetectionRules();
 
-    // DSA construct and import_key -> public or private key
-    private static final IDetectionRule<Tree> DSA_CONSTRUCT =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectExactTypes("Crypto.PublicKey.DSA", "Cryptodome.PublicKey.DSA")
-                    .forMethods("construct", "import_key")
-                    .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
-                    .withAnyParameters()
-                    .buildForContext(new KeyContext(Map.of("algorithm", "DSA")))
-                    .withoutDependingDetectionRules();
+    @Nonnull
+    private static IDetectionRule<Tree> dsaKey(@Nonnull String method) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectExactTypes("Crypto.PublicKey.DSA", "Cryptodome.PublicKey.DSA")
+                .forMethods(method)
+                .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
+                .withAnyParameters()
+                .buildForContext(new KeyContext(Map.of("algorithm", "DSA")))
+                .withoutDependingDetectionRules();
+    }
 
     // DsaKey public_key -> public key
     private static final IDetectionRule<Tree> DSA_PUBLIC_KEY =
@@ -87,9 +90,35 @@ public final class PythonCryptoDSA extends DetectionRuleSet<Tree> {
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "DSA")))
                     .withoutDependingDetectionRules();
 
+    @LibraryVersions(
+            library = "pycryptodome",
+            since = "3.4",
+            note = "added DSA.import_key spelling")
+    static final class Since34 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(dsaKey("import_key"));
+        }
+    }
+
+    @LibraryVersions(library = "pycryptodome", since = "3.10.0", note = "added DsaKey.public_key")
+    static final class Since310 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(DSA_PUBLIC_KEY);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(DSA_CONSTRUCT, DSA_GENERATE, DSA_PUBLIC_KEY);
+        return Stream.of(
+                        List.of(dsaKey("construct"), DSA_GENERATE),
+                        RuleSets.rulesOf(Since34.class),
+                        RuleSets.rulesOf(Since310.class))
+                .flatMap(List::stream)
+                .toList();
     }
 }

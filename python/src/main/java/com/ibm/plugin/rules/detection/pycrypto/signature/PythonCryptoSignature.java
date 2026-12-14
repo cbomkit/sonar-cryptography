@@ -253,10 +253,48 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .buildForContext(new SignatureContext())
                     .withDependingDetectionRules(List.of(EDDSA_SIGN, EDDSA_VERIFY));
 
+    @LibraryVersions(library = "pycryptodome", note = "every release")
+    static final class AllReleases extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(DSS, DSS_CRYPTODOME);
+        }
+    }
+
+    @LibraryVersions(library = "pycryptodome", since = "3.2", note = "added pkcs1_15 and pss")
+    static final class Since32 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(PKCS1V15, PSS, PSS_MGF1);
+        }
+    }
+
+    @LibraryVersions(library = "pycryptodome", since = "3.4", note = "DSS accepts ECC keys")
+    static final class Since34 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(ECDSA, ECDSA_CRYPTODOME);
+        }
+    }
+
+    @LibraryVersions(library = "pycryptodome", since = "3.15.0", note = "added EdDSA")
+    static final class Since315 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(EDDSA);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(
-                PKCS1V15, PSS, PSS_MGF1, DSS, DSS_CRYPTODOME, ECDSA, ECDSA_CRYPTODOME, EDDSA);
+        // DSS has always supported DSA, so its shared sign and verify actions are unbounded.
+        return Stream.of(AllReleases.class, Since32.class, Since34.class, Since315.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

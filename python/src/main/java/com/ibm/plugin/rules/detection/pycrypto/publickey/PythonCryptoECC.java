@@ -40,7 +40,7 @@ import org.sonar.plugins.python.api.tree.Tree;
 // that use them as a parameter. In order the detect the key object in the context of
 // these higher-level methods the corresponding rules are used as dependent rules.
 @SuppressWarnings("java:S1192")
-@LibraryVersions(library = "pycryptodome", note = "every release")
+@LibraryVersions(library = "pycryptodome", since = "3.4", note = "added Crypto.PublicKey.ECC")
 public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
 
     private PythonCryptoECC() {

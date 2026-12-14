@@ -35,6 +35,7 @@ import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import com.ibm.plugin.rules.detection.pycrypto.publickey.PythonCryptoRSA;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
@@ -259,21 +260,40 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .buildForContext(new CipherContext())
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
+    @LibraryVersions(library = "pycryptodome", note = "every release")
+    static final class AllReleases extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(
+                    AES, DES, DES3, BLOWFISH, CAST, ARC2, ARC4, SALSA20, PKCS1_OAEP, PKCS1_V1_5);
+        }
+    }
+
+    @LibraryVersions(library = "pycryptodome", since = "3.2", note = "added ChaCha20")
+    static final class Since32 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(CHACHA20);
+        }
+    }
+
+    @LibraryVersions(library = "pycryptodome", since = "3.7.0", note = "added ChaCha20-Poly1305")
+    static final class Since37 extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(CHACHA20_POLY1305);
+        }
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(
-                AES,
-                DES,
-                DES3,
-                BLOWFISH,
-                CAST,
-                ARC2,
-                ARC4,
-                CHACHA20,
-                CHACHA20_POLY1305,
-                SALSA20,
-                PKCS1_OAEP,
-                PKCS1_V1_5);
+        // Register the shared encrypt and decrypt actions with the original ciphers first.
+        return Stream.of(AllReleases.class, Since32.class, Since37.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }
