@@ -1,0 +1,119 @@
+# Checks whether the CBOMs every output path writes conform to the PKI Consortium's CBOM
+# profiles (https://pkic.github.io/cbom/), with the working group's reference validator.
+#
+# Tests write one CBOM per output path and language from the fixtures in
+# src/test/files/pkic/ of each module, to target/profile-check/:
+#   output-shared       CBOMOutputFile.saveTo, the document both paths serialize
+#   plugin-<language>   the language analyzer, then the plugin's OutputFileJob
+#   lib-<language>      the library's ScannerService, then CBOM.addMetadata and CBOM.write
+# The job fails unless every CBOM conforms to every profile.
+#
+# It runs on demand only, because no CBOM conforms yet: none states its subject, lifecycle
+# stage, coverage or interfaces. Add the pull_request and push triggers once they do.
+
+name: PKIC profile check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The working group publishes no releases, so the validator and profiles are pinned to a
+  # commit and checked against their SHA-256. Update all four together.
+  PKIC_COMMIT: c552843f94318c4e5d74be8eb164265c5668e19a
+  PKIC_VALIDATOR_SHA256: 27549327cb1faf51bf3891744f66a9b7ec9607a89255320a6062dfb253b6d325
+  PKIC_ENUMERATION_SHA256: 8f136f1cbe6ce96d8862b7a2d39f73805e61b6719e03528a6b7feb56c2e9505f
+  PKIC_DISCLOSURE_SHA256: f1279d2cc5f07b115f5f28d0535cf5c5482c5da49b4cf4f7be8a34dbb0729ac1
+
+jobs:
+  check:
+    name: Check CBOMs against the PKIC profiles
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+
+      # The plugin and the library are each built with every language, including Go, which
+      # neither builds by default. Both Go selections need the go module's redistribution JAR,
+      # which only -Pgo builds.
+      - name: Write the CBOMs of each output path
+        run: |
+          mvn -B -ntp install -DskipTests
+          mvn -B -ntp install -DskipTests -Pgo -pl go
+          mvn -B -ntp test -pl output \
+            -Dtest=ProfileCheckCbomTest -Dsurefire.failIfNoSpecifiedTests=false
+          mvn -B -ntp test -pl sonar-cryptography-plugin -Passemble,java,python,csharp,go,cpp \
+            -Dtest='*ProfileCheckCbomTest' -Dsurefire.failIfNoSpecifiedTests=false
+          mvn -B -ntp test -pl sonar-cryptography-lib -Psonar-cryptography-lib,assemble,java,python,csharp,go \
+            -Dtest='*ProfileCheckCbomTest' -Dsurefire.failIfNoSpecifiedTests=false
+
+      - name: Fetch the PKIC validator and profiles
+        run: |
+          base="https://raw.githubusercontent.com/pkic/cbom/${PKIC_COMMIT}/docs/methodology"
+          mkdir -p target/pkic
+          for file in validate_cbom.py profile-interface-enumeration.rules.json profile-interface-disclosure.rules.json; do
+            curl --fail --silent --show-error --location --retry 3 --output "target/pkic/$file" "$base/$file"
+          done
+          printf '%s  %s\n' \
+            "$PKIC_VALIDATOR_SHA256" target/pkic/validate_cbom.py \
+            "$PKIC_ENUMERATION_SHA256" target/pkic/profile-interface-enumeration.rules.json \
+            "$PKIC_DISCLOSURE_SHA256" target/pkic/profile-interface-disclosure.rules.json \
+            | sha256sum --check --strict
+
+      # Exit codes of validate_cbom.py: 0 conforms, 1 does not conform, 4 refused (CycloneDX
+      # older than 1.6). Every CBOM and profile is checked before the job fails.
+      - name: Check the CBOMs against the PKIC profiles
+        run: |
+          shopt -s nullglob
+          cboms=(*/target/profile-check/*.cdx.json)
+          if [ ${#cboms[@]} -eq 0 ]; then
+            echo "::error::No CBOMs under */target/profile-check/"
+            exit 1
+          fi
+          {
+            echo "## PKIC CBOM profile check"
+            echo
+            echo "Validated with [pkic/cbom@${PKIC_COMMIT:0:7}](https://github.com/pkic/cbom/tree/${PKIC_COMMIT}/docs/methodology)."
+            echo
+            echo "| CBOM | Profile | Verdict |"
+            echo "| --- | --- | --- |"
+          } >> "$GITHUB_STEP_SUMMARY"
+          failed=0
+          for cbom in "${cboms[@]}"; do
+            name="$(basename "$cbom" .cdx.json)"
+            for profile in interface-enumeration interface-disclosure; do
+              echo "::group::$name $profile"
+              status=0
+              python3 target/pkic/validate_cbom.py "$cbom" "target/pkic/profile-$profile.rules.json" \
+                > "target/pkic/$name-$profile.txt" 2>&1 || status=$?
+              cat "target/pkic/$name-$profile.txt"
+              echo "::endgroup::"
+              verdict="$(grep -m1 '^VERDICT' "target/pkic/$name-$profile.txt" | sed 's/^VERDICT *: *//')"
+              echo "| \`$name\` | $profile | ${verdict:-validator exited $status} |" >> "$GITHUB_STEP_SUMMARY"
+              [ "$status" -eq 0 ] || failed=$((failed + 1))
+            done
+          done
+          if [ "$failed" -ne 0 ]; then
+            echo "::error::$failed of $((${#cboms[@]} * 2)) CBOM and profile results do not conform; see the job summary"
+            exit 1
+          fi
+
+      - name: Collect the CBOMs and reports
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p target/pkic-profile-check
+          cp */target/profile-check/*.cdx.json target/pkic/*.txt target/pkic-profile-check/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: pkic-profile-check
+          path: target/pkic-profile-check/
+          retention-days: 30

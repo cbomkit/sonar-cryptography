@@ -119,6 +119,11 @@ if (!basePlugins.isEmpty()) {
     project.properties.setProperty('sonar.basePlugin', basePlugins.first())
 }
 
+// Leave out the tests under com/ibm/plugin/languages/<id>/ of each language this build omits.
+def omittedLanguages = languageProfiles.findAll { !languageIds.contains(it) }
+project.properties.setProperty('plugin.language.test.excludes',
+        omittedLanguages.collect { "com/ibm/plugin/languages/${it}/**" }.join(','))
+
 // Give a custom selection a predictable name while retaining the default artifact name.
 if (project.activeProfiles.any { it.id == 'assemble' || languageProfiles.contains(it.id) }) {
     String suffix = languageIds.toList().sort().join('-')
