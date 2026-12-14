@@ -62,11 +62,13 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `fo-dicom` | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
 | | `mailkit` | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 to 5.1.0 | 60% |
 | | `npgsql` | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
-| C/C++ | `openssl` | EVP message digests[^cpp-coverage] | 1.1.0 and later | |
+| C/C++[^cpp-build] | `openssl` | EVP message digests[^cpp-coverage] | 1.1.0 and later | |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
 
-[^go-build]: The default plugin includes Java, Python, C#, and C/C++. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
+[^go-build]: The default plugin includes Java, Python, and C#. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
+
+[^cpp-build]: C/C++ detection needs a plugin built with the `cpp` profile, and the [C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx) 2.4.0 or later installed on the server. See [Installation](#c-and-c).
 
 [^cpp-coverage]: The digest functions such as `EVP_sha256()`, `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256` or `EVP_get_digestbynid(NID_sha256)`, are not resolved. Coverage is not measured yet: it needs C support in cribrate ([cbomkit/cribrate#11](https://github.com/cbomkit/cribrate/issues/11)).
 
@@ -246,13 +248,35 @@ Copy the plugin (the JAR file from the [latest releases](https://github.com/cbom
 to `$SONARQUBE_HOME/extensions/plugins` and restart 
 SonarQube ([more](https://docs.sonarqube.org/latest/setup-and-upgrade/install-a-plugin/)).
 
+### C and C++
+
+The plugin detects C and C++ through the [C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx),
+which you install yourself. It is not included in the plugin, and the default JAR has no C/C++ support.
+
+1. Download `sonar-cxx-plugin-<version>.jar` of sonar-cxx 2.4.0 or later from its
+   [releases](https://github.com/SonarOpenCommunity/sonar-cxx/releases), currently the pre-release
+   [2.4.0-beta.1](https://github.com/SonarOpenCommunity/sonar-cxx/releases/tag/cxx-2.4.0-beta.1),
+   and copy it to `$SONARQUBE_HOME/extensions/plugins`. Release 2.3 and earlier lack the symbol
+   table and the custom-rule interface the C/C++ checks use.
+2. Build the plugin with C/C++ and install that JAR instead of the default one, as described under
+   [Build](#build), e.g. `mvn clean package -Passemble,java,python,csharp,cpp`.
+3. Restart SonarQube.
+
+A plugin built with C/C++ runs inside sonar-cxx, so SonarQube ignores the whole plugin, every
+language included, while sonar-cxx 2.4.0 or later is not installed. The server log then says
+`Plugin Sonar Crypto Plugin [crypto] is ignored because its base plugin [cxx] is not installed`,
+or `because the version 2.4.0 of required plugin [cxx] is not installed`.
+
+In each C/C++ project, set `sonar.cxx.file.suffixes` (for example `.c,.h,.cpp,.hpp`): sonar-cxx
+analyses no files until it is set.
+
 ## Using
 
 The plugin provides new rules regarding the use of cryptography for the languages included in its build.
 The default JAR provides the **Sonar Cryptography** rule repositories for Java
-(`sonar-java-crypto`), Python (`sonar-python-crypto`), C# (`sonar-cs-crypto`),
-and C/C++ (`sonar-cxx-crypto`). A build with Go support includes the
-`sonar-go-crypto` repository.
+(`sonar-java-crypto`), Python (`sonar-python-crypto`), and C# (`sonar-cs-crypto`).
+A build with Go support includes the `sonar-go-crypto` repository, and a build
+with C/C++ support the `sonar-cxx-crypto` repository.
 
 ### Add Cryptography Rules to your Quality Profile
 
@@ -514,9 +538,9 @@ mvn spotless:apply
 mvn spotless:check
 ```
 
-The default build includes Java, Python, C#, and C/C++. To choose the languages
-or include Go, activate `assemble` with one or more of the `java`, `python`,
-`csharp`, `cpp`, and `go` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
+The default build includes Java, Python, and C#. To choose the languages or
+include Go or C/C++, activate `assemble` with one or more of the `java`,
+`python`, `csharp`, `go`, and `cpp` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
 
 ```bash
 mvn clean package -Passemble,go,csharp
@@ -527,14 +551,12 @@ language IDs in alphabetical order, so this build produces
 `sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
 SonarQube instance.
 
-Builds with C/C++ (the default build and the `cpp` profile) bundle the
-[C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx),
-which provides the C/C++ language, so do not install sonar-cxx on the same
-SonarQube instance. Set `sonar.cxx.file.suffixes` (for example
-`.c,.h,.cpp,.hpp`) in the project, because sonar-cxx analyses no files until
-it is set.
+A build with the `cpp` profile needs sonar-cxx 2.4.0 or later on the server,
+which runs its checks; see [C and C++](#c-and-c). Add the other languages you
+use, e.g. `mvn clean package -Passemble,java,python,csharp,cpp` for the default
+languages and C/C++.
 
-[^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
+[^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and, with the `cpp` profile, the sonar-cxx plugin installed in SonarQube. SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
 
 ## Help and troubleshooting
 
@@ -569,9 +591,6 @@ These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of
 any adapted implementation code still require review before release.
 
-The default plugin and builds with the `cpp` profile bundle [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx)
-under the [GNU Lesser General Public License v3.0](https://www.gnu.org/licenses/lgpl-3.0.html),
-unmodified and not minimized. These JARs list sonar-cxx and the libraries it
-uses in `META-INF/THIRD-PARTY-NOTICES.txt`. They include the LGPL and GPL texts
-and the libraries' licence files under `META-INF/third-party/sonar-cxx/`, and
-the sonar-cxx source JARs under `META-INF/third-party/sonar-cxx/sources/`.
+Builds with the `cpp` profile contain no sonar-cxx code. They run in the sonar-cxx plugin that you
+install, which is licensed under the
+[GNU Lesser General Public License v3.0](https://github.com/SonarOpenCommunity/sonar-cxx/blob/master/LICENSE).

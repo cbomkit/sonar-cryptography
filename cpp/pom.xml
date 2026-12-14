@@ -13,7 +13,6 @@
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <redistribution.directory>${project.build.directory}/redistribution</redistribution.directory>
     </properties>
 
     <!-- Only this module needs sonar-cxx, which is published through JitPack alone. Maven
@@ -57,23 +56,22 @@
             <version>2.0.0-SNAPSHOT</version>
             <scope>compile</scope>
         </dependency>
+        <!-- provided: SonarQube loads these from the installed sonar-cxx plugin, which the
+             plugin names as its base plugin when it is built with C/C++. -->
         <dependency>
             <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
             <artifactId>cxx-squid</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
             <artifactId>cxx-squid-bridge</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
             <artifactId>sslr-core</artifactId>
-        </dependency>
-        <!-- SonarQube has no C/C++ analyzer of its own, so the plugin bundles sonar-cxx and defines
-             it; see bundledPluginClass in language.properties. -->
-        <dependency>
-            <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
-            <artifactId>sonar-cxx-plugin</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.sonarsource.analyzer-commons</groupId>
@@ -86,96 +84,4 @@
             <scope>test</scope>
         </dependency>
     </dependencies>
-
-    <!-- The default plugin bundles sonar-cxx, so every build attaches its notices, licences and
-         sources as a redistribution JAR, as the go profile does in go/pom.xml. -->
-    <build>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-dependency-plugin</artifactId>
-                <version>3.11.0</version>
-                <executions>
-                    <execution>
-                        <id>preserve-library-notices</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>unpack-dependencies</goal>
-                        </goals>
-                        <configuration>
-                            <!-- The libraries sonar-cxx adds to the plugin. The plugin's other
-                                 dependencies are bundled with every language selection. -->
-                            <includeGroupIds>com.fasterxml.staxmate,com.google.guava,com.google.j2objc,com.googlecode.plist,commons-lang,io.github.hakky54,jaxen,org.apache.ant,org.jdom,org.jspecify,org.ow2.asm</includeGroupIds>
-                            <includeScope>runtime</includeScope>
-                            <!-- Keep each artifact's files separate: Shade otherwise keeps only
-                                 one copy of shared paths such as META-INF/LICENSE. -->
-                            <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
-                            <includes>**/*LICENSE*,**/*NOTICE*,**/*license*,**/*notice*</includes>
-                            <excludes>**/*.class</excludes>
-                            <outputDirectory>${redistribution.directory}/META-INF/third-party/sonar-cxx/libraries</outputDirectory>
-                        </configuration>
-                    </execution>
-                    <execution>
-                        <id>include-sonar-cxx-sources</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>copy-dependencies</goal>
-                        </goals>
-                        <configuration>
-                            <includeGroupIds>com.github.SonarOpenCommunity.sonar-cxx</includeGroupIds>
-                            <includeScope>runtime</includeScope>
-                            <classifier>sources</classifier>
-                            <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
-                            <outputDirectory>${redistribution.directory}/META-INF/third-party/sonar-cxx/sources</outputDirectory>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-resources-plugin</artifactId>
-                <version>3.5.0</version>
-                <executions>
-                    <execution>
-                        <id>copy-redistribution-notice</id>
-                        <phase>generate-resources</phase>
-                        <goals>
-                            <goal>copy-resources</goal>
-                        </goals>
-                        <configuration>
-                            <outputDirectory>${redistribution.directory}</outputDirectory>
-                            <resources>
-                                <resource>
-                                    <directory>src/main/redistribution</directory>
-                                    <filtering>true</filtering>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-jar-plugin</artifactId>
-                <version>3.5.1</version>
-                <executions>
-                    <execution>
-                        <id>attach-redistribution-resources</id>
-                        <!-- The reactor also resolves dependencies during compile and test. -->
-                        <phase>process-resources</phase>
-                        <goals>
-                            <goal>jar</goal>
-                        </goals>
-                        <configuration>
-                            <classifier>redistribution</classifier>
-                            <classesDirectory>${redistribution.directory}</classesDirectory>
-                            <archive>
-                                <addMavenDescriptor>false</addMavenDescriptor>
-                            </archive>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
-    </build>
 </project>

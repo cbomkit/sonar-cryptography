@@ -45,9 +45,9 @@ import org.sonar.api.utils.Version;
 
 /**
  * The scanner and SonarLint load analyzers per detected language, so this plugin may run without
- * sonar-java or sonar-python, or without both on a C#-only project. Reproduces that by hiding the
- * analyzers' packages from the plugin's classloader, then loads every registered extension and runs
- * the CBOM post-job's manager.
+ * sonar-java, sonar-python or sonar-cxx, or without any of them on a C#-only project. Reproduces
+ * that by hiding the analyzers' packages from the plugin's classloader, then loads every registered
+ * extension and runs the CBOM post-job's manager.
  */
 class MissingAnalyzerTest {
 
@@ -93,9 +93,15 @@ class MissingAnalyzerTest {
         }
     }
 
-    @ParameterizedTest(name = "java={0}, python={1}")
-    @CsvSource({"true,false", "false,true", "false,false", "true,true"})
-    void registersAvailableAnalyzers(boolean java, boolean python) throws Exception {
+    @ParameterizedTest(name = "java={0}, python={1}, cxx={2}")
+    @CsvSource({
+        "true,false,true",
+        "false,true,false",
+        "false,false,false",
+        "true,true,true",
+        "false,false,true"
+    })
+    void registersAvailableAnalyzers(boolean java, boolean python, boolean cxx) throws Exception {
         // The active profiles determine which language adapters are on the test classpath.
         boolean javaSelected = hasLanguageModule("Java");
         boolean pythonSelected = hasLanguageModule("Python");
@@ -104,6 +110,7 @@ class MissingAnalyzerTest {
         boolean cxxSelected = hasLanguageModule("Cxx");
         boolean javaAvailable = javaSelected && java;
         boolean pythonAvailable = pythonSelected && python;
+        boolean cxxAvailable = cxxSelected && cxx;
 
         // Reproduce the scanner classpath for the project's detected languages.
         List<String> hidden = new ArrayList<>();
@@ -112,6 +119,9 @@ class MissingAnalyzerTest {
         }
         if (!python) {
             hidden.addAll(List.of("org.sonar.plugins.python.", "org.sonar.python."));
+        }
+        if (!cxx) {
+            hidden.addAll(List.of("org.sonar.plugins.cxx.", "org.sonar.cxx.", "com.sonar.cxx."));
         }
 
         // Define the plugin exactly as the scanner would with this classloader.
@@ -150,11 +160,7 @@ class MissingAnalyzerTest {
             assertExtension(names, "PythonCheckRegistrar", pythonAvailable);
             assertExtension(names, "CryptoGoSensor", goSelected);
             assertExtension(names, "CryptoCSharpSensor", csharpSelected);
-            assertExtension(names, "CxxCheckRegistrar", cxxSelected);
-
-            // The C/C++ module bundles sonar-cxx, whose language and sensor run its checks.
-            assertExtension(names, "CxxLanguage", cxxSelected);
-            assertExtension(names, "CxxSquidSensor", cxxSelected);
+            assertExtension(names, "CxxCheckRegistrar", cxxAvailable);
             assertThat(names).contains("OutputFileJob");
 
             // What the scanner's container does: load each extension and read its annotations.
@@ -173,7 +179,7 @@ class MissingAnalyzerTest {
             if (csharpSelected) {
                 aggregators.add("CSharpAggregator");
             }
-            if (cxxSelected) {
+            if (cxxAvailable) {
                 aggregators.add("CxxAggregator");
             }
             if (javaAvailable) {

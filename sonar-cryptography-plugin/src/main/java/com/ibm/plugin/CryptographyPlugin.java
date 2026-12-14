@@ -38,9 +38,6 @@ public class CryptographyPlugin implements Plugin {
 
         LOGGER.info("Sonar Cryptography initialized in context (" + product + ")");
 
-        // Define the analyzers the selected languages bundle before the checks that run in them.
-        GeneratedLanguageModules.defineBundledPlugins(context);
-
         // Register rule definitions for the selected languages and scanner extensions as available.
         context.addExtensions(Configuration.getPropertyDefinitions());
         for (LanguageRegistration language : GeneratedLanguageModules.MODULES) {
