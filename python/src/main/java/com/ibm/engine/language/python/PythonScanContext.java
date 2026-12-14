@@ -19,8 +19,11 @@
  */
 package com.ibm.engine.language.python;
 
+import com.ibm.engine.language.EvidencePath;
 import com.ibm.engine.language.IScanContext;
+import java.nio.file.Path;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.plugins.python.api.IssueLocation;
 import org.sonar.plugins.python.api.PythonCheck;
@@ -28,8 +31,13 @@ import org.sonar.plugins.python.api.PythonCheck.PreciseIssue;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.tree.*;
 
-public record PythonScanContext(@Nonnull PythonVisitorContext pythonVisitorContext)
+public record PythonScanContext(
+        @Nonnull PythonVisitorContext pythonVisitorContext, @Nullable Path projectDirectory)
         implements IScanContext<PythonCheck, Tree> {
+
+    public PythonScanContext(@Nonnull PythonVisitorContext pythonVisitorContext) {
+        this(pythonVisitorContext, null);
+    }
 
     @Override
     public void reportIssue(
@@ -50,5 +58,11 @@ public record PythonScanContext(@Nonnull PythonVisitorContext pythonVisitorConte
     @Override
     public @Nonnull String getFilePath() {
         return pythonVisitorContext.pythonFile().uri().getPath();
+    }
+
+    @Override
+    public @Nonnull String getRelativePath() {
+        var file = pythonVisitorContext.pythonFile();
+        return EvidencePath.forSource(file.uri(), file.toString(), projectDirectory);
     }
 }

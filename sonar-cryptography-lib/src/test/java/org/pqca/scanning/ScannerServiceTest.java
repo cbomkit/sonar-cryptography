@@ -22,7 +22,11 @@ package org.pqca.scanning;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.utils.DetectionLocation;
 import java.io.File;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -35,9 +39,33 @@ import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pqca.indexing.ProjectModule;
+import org.pqca.progress.IProgressDispatcher;
+import org.pqca.progress.ProgressMessage;
 
 public class ScannerServiceTest {
+    @Test
+    void acceptsAbsoluteLocationsFromExternalCallers(@TempDir Path project) {
+        List<ProgressMessage> progress = new ArrayList<>();
+        ScannerService scanner = scanner(progress::add, project.toFile());
+        String absolute = project.resolve("src/Keys.java").toString();
+        scanner.accept(List.of(new RSA(new DetectionLocation(absolute, 1, 0, List.of(), null))));
+
+        var component = scanner.getBOM().orElseThrow().getComponents().getFirst();
+        assertThat(component.getEvidence().getOccurrences())
+                .extracting(Occurrence::getLocation)
+                .containsExactly("src/Keys.java");
+
+        // Repeating the same location as a relative path should not emit a second progress event.
+        scanner.accept(List.of(new RSA(new DetectionLocation("src/Keys.java", 1, 0))));
+        assertThat(progress)
+                .extracting(ProgressMessage::message)
+                .singleElement()
+                .asString()
+                .contains("\"location\":\"src/Keys.java\"");
+    }
+
     @Test
     void testDeduplication() {
         // Create a component with two identical findings
@@ -62,14 +90,7 @@ public class ScannerServiceTest {
         c.setEvidence(e);
 
         // Exercise the shared scanner state in every language selection.
-        ScannerService scannerService =
-                new ScannerService(null, new File(".")) {
-                    @Override
-                    protected ScanResultDTO analyze(
-                            List<ProjectModule> index, Consumer<List<INode>> findings) {
-                        throw new UnsupportedOperationException();
-                    }
-                };
+        ScannerService scannerService = scanner(null, new File("."));
         Optional<Component> deduplicated = scannerService.deduplicateFindings(c);
         // Deduplicating this component should produce a component with only one
         // finding.
@@ -87,5 +108,15 @@ public class ScannerServiceTest {
         // return Optional.empty().
         deduplicated = scannerService.deduplicateFindings(c);
         assertThat(deduplicated).isEmpty();
+    }
+
+    private static ScannerService scanner(IProgressDispatcher progress, File directory) {
+        return new ScannerService(progress, directory) {
+            @Override
+            protected ScanResultDTO analyze(
+                    List<ProjectModule> index, Consumer<List<INode>> findings) {
+                throw new UnsupportedOperationException();
+            }
+        };
     }
 }

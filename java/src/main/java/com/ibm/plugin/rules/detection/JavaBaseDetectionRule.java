@@ -90,12 +90,12 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
      */
     @Override
     public void visitNode(@Nonnull Tree tree) {
+        JavaScanContext scanContext = new JavaScanContext(this.context, projectDirectory());
         detectionRules.forEach(rule -> {
             // Give each rule its own detection store for this node.
             DetectionExecutive<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionExecutive =
                     JavaAggregator.getLanguageSupport()
-                            .createDetectionExecutive(
-                                    tree, rule, new JavaScanContext(this.context));
+                            .createDetectionExecutive(tree, rule, scanContext);
 
             // Attach the finding callback before starting the rule.
             detectionExecutive.subscribe(this::update);

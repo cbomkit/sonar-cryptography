@@ -72,7 +72,7 @@ public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetecti
     }
 
     private void analyzeBlock(@Nonnull CheckContext ctx, @Nonnull BlockTree block) {
-        GoScanContext scanContext = new GoScanContext(ctx);
+        GoScanContext scanContext = new GoScanContext(ctx, projectDirectory());
 
         // Two calls to the same factory must not share a root store.
         GoBaseMethodVisitor.visitBlock(

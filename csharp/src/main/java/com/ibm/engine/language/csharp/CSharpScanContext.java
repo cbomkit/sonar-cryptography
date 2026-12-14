@@ -21,6 +21,7 @@ package com.ibm.engine.language.csharp;
 
 import com.ibm.engine.language.IScanContext;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
+import java.nio.file.Path;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
@@ -40,12 +41,21 @@ import org.sonar.check.Rule;
  * @param sensorContext the SonarQube sensor context for the current analysis
  * @param inputFile the file currently being analysed
  * @param repositoryKey the rule repository key (e.g. {@code "sonar-cs-crypto"})
+ * @param projectDirectory the standalone scan root, or {@code null} for a SonarQube analysis
  */
 public record CSharpScanContext(
         @Nonnull SensorContext sensorContext,
         @Nonnull InputFile inputFile,
-        @Nonnull String repositoryKey)
+        @Nonnull String repositoryKey,
+        @Nullable Path projectDirectory)
         implements IScanContext<CSharpCheck, CSharpTree> {
+
+    public CSharpScanContext(
+            @Nonnull SensorContext sensorContext,
+            @Nonnull InputFile inputFile,
+            @Nonnull String repositoryKey) {
+        this(sensorContext, inputFile, repositoryKey, null);
+    }
 
     @Override
     public void reportIssue(

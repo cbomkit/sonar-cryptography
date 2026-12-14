@@ -59,29 +59,17 @@ class PythonScannerServiceTest {
         assertableCBOM.hasNumberOfDetections(5);
         assertThat(PythonAggregator.getDetectedNodes()).isEmpty();
 
-        assertThat(
-                        assertableCBOM.hasDetectionWithNameAt(
-                                "SHA-256", PY_TEST_BASE_DIR + "/generate_key.py", 4))
+        assertThat(assertableCBOM.hasDetectionWithNameAt("SHA-256", "generate_key.py", 4)).isTrue();
+
+        assertThat(assertableCBOM.hasDetectionWithNameAt("AES-128-CBC-PKCS7", "generate_key.py", 4))
                 .isTrue();
 
-        assertThat(
-                        assertableCBOM.hasDetectionWithNameAt(
-                                "AES-128-CBC-PKCS7", PY_TEST_BASE_DIR + "/generate_key.py", 4))
+        assertThat(assertableCBOM.hasDetectionWithNameAt("HMAC-SHA-256", "generate_key.py", 4))
                 .isTrue();
 
-        assertThat(
-                        assertableCBOM.hasDetectionWithNameAt(
-                                "HMAC-SHA-256", PY_TEST_BASE_DIR + "/generate_key.py", 4))
-                .isTrue();
+        assertThat(assertableCBOM.hasDetectionWithNameAt("Fernet", "generate_key.py", 4)).isTrue();
 
-        assertThat(
-                        assertableCBOM.hasDetectionWithNameAt(
-                                "Fernet", PY_TEST_BASE_DIR + "/generate_key.py", 4))
-                .isTrue();
-
-        assertThat(
-                        assertableCBOM.hasDetectionWithNameAt(
-                                "secret-key", PY_TEST_BASE_DIR + "/generate_key.py", 4))
+        assertThat(assertableCBOM.hasDetectionWithNameAt("secret-key", "generate_key.py", 4))
                 .isTrue();
     }
 

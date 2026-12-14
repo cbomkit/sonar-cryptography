@@ -181,7 +181,7 @@ public final class JavaScannerService extends ScannerService {
                         getMeasurer(sensorContext),
                         javaResourceLocator,
                         null,
-                        new JavaDetectionCollectionRule(findings));
+                        new JavaDetectionCollectionRule(findings, projectDirectory.toPath()));
 
         // Scan each indexed module and report its progress.
         long scanTimeStart = System.currentTimeMillis();

@@ -66,6 +66,7 @@ public final class ProfileCheckCbom {
             throws IOException {
         Path path = FIXTURES.resolve(folder).resolve(fileName);
         return TestInputFileBuilder.create("profile-check", fileName)
+                .setProjectBaseDir(FIXTURES)
                 .setModuleBaseDir(FIXTURES.resolve(folder))
                 .setContents(Files.readString(path, StandardCharsets.UTF_8))
                 .setCharset(StandardCharsets.UTF_8)
@@ -97,6 +98,10 @@ public final class ProfileCheckCbom {
         assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
         List<String> names = document.path("components").findValuesAsText("name");
         assertThat(names).contains(expectedAssets);
+        // The analyzer's project path includes the module even when the sensor runs inside it.
+        assertThat(document.path("components").findValuesAsText("location"))
+                .isNotEmpty()
+                .allSatisfy(location -> assertThat(location).startsWith(language + "/"));
         return document;
     }
 }

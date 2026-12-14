@@ -21,6 +21,7 @@ package org.pqca.scanning;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.engine.language.EvidencePath;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.version.LibrarySelection;
@@ -30,7 +31,8 @@ import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
-import java.io.IOException;
+import java.nio.file.InvalidPathException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -71,7 +73,7 @@ public abstract class ScannerService implements IScannerService {
     protected ScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
         this.progressDispatcher = progressDispatcher;
-        this.projectDirectory = projectDirectory;
+        this.projectDirectory = projectDirectory.toPath().toAbsolutePath().normalize().toFile();
         this.findings = new HashSet<>();
         this.cbomOutputFile = new CBOMOutputFile();
     }
@@ -161,12 +163,12 @@ public abstract class ScannerService implements IScannerService {
         final CBOMOutputFileFactory fileFactory = new CBOMOutputFileFactory();
         final CBOMOutputFile findingsAsCBOM = fileFactory.createOutputFormat(nodes);
         for (Component component : findingsAsCBOM.getBom().getComponents()) {
+            sanitizeOccurrence(projectDirectory, component);
             Optional<Component> deduplicated = deduplicateFindings(component);
             if (deduplicated.isEmpty()) {
                 continue;
             }
             Component finding = deduplicated.get();
-            sanitizeOccurrence(projectDirectory, finding);
             try {
                 this.progressDispatcher.send(
                         new ProgressMessage(
@@ -209,12 +211,15 @@ public abstract class ScannerService implements IScannerService {
 
     @Nonnull
     protected synchronized Optional<Bom> getBOM() {
-        // Store source locations relative to the scanned directory.
+        // Callers can also pass nodes with absolute locations directly to accept().
         final Bom bom = this.cbomOutputFile.getBom();
         bom.getComponents().forEach(component -> sanitizeOccurrence(projectDirectory, component));
         return Optional.of(bom);
     }
 
+    /**
+     * Makes absolute file locations inside the project relative. Scans already do this at source.
+     */
     public static void sanitizeOccurrence(
             @Nonnull final File baseDirectory, @Nonnull Component component) {
         // A component may have no source locations to make relative.
@@ -222,25 +227,19 @@ public abstract class ScannerService implements IScannerService {
                 Optional.ofNullable(component.getEvidence())
                         .map(Evidence::getOccurrences)
                         .orElseGet(List::of);
-        if (occurrenceList.isEmpty()) {
-            return;
-        }
-
-        // Strip the base path from occurrences inside the scanned directory.
-        try {
-            final String baseDirPath = baseDirectory.getCanonicalPath();
-            final String prefix =
-                    baseDirPath.endsWith(File.separator)
-                            ? baseDirPath
-                            : baseDirPath + File.separator;
-            for (Occurrence occurrence : occurrenceList) {
-                String location = occurrence.getLocation();
-                if (location != null && location.startsWith(prefix)) {
-                    occurrence.setLocation(location.substring(prefix.length()));
-                }
+        for (Occurrence occurrence : occurrenceList) {
+            String location = occurrence.getLocation();
+            if (location == null) {
+                continue;
             }
-        } catch (IOException ioe) {
-            LOGGER.debug("Could not resolve scan directory {}", baseDirectory, ioe);
+            try {
+                Path file = Path.of(location);
+                if (file.isAbsolute()) {
+                    occurrence.setLocation(EvidencePath.relativeTo(baseDirectory.toPath(), file));
+                }
+            } catch (InvalidPathException ignored) {
+                // An externally supplied occurrence need not be a local file.
+            }
         }
     }
 }

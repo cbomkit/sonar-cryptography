@@ -102,7 +102,7 @@ public final class CSharpScannerService extends ScannerService {
 
             final SensorContextTester sensorContext = SensorContextTester.create(projectDirectory);
             project.inputFileList().forEach(sensorContext.fileSystem()::add);
-            CryptoCSharpSensor.execute(sensorContext, checks);
+            CryptoCSharpSensor.execute(sensorContext, checks, projectDirectory.toPath());
 
             counter += 1;
         }

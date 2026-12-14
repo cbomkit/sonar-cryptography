@@ -26,6 +26,11 @@ import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
 
+/**
+ * Both scan methods report evidence relative to the project directory supplied to the scanner,
+ * including any module prefix. Files outside that directory retain absolute paths. Locations use
+ * {@code /} separators and follow the indexed path without resolving symbolic links.
+ */
 public interface IScannerService extends Consumer<List<INode>> {
 
     /** Scans the modules and returns the CBOM of every finding this scanner has made. */
@@ -40,10 +45,6 @@ public interface IScannerService extends Consumer<List<INode>> {
      * CBOMOutputFile::add}, so that one CBOM lists each asset once with its occurrences in every
      * language. The collector is called on the scanning thread, one finding at a time. Scans that
      * run at the same time call a shared collector concurrently.
-     *
-     * <p>A location is relative to the working directory if the file is inside it, and absolute
-     * otherwise. {@link ScannerService#sanitizeOccurrence} makes an absolute location relative to
-     * the project directory, as {@link #scan(List)} does.
      *
      * @return the scan's timing and source counts, without a CBOM
      */

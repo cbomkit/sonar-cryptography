@@ -106,7 +106,9 @@ public final class GoScannerService extends ScannerService {
     private void analyzeModules(List<ProjectModule> index, Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // Reuse the Go sensor's package analysis with just the inventory check.
-        GoChecks checks = new InventoryChecks(new GoDetectionCollectionRule(findings));
+        GoChecks checks =
+                new InventoryChecks(
+                        new GoDetectionCollectionRule(findings, projectDirectory.toPath()));
 
         // Share one native process across the modules in this scan.
         File workDirectory;
