@@ -43,7 +43,7 @@ import javax.annotation.Nullable;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.go.symbols.Usage;
 import org.sonar.go.symbols.Usage.UsageType;
-import org.sonar.plugins.go.api.AssignmentExpressionTree;
+import org.sonar.go.utils.ExpressionUtils;
 import org.sonar.plugins.go.api.BlockTree;
 import org.sonar.plugins.go.api.CompositeLiteralTree;
 import org.sonar.plugins.go.api.FunctionDeclarationTree;
@@ -53,7 +53,6 @@ import org.sonar.plugins.go.api.IdentifierTree;
 import org.sonar.plugins.go.api.LiteralTree;
 import org.sonar.plugins.go.api.MemberSelectTree;
 import org.sonar.plugins.go.api.ParameterTree;
-import org.sonar.plugins.go.api.ReturnTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.UnaryExpressionTree;
 import org.sonar.plugins.go.api.VariableDeclarationTree;
@@ -84,64 +83,7 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
         if (tree instanceof BlockTree blockTree) {
-            for (Tree item : blockTree.statementOrExpressions()) {
-                if (item instanceof VariableDeclarationTree variableDeclarationTree) {
-                    for (Tree initializer : variableDeclarationTree.initializers()) {
-                        if (initializer instanceof FunctionInvocationTree functionInvocation) {
-                            analyseInvocationChain(
-                                    functionInvocation,
-                                    variableDeclarationTree.identifiers(),
-                                    blockTree);
-                        } else if (initializer
-                                instanceof CompositeLiteralTree compositeLiteralTree) {
-                            CompositeLiteralWithBlockTree wrappedTree =
-                                    new CompositeLiteralWithBlockTree(
-                                            compositeLiteralTree,
-                                            variableDeclarationTree.identifiers(),
-                                            blockTree);
-                            if (detectionStore
-                                    .getDetectionRule()
-                                    .match(
-                                            wrappedTree,
-                                            handler.getLanguageSupport().translation())) {
-                                this.analyseCompositeLiteral(wrappedTree);
-                            }
-                        }
-                    }
-                } else if (item instanceof AssignmentExpressionTree assignmentExpressionTree) {
-                    Tree assignedValue = assignmentExpressionTree.statementOrExpression();
-                    if (assignedValue instanceof FunctionInvocationTree functionInvocation) {
-                        analyseInvocationChain(
-                                functionInvocation,
-                                assignmentExpressionTree.leftHandSide()
-                                                instanceof IdentifierTree identifierTree
-                                        ? List.of(identifierTree)
-                                        : null,
-                                blockTree);
-                    } else if (assignedValue instanceof CompositeLiteralTree compositeLiteralTree) {
-                        CompositeLiteralWithBlockTree wrappedTree =
-                                new CompositeLiteralWithBlockTree(
-                                        compositeLiteralTree,
-                                        assignmentExpressionTree.leftHandSide()
-                                                        instanceof IdentifierTree identifierTree
-                                                ? List.of(identifierTree)
-                                                : null,
-                                        blockTree);
-                        if (detectionStore
-                                .getDetectionRule()
-                                .match(wrappedTree, handler.getLanguageSupport().translation())) {
-                            this.analyseCompositeLiteral(wrappedTree);
-                        }
-                    }
-                } else if (item instanceof ReturnTree returnTree) {
-                    // Visit returned calls in block scope without binding an assigned identifier.
-                    for (Tree expression : returnTree.expressions()) {
-                        if (expression instanceof FunctionInvocationTree functionInvocation) {
-                            analyseInvocationChain(functionInvocation, List.of(), blockTree);
-                        }
-                    }
-                }
-            }
+            GoBaseMethodVisitor.visitBlock(blockTree, candidate -> run(traceSymbol, candidate));
         } else if (tree instanceof MemberSelectTree memberSelectTree) {
             // Handle function reference passed as a parameter (e.g., sha256.New in hmac.New)
             // The MemberSelectTree represents a function reference without invocation
@@ -177,27 +119,6 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             // to find dsa.GenerateParameters(params, ...) in the same block.
             BlockTree blockTree = identifierWithBlockTree.blockTree();
             this.run(traceSymbol, blockTree);
-        }
-    }
-
-    private void analyseInvocationChain(
-            @Nonnull FunctionInvocationTree invocation,
-            @Nullable List<IdentifierTree> assignedIdentifiers,
-            @Nonnull BlockTree blockTree) {
-        // Visit the receiver first. Only the outer call binds to the statement's results.
-        if (invocation.memberSelect() instanceof MemberSelectTree memberSelect
-                && memberSelect.expression() instanceof FunctionInvocationTree receiverCall) {
-            analyseInvocationChain(receiverCall, List.of(), blockTree);
-        }
-
-        // Match and analyze this call in the same scope as its enclosing statement.
-        handler.addCallToCallStack(invocation, detectionStore.getScanContext(), null);
-        if (detectionStore
-                .getDetectionRule()
-                .match(invocation, handler.getLanguageSupport().translation())) {
-            analyseExpression(
-                    new FunctionInvocationWIthIdentifiersTree(
-                            invocation, assignedIdentifiers, blockTree));
         }
     }
 
@@ -509,10 +430,10 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 FunctionInvocationWIthIdentifiersTree functionInvocationWIthIdentifiersTree) {
             for (IdentifierTree identifierTree :
                     functionInvocationWIthIdentifiersTree.identifiers()) {
-                if (identifierTree.type().equals("error")) {
+                if ("error".equals(identifierTree.type()) || "_".equals(identifierTree.name())) {
                     continue;
                 }
-                return Optional.of(TraceSymbol.createFrom(identifierTree.symbol()));
+                return Optional.ofNullable(identifierTree.symbol()).map(TraceSymbol::createFrom);
             }
         }
         return Optional.empty();
@@ -553,27 +474,34 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     @Override
     public boolean isInvocationOnVariable(
             Tree methodInvocation, @Nonnull TraceSymbol<Symbol> variableSymbol) {
-        if (!variableSymbol.is(TraceSymbol.State.SYMBOL)) {
-            return false;
-        }
         Symbol variable = variableSymbol.getSymbol();
-        if (variable == null) {
+        if (variable == null
+                || !(methodInvocation instanceof FunctionInvocationTree call)
+                || !(call.memberSelect() instanceof MemberSelectTree member)
+                || !(ExpressionUtils.skipParentheses(member.expression())
+                        instanceof IdentifierTree owner)) {
             return false;
         }
-        // For Go, check if the method invocation is called on the tracked variable
-        // This would require examining the receiver of the function invocation
-        // Currently limited support
-        return false;
+        if (owner.symbol() == variable) {
+            return true;
+        }
+        // Go's cipher modes take the block as their first argument, e.g. cipher.NewGCM(block).
+        return "crypto/cipher".equals(owner.packageName())
+                && call.arguments() != null
+                && !call.arguments().isEmpty()
+                && ExpressionUtils.skipParentheses(call.arguments().getFirst())
+                        instanceof IdentifierTree block
+                && block.symbol() == variable;
     }
 
     @Override
     public boolean isInitForVariable(Tree newClass, @Nonnull TraceSymbol<Symbol> variableSymbol) {
-        // Go doesn't have new class syntax - check if this is an assignment
-        if (!variableSymbol.is(TraceSymbol.State.SYMBOL)) {
-            return false;
-        }
-        // Currently limited support for Go
-        return false;
+        // A reassigned symbol cannot identify a unique source.
+        Symbol variable = variableSymbol.getSymbol();
+        Tree value = variable == null ? null : variable.getSafeValue();
+        return value != null
+                && newClass instanceof FunctionInvocationWIthIdentifiersTree call
+                && ExpressionUtils.skipParentheses(value) == call.invocation();
     }
 
     /**

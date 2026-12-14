@@ -19,9 +19,7 @@
  */
 package com.ibm.engine.language.go.tree;
 
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.go.impl.FunctionInvocationTreeImpl;
@@ -32,19 +30,41 @@ import org.sonar.plugins.go.api.IdentifierTree;
 public final class FunctionInvocationWIthIdentifiersTree extends FunctionInvocationTreeImpl
         implements FunctionInvocationTree, ITreeWithBlock {
     @Nonnull private final List<IdentifierTree> identifiers;
-    private final BlockTree blockTree;
+    @Nonnull private final BlockTree blockTree;
+    @Nonnull private final FunctionInvocationTree invocation;
+    @Nullable private final FunctionInvocationWIthIdentifiersTree nextCall;
 
     public FunctionInvocationWIthIdentifiersTree(
             @Nonnull FunctionInvocationTree functionInvocationTree,
             @Nullable List<IdentifierTree> identifiers,
             @Nonnull BlockTree blockTree) {
+        this(functionInvocationTree, identifiers, blockTree, null);
+    }
+
+    public FunctionInvocationWIthIdentifiersTree(
+            @Nonnull FunctionInvocationTree functionInvocationTree,
+            @Nullable List<IdentifierTree> identifiers,
+            @Nonnull BlockTree blockTree,
+            @Nullable FunctionInvocationWIthIdentifiersTree nextCall) {
         super(
                 functionInvocationTree.metaData(),
                 functionInvocationTree.memberSelect(),
                 functionInvocationTree.arguments(),
                 functionInvocationTree.returnTypes());
-        this.identifiers = Optional.ofNullable(identifiers).orElse(new ArrayList<>());
+        this.invocation = functionInvocationTree;
+        this.identifiers = identifiers == null ? List.of() : identifiers;
         this.blockTree = blockTree;
+        this.nextCall = nextCall;
+    }
+
+    @Nonnull
+    public FunctionInvocationTree invocation() {
+        return invocation;
+    }
+
+    /** The immediate call on this result, if any. Go trees have no parent pointer. */
+    @Nullable public FunctionInvocationWIthIdentifiersTree nextCall() {
+        return nextCall;
     }
 
     @Nonnull

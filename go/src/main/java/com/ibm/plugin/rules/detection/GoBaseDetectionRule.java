@@ -20,7 +20,7 @@
 package com.ibm.plugin.rules.detection;
 
 import com.ibm.engine.detection.Finding;
-import com.ibm.engine.executive.DetectionExecutive;
+import com.ibm.engine.language.go.GoBaseMethodVisitor;
 import com.ibm.engine.language.go.GoScanContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
@@ -68,24 +68,24 @@ public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetecti
 
     @Override
     public void initialize(@Nonnull InitContext init) {
-        // Register handler for function invocations
-        init.register(BlockTree.class, this::analyzeFunction);
+        init.register(BlockTree.class, this::analyzeBlock);
     }
 
-    private void analyzeFunction(@Nonnull CheckContext ctx, @Nonnull Tree tree) {
-        // Share the scan context across the rules for this function.
+    private void analyzeBlock(@Nonnull CheckContext ctx, @Nonnull BlockTree block) {
         GoScanContext scanContext = new GoScanContext(ctx);
 
-        detectionRules.forEach(rule -> {
-            // Give each rule its own detection store.
-            DetectionExecutive<GoCheck, Tree, Symbol, GoScanContext> detectionExecutive =
-                    GoAggregator.getLanguageSupport()
-                            .createDetectionExecutive(tree, rule, scanContext);
-
-            // Attach the finding callback before starting the rule.
-            detectionExecutive.subscribe(this::update);
-            detectionExecutive.start();
-        });
+        // Two calls to the same factory must not share a root store.
+        GoBaseMethodVisitor.visitBlock(
+                block,
+                tree -> {
+                    for (var rule : detectionRules) {
+                        var executive =
+                                GoAggregator.getLanguageSupport()
+                                        .createDetectionExecutive(tree, rule, scanContext);
+                        executive.subscribe(this::update);
+                        executive.start();
+                    }
+                });
     }
 
     /**

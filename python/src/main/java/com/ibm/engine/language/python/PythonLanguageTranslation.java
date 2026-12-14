@@ -66,6 +66,9 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
                     instanceof Name nameTree) { // Rare case when the symbol is not defined,
                 // sometimes for imported classes
                 return List.of(nameTree.name());
+            } else if (callExpression.callee() instanceof QualifiedExpression member
+                    && receiverType(member).isPresent()) {
+                return List.of(member.name().name());
             }
         }
         return List.of();
@@ -92,12 +95,24 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
             // well as the "invoked object type" (`cryptography.hazmat.primitives.asymmetric.dsa`)
             // used in the rule's `forObjectTypes`
             if (callExpression.callee() instanceof QualifiedExpression qualifiedExpression) {
+                Optional<String> type = receiverType(qualifiedExpression);
+                if (type.isPresent()) {
+                    return Optional.of(type.get()::equals);
+                }
                 return PythonSemantic.resolveTreeType(qualifiedExpression.name());
             } else if (callExpression.callee() instanceof Name functionName) {
                 return PythonSemantic.resolveTreeType(functionName);
             }
         }
         return Optional.empty();
+    }
+
+    // The result of factory() has the factory's qualified name, whether inline or assigned.
+    @Nonnull
+    private static Optional<String> receiverType(@Nonnull QualifiedExpression member) {
+        return PythonExpressionResolver.traceVariable(member.qualifier())
+                .filter(CallExpression.class::isInstance)
+                .flatMap(PythonExpressionResolver::getQualifiedName);
     }
 
     @Nonnull

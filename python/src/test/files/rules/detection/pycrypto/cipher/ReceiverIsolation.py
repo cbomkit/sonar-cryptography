@@ -18,7 +18,9 @@ def operations(key, data):
     hashes['digest'] = SHA256.new(data)  # Noncompliant
     c = AES.new(key, AES.MODE_GCM, nonce=a.nonce)  # Noncompliant
     c.decrypt_and_verify(ciphertext, tag)
-    AES.new(key, AES.MODE_ECB).encrypt(data)  # Noncompliant
+    AES.new(key, AES.MODE_ECB).encrypt(  # Noncompliant
+        AES.new(key, AES.MODE_CBC).decrypt(data)  # Noncompliant
+    )
     random_bytes(16)  # Noncompliant
     reused = AES.new(key, AES.MODE_ECB)  # Noncompliant
     reused = DES.new(b'12345678', DES.MODE_ECB)  # Noncompliant

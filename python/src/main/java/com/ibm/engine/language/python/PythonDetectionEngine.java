@@ -343,7 +343,10 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
     @Override
     public Optional<TraceSymbol<Symbol>> getAssignedSymbol(@Nonnull Tree expression) {
         // Trace a call's result only when the assignment has a single target.
-        Tree parent = expression.parent();
+        Tree parent =
+                expression instanceof Expression value
+                        ? PythonExpressionResolver.skipEnclosingParentheses(value).parent()
+                        : expression.parent();
         if (parent == null || !parent.is(Tree.Kind.ASSIGNMENT_STMT)) {
             return Optional.empty();
         }
@@ -413,20 +416,6 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             return false;
         }
         return false;
-    }
-
-    // TraceSymbol identifies the variable, not the assignment. If it was reassigned, the
-    // receiver still matches by symbol but traceVariable cannot identify a unique constructor.
-    private static boolean isInvocationOnUniqueVariable(
-            @Nonnull CallExpression methodInvocationTree,
-            @Nonnull TraceSymbol<Symbol> variableSymbol) {
-        return variableSymbol.is(TraceSymbol.State.SYMBOL)
-                && variableSymbol.getSymbol() != null
-                && methodInvocationTree.callee() instanceof QualifiedExpression member
-                && member.qualifier() instanceof Name receiver
-                && receiver.symbol() == variableSymbol.getSymbol()
-                && PythonExpressionResolver.traceVariable(receiver).orElse(null)
-                        instanceof CallExpression;
     }
 
     @Override
@@ -502,9 +491,8 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
     private void analyseExpression(
             @Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull CallExpression expressionTree) {
         boolean exact = detectionStore.getDetectionRule().shouldMatchExactTypes();
-        if (exact
-                && !traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
-                && !isInvocationOnUniqueVariable(expressionTree, traceSymbol)) {
+        // Receiver calls and exact arguments have already been narrowed to one expression.
+        if (exact && !traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)) {
             return;
         }
         if (detectionStore.getDetectionRule().is(MethodDetectionRule.class)) {
@@ -530,7 +518,7 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
         }
 
         // Python uses CallExpression for both method invocations and constructors.
-        // For non-exact rules the trace constrains parameters, not the action above.
+        // Only argument dependencies still need a search by symbol.
         boolean isInvocation =
                 isInvocationOnVariable(expressionTree, traceSymbol)
                         || isInitForVariable(expressionTree, traceSymbol);
