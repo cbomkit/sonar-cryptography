@@ -101,6 +101,7 @@ class MissingAnalyzerTest {
         boolean pythonSelected = hasLanguageModule("Python");
         boolean goSelected = hasLanguageModule("Go");
         boolean csharpSelected = hasLanguageModule("CSharp");
+        boolean cxxSelected = hasLanguageModule("Cxx");
         boolean javaAvailable = javaSelected && java;
         boolean pythonAvailable = pythonSelected && python;
 
@@ -143,11 +144,17 @@ class MissingAnalyzerTest {
             assertExtension(names, "PythonScannerRuleDefinition", pythonSelected);
             assertExtension(names, "GoScannerRuleDefinition", goSelected);
             assertExtension(names, "CSharpScannerRuleDefinition", csharpSelected);
+            assertExtension(names, "CxxScannerRuleDefinition", cxxSelected);
             assertExtension(names, "JavaCheckRegistrar", javaAvailable);
             assertExtension(names, "JavaDetachedIssueSensor", javaAvailable);
             assertExtension(names, "PythonCheckRegistrar", pythonAvailable);
             assertExtension(names, "CryptoGoSensor", goSelected);
             assertExtension(names, "CryptoCSharpSensor", csharpSelected);
+            assertExtension(names, "CxxCheckRegistrar", cxxSelected);
+
+            // The C/C++ module bundles sonar-cxx, whose language and sensor run its checks.
+            assertExtension(names, "CxxLanguage", cxxSelected);
+            assertExtension(names, "CxxSquidSensor", cxxSelected);
             assertThat(names).contains("OutputFileJob");
 
             // What the scanner's container does: load each extension and read its annotations.
@@ -165,6 +172,9 @@ class MissingAnalyzerTest {
             }
             if (csharpSelected) {
                 aggregators.add("CSharpAggregator");
+            }
+            if (cxxSelected) {
+                aggregators.add("CxxAggregator");
             }
             if (javaAvailable) {
                 aggregators.add("JavaAggregator");

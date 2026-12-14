@@ -264,5 +264,60 @@
                 </dependency>
             </dependencies>
         </profile>
+        <profile>
+            <id>cpp</id>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>cpp</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>cpp</artifactId>
+                    <version>${project.version}</version>
+                    <classifier>redistribution</classifier>
+                    <scope>runtime</scope>
+                </dependency>
+                <!-- Bundled, as sonar-cxx bundles it: SonarQube's container reads its @Nullable on
+                     the CxxSquidSensor constructor that takes the custom rule repositories. Without
+                     it, the container picks a constructor without them and no C/C++ check runs. -->
+                <dependency>
+                    <groupId>com.google.code.findbugs</groupId>
+                    <artifactId>jsr305</artifactId>
+                    <version>3.0.2</version>
+                    <scope>compile</scope>
+                </dependency>
+            </dependencies>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>default</id>
+                                <configuration>
+                                    <!-- sonar-cxx and its libraries load classes by name, which
+                                         minimization cannot see, e.g. jaxen's XPath reader. Keep
+                                         every class, as the standalone library does. -->
+                                    <minimizeJar>false</minimizeJar>
+                                    <filters combine.children="append">
+                                        <!-- The sonar-cxx plugin JAR nests the libraries it uses.
+                                             Shade packages them from their own artifacts. -->
+                                        <filter>
+                                            <artifact>com.github.SonarOpenCommunity.sonar-cxx:sonar-cxx-plugin</artifact>
+                                            <excludes>
+                                                <exclude>META-INF/lib/**</exclude>
+                                            </excludes>
+                                        </filter>
+                                    </filters>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>

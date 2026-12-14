@@ -66,6 +66,9 @@
         <!-- sonar-cxx is not published to Maven Central. JitPack builds this upstream
              pre-release tag; the cpp module declares the repository. -->
         <sonar.cxx.version>cxx-2.4.0-beta.1</sonar.cxx.version>
+        <!-- The commit of that tag, for the cpp module's third-party notice. JitPack's
+             sonar-cxx-plugin JAR records it as its Implementation-Build. -->
+        <sonar.cxx.source.revision>4d3b01d807dac4b487ca7bbe0fb7ab067eba45f3</sonar.cxx.source.revision>
 
         <google-java-format.version>2.0.0</google-java-format.version>
     </properties>
@@ -154,6 +157,16 @@
         <dependency>
           <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
           <artifactId>cxx-squid-bridge</artifactId>
+          <version>${sonar.cxx.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+          <artifactId>sslr-core</artifactId>
+          <version>${sonar.cxx.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+          <artifactId>sonar-cxx-plugin</artifactId>
           <version>${sonar.cxx.version}</version>
         </dependency>
       </dependencies>

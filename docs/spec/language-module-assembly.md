@@ -309,7 +309,19 @@ reads the properties the script sets.
 Language profiles in the plugin POM select dependencies. When the `go` profile
 is active, the Go module prepares the analyzer's source archives and notices in
 an attached redistribution JAR. The Go profile includes that JAR alongside the
-detector, and Shade combines them into the plugin JAR.
+detector, and Shade combines them into the plugin JAR. The `cpp` profile works
+the same way for sonar-cxx, and also turns off Shade's minimization: sonar-cxx
+and its libraries load classes by name. It also bundles JSR 305, which the root
+POM provides only at compile time. SonarQube's container needs its `@Nullable`
+to choose the `CxxSquidSensor` constructor that takes the custom rule
+repositories; without it, the sensor runs without the cryptography checks.
+
+SonarQube has no C/C++ analyzer of its own, so the C/C++ module also bundles the
+analyzer plugin it runs in. Its `language.properties` names that plugin's class
+in `bundledPluginClass`. The assembly script then generates
+`GeneratedLanguageModules.defineBundledPlugins`, which `CryptographyPlugin`
+calls first, so the bundled plugin registers its language, sensor and
+properties.
 
 Keep each language's third-party notices in its own artifact at
 `META-INF/THIRD-PARTY-NOTICES.txt`. Store supporting license files under
@@ -326,6 +338,7 @@ assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-language
     fail if language.properties is missing or lacks id, registrationClass or sonarLanguageKeys
     fail on a duplicate language ID
     require the server plugin key and version property together and fail if the Maven version property is missing or empty
+    if bundledPluginClass is set: fail unless it is a valid class name, and add a call to its define(context) to defineBundledPlugins
     emit a LanguageRegistration with rule definitions and a lazy supplier that calls isScannerAvailable before creating the scanner registration
   write GeneratedLanguageModules.java and add its source root to the Maven project
   set project property sonar.requiredForLanguages to the distinct SonarQube keys, joined with commas
@@ -339,6 +352,7 @@ These files are under `sonar-cryptography-plugin/src/main/java/com/ibm/plugin/`.
 ```text
 CryptographyPlugin (CryptographyPlugin.java)
   define(context):
+    GeneratedLanguageModules.defineBundledPlugins(context)   // e.g. sonar-cxx's CxxPlugin for C/C++
     context.addExtensions(Configuration.getPropertyDefinitions())
     for each registration in GeneratedLanguageModules.MODULES:
       context.addExtensions(registration.ruleDefinitions())

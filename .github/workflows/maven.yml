@@ -31,6 +31,16 @@ jobs:
         cache: maven
     - name: Build with Maven
       run: mvn -B clean package
+    # The default plugin does not include C/C++. Assemble the plugin that bundles
+    # sonar-cxx, run the plugin tests against it, and check what it must carry:
+    # sonar-cxx's licence notice, and JSR 305, without whose @Nullable SonarQube
+    # builds sonar-cxx's sensor without the cryptography checks.
+    - name: Verify the C/C++ plugin assembly
+      run: |
+        mvn -B -Passemble,cpp -pl sonar-cryptography-plugin -am package -Dtest='PluginTest,MissingAnalyzerTest' -Dsurefire.failIfNoSpecifiedTests=false
+        jar=$(ls sonar-cryptography-plugin/target/sonar-cryptography-plugin-*-cpp.jar)
+        unzip -Z1 "$jar" | grep -qx 'javax/annotation/Nullable.class'
+        unzip -p "$jar" META-INF/THIRD-PARTY-NOTICES.txt | grep -q 'GNU Lesser General Public License'
     # The build must not write into the source tree. It used to: the mapper
     # module regenerated ciphersuites.json and JsonCipherSuites.java from a live
     # API on every compile. Fail here if that ever comes back.

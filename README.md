@@ -213,7 +213,8 @@ SonarQube ([more](https://docs.sonarqube.org/latest/setup-and-upgrade/install-a-
 The plugin provides new rules regarding the use of cryptography for the languages included in its build.
 The default JAR provides the **Sonar Cryptography** rule repositories for Java
 (`sonar-java-crypto`), Python (`sonar-python-crypto`), and C# (`sonar-cs-crypto`).
-A build with Go support includes the `sonar-go-crypto` repository.
+A build with Go support includes the `sonar-go-crypto` repository, and a build
+with C/C++ support the `sonar-cxx-crypto` repository.
 
 ### Add Cryptography Rules to your Quality Profile
 
@@ -470,8 +471,8 @@ mvn spotless:check
 ```
 
 The default build includes Java, Python, and C#. To choose the languages or
-include Go, activate `assemble` with one or more of the `java`, `python`,
-`csharp`, and `go` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
+include Go or C/C++, activate `assemble` with one or more of the `java`,
+`python`, `csharp`, `go`, and `cpp` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
 
 ```bash
 mvn clean package -Passemble,go,csharp
@@ -481,6 +482,12 @@ Find the JAR in `sonar-cryptography-plugin/target/`. Custom builds append the
 language IDs in alphabetical order, so this build produces
 `sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
 SonarQube instance.
+
+The `cpp` profile bundles the [C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx),
+which provides the C/C++ language, so do not install sonar-cxx on the same
+SonarQube instance. Set `sonar.cxx.file.suffixes` (for example
+`.c,.h,.cpp,.hpp`) in the project, because sonar-cxx analyses no files until
+it is set.
 
 [^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
 
@@ -516,3 +523,10 @@ sources were matched to the published binaries.
 These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of
 any adapted implementation code still require review before release.
+
+Builds with the `cpp` profile bundle [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx)
+under the [GNU Lesser General Public License v3.0](https://www.gnu.org/licenses/lgpl-3.0.html),
+unmodified and not minimized. These JARs list sonar-cxx and the libraries it
+uses in `META-INF/THIRD-PARTY-NOTICES.txt`. They include the LGPL and GPL texts
+and the libraries' licence files under `META-INF/third-party/sonar-cxx/`, and
+the sonar-cxx source JARs under `META-INF/third-party/sonar-cxx/sources/`.
