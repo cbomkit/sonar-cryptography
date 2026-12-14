@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -41,6 +42,7 @@ import javax.annotation.Nonnull;
  * call with no arguments. The digest is the finding itself. An unresolved hash gives no finding.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetCertificateHash extends DetectionRuleSet<CSharpTree> {
 
     // cert.GetCertHash(hashAlgorithm) / cert.GetCertHashString(hashAlgorithm) /
@@ -55,7 +57,6 @@ public final class DotNetCertificateHash extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // cert.GetCertHash() / cert.GetCertHashString() — the SHA-1 thumbprint
@@ -67,7 +68,6 @@ public final class DotNetCertificateHash extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

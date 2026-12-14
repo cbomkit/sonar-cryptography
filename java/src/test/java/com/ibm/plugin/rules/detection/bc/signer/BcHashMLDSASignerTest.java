@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2025 PQCA
+ * Copyright (C) 2024 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -29,16 +29,22 @@ import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.DigestSize;
+import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.HashMLDSA;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.plugin.TestBase;
 import com.ibm.plugin.rules.detection.bc.BouncyCastleJars;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.java.checks.verifier.CheckVerifier;
@@ -47,7 +53,13 @@ import org.sonar.plugins.java.api.JavaFileScannerContext;
 import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Tree;
 
+/**
+ * {@code HashMLDSASigner} always pre-hashes. With a pure parameter set Bouncy Castle picks SHA-512
+ * itself, in every release the tests pin except 1.81, which used SHAKE256 and is not modelled.
+ */
 class BcHashMLDSASignerTest extends TestBase {
+
+    private final Set<String> seen = new HashSet<>();
 
     @Test
     void test() {
@@ -56,6 +68,13 @@ class BcHashMLDSASignerTest extends TestBase {
                 .withChecks(this)
                 .withClassPath(BouncyCastleJars.latestJar)
                 .verifyIssues();
+        assertThat(seen)
+                .containsExactlyInAnyOrder(
+                        "HashMLDSASigner:ml_dsa_44_with_sha512",
+                        "HashMLDSASigner:ml_dsa_65",
+                        "HashMLDSASigner:ml_dsa_87",
+                        "HashMLDSASigner:",
+                        "MLDSASigner:ml_dsa_44_with_sha512");
     }
 
     @Override
@@ -63,15 +82,66 @@ class BcHashMLDSASignerTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
+        assertThat(detectionStore.getDetectionValues()).hasSize(1);
+        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SignatureContext.class);
+        final IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
+        assertThat(value0).isInstanceOf(ValueAction.class);
+        assertThat(nodes).hasSize(1);
+        final INode node = nodes.get(0);
+        assertThat(node.getKind()).isEqualTo(Signature.class);
+
+        final DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> parameter =
+                getStoreOfValueType(AlgorithmParameter.class, detectionStore.getChildren());
+        final String parameterSet =
+                parameter == null ? "" : parameter.getDetectionValues().get(0).asString();
+        final String key = value0.asString() + ":" + parameterSet;
+        assertThat(seen.add(key)).as("finding %s reported once", key).isTrue();
+
+        switch (key) {
+            case "HashMLDSASigner:ml_dsa_44_with_sha512" ->
+                    assertPreHashConstant(detectionStore, node);
+            case "HashMLDSASigner:ml_dsa_65" -> {
+                // a pure parameter set: Bouncy Castle pre-hashes with SHA-512
+                assertEnrichedSha512(node, "HashML-DSA-65-SHA-512", "65");
+                assertThat(node.getChildren().get(Sign.class)).isNotNull();
+                assertThat(node.getChildren().get(Oid.class).asString())
+                        .isEqualTo("2.16.840.1.101.3.4.3.33");
+            }
+            case "HashMLDSASigner:ml_dsa_87" -> {
+                assertEnrichedSha512(node, "HashML-DSA-87-SHA-512", "87");
+                assertThat(node.getChildren().get(Verify.class)).isNotNull();
+                assertThat(node.getChildren().get(Oid.class).asString())
+                        .isEqualTo("2.16.840.1.101.3.4.3.34");
+            }
+            case "HashMLDSASigner:" -> {
+                // pre-hash is certain, but without the parameter set neither digest nor OID is
+                assertThat(node).isInstanceOf(HashMLDSA.class);
+                assertThat(node.asString()).isEqualTo("HashML-DSA");
+                assertThat(node.getChildren().get(Sign.class)).isNotNull();
+                assertThat(node.getChildren().get(ParameterSetIdentifier.class)).isNull();
+                assertThat(node.getChildren().get(MessageDigest.class)).isNull();
+                assertThat(node.getChildren().get(ExtendableOutputFunction.class)).isNull();
+                assertThat(node.getChildren().get(Oid.class)).isNull();
+            }
+            case "MLDSASigner:ml_dsa_44_with_sha512" -> {
+                // a pre-hash key makes even the pure signer report HashML-DSA, as written
+                assertThat(node).isInstanceOf(HashMLDSA.class);
+                assertThat(node.asString()).isEqualTo("HashML-DSA-44-SHA-512");
+                assertThat(node.getChildren().get(Sign.class)).isNotNull();
+                assertThat(node.getChildren().get(Oid.class).asString())
+                        .isEqualTo("2.16.840.1.101.3.4.3.32");
+            }
+            default ->
+                    throw new IllegalStateException("Unexpected finding " + findingId + ": " + key);
+        }
+    }
+
+    private void assertPreHashConstant(
+            @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
+            @Nonnull INode signatureNode) {
         /*
          * Detection Store
          */
-        assertThat(detectionStore.getDetectionValues()).hasSize(1);
-        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SignatureContext.class);
-        IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
-        assertThat(value0).isInstanceOf(ValueAction.class);
-        assertThat(value0.asString()).isEqualTo("HashMLDSASigner");
-
         DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> store_1 =
                 getStoreOfValueType(OperationMode.class, detectionStore.getChildren());
         assertThat(store_1.getDetectionValues()).hasSize(1);
@@ -92,13 +162,10 @@ class BcHashMLDSASignerTest extends TestBase {
          * Translation
          */
 
-        assertThat(nodes).hasSize(1);
-
         // Signature
-        INode signatureNode = nodes.get(0);
-        assertThat(signatureNode.getKind()).isEqualTo(Signature.class);
+        assertThat(signatureNode).isInstanceOf(HashMLDSA.class);
         assertThat(signatureNode.getChildren()).hasSize(4);
-        assertThat(signatureNode.asString()).isEqualTo("SHA-512-ML-DSA-44");
+        assertThat(signatureNode.asString()).isEqualTo("HashML-DSA-44-SHA-512");
 
         // Oid under Signature
         INode oidNode = signatureNode.getChildren().get(Oid.class);
@@ -119,11 +186,12 @@ class BcHashMLDSASignerTest extends TestBase {
         assertThat(parameterSetIdentifierNode.getChildren()).isEmpty();
         assertThat(parameterSetIdentifierNode.asString()).isEqualTo("44");
 
-        // MessageDigest under Signature
+        // MessageDigest under Signature, named by the key and so detected
         INode messageDigestNode = signatureNode.getChildren().get(MessageDigest.class);
         assertThat(messageDigestNode).isNotNull();
         assertThat(messageDigestNode.getChildren()).hasSize(4);
         assertThat(messageDigestNode.asString()).isEqualTo("SHA-512");
+        assertThat(messageDigestNode.getOrigin()).isEqualTo(NodeOrigin.DETECTED);
 
         // DigestSize under MessageDigest under Signature
         INode digestSizeNode = messageDigestNode.getChildren().get(DigestSize.class);
@@ -148,5 +216,20 @@ class BcHashMLDSASignerTest extends TestBase {
         assertThat(digestNode).isNotNull();
         assertThat(digestNode.getChildren()).isEmpty();
         assertThat(digestNode.asString()).isEqualTo("DIGEST");
+    }
+
+    private static void assertEnrichedSha512(
+            @Nonnull INode node, @Nonnull String name, @Nonnull String parameterSet) {
+        assertThat(node).isInstanceOf(HashMLDSA.class);
+        assertThat(node.asString()).isEqualTo(name);
+        assertThat(node.getChildren().get(ParameterSetIdentifier.class).asString())
+                .isEqualTo(parameterSet);
+        final INode digest = node.getChildren().get(MessageDigest.class);
+        assertThat(digest.asString()).isEqualTo("SHA-512");
+        // the code names no digest: it is the one Bouncy Castle uses, so it is enriched
+        assertThat(digest.getOrigin()).isEqualTo(NodeOrigin.ENRICHED);
+        assertThat(digest.getChildren().get(DigestSize.class).getOrigin())
+                .isEqualTo(NodeOrigin.ENRICHED);
+        assertThat(node.getChildren().get(ExtendableOutputFunction.class)).isNull();
     }
 }

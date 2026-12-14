@@ -19,21 +19,20 @@
  */
 package com.ibm.enricher.algorithm;
 
-import com.ibm.enricher.Enricher;
-import com.ibm.enricher.IEnricher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.collections.AbstractAssetCollection;
-import java.util.ArrayList;
+import java.util.function.UnaryOperator;
 import javax.annotation.Nonnull;
 
-public class AbstractAssetCollectionEnricher implements IEnricher {
+public final class AbstractAssetCollectionEnricher {
 
-    @Nonnull
-    @Override
-    public INode enrich(@Nonnull INode node) {
-        if (node instanceof AbstractAssetCollection<? extends INode> aac) {
-            Enricher.enrich(new ArrayList<INode>(aac.getCollection()));
+    private AbstractAssetCollectionEnricher() {}
+
+    /** Applies in-place enrichment to the existing collection members. */
+    public static void enrichMembers(
+            @Nonnull INode node, @Nonnull UnaryOperator<INode> enrichMember) {
+        if (node instanceof AbstractAssetCollection<?> collection) {
+            collection.getCollection().forEach(enrichMember::apply);
         }
-        return node;
     }
 }

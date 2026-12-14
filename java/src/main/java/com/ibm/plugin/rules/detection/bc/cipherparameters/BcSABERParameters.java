@@ -28,10 +28,12 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcSABERParameters extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> BASE_CONSTRUCTOR =
@@ -46,7 +48,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("boolean")
                     .withMethodParameter("boolean")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_CONSTRUCTOR =
@@ -62,7 +63,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.pqc.crypto.saber.SABERParameters")
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR =
@@ -74,7 +74,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_KEY_CONSTRUCTOR =
@@ -86,7 +85,6 @@ public final class BcSABERParameters extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(BASE_CONSTRUCTOR))
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

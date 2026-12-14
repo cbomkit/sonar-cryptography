@@ -1,0 +1,50 @@
+Sonar Cryptography Plugin ${project.version}
+
+Independently authored Sonar Cryptography Plugin code is licensed under
+Apache License 2.0. See META-INF/LICENSE.txt. Third-party components retain
+their own licences; the Apache licence does not relicense their code.
+
+This JAR contains portions of the Go analyzer.
+
+sonar-go ${sonar.go.version}
+  Maven coordinate: org.sonarsource.go:sonar-go-plugin:${sonar.go.version}
+  Public source tree: https://github.com/SonarSource/sonar-go/tree/${sonar.go.source.revision}
+  Public source archive:
+    https://codeload.github.com/SonarSource/sonar-go/zip/${sonar.go.source.revision}
+  Public source revision: ${sonar.go.source.revision}
+  Public source GitOrigin-RevId: ${sonar.go.source.origin-revision}
+  Maven plugin Implementation-Build: ${sonar.go.implementation-build}
+  Native executable vcs.revision: ${sonar.go.native.build-revision}
+  Published plugin sources:
+    https://repo.maven.apache.org/maven2/org/sonarsource/go/sonar-go-plugin/${sonar.go.version}/sonar-go-plugin-${sonar.go.version}-sources.jar
+  Original legal files: META-INF/third-party/analyzers/sonar-go-plugin-${sonar.go.version}-jar/
+
+The Go analyzer's licence is included at META-INF/third-party/SSALv1.txt and
+in licenses/LICENSE.txt within the original-legal-files directory above. Individual files and embedded third-party
+components may have other licences. Their notices are included with the sources.
+
+Obtaining source
+
+The unmodified Go plugin source JAR from Maven Central is included under
+META-INF/third-party/analyzer-sources/ in this JAR.
+
+The Go plugin source JAR omits the native Go-to-Slang bridge and shaded modules.
+The public source tree is included in the same directory as
+sonar-go-${sonar.go.version}-${sonar.go.source.revision}-source.zip.
+It includes the native bridge, generated-source inputs, GoConverter and build
+scripts. The Java sources in the Maven source JAR match the public tree
+byte-for-byte. The native sources match the public commit whose GitOrigin-RevId
+is the executable vcs.revision listed above. Original legal notices remain
+within the public source archive.
+
+Packaging
+
+Analyzer bytecode is combined with this plugin using Maven Shade with
+minimizeJar enabled. Unused classes are removed; package names are not relocated.
+Analyzer source archives and the namespaced legal files are copied without changes.
+The build configuration is in go/pom.xml and sonar-cryptography-plugin/pom.xml
+in the matching release at https://github.com/cbomkit/sonar-cryptography.
+
+This notice documents redistribution materials. It does not grant additional
+rights or establish that the plugin's functionality or every downstream use
+satisfies SSAL's permitted-purpose restrictions.

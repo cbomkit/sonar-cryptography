@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -58,6 +59,7 @@ import javax.annotation.Nonnull;
  * Windows. That is a property of the code, not of the detection, and the right place to say it is
  * here rather than in the inventory.
  */
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetCipherSuites extends DetectionRuleSet<CSharpTree> {
 
     /**
@@ -79,7 +81,6 @@ public final class DotNetCipherSuites extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherSuiteFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "DotNetTls")
                     .withoutDependingDetectionRules();
 
     @Nonnull

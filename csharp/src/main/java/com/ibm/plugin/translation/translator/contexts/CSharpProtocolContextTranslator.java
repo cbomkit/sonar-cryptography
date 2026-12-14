@@ -25,7 +25,6 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.OperationMode;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
 import com.ibm.mapper.mapper.ssl.SSLVersionMapper;
 import com.ibm.mapper.model.INode;
@@ -56,7 +55,6 @@ public final class CSharpProtocolContextTranslator {
     private static final int TRUE = 1;
 
     public Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<CSharpTree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

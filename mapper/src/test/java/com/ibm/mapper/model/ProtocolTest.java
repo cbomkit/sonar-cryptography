@@ -38,7 +38,7 @@ class ProtocolTest {
     @Test
     void recastConstructor_shouldCopyChildrenMap() {
         DetectionLocation detectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         // Create an original protocol with a child
         Protocol original = new Protocol("TLS", detectionLocation);

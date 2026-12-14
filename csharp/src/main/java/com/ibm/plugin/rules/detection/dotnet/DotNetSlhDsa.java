@@ -30,6 +30,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -173,6 +174,7 @@ import javax.annotation.Nonnull;
  * PKCS#8/SPKI/PEM export — same convention as RSA/ECDsa/ECDiffieHellman/MLKem/MLDsa).
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -190,7 +192,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // slhDsa.VerifyData(data, signature, context) — 2 overloads
@@ -202,7 +203,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // slhDsa.SignPreHash(hash, hashAlgorithmOid, context) — 2 overloads
@@ -214,7 +214,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // slhDsa.VerifyPreHash(hash, signature, hashAlgorithmOid, context) — 2 overloads
@@ -226,7 +225,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     /** Full set of depending rules for {@code SlhDsa}/{@code SlhDsaCng}/{@code SlhDsaOpenSsl}. */
@@ -253,7 +251,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "SLHDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SLHDSA_DEPENDING_RULES);
 
     // SlhDsa.ImportSlhDsaPrivateKey(SlhDsaAlgorithm.SlhDsaSha2_128s, privateKeyBytes)
@@ -268,7 +265,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // private key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "SLHDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SLHDSA_DEPENDING_RULES);
 
     // SlhDsa.ImportSlhDsaPublicKey(SlhDsaAlgorithm.SlhDsaSha2_128s, publicKeyBytes)
@@ -283,7 +279,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // public key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "SLHDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SLHDSA_DEPENDING_RULES);
 
     // =========================================================================
@@ -299,7 +294,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>("SLH-DSA"))
                 .withAnyParameters()
                 .buildForContext(new KeyContext(Map.of("kind", "SLHDSA")))
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(SLHDSA_DEPENDING_RULES);
     }
 
@@ -335,7 +329,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SLH-DSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "SLHDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SLHDSA_DEPENDING_RULES);
 
     // new SlhDsaOpenSsl(safeEvpPKeyHandle)
@@ -347,7 +340,6 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SLH-DSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "SLHDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SLHDSA_DEPENDING_RULES);
 
     @Nonnull

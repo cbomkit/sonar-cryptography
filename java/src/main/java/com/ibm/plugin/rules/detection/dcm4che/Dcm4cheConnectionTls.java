@@ -25,6 +25,7 @@ import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -49,6 +50,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * for those.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dcm4che", note = "every release")
 public final class Dcm4cheConnectionTls extends DetectionRuleSet<Tree> {
 
     private static final String CONNECTION = "org.dcm4che3.net.Connection";
@@ -82,7 +84,6 @@ public final class Dcm4cheConnectionTls extends DetectionRuleSet<Tree> {
             rule = rule.withMethodParameter(STRING).shouldBeDetectedAs(new CipherSuiteFactory<>());
         }
         return rule.buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                .inBundle(() -> "Dcm4che")
                 .withoutDependingDetectionRules();
     }
 
@@ -99,7 +100,6 @@ public final class Dcm4cheConnectionTls extends DetectionRuleSet<Tree> {
             rule = rule.withMethodParameter(STRING).shouldBeDetectedAs(new ProtocolFactory<>());
         }
         return rule.buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                .inBundle(() -> "Dcm4che")
                 .withoutDependingDetectionRules();
     }
 

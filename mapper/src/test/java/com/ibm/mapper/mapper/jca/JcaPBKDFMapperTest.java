@@ -37,7 +37,7 @@ class JcaPBKDFMapperTest {
     @Test
     void base() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaPBKDFMapper jcaPBKDFMapper = new JcaPBKDFMapper();
         Optional<PasswordBasedKeyDerivationFunction> pbkdfOptional =

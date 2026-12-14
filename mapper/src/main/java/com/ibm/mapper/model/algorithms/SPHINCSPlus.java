@@ -29,8 +29,6 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>SLH-DSA (Stateless Hash-Based Digital Signature Algorithm)</h2>
  *
  * <p>
@@ -48,23 +46,32 @@ import javax.annotation.Nonnull;
  * <ul>
  *   <li>SPHINCS+
  * </ul>
+ *
+ * <p>This class is pure SLH-DSA; the pre-hash variant is {@link HashSLHDSA}. A digest child does
+ * not make a node pre-hash. On pure SLH-DSA it is a digest applied to the message before signing,
+ * as Bouncy Castle's {@code DigestingMessageSigner} does, and the signature stays pure SLH-DSA, so
+ * such a digest is kept as a child but is part of neither the name nor the OID.
  */
 public class SPHINCSPlus extends Algorithm implements Signature {
 
     private static final String NAME = "SLH-DSA";
 
+    /** Returns {@code SLH-DSA[-{parameterSet}]} as in the CycloneDX registry. */
     @Override
     public @Nonnull String asString() {
         StringBuilder builtName = new StringBuilder(this.name);
         Optional<INode> parameterSetIdentifier = this.hasChildOfType(ParameterSetIdentifier.class);
         parameterSetIdentifier.ifPresent(node -> builtName.append("-").append(node.asString()));
-        this.hasChildOfType(MessageDigest.class)
-                .ifPresent(node -> builtName.append(node.asString()));
         return builtName.toString();
     }
 
     public SPHINCSPlus(@Nonnull DetectionLocation detectionLocation) {
-        super(NAME, Signature.class, detectionLocation);
+        this(detectionLocation, NAME);
+    }
+
+    /** For {@link HashSLHDSA}, which differs from pure SLH-DSA in name only. */
+    protected SPHINCSPlus(@Nonnull DetectionLocation detectionLocation, @Nonnull String name) {
+        super(name, Signature.class, detectionLocation);
     }
 
     public SPHINCSPlus(MessageDigest messageDigest) {

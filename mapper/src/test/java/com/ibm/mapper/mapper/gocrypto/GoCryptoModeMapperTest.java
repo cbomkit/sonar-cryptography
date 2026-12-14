@@ -35,7 +35,7 @@ import org.junit.jupiter.api.Test;
 class GoCryptoModeMapperTest {
 
     private final DetectionLocation testDetectionLocation =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "GoCrypto");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "go");
 
     @Test
     void gcm() {

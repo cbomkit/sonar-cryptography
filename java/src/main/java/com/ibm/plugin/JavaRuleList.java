@@ -21,6 +21,7 @@ package com.ibm.plugin;
 
 import com.ibm.plugin.rules.JavaInventoryRule;
 import com.ibm.plugin.rules.JavaNoMD5UseRule;
+import com.ibm.plugin.rules.JavaReviewNistP256Rule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -40,7 +41,8 @@ public final class JavaRuleList {
 
     /** These rules are going to target MAIN code only */
     public static @Nonnull List<Class<? extends JavaCheck>> getJavaChecks() {
-        return List.of(JavaInventoryRule.class, JavaNoMD5UseRule.class);
+        return List.of(
+                JavaInventoryRule.class, JavaNoMD5UseRule.class, JavaReviewNistP256Rule.class);
     }
 
     /** These rules are going to target TEST code only */

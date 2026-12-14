@@ -35,7 +35,6 @@ import com.ibm.engine.model.context.ProtocolContext;
 import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.ITranslator;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -75,13 +74,11 @@ public final class JavaTranslator
 
     @Override
     @Nonnull
-    public Optional<INode> translate(
-            @Nonnull final IBundle bundleIdentifier,
+    protected Optional<INode> translate(
             @Nonnull final IValue<Tree> value,
             @Nonnull final DetectionContext detectionValueContext,
             @Nonnull final String filePath) {
-        DetectionLocation detectionLocation =
-                getDetectionContextFrom(value.getLocation(), bundleIdentifier, filePath);
+        DetectionLocation detectionLocation = locationOf(value.getLocation(), filePath);
         if (detectionLocation == null) {
             return Optional.empty();
         }
@@ -91,14 +88,14 @@ public final class JavaTranslator
             JavaCipherContextTranslator javaCipherContextTranslation =
                     new JavaCipherContextTranslator();
             return javaCipherContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // secret key context
         } else if (detectionValueContext.is(SecretKeyContext.class)) {
             JavaSecretKeyContextTranslator javaSecretKeyContextTranslation =
                     new JavaSecretKeyContextTranslator();
             return javaSecretKeyContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // private- / public- / secret- / key context
         } else if (detectionValueContext.is(KeyContext.class)
@@ -107,14 +104,14 @@ public final class JavaTranslator
                 || detectionValueContext.is(SecretKeyContext.class)) {
             JavaKeyContextTranslator javaKeyContextTranslation = new JavaKeyContextTranslator();
             return javaKeyContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // key agreement context
         } else if (detectionValueContext.is(KeyAgreementContext.class)) {
             final JavaKeyAgreementContextTranslator javaKeyAgreementContextTranslator =
                     new JavaKeyAgreementContextTranslator();
             return javaKeyAgreementContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // key derivation function context
         } else if (detectionValueContext.is(KeyDerivationFunctionContext.class)) {
@@ -128,48 +125,48 @@ public final class JavaTranslator
         } else if (detectionValueContext.is(PRNGContext.class)) {
             JavaPRNGContextTranslator javaPRNGContextTranslation = new JavaPRNGContextTranslator();
             return javaPRNGContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // digest context
         } else if (detectionValueContext.is(DigestContext.class)) {
             JavaDigestContextTranslator javaDigestContextTranslation =
                     new JavaDigestContextTranslator();
             return javaDigestContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // signature context
         } else if (detectionValueContext.is(SignatureContext.class)) {
             JavaSignatureContextTranslator javaSignatureContextTranslation =
                     new JavaSignatureContextTranslator();
             return javaSignatureContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // mac context
         } else if (detectionValueContext.is(MacContext.class)) {
             JavaMacContextTranslator javaMacContextTranslation = new JavaMacContextTranslator();
             return javaMacContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // algorithm parameter context
         } else if (detectionValueContext.is(AlgorithmParameterContext.class)) {
             JavaAlgorithmParameterContextTranslator javaAlgorithmParameterContextTranslation =
                     new JavaAlgorithmParameterContextTranslator();
             return javaAlgorithmParameterContextTranslation.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // protocol
         } else if (detectionValueContext.is(ProtocolContext.class)) {
             final JavaProtocolContextTranslator javaProtocolContextTranslator =
                     new JavaProtocolContextTranslator();
             return javaProtocolContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
 
             // authentication interface (contextual evidence)
         } else if (detectionValueContext.is(AuthContext.class)) {
             final JavaAuthContextTranslator javaAuthContextTranslator =
                     new JavaAuthContextTranslator();
             return javaAuthContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         }
         return Optional.empty();
     }
@@ -187,7 +184,7 @@ public final class JavaTranslator
      */
     @Override
     @Nullable public DetectionLocation getDetectionContextFrom(
-            @Nonnull Tree location, @Nonnull IBundle bundle, @Nonnull String filePath) {
+            @Nonnull Tree location, @Nullable String library, @Nonnull String filePath) {
         SyntaxToken firstToken = location.firstToken();
         SyntaxToken lastToken = location.lastToken();
         if (firstToken != null && lastToken != null) {
@@ -240,7 +237,7 @@ public final class JavaTranslator
             Position start = rangeFirst.start();
             int lineNumber = start.line();
             int offset = start.columnOffset();
-            return new DetectionLocation(filePath, lineNumber, offset, keywords, bundle);
+            return new DetectionLocation(filePath, lineNumber, offset, keywords, library);
         }
         return null;
     }

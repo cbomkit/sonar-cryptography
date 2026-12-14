@@ -36,7 +36,7 @@ class PBKDF2EnricherTest extends TestBase {
     @Test
     void oid() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final PBKDF2 pbkdf2 = new PBKDF2(new SHA(Mac.class, testDetectionLocation));
         this.logBefore(pbkdf2);
 

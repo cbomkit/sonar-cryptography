@@ -21,6 +21,8 @@ package com.ibm.plugin;
 
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.File;
+import java.util.List;
+import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.batch.postjob.PostJob;
@@ -29,6 +31,15 @@ import org.sonar.api.batch.postjob.PostJobDescriptor;
 
 public class OutputFileJob implements PostJob {
     private static final Logger LOGGER = LoggerFactory.getLogger(OutputFileJob.class);
+    private final List<LanguageRegistration> modules;
+
+    public OutputFileJob() {
+        this(GeneratedLanguageModules.MODULES);
+    }
+
+    OutputFileJob(@Nonnull List<LanguageRegistration> modules) {
+        this.modules = List.copyOf(modules);
+    }
 
     @Override
     public void describe(PostJobDescriptor postJobDescriptor) {
@@ -46,8 +57,12 @@ public class OutputFileJob implements PostJob {
                         .orElse(Constants.CBOM_OUTPUT_NAME_DEFAULT);
         final boolean behaviorsEnabled =
                 postJobContext.config().getBoolean(Constants.BEHAVIORS_ENABLED).orElse(false);
+
+        // Collect the scanners available for this analysis.
         ScannerManager scannerManager =
-                new ScannerManager(new CBOMOutputFileFactory(behaviorsEnabled));
+                new ScannerManager(
+                        new CBOMOutputFileFactory(behaviorsEnabled),
+                        LanguageRegistration.availableScanners(modules));
 
         // Write the CBOM and report the results of the analysis.
         if (scannerManager.hasResults()) {

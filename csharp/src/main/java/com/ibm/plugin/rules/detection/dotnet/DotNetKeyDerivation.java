@@ -31,9 +31,12 @@ import com.ibm.engine.model.factory.SaltSizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -166,7 +169,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("prk", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_HKDF")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // HKDF.Expand(hashAlgorithmName, prk, outputLength, info) / Expand(..., output, info)
@@ -185,7 +187,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("info", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_HKDF")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // HKDF.DeriveKey(hashAlgorithmName, ikm, outputLength, salt, info) — full Extract+Expand
@@ -207,7 +208,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("info", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_HKDF")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -229,7 +229,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_SP800108_DERIVE_KEY")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> SP800108_DEPENDING_RULES =
@@ -249,7 +248,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_SP800108")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SP800108_DEPENDING_RULES);
 
     // SP800108HmacCounterKdf.DeriveBytes(key, hashAlgorithmName, label, context, keyLengthBytes) —
@@ -270,7 +268,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_SP800108")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -289,7 +286,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_PDB_GET_BYTES")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // pdb.CryptDeriveKey(algName, algHashName, keySize, rgbIV)
@@ -308,7 +304,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("rgbIV", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_PDB_CRYPT_DERIVE_KEY")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // pdb.IterationCount = 100000  →  synthetic set_IterationCount(100000)
@@ -321,7 +316,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new IterationCountFactory<>())
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // pdb.HashName = "SHA256"  →  synthetic set_HashName("SHA256")
@@ -335,7 +329,6 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> PDB_DEPENDING_RULES =
@@ -368,18 +361,31 @@ public final class DotNetKeyDerivation extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("cspParams", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_PASSWORD_DERIVE_BYTES")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(PDB_DEPENDING_RULES);
 
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(
-                HKDF_EXTRACT,
-                HKDF_EXPAND,
-                HKDF_DERIVE_KEY,
-                SP800108_CTOR,
-                SP800108_STATIC_DERIVE_BYTES,
-                PASSWORD_DERIVE_BYTES_CTOR);
+        return Stream.of(AllReleases.class, Since8.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(HKDF_EXTRACT, HKDF_EXPAND, HKDF_DERIVE_KEY, PASSWORD_DERIVE_BYTES_CTOR);
+        }
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, since = "8", note = "added")
+    static final class Since8 extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(SP800108_CTOR, SP800108_STATIC_DERIVE_BYTES);
+        }
     }
 }

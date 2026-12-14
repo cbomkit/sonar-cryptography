@@ -21,9 +21,11 @@ package com.ibm.plugin.translation.reorganizer;
 
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.mapper.reorganizer.rules.KeyAgreementReorganizer;
 import com.ibm.mapper.reorganizer.rules.KeyDerivationReorganizer;
@@ -42,6 +44,15 @@ public final class PythonReorganizerRules {
     @Nonnull
     public static List<IReorganizerRule> rules() {
         return Stream.of(
+                        PythonDigestReorganizer.WRAP_SHA512_TRUNCATED,
+                        SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
+                                Verify.class, ProbabilisticSignatureScheme.class),
+                        SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
+                                Verify.class, Signature.class),
+                        SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
+                                Sign.class, ProbabilisticSignatureScheme.class),
+                        SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
+                                Sign.class, Signature.class),
                         SignatureReorganizer.moveNodesFromUnderFunctionalityUnderNode(
                                 Sign.class, PublicKeyEncryption.class),
                         SignatureReorganizer.moveNodesFromUnderFunctionalityUnderNode(

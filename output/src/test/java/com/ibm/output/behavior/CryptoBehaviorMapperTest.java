@@ -21,7 +21,6 @@ package com.ibm.output.behavior;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.KeyDerivationFunction;
@@ -52,7 +51,7 @@ import org.junit.jupiter.api.Test;
 
 class CryptoBehaviorMapperTest {
 
-    private final IBundle bundle = () -> "Test";
+    private final String bundle = "test";
     private final DetectionLocation loc =
             new DetectionLocation("test.java", 1, 1, Collections.emptyList(), bundle);
     private final CryptoBehaviorMapper mapper = new CryptoBehaviorMapper();

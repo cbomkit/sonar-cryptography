@@ -1,0 +1,604 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "library": "bcprov",
+  "language": "java",
+  "artifact": {
+    "ecosystem": "maven",
+    "coordinates": "org.bouncycastle:bcprov-jdk18on"
+  },
+  "name": "Bouncy Castle lightweight algorithm implementations",
+  "reviewedVersions": [
+    "1.81",
+    "1.82",
+    "1.83",
+    "1.84",
+    "1.85",
+    "1.86",
+    "1.87"
+  ],
+  "packages": [
+    {
+      "name": "org.bouncycastle.crypto.engines",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.digests",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.macs",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.signers",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.agreement",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.generators",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.paddings",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.encodings",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.modes",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.kems",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.fpe",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.crypto.hpke",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.pqc.crypto",
+      "recursive": true
+    }
+  ],
+  "families": {
+    "Digest": [
+      "org.bouncycastle.crypto.Digest",
+      "org.bouncycastle.crypto.digests.SkeinEngine"
+    ],
+    "Cipher": [
+      "org.bouncycastle.crypto.BlockCipher",
+      "org.bouncycastle.crypto.StreamCipher",
+      "org.bouncycastle.crypto.AsymmetricBlockCipher",
+      "org.bouncycastle.crypto.modes.AEADCipher",
+      "org.bouncycastle.crypto.engines.IESEngine",
+      "org.bouncycastle.crypto.engines.SM2Engine",
+      "org.bouncycastle.crypto.engines.CramerShoupCoreEngine",
+      "org.bouncycastle.pqc.crypto.MessageEncryptor",
+      "org.bouncycastle.crypto.fpe.FPEEngine",
+      "org.bouncycastle.crypto.BufferedBlockCipher",
+      "org.bouncycastle.crypto.engines.EthereumIESEngine",
+      "org.bouncycastle.crypto.hpke.AEAD"
+    ],
+    "MAC": [
+      "org.bouncycastle.crypto.Mac"
+    ],
+    "Signature": [
+      "org.bouncycastle.crypto.Signer",
+      "org.bouncycastle.crypto.DSA",
+      "org.bouncycastle.pqc.crypto.MessageSigner"
+    ],
+    "Key agreement": [
+      "org.bouncycastle.crypto.BasicAgreement",
+      "org.bouncycastle.crypto.RawAgreement",
+      "org.bouncycastle.crypto.agreement.srp.SRP6Client",
+      "org.bouncycastle.crypto.agreement.srp.SRP6Server",
+      "org.bouncycastle.crypto.agreement.srp.SRP6VerifierGenerator",
+      "org.bouncycastle.crypto.agreement.DHAgreement",
+      "org.bouncycastle.crypto.agreement.DHUnifiedAgreement",
+      "org.bouncycastle.crypto.agreement.ECDHCUnifiedAgreement",
+      "org.bouncycastle.crypto.agreement.ECVKOAgreement",
+      "org.bouncycastle.crypto.agreement.SM2KeyExchange",
+      "org.bouncycastle.crypto.agreement.ecjpake.ECJPAKEParticipant",
+      "org.bouncycastle.crypto.agreement.jpake.JPAKEParticipant",
+      "org.bouncycastle.pqc.crypto.newhope.NHAgreement",
+      "org.bouncycastle.pqc.crypto.newhope.NHOtherInfoGenerator$PartyU",
+      "org.bouncycastle.pqc.crypto.newhope.NHOtherInfoGenerator$PartyV"
+    ],
+    "KDF and password hashing": [
+      "org.bouncycastle.crypto.DerivationFunction",
+      "org.bouncycastle.crypto.PBEParametersGenerator",
+      "org.bouncycastle.crypto.generators.Argon2BytesGenerator"
+    ],
+    "Key generation": [
+      "org.bouncycastle.crypto.AsymmetricCipherKeyPairGenerator",
+      "org.bouncycastle.crypto.CipherKeyGenerator",
+      "org.bouncycastle.crypto.generators.EphemeralKeyPairGenerator"
+    ],
+    "Key encapsulation": [
+      "org.bouncycastle.crypto.EncapsulatedSecretGenerator",
+      "org.bouncycastle.crypto.EncapsulatedSecretExtractor",
+      "org.bouncycastle.crypto.KeyEncapsulation",
+      "org.bouncycastle.pqc.crypto.ExchangePairGenerator"
+    ],
+    "Key wrapping": [
+      "org.bouncycastle.crypto.Wrapper"
+    ],
+    "Padding": [
+      "org.bouncycastle.crypto.paddings.BlockCipherPadding"
+    ],
+    "Hybrid encryption": [
+      "org.bouncycastle.crypto.hpke.HPKE"
+    ],
+    "Parameter generation": [
+      "org.bouncycastle.crypto.generators.CramerShoupParametersGenerator",
+      "org.bouncycastle.crypto.generators.DHParametersGenerator",
+      "org.bouncycastle.crypto.generators.DSAParametersGenerator",
+      "org.bouncycastle.crypto.generators.ElGamalParametersGenerator",
+      "org.bouncycastle.crypto.generators.GOST3410ParametersGenerator"
+    ]
+  },
+  "explicitTypes": {
+    "org.bouncycastle.crypto.generators.BCrypt": {
+      "family": "KDF and password hashing",
+      "methods": [
+        "generate"
+      ],
+      "reason": "Public static bcrypt entry point"
+    },
+    "org.bouncycastle.crypto.generators.SCrypt": {
+      "family": "KDF and password hashing",
+      "methods": [
+        "generate"
+      ],
+      "reason": "Public static scrypt entry point"
+    },
+    "org.bouncycastle.crypto.generators.OpenBSDBCrypt": {
+      "family": "KDF and password hashing",
+      "methods": [
+        "generate",
+        "checkPassword"
+      ],
+      "reason": "Public bcrypt generation and verification facade"
+    },
+    "org.bouncycastle.pqc.crypto.newhope.NHSecretKeyProcessor": {
+      "family": "Key agreement",
+      "methods": [],
+      "creationTypes": [
+        "org.bouncycastle.pqc.crypto.newhope.NHSecretKeyProcessor$PartyUBuilder",
+        "org.bouncycastle.pqc.crypto.newhope.NHSecretKeyProcessor$PartyVBuilder"
+      ],
+      "reason": "NewHope-assisted secret-key transformation, created through its public party builders",
+      "source": "https://github.com/bcgit/bc-java/blob/r1rv81/core/src/main/java/org/bouncycastle/pqc/crypto/newhope/NHSecretKeyProcessor.java"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlClient": {
+      "family": "Key agreement",
+      "reason": "Owl augmented PAKE client",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlServer": {
+      "family": "Key agreement",
+      "reason": "Owl augmented PAKE server",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlClientRegistration": {
+      "family": "Key agreement",
+      "reason": "Owl client password registration",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlServerRegistration": {
+      "family": "Key agreement",
+      "reason": "Owl server password registration",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.signers.RSABlindSignatureClient": {
+      "family": "Signature",
+      "reason": "RSA blind signature requester (RFC 9474)",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.signers.RSABlindSignatureServer": {
+      "family": "Signature",
+      "reason": "RSA blind signature signer (RFC 9474)",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSS": {
+      "family": "Signature",
+      "reason": "XMSS signature scheme; 1.87 removed it, and crypto.signers.XMSSSigner, added in 1.86, replaces it",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMT": {
+      "family": "Signature",
+      "reason": "XMSS^MT signature scheme; 1.87 removed it, and crypto.signers.XMSSMTSigner, added in 1.86, replaces it",
+      "until": "1.87"
+    },
+    "org.bouncycastle.crypto.engines.SM9Engine": {
+      "family": "Cipher",
+      "reason": "SM9 identity-based encryption engine",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.agreement.SM9KeyExchange": {
+      "family": "Key agreement",
+      "reason": "SM9 identity-based key exchange",
+      "since": "1.86"
+    }
+  },
+  "factoryMethods": [
+    "newInstance",
+    "getInstance",
+    "forDigest"
+  ],
+  "supportingContracts": [
+    "org.bouncycastle.crypto.CipherParameters",
+    "org.bouncycastle.crypto.DerivationParameters",
+    "org.bouncycastle.crypto.KeyGenerationParameters",
+    "java.lang.Throwable"
+  ],
+  "excludedTypes": {
+    "org.bouncycastle.crypto.agreement.DHStandardGroups": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.ecjpake.ECJPAKECurve": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.ecjpake.ECJPAKECurves": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.ecjpake.ECJPAKERound1Payload": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.ecjpake.ECJPAKERound2Payload": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.ecjpake.ECJPAKERound3Payload": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.ecjpake.ECJPAKEUtil": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.agreement.ecjpake.ECSchnorrZKP": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.jpake.JPAKEPrimeOrderGroup": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.jpake.JPAKEPrimeOrderGroups": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.jpake.JPAKERound1Payload": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.jpake.JPAKERound2Payload": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.jpake.JPAKERound3Payload": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.jpake.JPAKEUtil": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.agreement.owl.ECSchnorrZKP": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlAuthenticationFinish": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlAuthenticationInitiate": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlAuthenticationServerResponse": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlCurve": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlCurves": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlFinishRegistration": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlInitialRegistration": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.owl.OwlKeyConfirmation": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.agreement.srp.SRP6StandardGroups": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.agreement.srp.SRP6Util": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.digests.ISAPDigest$Friend": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.digests.Kangaroo": "Container for the separately counted KangarooTwelve and MarsupilamiFourteen implementations",
+    "org.bouncycastle.crypto.digests.Kangaroo$KangarooParameters$Builder": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.digests.PhotonBeetleDigest$Friend": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.digests.RomulusDigest$Friend": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.digests.SkeinEngine$Parameter": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.digests.SparkleDigest$Friend": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.digests.XofUtils": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.digests.XoodyakDigest$Friend": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.engines.AsconPermutationFriend": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.engines.AsconPermutationFriend$AsconPermutation": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.engines.CramerShoupCiphertext": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.engines.RomulusEngine$RomulusParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.crypto.engines.SM9Engine$Mode": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.engines.Zuc128CoreEngine": "Base implementation or operation context with no public creation API in this profile",
+    "org.bouncycastle.crypto.engines.Zuc256CoreEngine": "Base implementation or operation context with no public creation API in this profile",
+    "org.bouncycastle.crypto.generators.Argon2BytesGenerator$Block": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.generators.Argon2BytesGenerator$FixedBlockPool": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.generators.BaseKDFBytesGenerator": "Base implementation or operation context with no public creation API in this profile",
+    "org.bouncycastle.crypto.generators.RSABlindingFactorGenerator": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.generators.SM9Sm3": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.hpke.HPKEContext": "Base implementation or operation context with no public creation API in this profile",
+    "org.bouncycastle.crypto.hpke.HPKEContextWithEncapsulation": "Encapsulation and operation context obtained through the separately counted HPKE implementation",
+    "org.bouncycastle.crypto.kems.cmce.CMCEEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.kems.frodo.FrodoKEMEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.kems.mlkem.MLKEMEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.84"
+    },
+    "org.bouncycastle.crypto.signers.HMacDSAKCalculator": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.signers.ISOTrailers": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.signers.PlainDSAEncoding": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.signers.RSABlindSignatureClient$Blinded": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.crypto.signers.RandomDSAKCalculator": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.signers.StandardDSAEncoding": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.crypto.signers.lms.LMSContext": {
+      "reason": "Base implementation or operation context with no public creation API in this profile",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.lms.LMSEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.lms.LMSSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.mldsa.MLDSAEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.84"
+    },
+    "org.bouncycastle.crypto.signers.slhdsa.SLHDSAEngine$Sha2Engine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.84"
+    },
+    "org.bouncycastle.crypto.signers.slhdsa.SLHDSAEngine$Shake256Engine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.84"
+    },
+    "org.bouncycastle.crypto.signers.xmss.BDS": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.xmss.BDSStateMap": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.86"
+    },
+    "org.bouncycastle.crypto.signers.xmss.XMSSEngine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.86"
+    },
+    "org.bouncycastle.pqc.crypto.DigestUtils": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+    "org.bouncycastle.pqc.crypto.ExchangePair": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.pqc.crypto.aimer.AIMerParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.crystals.dilithium.DilithiumParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.86"
+    },
+    "org.bouncycastle.pqc.crypto.faest.FaestParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.haetae.HAETAEParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.hawk.HawkParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85",
+      "until": "1.86"
+    },
+    "org.bouncycastle.pqc.crypto.lms.Composer": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMOtsParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMSContext": {
+      "reason": "Base implementation or operation context with no public creation API in this profile",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMSParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.lms.LMSigParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.mayo.MayoParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.pqc.crypto.mldsa.MLDSAParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.86"
+    },
+    "org.bouncycastle.pqc.crypto.mqom.MQOMParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.newhope.NHOtherInfoGenerator": "OtherInfo container base. NewHope execution is counted under the PartyU and PartyV implementations",
+    "org.bouncycastle.pqc.crypto.newhope.NHSecretKeyProcessor$PartyUBuilder": "Creation API of NHSecretKeyProcessor. counted once under that implementation",
+    "org.bouncycastle.pqc.crypto.newhope.NHSecretKeyProcessor$PartyVBuilder": "Creation API of NHSecretKeyProcessor. counted once under that implementation",
+    "org.bouncycastle.pqc.crypto.ntruplus.NTRUPlusParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.84"
+    },
+    "org.bouncycastle.pqc.crypto.picnic.LowmcConstantsL1": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.84"
+    },
+    "org.bouncycastle.pqc.crypto.picnic.LowmcConstantsL3": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.84"
+    },
+    "org.bouncycastle.pqc.crypto.picnic.LowmcConstantsL5": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.84"
+    },
+    "org.bouncycastle.pqc.crypto.qruov.QRUOVParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.sdith.SDitHParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.slhdsa.SLHDSAEngine$Sha2Engine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.84",
+      "until": "1.86"
+    },
+    "org.bouncycastle.pqc.crypto.slhdsa.SLHDSAEngine$Shake256Engine": {
+      "reason": "Internal engine reached through the separately counted public signer, KEM generator, or key pair generator",
+      "since": "1.84",
+      "until": "1.86"
+    },
+    "org.bouncycastle.pqc.crypto.slhdsa.SLHDSAParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.86"
+    },
+    "org.bouncycastle.pqc.crypto.snova.SnovaParameters": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+    "org.bouncycastle.pqc.crypto.sphincsplus.SPHINCSPlusParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.84"
+    },
+    "org.bouncycastle.pqc.crypto.sqisign.SQIsignParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.uov.UOVParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "since": "1.85"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.BDS": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.BDSStateMap": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.DefaultXMSSMTOid": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.DefaultXMSSOid": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTPrivateKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTPublicKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSMTSignature$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSNode": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSParameters": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSPrivateKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSPublicKeyParameters$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSReducedSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSReducedSignature$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSSignature": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSSignature$Builder": {
+      "reason": "Parameter, payload, encoded signature, or state carrier. algorithm implementations are counted separately",
+      "until": "1.87"
+    },
+    "org.bouncycastle.pqc.crypto.xmss.XMSSUtil": {
+      "reason": "Arithmetic, encoding, nonce, or internal-access helper used by a higher-level implementation",
+      "until": "1.87"
+    }
+  },
+  "notes": [
+    "Each eligible public concrete implementation type counts once, including distinct wrappers and implementations of the same algorithm.",
+    "Recognition requires at least one matching public constructor, static factory, or explicitly configured static operation. All creation entry points are also checked separately.",
+    "Legacy PQC namespaces, JCA provider APIs, and Bouncy Castle's PKIX, OpenPGP, and TLS artifacts are outside this profile.",
+    "Unclassified public concrete types remain listed for scope review and are excluded from the provisional denominator.",
+    "Decisions with since/until apply to the half-open release range [since, until). Types added or removed between reviewed releases are bounded rather than deleted, so earlier releases keep their scope."
+  ],
+  "excludedPackages": [
+    {
+      "name": "org.bouncycastle.crypto.modes.gcm",
+      "recursive": true,
+      "reason": "GCM multiplication and exponentiation helpers are represented by GCM cipher implementations"
+    },
+    {
+      "name": "org.bouncycastle.crypto.modes.kgcm",
+      "recursive": true,
+      "reason": "KGCM finite-field arithmetic helpers are represented by KGCM cipher implementations"
+    },
+    {
+      "name": "org.bouncycastle.pqc.crypto.util",
+      "recursive": true,
+      "reason": "Key serialization and shared-secret container utilities are outside algorithm implementation coverage"
+    }
+  ],
+  "inventoryPackages": [
+    {
+      "name": "org.bouncycastle.crypto",
+      "recursive": true
+    },
+    {
+      "name": "org.bouncycastle.pqc.crypto",
+      "recursive": true
+    }
+  ]
+}

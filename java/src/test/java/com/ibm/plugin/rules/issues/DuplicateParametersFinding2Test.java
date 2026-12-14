@@ -55,7 +55,6 @@ class DuplicateParametersFinding2Test extends TestBase {
                             .shouldBeDetectedAs(new ValueActionFactory<>("LeatherSeats"))
                             .withoutParameters()
                             .buildForContext(detectionContext)
-                            .inBundle(() -> "testBundle")
                             .withoutDependingDetectionRules(),
                     new DetectionRuleBuilder<Tree>()
                             .createDetectionRule()
@@ -65,7 +64,6 @@ class DuplicateParametersFinding2Test extends TestBase {
                             .shouldBeDetectedAs(new ValueActionFactory<>("HeatedSeats"))
                             .withoutParameters()
                             .buildForContext(detectionContext)
-                            .inBundle(() -> "testBundle")
                             .withoutDependingDetectionRules());
 
     public DuplicateParametersFinding2Test() {
@@ -84,7 +82,6 @@ class DuplicateParametersFinding2Test extends TestBase {
                                         "com.ibm.example.DuplicateParametersFinding2TestFile$SeatInterface")
                                 .addDependingDetectionRules(seatRules)
                                 .buildForContext(detectionContext)
-                                .inBundle(() -> "testBundle")
                                 .withoutDependingDetectionRules()));
     }
 
@@ -135,9 +132,8 @@ class DuplicateParametersFinding2Test extends TestBase {
                 .print(detectionStore);
         detectionStore
                 .getDetectionValues()
-                .forEach(
-                        iValue -> {
-                            this.reportIssue(iValue.getLocation(), iValue.asString());
-                        });
+                .forEach(iValue -> {
+                    this.reportIssue(iValue.getLocation(), iValue.asString());
+                });
     }
 }

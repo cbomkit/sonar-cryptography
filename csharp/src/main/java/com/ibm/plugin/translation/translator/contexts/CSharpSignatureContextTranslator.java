@@ -26,7 +26,6 @@ import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.Padding;
 import com.ibm.engine.model.SignatureAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
@@ -48,7 +47,6 @@ public final class CSharpSignatureContextTranslator implements IContextTranslati
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<CSharpTree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -61,10 +59,9 @@ public final class CSharpSignatureContextTranslator implements IContextTranslati
         } else if (value instanceof Algorithm<?>) {
             // A SignatureMethod URI (DotNetXml), or the HashAlgorithmName of SignData and similar.
             return DotNetXmlAlgorithmUris.signature(value.asString(), detectionLocation)
-                    .or(
-                            () ->
-                                    DotNetHashAlgorithmNames.parseAsNode(
-                                            value.asString(), detectionLocation));
+                    .or(() ->
+                            DotNetHashAlgorithmNames.parseAsNode(
+                                    value.asString(), detectionLocation));
         } else if (value instanceof Padding<?>) {
             // RSASignaturePadding.Pkcs1 / .Pss, resolved to the bare member name.
             return DotNetPaddingNames.parse(value.asString(), detectionLocation);

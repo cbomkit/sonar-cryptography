@@ -86,26 +86,23 @@ class ResolveMethodCallTest extends TestBase {
             assertThat(context.kind()).isEqualTo(KeyContext.Kind.EC);
             assertThat(curveValue).isInstanceOf(Curve.class);
             assertThat(curveValue.asString())
-                    .satisfies(
-                            str -> {
-                                switch (str) {
-                                    case "secp256r1" -> {
-                                        assertThat(sawSecp256r1.get()).isFalse();
-                                        sawSecp256r1.set(true);
-                                    }
-                                    case "secp384r1" -> {
-                                        assertThat(sawSecp384r1.get()).isFalse();
-                                        sawSecp384r1.set(true);
-                                    }
-                                    case "secp521r1" -> {
-                                        assertThat(sawSecp521r1.get()).isFalse();
-                                        sawSecp521r1.set(true);
-                                    }
-                                    default ->
-                                            throw new IllegalStateException(
-                                                    "Unexpected value: " + str);
-                                }
-                            });
+                    .satisfies(str -> {
+                        switch (str) {
+                            case "secp256r1" -> {
+                                assertThat(sawSecp256r1.get()).isFalse();
+                                sawSecp256r1.set(true);
+                            }
+                            case "secp384r1" -> {
+                                assertThat(sawSecp384r1.get()).isFalse();
+                                sawSecp384r1.set(true);
+                            }
+                            case "secp521r1" -> {
+                                assertThat(sawSecp521r1.get()).isFalse();
+                                sawSecp521r1.set(true);
+                            }
+                            default -> throw new IllegalStateException("Unexpected value: " + str);
+                        }
+                    });
         }
 
         /*

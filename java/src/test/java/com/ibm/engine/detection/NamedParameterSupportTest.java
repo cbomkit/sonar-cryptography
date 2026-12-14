@@ -40,7 +40,6 @@ class NamedParameterSupportTest {
                         .forMethods("f")
                         .withNamedMethodParameter("b", "int")
                         .buildForContext(new PRNGContext())
-                        .inBundle(() -> "Test")
                         .withoutDependingDetectionRules();
         JavaLanguageSupport javaSupport = new JavaLanguageSupport();
 
@@ -59,7 +58,6 @@ class NamedParameterSupportTest {
                         .forMethods("f")
                         .withMethodParameter("int")
                         .buildForContext(new PRNGContext())
-                        .inBundle(() -> "Test")
                         .withoutDependingDetectionRules();
         JavaLanguageSupport javaSupport = new JavaLanguageSupport();
 

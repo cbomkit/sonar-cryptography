@@ -23,8 +23,11 @@ import com.ibm.engine.model.context.AuthContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -41,7 +44,6 @@ public final class OAuthAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("OAUTH"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.OAUTH))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SPRING_OPAQUE_INTROSPECTOR =
@@ -53,7 +55,6 @@ public final class OAuthAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("OAUTH"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.OAUTH))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NIMBUS_ID_TOKEN_VALIDATOR =
@@ -64,12 +65,31 @@ public final class OAuthAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("OAUTH"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.OAUTH))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
+
+    @LibraryVersions(library = "spring-security", note = "every release")
+    static final class SpringSecurity extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(SPRING_JWT_DECODER, SPRING_OPAQUE_INTROSPECTOR);
+        }
+    }
+
+    @LibraryVersions(library = "oauth2-oidc-sdk", note = "every release")
+    static final class OAuth2OidcSdk extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(NIMBUS_ID_TOKEN_VALIDATOR);
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(SPRING_JWT_DECODER, SPRING_OPAQUE_INTROSPECTOR, NIMBUS_ID_TOKEN_VALIDATOR);
+        return Stream.of(SpringSecurity.class, OAuth2OidcSdk.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

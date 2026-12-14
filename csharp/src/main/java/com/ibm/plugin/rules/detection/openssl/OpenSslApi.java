@@ -503,9 +503,8 @@ public final class OpenSslApi {
      * mapped to the curve's OpenSSL short name ({@code SN_*}).
      *
      * <p>{@code NID_X9_62_prime256v1} is the NIST P-256 curve and {@code NID_X9_62_prime192v1} is
-     * P-192; they are recorded under the short name OpenSSL itself prints, {@code prime256v1} and
-     * {@code prime192v1}, rather than translated to the NIST spelling, so that what the CBOM says
-     * is what the source says.
+     * P-192. Here they resolve to the OpenSSL short names {@code prime256v1} and {@code
+     * prime192v1}. The curve mapper turns those names into their inventory models.
      */
     @Nonnull private static final Map<String, String> CURVE_NIDS = buildCurveNids();
 
@@ -578,7 +577,7 @@ public final class OpenSslApi {
         for (Map.Entry<String, String> entry : CURVE_NIDS.entrySet()) {
             map.putIfAbsent(entry.getValue(), entry.getValue());
         }
-        // The NIST aliases OpenSSL accepts for the three X9.62/SECG prime curves.
+        // The NIST aliases OpenSSL accepts for these prime curves.
         map.put("P-192", "prime192v1");
         map.put("P-224", "secp224r1");
         map.put("P-256", "prime256v1");

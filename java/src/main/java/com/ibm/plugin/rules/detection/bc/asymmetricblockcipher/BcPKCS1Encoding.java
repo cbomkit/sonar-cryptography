@@ -29,6 +29,7 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -36,6 +37,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcPKCS1Encoding
         extends ContextualDetectionRuleSet<Tree, AsymmetricCipherOverrides> {
 
@@ -60,7 +62,6 @@ public final class BcPKCS1Encoding
                                 RuleSet.of(BcAsymCipherEngine.class)
                                         .withOverrides(engineDetectionValueContext))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -75,7 +76,6 @@ public final class BcPKCS1Encoding
                                         .withOverrides(engineDetectionValueContext))
                         .withMethodParameter(BYTE_ARRAY_TYPE)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -90,7 +90,6 @@ public final class BcPKCS1Encoding
                                         .withOverrides(engineDetectionValueContext))
                         .withMethodParameter("int")
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         return constructorsList;

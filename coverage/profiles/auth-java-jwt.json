@@ -1,0 +1,34 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "Auth0 java-jwt verification",
+  "reviewedVersions": ["4.6.0"],
+  "library": "java-jwt",
+  "language": "java",
+  "artifact": {
+    "ecosystem": "maven",
+    "coordinates": "com.auth0:java-jwt",
+    "dependencies": ["com.fasterxml.jackson.core:jackson-core@2.18.2", "com.fasterxml.jackson.core:jackson-databind@2.18.2", "com.fasterxml.jackson.core:jackson-annotations@2.18.2"]
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "com.auth0.jwt", "recursive": false},
+    {"name": "com.auth0.jwt.interfaces", "recursive": false},
+    {"name": "com.auth0.jwt.algorithms", "recursive": false}
+  ],
+  "families": {
+    "Token verification": ["com.auth0.jwt.interfaces.JWTVerifier"]
+  },
+  "explicitTypes": {
+    "com.auth0.jwt.JWTVerifier": {"family": "Token verification", "methodsOnly": true, "methods": ["verify"], "reason": "Concrete JWT verifier"},
+    "com.auth0.jwt.algorithms.Algorithm": {"family": "Signature algorithm", "methodsOnly": true, "methods": ["HMAC256", "HMAC384", "HMAC512", "RSA256", "RSA384", "RSA512", "ECDSA256", "ECDSA384", "ECDSA512", "none"], "reason": "Signature algorithm selection"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "The detector's auth group spans several SDKs; this profile measures the Auth0 java-jwt artifact only.",
+    "JWTVerifier counts through its verify overloads. Algorithm factories are listed to expose that algorithm selection is not yet detected.",
+    "Jackson is declared as a dependency only so the inspection class loader can resolve java-jwt's API types."
+  ]
+}

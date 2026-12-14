@@ -72,7 +72,7 @@ class DetachedScanContextTest {
                         (rule, tree, message) -> reported.add(tree));
         DetachedCall<String, TestTree> call =
                 new DetachedCall<>(
-                        mock(IType.class), "make", List.of(), List.of(argument), context);
+                        mock(IType.class), List.of("make"), List.of(), List.of(argument), context);
 
         // Replay the saved argument and confirm that a live tree cannot reach the reporter.
         TestTree saved = call.arguments().get(0).values().get(0).location();

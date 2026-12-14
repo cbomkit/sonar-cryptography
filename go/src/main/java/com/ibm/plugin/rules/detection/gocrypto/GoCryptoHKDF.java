@@ -28,13 +28,16 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
 /**
- * Detection rules for Go's golang.org/x/crypto/hkdf package.
+ * Detection rules for HKDF in Go's golang.org/x/crypto/hkdf package and, since Go 1.24, the
+ * standard library's crypto/hkdf.
  *
  * <p>Detects usage of:
  *
@@ -47,12 +50,15 @@ import org.sonar.plugins.go.api.Tree;
 @SuppressWarnings("java:S1192")
 public final class GoCryptoHKDF extends DetectionRuleSet<Tree> {
 
+    private static final String X_CRYPTO = "golang.org/x/crypto/hkdf";
+    private static final String STDLIB = "crypto/hkdf";
+
     // hkdf.New(hash func() hash.Hash, secret, salt, info []byte) io.Reader
     // Returns an HKDF reader that combines Extract and Expand
     private static final IDetectionRule<Tree> NEW =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/hkdf")
+                    .forObjectTypes(X_CRYPTO)
                     .forMethods("New")
                     .shouldBeDetectedAs(new ValueActionFactory<>("HKDF"))
                     .withMethodParameter("func() hash.Hash")
@@ -65,51 +71,72 @@ public final class GoCryptoHKDF extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter("[]byte")
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // hkdf.Extract(hash func() hash.Hash, secret, salt []byte) []byte
     // HKDF extract step - extracts a pseudorandom key
-    static final IDetectionRule<Tree> EXTRACT =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/hkdf", "crypto/hkdf")
-                    .forMethods("Extract")
-                    .withMethodParameter("func() hash.Hash")
-                    .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoHash.class))
-                    .withMethodParameter("[]byte")
-                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
-                    .asChildOfParameterWithId(-1)
-                    .withMethodParameter("[]byte")
-                    .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
-                    .asChildOfParameterWithId(-1)
-                    .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
+    @Nonnull
+    private static IDetectionRule<Tree> extract(@Nonnull String hkdfPackage) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes(hkdfPackage)
+                .forMethods("Extract")
+                .withMethodParameter("func() hash.Hash")
+                .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoHash.class))
+                .withMethodParameter("[]byte")
+                .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                .asChildOfParameterWithId(-1)
+                .withMethodParameter("[]byte")
+                .shouldBeDetectedAs(new SaltSizeFactory<>(Size.UnitType.BYTE))
+                .asChildOfParameterWithId(-1)
+                .buildForContext(new KeyContext(Map.of("kind", "KDF")))
+                .withoutDependingDetectionRules();
+    }
 
     // hkdf.Expand(hash func() hash.Hash, pseudorandomKey, info []byte, keyLength int) io.Reader
     // HKDF expand step - expands a pseudorandom key to the desired length
-    private static final IDetectionRule<Tree> EXPAND =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("golang.org/x/crypto/hkdf", "crypto/hkdf")
-                    .forMethods("Expand")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("HKDF"))
-                    .withMethodParameter("func() hash.Hash")
-                    .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoHash.class))
-                    .withMethodParameter("[]byte")
-                    .addDependingDetectionRules(List.of(EXTRACT))
-                    .withMethodParameter("[]byte")
-                    .withMethodParameter("int")
-                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
-                    .asChildOfParameterWithId(-1)
-                    .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
-                    .withoutDependingDetectionRules();
+    @Nonnull
+    private static IDetectionRule<Tree> expand(@Nonnull String hkdfPackage) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectTypes(hkdfPackage)
+                .forMethods("Expand")
+                .shouldBeDetectedAs(new ValueActionFactory<>("HKDF"))
+                .withMethodParameter("func() hash.Hash")
+                .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoHash.class))
+                .withMethodParameter("[]byte")
+                .addDependingDetectionRules(List.of(extract(hkdfPackage)))
+                .withMethodParameter("[]byte")
+                .withMethodParameter("int")
+                .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                .asChildOfParameterWithId(-1)
+                .buildForContext(new KeyContext(Map.of("kind", "KDF")))
+                .withoutDependingDetectionRules();
+    }
+
+    @LibraryVersions(library = "golang.org/x/crypto", note = "every release")
+    static final class XCrypto extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(NEW, expand(X_CRYPTO));
+        }
+    }
+
+    @LibraryVersions(library = "go", platform = true, since = "1.24", note = "added")
+    static final class StandardLibrary extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(expand(STDLIB));
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(NEW, EXPAND);
+        return Stream.of(XCrypto.class, StandardLibrary.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

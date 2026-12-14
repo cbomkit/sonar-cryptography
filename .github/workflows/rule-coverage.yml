@@ -1,0 +1,89 @@
+# Measures how much of each profiled library API the detection rules recognize
+# and compares it with coverage/baseline.json. See coverage/README.md.
+#
+# - Pull requests fail when a covered entry point loses its rule. The measured
+#   baseline is uploaded as the rule-coverage artifact, so an intended loss can
+#   be accepted by committing it (or by running coverage/check-rule-coverage.sh
+#   --update).
+# - Pushes to main check the same way, so main's summary and artifact show
+#   coverage gained since the baseline was last recorded.
+
+name: Rule coverage
+
+on:
+  pull_request:
+    branches: [ "main" ]
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Superseded pull request runs are cancelled. Runs on main queue instead, so each
+# push is measured.
+concurrency:
+  group: rule-coverage-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # The measured APIs depend on two toolchains besides the rules and profiles: Go
+  # build tags of modules follow the Go release that builds cribrate, and the jca,
+  # ssl, and random profiles measure one JDK per release. Pin them and cribrate, and
+  # bump each in a pull request of its own that commits the baseline it measured.
+  # JAVA_VERSION builds the exporter and measures release 21; the other JDKs measure
+  # 17 and 25, which cribrate finds through JAVA_HOME_17_X64 and JAVA_HOME_25_X64.
+  CRIBRATE_VERSION: v0.1.4
+  GO_VERSION: '1.27.5'
+  JAVA_VERSION: '21.0.13.1+2'
+  JAVA_17_VERSION: '17.0.21.1+2'
+  JAVA_25_VERSION: '25.0.5.1+2'
+
+jobs:
+  check:
+    name: Check rule coverage
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The last JDK listed is the default: it builds the exporter and measures 21.
+      # The runner's Python 3 runs the exporter and inspects the Python distributions.
+      - uses: actions/setup-java@v6
+        with:
+          java-version: |
+            ${{ env.JAVA_17_VERSION }}
+            ${{ env.JAVA_25_VERSION }}
+            ${{ env.JAVA_VERSION }}
+          distribution: 'temurin'
+          cache: maven
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: false
+
+      - name: Install cribrate
+        run: go install "github.com/cbomkit/cribrate@${CRIBRATE_VERSION}"
+
+      # Library releases are immutable, so the artifact cache never goes stale.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/cribrate
+          key: cribrate-${{ hashFiles('coverage/profiles/*.json') }}
+          restore-keys: cribrate-
+
+      - name: Check rule coverage
+        run: |
+          mkdir -p target/coverage
+          coverage/check-rule-coverage.sh \
+            --save target/coverage/baseline.json \
+            --output target/coverage/comparison.json \
+            --summary "$GITHUB_STEP_SUMMARY"
+
+      # Uploaded even when coverage regressed, so a loss can be inspected and accepted.
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() && hashFiles('target/coverage/baseline.json') != '' }}
+        with:
+          name: rule-coverage
+          path: target/coverage/
+          retention-days: 30

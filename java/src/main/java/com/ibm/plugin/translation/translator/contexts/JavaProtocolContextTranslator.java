@@ -24,7 +24,6 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.context.ProtocolContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
 import com.ibm.mapper.mapper.ssl.SSLVersionMapper;
@@ -42,18 +41,12 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
     @Nonnull
     @Override
     public Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        // Dcm4che joins SSL here because a DICOM association is TLS underneath: its cipher suites
+        // Dcm4che joins JSSE here because a DICOM association is TLS underneath: its cipher suites
         // and protocol versions are the same strings the JSSE setters take, and are read by the
         // same mappers. The "kind" of the context tells the two apart below.
-        if (!"SSL".equals(bundleIdentifier.getIdentifier())
-                && !"Dcm4che".equals(bundleIdentifier.getIdentifier())) {
-            return Optional.empty();
-        }
-
         final String kind = ((ProtocolContext) detectionContext).get("kind").orElse("");
         if (value instanceof ValueAction<Tree> valueAction) {
             // The DICOM rules state the protocol from the call itself: an ApplicationEntity or an
@@ -69,15 +62,14 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
             return switch (kind) {
                 case "TLS" ->
                         Optional.of(protocol)
-                                .map(
-                                        p -> {
-                                            final SSLVersionMapper sslVersionMapper =
-                                                    new SSLVersionMapper();
-                                            return sslVersionMapper
-                                                    .parse(p.asString(), detectionLocation)
-                                                    .map(TLS::new)
-                                                    .orElse(new TLS(detectionLocation));
-                                        });
+                                .map(p -> {
+                                    final SSLVersionMapper sslVersionMapper =
+                                            new SSLVersionMapper();
+                                    return sslVersionMapper
+                                            .parse(p.asString(), detectionLocation)
+                                            .map(TLS::new)
+                                            .orElse(new TLS(detectionLocation));
+                                });
                 default ->
                         Optional.of(protocol)
                                 .map(p -> new Protocol(p.asString(), detectionLocation));
@@ -90,10 +82,9 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
                                 .map(n -> n);
                 default ->
                         Optional.of(cipherSuite)
-                                .map(
-                                        suite ->
-                                                new com.ibm.mapper.model.CipherSuite(
-                                                        suite.asString(), detectionLocation));
+                                .map(suite ->
+                                        new com.ibm.mapper.model.CipherSuite(
+                                                suite.asString(), detectionLocation));
             };
         }
 

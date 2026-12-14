@@ -49,26 +49,24 @@ class DetectionRuleMatchingExactTypesExceptParametersTest extends TestBase {
                                 .forObjectTypes(
                                         "com.ibm.example.DetectionRuleMatchingExactTypesExceptParametersTestFile$Vehicle")
                                 .forMethods("chooseShape")
-                                .shouldBeDetectedAs(
-                                        tree ->
-                                                Optional.of(
-                                                        new IAction<>() {
-                                                            @Nonnull
-                                                            @Override
-                                                            public Tree getLocation() {
-                                                                return tree;
-                                                            }
+                                .shouldBeDetectedAs(tree ->
+                                        Optional.of(
+                                                new IAction<>() {
+                                                    @Nonnull
+                                                    @Override
+                                                    public Tree getLocation() {
+                                                        return tree;
+                                                    }
 
-                                                            @Nonnull
-                                                            @Override
-                                                            public String asString() {
-                                                                return "chooseShape";
-                                                            }
-                                                        }))
+                                                    @Nonnull
+                                                    @Override
+                                                    public String asString() {
+                                                        return "chooseShape";
+                                                    }
+                                                }))
                                 .withMethodParameterMatchExactType(
                                         "com.ibm.example.DetectionRuleMatchingExactTypesExceptParametersTestFile$Shape")
                                 .buildForContext(new DigestContext())
-                                .inBundle(() -> "testBundle")
                                 .withoutDependingDetectionRules()));
     }
 
@@ -97,9 +95,8 @@ class DetectionRuleMatchingExactTypesExceptParametersTest extends TestBase {
                 .print(detectionStore);
         detectionStore
                 .getDetectionValues()
-                .forEach(
-                        iValue -> {
-                            this.reportIssue(iValue.getLocation(), iValue.asString());
-                        });
+                .forEach(iValue -> {
+                    this.reportIssue(iValue.getLocation(), iValue.asString());
+                });
     }
 }

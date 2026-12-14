@@ -32,15 +32,16 @@ import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.junit.Before;
-import org.slf4j.event.Level;
-import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Tree;
 
 public abstract class TestBase extends PythonInventoryRule {
+
+    private static final String PINNED_LGPL_VERSION = "4.23.0.17664";
+    private static final boolean PINNED_LGPL =
+            PINNED_LGPL_VERSION.equals(PythonCheck.class.getPackage().getImplementationVersion());
 
     @Nonnull
     private final DetectionStoreLogger<PythonCheck, Tree, Symbol, PythonVisitorContext>
@@ -56,10 +57,8 @@ public abstract class TestBase extends PythonInventoryRule {
         super(RuleSets.rulesOf(PythonDetectionRules.class));
     }
 
-    @Before
-    public void debug() {
-        LogTesterJUnit5 logTesterJUnit5 = new LogTesterJUnit5();
-        logTesterJUnit5.setLevel(Level.DEBUG);
+    public static boolean usesPinnedLgplAnalyzer() {
+        return PINNED_LGPL;
     }
 
     @Override
@@ -73,11 +72,10 @@ public abstract class TestBase extends PythonInventoryRule {
         findingId++;
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     public abstract void asserts(
@@ -92,38 +90,40 @@ public abstract class TestBase extends PythonInventoryRule {
                             detectionStores) {
         Optional<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>> relevantStore =
                 detectionStores.stream()
-                        .filter(
-                                store ->
-                                        store.getDetectionValues().stream()
-                                                .anyMatch(
-                                                        value ->
-                                                                value.getClass().equals(valueType)))
+                        .filter(store ->
+                                store.getDetectionValues().stream()
+                                        .anyMatch(value -> value.getClass().equals(valueType)))
                         .findFirst();
-        return relevantStore.orElseGet(
-                () ->
-                        detectionStores.stream()
-                                .map(
-                                        store ->
-                                                Optional.ofNullable(
-                                                        getStoreOfValueType(
-                                                                valueType, store.getChildren())))
-                                .filter(Optional::isPresent)
-                                .map(Optional::get)
-                                .findFirst()
-                                .orElse(null));
+        return relevantStore.orElseGet(() ->
+                detectionStores.stream()
+                        .map(store ->
+                                Optional.ofNullable(
+                                        getStoreOfValueType(valueType, store.getChildren())))
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .findFirst()
+                        .orElse(null));
     }
 
-    @Nullable public List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
+    @Nonnull
+    public List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
             getStoresOfValueType(
                     @Nonnull final Class<? extends IValue> valueType,
                     @Nonnull
                             List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
                                     detectionStores) {
         return detectionStores.stream()
-                .filter(
-                        store ->
-                                store.getDetectionValues().stream()
-                                        .anyMatch(value -> value.getClass().equals(valueType)))
+                .filter(store ->
+                        store.getDetectionValues().stream()
+                                .anyMatch(value -> value.getClass().equals(valueType)))
                 .toList();
+    }
+
+    /** {@code true} when {@code node} or any of its descendants is of {@code kind}. */
+    public static boolean containsNodeOfKind(
+            @Nonnull INode node, @Nonnull Class<? extends INode> kind) {
+        return kind.isInstance(node)
+                || node.getChildren().values().stream()
+                        .anyMatch(child -> containsNodeOfKind(child, kind));
     }
 }

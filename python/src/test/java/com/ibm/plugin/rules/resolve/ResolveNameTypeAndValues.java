@@ -46,7 +46,6 @@ public final class ResolveNameTypeAndValues {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveNameTypeAndValues")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> TEST_2 =
@@ -57,7 +56,6 @@ public final class ResolveNameTypeAndValues {
                     .withMethodParameter(TYPE + ".*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveNameTypeAndValues")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> TEST_3 =
@@ -68,7 +66,6 @@ public final class ResolveNameTypeAndValues {
                     .withMethodParameter("ResolveNameTypeAndValuesTestFile.TestClass1")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveNameTypeAndValues")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> TEST_4 =
@@ -79,7 +76,6 @@ public final class ResolveNameTypeAndValues {
                     .withMethodParameter("list")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveNameTypeAndValues")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> TEST_5 =
@@ -90,7 +86,6 @@ public final class ResolveNameTypeAndValues {
                     .withMethodParameter("dict")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveNameTypeAndValues")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> TEST_6 =
@@ -101,7 +96,6 @@ public final class ResolveNameTypeAndValues {
                     .withMethodParameter("set")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveNameTypeAndValues")
                     .withoutDependingDetectionRules();
 
     private ResolveNameTypeAndValues() {

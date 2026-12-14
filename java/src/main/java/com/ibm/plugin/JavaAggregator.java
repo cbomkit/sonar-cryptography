@@ -20,6 +20,7 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.language.ILanguageSupport;
+import com.ibm.engine.language.java.JavaDetachedIssueReporter;
 import com.ibm.engine.language.java.JavaLanguageSupport;
 import com.ibm.mapper.model.INode;
 import com.ibm.output.IAggregator;
@@ -61,5 +62,6 @@ public final class JavaAggregator implements IAggregator {
     public static void reset() {
         javaLanguageSupport = new JavaLanguageSupport();
         detectedNodes = new ArrayList<>();
+        JavaDetachedIssueReporter.reset();
     }
 }

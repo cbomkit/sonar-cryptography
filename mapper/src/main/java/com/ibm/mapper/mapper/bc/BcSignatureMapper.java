@@ -29,6 +29,8 @@ import com.ibm.mapper.model.Unknown;
 import com.ibm.mapper.model.algorithms.ANSIX931;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.Ed448;
+import com.ibm.mapper.model.algorithms.HashMLDSA;
+import com.ibm.mapper.model.algorithms.HashSLHDSA;
 import com.ibm.mapper.model.algorithms.ISO9796;
 import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.RSA;
@@ -71,7 +73,11 @@ public class BcSignatureMapper implements IMapper {
             case "RSADigestSigner" -> Optional.of(new RSA(Signature.class, detectionLocation));
             case "SM2Signer" -> Optional.of(new SM2(detectionLocation));
             case "X931Signer" -> Optional.of(new ANSIX931(detectionLocation));
-            case "MLDSASigner", "HashMLDSASigner" -> Optional.of(new MLDSA(detectionLocation));
+            case "MLDSASigner" -> Optional.of(new MLDSA(detectionLocation));
+            // always pre-hashes, with SHA-512 when the key's set is pure
+            case "HashMLDSASigner" -> Optional.of(new HashMLDSA(detectionLocation));
+            // always pre-hashes, with a digest of its own choosing when the key's set is pure
+            case "HashSLHDSASigner" -> Optional.of(new HashSLHDSA(detectionLocation));
             default -> {
                 final Algorithm algorithm =
                         new Algorithm(signerString, Signature.class, detectionLocation);

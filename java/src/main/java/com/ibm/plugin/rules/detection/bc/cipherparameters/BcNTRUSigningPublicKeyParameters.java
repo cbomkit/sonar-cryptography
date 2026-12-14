@@ -26,11 +26,13 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.digest.BcDigests;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", until = "1.82", note = "pqc.legacy.crypto removed")
 public final class BcNTRUSigningPublicKeyParameters extends DetectionRuleSet<Tree> {
 
     /*
@@ -51,7 +53,6 @@ public final class BcNTRUSigningPublicKeyParameters extends DetectionRuleSet<Tre
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     /*
@@ -75,7 +76,6 @@ public final class BcNTRUSigningPublicKeyParameters extends DetectionRuleSet<Tre
                     .withMethodParameter("org.bouncycastle.crypto.Digest")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<Tree>> BASE_CONSTRUCTORS =
@@ -92,7 +92,6 @@ public final class BcNTRUSigningPublicKeyParameters extends DetectionRuleSet<Tre
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUSigningParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR_2 =
@@ -106,7 +105,6 @@ public final class BcNTRUSigningPublicKeyParameters extends DetectionRuleSet<Tre
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUSigningParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_KEY_CONSTRUCTOR_3 =
@@ -121,7 +119,6 @@ public final class BcNTRUSigningPublicKeyParameters extends DetectionRuleSet<Tre
                             "org.bouncycastle.pqc.legacy.crypto.ntru.NTRUSigningParameters")
                     .addDependingDetectionRules(BASE_CONSTRUCTORS)
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

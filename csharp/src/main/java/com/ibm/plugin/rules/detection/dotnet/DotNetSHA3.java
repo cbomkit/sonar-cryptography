@@ -25,6 +25,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -77,6 +78,7 @@ import javax.annotation.Nonnull;
  * convention above, are not modeled as depending rules for the fixed-digest classes either.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, since = "8", note = "added")
 public final class DotNetSHA3 extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -92,7 +94,6 @@ public final class DotNetSHA3 extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA3_256"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // SHA3_384.Create() — abstract factory, no parameters, no named-factory overload
@@ -104,7 +105,6 @@ public final class DotNetSHA3 extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA3_384"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // SHA3_512.Create() — abstract factory, no parameters, no named-factory overload
@@ -116,7 +116,6 @@ public final class DotNetSHA3 extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA3_512"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // =========================================================================
@@ -132,7 +131,6 @@ public final class DotNetSHA3 extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("Shake128"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     // new Shake256() — sealed class, no Create() factory, only a public constructor
@@ -144,7 +142,6 @@ public final class DotNetSHA3 extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("Shake256"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     @Nonnull

@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -50,6 +51,7 @@ import org.sonar.plugins.go.api.Tree;
  * identified, the CipherSuiteMapper maps the IANA name to structured nodes.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> CONFIG =
@@ -68,7 +70,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // tls.Dial(network, addr string, config *Config) (*Conn, error)
@@ -82,7 +83,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*tls.Config") // config
                     .addDependingDetectionRules(List.of(CONFIG))
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // tls.DialWithDialer(dialer *net.Dialer, network, addr string, config *Config) (*Conn, error)
@@ -97,7 +97,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*tls.Config") // config
                     .addDependingDetectionRules(List.of(CONFIG))
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // tls.Listen(network, laddr string, config *Config) (net.Listener, error)
@@ -111,7 +110,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*tls.Config") // config
                     .addDependingDetectionRules(List.of(CONFIG))
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // tls.NewListener(inner net.Listener, config *Config) net.Listener
@@ -124,7 +122,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*tls.Config") // config
                     .addDependingDetectionRules(List.of(CONFIG))
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // tls.Server(conn net.Conn, config *Config) *Conn
@@ -137,7 +134,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*tls.Config") // config
                     .addDependingDetectionRules(List.of(CONFIG))
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // tls.Client(conn net.Conn, config *Config) *Conn
@@ -150,7 +146,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*tls.Config") // config
                     .addDependingDetectionRules(List.of(CONFIG))
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

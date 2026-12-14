@@ -19,13 +19,11 @@
  */
 package com.ibm.plugin;
 
+import com.ibm.rules.SonarRuleMetadata;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
-import org.sonar.api.SonarRuntime;
 import org.sonar.api.server.rule.RulesDefinition;
-import org.sonar.plugins.java.Java;
-import org.sonarsource.analyzer.commons.RuleMetadataLoader;
 
 public class JavaScannerRuleDefinition implements RulesDefinition {
     public static final String REPOSITORY_KEY = "sonar-java-crypto";
@@ -36,20 +34,12 @@ public class JavaScannerRuleDefinition implements RulesDefinition {
 
     private static final String RESOURCE_BASE_PATH = "/org/sonar/l10n/java/rules/java";
 
-    private final SonarRuntime sonarRuntime;
-
-    public JavaScannerRuleDefinition(SonarRuntime sonarRuntime) {
-        this.sonarRuntime = sonarRuntime;
-    }
-
     @Override
     public void define(Context context) {
+        // Add the annotated checks and their metadata to the language repository.
         NewRepository repository =
-                context.createRepository(REPOSITORY_KEY, Java.KEY).setName(REPOSITORY_NAME);
-
-        RuleMetadataLoader ruleMetadataLoader =
-                new RuleMetadataLoader(RESOURCE_BASE_PATH, this.sonarRuntime);
-        ruleMetadataLoader.addRulesByAnnotatedClass(repository, JavaRuleList.getChecks());
+                context.createRepository(REPOSITORY_KEY, "java").setName(REPOSITORY_NAME);
+        SonarRuleMetadata.load(repository, JavaRuleList.getChecks(), RESOURCE_BASE_PATH);
 
         RULE_TEMPLATES_KEY.stream()
                 .map(repository::rule)

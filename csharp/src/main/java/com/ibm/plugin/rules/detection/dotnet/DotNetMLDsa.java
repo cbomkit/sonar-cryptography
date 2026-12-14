@@ -30,6 +30,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
@@ -180,6 +181,7 @@ import javax.annotation.Nonnull;
  * PKCS#8/SPKI/PEM export — same convention as RSA/ECDsa/ECDiffieHellman/MLKem).
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -196,7 +198,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // mldsa.VerifyData(data, signature, context) — 2 overloads
@@ -208,7 +209,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // mldsa.SignMu(mu[, destination]) — 3 overloads (MLDsa only, not CompositeMLDsa)
@@ -220,7 +220,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // mldsa.VerifyMu(mu, signature) — 2 overloads (MLDsa only)
@@ -232,7 +231,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // mldsa.SignPreHash(hash, hashAlgorithmOid, context) — 2 overloads (MLDsa only)
@@ -244,7 +242,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // mldsa.VerifyPreHash(hash, signature, hashAlgorithmOid, context) — 2 overloads (MLDsa only)
@@ -256,7 +253,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     /** Full set of depending rules for {@code MLDsa}/{@code MLDsaCng}/{@code MLDsaOpenSsl}. */
@@ -292,7 +288,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLDSA_DEPENDING_RULES);
 
     // MLDsa.ImportMLDsaPrivateKey(MLDsaAlgorithm.MLDsa65, privateKeyBytes)
@@ -307,7 +302,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // private key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLDSA_DEPENDING_RULES);
 
     // MLDsa.ImportMLDsaPrivateSeed(MLDsaAlgorithm.MLDsa65, seedBytes)
@@ -322,7 +316,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // seed bytes
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLDSA_DEPENDING_RULES);
 
     // MLDsa.ImportMLDsaPublicKey(MLDsaAlgorithm.MLDsa65, publicKeyBytes)
@@ -337,7 +330,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // public key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLDSA_DEPENDING_RULES);
 
     // =========================================================================
@@ -357,7 +349,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new ValueActionFactory<>("ML-DSA"))
                 .withAnyParameters()
                 .buildForContext(new KeyContext(Map.of("kind", kind)))
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(dependingRules);
     }
 
@@ -395,7 +386,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ML-DSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLDSA_DEPENDING_RULES);
 
     // new MLDsaOpenSsl(safeEvpPKeyHandle)
@@ -407,7 +397,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ML-DSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(MLDSA_DEPENDING_RULES);
 
     // =========================================================================
@@ -427,7 +416,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA_COMPOSITE")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(COMPOSITE_MLDSA_DEPENDING_RULES);
 
     // CompositeMLDsa.ImportCompositeMLDsaPrivateKey(CompositeMLDsaAlgorithm.MLDsa65WithECDsaP256,
@@ -443,7 +431,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // private key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA_COMPOSITE")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(COMPOSITE_MLDSA_DEPENDING_RULES);
 
     // CompositeMLDsa.ImportCompositeMLDsaPublicKey(CompositeMLDsaAlgorithm.MLDsa65WithECDsaP256,
@@ -459,7 +446,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // public key bytes
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA_COMPOSITE")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(COMPOSITE_MLDSA_DEPENDING_RULES);
 
     // =========================================================================
@@ -521,7 +507,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ML-DSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "MLDSA_COMPOSITE")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(COMPOSITE_MLDSA_DEPENDING_RULES);
 
     @Nonnull

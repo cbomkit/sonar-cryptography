@@ -111,6 +111,16 @@ class BcDigestingMessageSignerTest extends TestBase {
             assertThat(oidNode.getChildren()).isEmpty();
             assertThat(oidNode.asString()).isEqualTo("2.16.840.1.101.3.4.2.1");
         } else if (findingId == 1) {
+            // The SPHINCS-256 signer, reported on its own
+            assertThat(detectionStore.getDetectionValueContext())
+                    .isInstanceOf(SignatureContext.class);
+            assertThat(detectionStore.getDetectionValues().get(0).asString())
+                    .isEqualTo("SPHINCS256Signer");
+            assertThat(nodes).hasSize(1);
+            assertThat(nodes.get(0).asString()).isEqualTo("SPHINCS-256");
+            // Not initialised itself, so no operation can be attached
+            assertThat(nodes.get(0).getChildren().get(Sign.class)).isNull();
+        } else if (findingId == 2) {
             /*
              * Detection Store
              */
@@ -154,7 +164,7 @@ class BcDigestingMessageSignerTest extends TestBase {
             assertThat(digestSizeNode).isNotNull();
             assertThat(digestSizeNode.getChildren()).isEmpty();
             assertThat(digestSizeNode.asString()).isEqualTo("128");
-        } else if (findingId == 2) {
+        } else if (findingId == 3) {
             /*
              * Detection Store
              */
@@ -198,7 +208,7 @@ class BcDigestingMessageSignerTest extends TestBase {
             assertThat(digestSizeNode).isNotNull();
             assertThat(digestSizeNode.getChildren()).isEmpty();
             assertThat(digestSizeNode.asString()).isEqualTo("256");
-        } else if (findingId == 3) {
+        } else if (findingId == 4) {
             /*
              * Detection Store
              */

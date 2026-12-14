@@ -30,6 +30,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.dotnet.factory.DotNetEcKeySizeOrCurveFactory;
 import java.util.List;
 import java.util.Map;
@@ -98,6 +99,7 @@ import javax.annotation.Nonnull;
  * from the tracked ECDH variable).
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -113,7 +115,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -131,7 +132,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DeriveKeyMaterial"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH_DERIVE_KEY_MATERIAL")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdh.DeriveKeyFromHash(otherPartyPublicKey, hashAlgorithm[, secretPrepend, secretAppend])
@@ -148,7 +148,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("secretPrepend", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("secretAppend", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH_DERIVE_KEY_FROM_HASH")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdh.DeriveKeyFromHmac(otherPartyPublicKey, hashAlgorithm, hmacKey[, prepend, append])
@@ -166,7 +165,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("secretPrepend", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("secretAppend", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH_DERIVE_KEY_FROM_HMAC")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdh.DeriveKeyTls(otherPartyPublicKey, prfLabel, prfSeed) — TLS 1.1 PRF-based derivation.
@@ -179,7 +177,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DeriveKeyTls"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH_DERIVE_KEY_TLS")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ecdh.DeriveRawSecretAgreement(otherPartyPublicKey) — raw shared secret, no KDF applied.
@@ -192,7 +189,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .withAnyParameters()
                     .buildForContext(
                             new KeyContext(Map.of("kind", "ECDH_DERIVE_RAW_SECRET_AGREEMENT")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -225,7 +221,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(DotNetEcCurve.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(ECDH_DEPENDING_RULES);
 
     // new ECDiffieHellmanCng() / (CngKey) / (ECCurve) / (int) — CNG-backed implementation.
@@ -242,7 +237,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(DotNetEcCurve.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(ECDH_DEPENDING_RULES);
 
     // new ECDiffieHellmanOpenSsl() / (ECCurve) / (int) / (IntPtr) / (SafeEvpPKeyHandle) —
@@ -258,7 +252,6 @@ public final class DotNetECDiffieHellman extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(DotNetEcCurve.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(ECDH_DEPENDING_RULES);
 
     @Nonnull

@@ -1,0 +1,34 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "Java Secure Socket Extension configuration",
+  "reviewedVersions": ["17", "21", "25"],
+  "library": "jdk",
+  "language": "java",
+  "artifact": {
+    "ecosystem": "jdk",
+    "coordinates": "java.base"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "javax.net.ssl", "recursive": false}
+  ],
+  "families": {
+    "TLS": ["java.lang.Object"]
+  },
+  "explicitTypes": {
+    "javax.net.ssl.SSLContext": {"family": "TLS", "methodsOnly": true, "methods": ["getInstance"], "reason": "TLS context factory selecting the protocol"},
+    "javax.net.ssl.SSLParameters": {"family": "TLS", "reason": "Protocol and cipher suite configuration through constructors"},
+    "javax.net.ssl.SSLSocket": {"family": "TLS", "methodsOnly": true, "methods": ["setEnabledProtocols", "setEnabledCipherSuites", "setSSLParameters"], "reason": "Client socket protocol and cipher suite configuration"},
+    "javax.net.ssl.SSLServerSocket": {"family": "TLS", "methodsOnly": true, "methods": ["setEnabledProtocols", "setEnabledCipherSuites", "setSSLParameters"], "reason": "Server socket protocol and cipher suite configuration"},
+    "javax.net.ssl.SSLEngine": {"family": "TLS", "methodsOnly": true, "methods": ["setEnabledProtocols", "setEnabledCipherSuites", "setSSLParameters"], "reason": "Engine protocol and cipher suite configuration"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "SSLContext counts through getInstance. SSLParameters counts through its constructors; its setters are follow-up calls of the same configuration.",
+    "Sockets and engines are abstract; their configuration methods are counted on the abstract type where callers invoke them.",
+    "--version names the JDK feature release of the selected runtime."
+  ]
+}

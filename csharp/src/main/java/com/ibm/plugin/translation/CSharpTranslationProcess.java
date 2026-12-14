@@ -24,6 +24,7 @@ import com.ibm.engine.language.csharp.CSharpCheck;
 import com.ibm.engine.language.csharp.CSharpScanContext;
 import com.ibm.engine.language.csharp.CSharpSymbol;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.enricher.Enricher;
 import com.ibm.mapper.ITranslationProcess;
 import com.ibm.mapper.model.INode;
@@ -38,6 +39,8 @@ import javax.annotation.Nonnull;
 /** Three-stage translation pipeline for C#: translate → reorganize → enrich. */
 public final class CSharpTranslationProcess
         extends ITranslationProcess<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> {
+
+    private static final Enricher ENRICHER = new Enricher();
 
     public CSharpTranslationProcess(@Nonnull List<IReorganizerRule> reorganizerRules) {
         super(reorganizerRules);
@@ -60,7 +63,10 @@ public final class CSharpTranslationProcess
         Utils.printNodeTree("reorganised ", reorganizedValues);
 
         // 3. Enrich
-        final List<INode> enrichedValues = Enricher.enrich(reorganizedValues).stream().toList();
+        final List<INode> enrichedValues =
+                ENRICHER.enrich(
+                        RuleSets.libraryOf(rootDetectionStore.getDetectionRule()),
+                        reorganizedValues);
         Utils.printNodeTree("  enriched  ", enrichedValues);
 
         return Collections.unmodifiableCollection(enrichedValues).stream().toList();
