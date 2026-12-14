@@ -33,6 +33,7 @@ import com.ibm.enricher.algorithm.SignatureEnricher;
 import com.ibm.enricher.algorithm.TagOrDigestEnricher;
 import com.ibm.enricher.algorithm.pyca.PycaAesXtsEnricher;
 import com.ibm.enricher.algorithm.pycryptodome.PyCryptodomeHmacEnricher;
+import com.ibm.enricher.algorithm.pycryptodome.PyCryptodomeKeyAgreementEnricher;
 import com.ibm.enricher.key.SecretKeyEnricher;
 import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.INode;
@@ -50,7 +51,10 @@ public final class Enricher {
     private static final Map<String, List<IEnricher>> LIBRARY_ENRICHERS =
             Map.of(
                     "cryptography", List.of(new PycaAesXtsEnricher()),
-                    "pycryptodome", List.of(new PyCryptodomeHmacEnricher()));
+                    "pycryptodome",
+                            List.of(
+                                    new PyCryptodomeHmacEnricher(),
+                                    new PyCryptodomeKeyAgreementEnricher()));
 
     @Nonnull
     private static final List<IEnricher> SHARED_ENRICHERS =

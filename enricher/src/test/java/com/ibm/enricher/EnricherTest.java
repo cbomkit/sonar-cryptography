@@ -21,20 +21,29 @@ package com.ibm.enricher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
+import com.ibm.mapper.model.PrivateKey;
+import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
+import com.ibm.mapper.model.algorithms.ECDH;
+import com.ibm.mapper.model.algorithms.HKDF;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.algorithms.X25519;
+import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.model.collections.AssetCollection;
+import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.XTS;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -167,6 +176,63 @@ class EnricherTest {
         assertThat(enriched)
                 .allSatisfy(
                         node -> assertThat(node.hasChildOfType(EnrichmentHints.class)).isEmpty());
+    }
+
+    @Test
+    void specializesNestedPyCryptodomeAgreementAtTheCallSite() {
+        final DetectionLocation call = location("pycryptodome");
+        final DetectionLocation keys = new DetectionLocation("keys.py", 10);
+        final PrivateKey privateKey = new PrivateKey(new X25519(keys));
+        final PublicKey publicKey = new PublicKey(new X25519(keys));
+        final KeyGeneration generation = new KeyGeneration(call);
+        final ECDH agreement = new ECDH(call);
+        agreement.put(privateKey);
+        agreement.put(publicKey);
+        agreement.put(generation);
+        final HKDF parent = new HKDF(location("cryptography"));
+        parent.put(agreement);
+
+        new Enricher().enrich(parent.getLibrary(), List.of(parent));
+
+        final INode enriched = parent.hasChildOfType(KeyAgreement.class).orElseThrow();
+        assertThat(enriched).isInstanceOf(X25519.class);
+        assertThat(((X25519) enriched).getDetectionContext()).isSameAs(call);
+        assertThat(enriched.hasChildOfType(Oid.class).map(INode::asString)).contains("1.3.101.110");
+        assertThat(enriched.hasChildOfType(EllipticCurve.class).map(INode::asString))
+                .contains("Curve25519");
+        assertThat(enriched.getChildren().get(PrivateKey.class)).isSameAs(privateKey);
+        assertThat(enriched.getChildren().get(PublicKey.class)).isSameAs(publicKey);
+        assertThat(enriched.getChildren().get(KeyGeneration.class)).isSameAs(generation);
+    }
+
+    @Test
+    void keepsEcdhUnlessBothKeysAgreeAndTheCallIsFromPyCryptodome() {
+        final DetectionLocation call = location("pycryptodome");
+        final ECDH missingPublic = new ECDH(call);
+        missingPublic.put(new PrivateKey(new X25519(call)));
+        final ECDH missingPrivate = new ECDH(call);
+        missingPrivate.put(new PublicKey(new X448(call)));
+        final ECDH mismatched = new ECDH(call);
+        mismatched.put(new PrivateKey(new X25519(call)));
+        mismatched.put(new PublicKey(new X448(call)));
+        final ECDH otherLibrary = new ECDH(location("jdk"));
+        otherLibrary.put(new PrivateKey(new X448(call)));
+        otherLibrary.put(new PublicKey(new X448(call)));
+
+        final List<INode> enriched =
+                new Enricher()
+                        .enrich(
+                                call.libraryIfAny(),
+                                List.of(missingPublic, missingPrivate, mismatched, otherLibrary));
+
+        assertThat(enriched)
+                .hasSize(4)
+                .allSatisfy(node -> {
+                    assertThat(node).isInstanceOf(ECDH.class);
+                    assertThat(node.hasChildOfType(Oid.class).map(INode::asString))
+                            .contains("1.3.132.1.12");
+                    assertThat(node.hasChildOfType(EllipticCurve.class)).isEmpty();
+                });
     }
 
     @Test

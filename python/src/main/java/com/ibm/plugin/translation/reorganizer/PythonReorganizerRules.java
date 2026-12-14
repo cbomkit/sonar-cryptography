@@ -62,8 +62,6 @@ public final class PythonReorganizerRules {
                         SignatureReorganizer.MAKE_RSA_TO_SIGNATURE,
                         KeyDerivationReorganizer.moveModeFromParentToNode(BlockCipher.class),
                         KeyDerivationReorganizer.moveModeFromParentToNode(MessageDigest.class),
-                        KeyAgreementReorganizer.REPLACE_ECDH_WITH_X25519_WHEN_CURVE25519,
-                        KeyAgreementReorganizer.REPLACE_ECDH_WITH_X448_WHEN_CURVE448,
                         KeyAgreementReorganizer.MERGE_KEYAGREEMENT_WITH_PKE_UNDER_PRIVATE_KEY,
                         PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM)
                 .toList();
