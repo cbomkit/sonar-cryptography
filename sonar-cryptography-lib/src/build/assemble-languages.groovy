@@ -30,12 +30,16 @@ if (languages.isEmpty()) {
             'No library languages selected. Use -Psonar-cryptography-lib,assemble,<language> with one or more of java, python, csharp, go.')
 }
 
-// Filter adapters and tests within the standard Java source directories.
+// Filter adapters and tests within the standard Java source directories. A test that needs
+// several languages lives under org/pqca/**/multilanguage/ and is kept only if all are selected.
 def omittedLanguages = project.originalModel.profiles.findAll { profile ->
     profile.dependencies.any { isLanguage(it) && it.artifactId == profile.id }
 }.collect { it.id } - languages
-project.properties.setProperty('library.language.excludes',
-        omittedLanguages.collect { "org/pqca/**/${it}/**" }.join(','))
+def excludes = omittedLanguages.collect { "org/pqca/**/${it}/**" }
+if (!languages.containsAll(['java', 'python', 'csharp'])) {
+    excludes << 'org/pqca/**/multilanguage/**'
+}
+project.properties.setProperty('library.language.excludes', excludes.join(','))
 
 // Keep the checked-in frontend notices with the corresponding analyzer.
 String resourcePath = new File(project.basedir, 'src/main/resources').absolutePath

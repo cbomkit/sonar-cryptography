@@ -37,11 +37,13 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Evidence;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.pqca.errors.ClientDisconnected;
+import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -101,33 +103,76 @@ public abstract class ScannerService implements IScannerService {
         }
     }
 
+    @Nonnull
+    @Override
+    public ScanResultDTO scan(@Nonnull List<ProjectModule> index) throws ClientDisconnected {
+        // Collect the findings in this scanner's CBOM, which holds those of its earlier scans too.
+        final ScanResultDTO result = analyze(index, this);
+        return new ScanResultDTO(
+                result.startTime(),
+                result.endTime(),
+                result.numberOfScannedLines(),
+                result.numberOfScannedFiles(),
+                getBOM().map(CBOM::new).orElse(null));
+    }
+
+    @Nonnull
+    @Override
+    public ScanResultDTO scan(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> collector)
+            throws ClientDisconnected {
+        Objects.requireNonNull(collector, "collector");
+        return analyze(
+                index,
+                nodes -> {
+                    synchronized (this) {
+                        collector.accept(nodes);
+                        reportProgress(nodes);
+                    }
+                });
+    }
+
+    /**
+     * Runs the language's analyzer over the modules and passes the nodes of each finding to {@code
+     * findings}.
+     *
+     * @return the scan's timing and source counts, without a CBOM
+     */
+    @Nonnull
+    protected abstract ScanResultDTO analyze(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            throws ClientDisconnected;
+
     @Override
     public void accept(@Nonnull final List<INode> nodes) {
         synchronized (this) {
             // Collect findings for the CBOM regardless of progress reporting.
             this.cbomOutputFile.add(nodes);
-            if (this.progressDispatcher == null) {
-                return;
-            }
+            reportProgress(nodes);
+        }
+    }
 
-            // Report each new occurrence once, with a path relative to the project.
-            final CBOMOutputFileFactory fileFactory = new CBOMOutputFileFactory();
-            final CBOMOutputFile findingsAsCBOM = fileFactory.createOutputFormat(nodes);
-            for (Component component : findingsAsCBOM.getBom().getComponents()) {
-                Optional<Component> deduplicated = deduplicateFindings(component);
-                if (deduplicated.isEmpty()) {
-                    continue;
-                }
-                Component finding = deduplicated.get();
-                sanitizeOccurrence(projectDirectory, finding);
-                try {
-                    this.progressDispatcher.send(
-                            new ProgressMessage(
-                                    ProgressMessageType.DETECTION,
-                                    MAPPER.writeValueAsString(finding)));
-                } catch (JsonProcessingException | ClientDisconnected e) {
-                    LOGGER.error(e.getMessage());
-                }
+    private void reportProgress(@Nonnull final List<INode> nodes) {
+        if (this.progressDispatcher == null) {
+            return;
+        }
+
+        // Report each new occurrence once, with a path relative to the project.
+        final CBOMOutputFileFactory fileFactory = new CBOMOutputFileFactory();
+        final CBOMOutputFile findingsAsCBOM = fileFactory.createOutputFormat(nodes);
+        for (Component component : findingsAsCBOM.getBom().getComponents()) {
+            Optional<Component> deduplicated = deduplicateFindings(component);
+            if (deduplicated.isEmpty()) {
+                continue;
+            }
+            Component finding = deduplicated.get();
+            sanitizeOccurrence(projectDirectory, finding);
+            try {
+                this.progressDispatcher.send(
+                        new ProgressMessage(
+                                ProgressMessageType.DETECTION, MAPPER.writeValueAsString(finding)));
+            } catch (JsonProcessingException | ClientDisconnected e) {
+                LOGGER.error(e.getMessage());
             }
         }
     }

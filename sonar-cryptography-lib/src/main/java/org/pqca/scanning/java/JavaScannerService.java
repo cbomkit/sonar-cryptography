@@ -20,6 +20,7 @@
 package org.pqca.scanning.java;
 
 import com.ibm.engine.rule.version.LibrarySelections;
+import com.ibm.mapper.model.INode;
 import com.ibm.plugin.JavaAggregator;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
@@ -30,12 +31,12 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
-import org.pqca.scanning.CBOM;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.FileSystem;
@@ -121,14 +122,15 @@ public final class JavaScannerService extends ScannerService {
 
     @Override
     @Nonnull
-    public synchronized ScanResultDTO scan(@Nonnull List<ProjectModule> index)
+    protected synchronized ScanResultDTO analyze(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = JavaAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index);
+                return scanProjects(index, findings);
             } finally {
                 JavaAggregator.reset();
                 LibrarySelections.reset(language);
@@ -137,7 +139,8 @@ public final class JavaScannerService extends ScannerService {
     }
 
     @Nonnull
-    private ScanResultDTO scanProjects(@Nonnull List<ProjectModule> index)
+    private ScanResultDTO scanProjects(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // Check the build requirement before setting up the analyzer.
         if (!index.isEmpty() && (javaDependencyJars.isEmpty() && javaClassDirectories.isEmpty())) {
@@ -178,7 +181,7 @@ public final class JavaScannerService extends ScannerService {
                         getMeasurer(sensorContext),
                         javaResourceLocator,
                         null,
-                        new JavaDetectionCollectionRule(this));
+                        new JavaDetectionCollectionRule(findings));
 
         // Scan each indexed module and report its progress.
         long scanTimeStart = System.currentTimeMillis();
@@ -203,13 +206,13 @@ public final class JavaScannerService extends ScannerService {
         }
         LOGGER.info("Scanned {} java projects", index.size());
 
-        // Return the CBOM with the scan timing and source counts.
+        // Return the scan timing and source counts.
         return new ScanResultDTO(
                 scanTimeStart,
                 System.currentTimeMillis(),
                 numberOfScannedLines,
                 numberOfScannedFiles,
-                this.getBOM().map(CBOM::new).orElse(null));
+                null);
     }
 
     @Nonnull

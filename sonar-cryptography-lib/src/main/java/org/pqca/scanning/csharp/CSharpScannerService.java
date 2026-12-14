@@ -21,6 +21,7 @@ package org.pqca.scanning.csharp;
 
 import com.ibm.engine.language.csharp.CSharpCheck;
 import com.ibm.engine.rule.version.LibrarySelections;
+import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CSharpAggregator;
 import com.ibm.plugin.CryptoCSharpSensor;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
@@ -29,12 +30,12 @@ import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
-import org.pqca.scanning.CBOM;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
@@ -53,14 +54,15 @@ public final class CSharpScannerService extends ScannerService {
     }
 
     @Override
-    public @Nonnull ScanResultDTO scan(@Nonnull List<ProjectModule> index)
+    protected @Nonnull ScanResultDTO analyze(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = CSharpAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index);
+                return scanProjects(index, findings);
             } finally {
                 CSharpAggregator.reset();
                 LibrarySelections.reset(language);
@@ -69,7 +71,8 @@ public final class CSharpScannerService extends ScannerService {
     }
 
     @Nonnull
-    private ScanResultDTO scanProjects(@Nonnull List<ProjectModule> index)
+    private ScanResultDTO scanProjects(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         LOGGER.info("Start scanning {} C# projects", index.size());
 
@@ -79,7 +82,7 @@ public final class CSharpScannerService extends ScannerService {
         int numberOfScannedLines = 0;
         int numberOfScannedFiles = 0;
 
-        CSharpCheck visitor = new CSharpDetectionCollectionRule(this);
+        CSharpCheck visitor = new CSharpDetectionCollectionRule(findings);
         Collection<CSharpCheck> checks = List.of(visitor);
 
         // Give each module its own context so its files are scanned once.
@@ -105,12 +108,12 @@ public final class CSharpScannerService extends ScannerService {
         }
         LOGGER.info("Scanned {} C# projects", index.size());
 
-        // Return the CBOM with the scan timing and source counts.
+        // Return the scan timing and source counts.
         return new ScanResultDTO(
                 scanTimeStart,
                 System.currentTimeMillis(),
                 numberOfScannedLines,
                 numberOfScannedFiles,
-                this.getBOM().map(CBOM::new).orElse(null));
+                null);
     }
 }

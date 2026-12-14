@@ -28,6 +28,26 @@ import org.pqca.indexing.ProjectModule;
 
 public interface IScannerService extends Consumer<List<INode>> {
 
+    /** Scans the modules and returns the CBOM of every finding this scanner has made. */
     @Nonnull
     ScanResultDTO scan(@Nonnull List<ProjectModule> index) throws ClientDisconnected;
+
+    /**
+     * Scans the modules and passes the nodes of each finding to {@code collector}, not to this
+     * scanner's CBOM.
+     *
+     * <p>Scanners for different languages can share one collector, e.g. {@code
+     * CBOMOutputFile::add}, so that one CBOM lists each asset once with its occurrences in every
+     * language. The collector is called on the scanning thread, one finding at a time. Scans that
+     * run at the same time call a shared collector concurrently.
+     *
+     * <p>A location is relative to the working directory if the file is inside it, and absolute
+     * otherwise. {@link ScannerService#sanitizeOccurrence} makes an absolute location relative to
+     * the project directory, as {@link #scan(List)} does.
+     *
+     * @return the scan's timing and source counts, without a CBOM
+     */
+    @Nonnull
+    ScanResultDTO scan(@Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> collector)
+            throws ClientDisconnected;
 }
