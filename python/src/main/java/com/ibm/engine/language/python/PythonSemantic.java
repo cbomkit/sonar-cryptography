@@ -26,6 +26,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -101,6 +102,23 @@ public final class PythonSemantic {
         List<Usage> bindings =
                 symbol.usages().stream().filter(Usage::isBindingUsage).limit(2).toList();
         return bindings.size() == 1 ? Optional.of(bindings.getFirst()) : Optional.empty();
+    }
+
+    @Nonnull
+    static Optional<String> resolveStringLiteral(@Nonnull Expression expression) {
+        if (!(expression instanceof StringLiteral literal)) {
+            return Optional.empty();
+        }
+        // Sonar also represents bytes and templates as StringLiteral and may infer any type.
+        for (StringElement element : literal.stringElements()) {
+            String prefix = element.prefix().toLowerCase(Locale.ROOT);
+            if (prefix.contains("b")
+                    || prefix.contains("t")
+                    || !element.formattedExpressions().isEmpty()) {
+                return Optional.empty();
+            }
+        }
+        return Optional.of(literal.trimmedQuotesValue());
     }
 
     @Nonnull

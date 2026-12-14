@@ -23,6 +23,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Property;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Objects;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
@@ -37,12 +38,21 @@ import javax.annotation.Nonnull;
 public final class Sha512Truncation extends Property {
     @Nonnull private final Integer value; // bit
 
-    /** Truncation sizes accepted by {@code SHA512.new(truncate=...)}: SHA-512/224 and /256. */
-    public static boolean isSupported(int bits) {
-        return bits == 224 || bits == 256;
+    /**
+     * PyCryptodome compares exact strings: {@code "256"} selects SHA-512/256, {@code "0256"} does
+     * not.
+     */
+    @Nonnull
+    public static Optional<Sha512Truncation> fromOption(
+            @Nonnull String option, @Nonnull DetectionLocation detectionLocation) {
+        return switch (option) {
+            case "224" -> Optional.of(new Sha512Truncation(224, detectionLocation));
+            case "256" -> Optional.of(new Sha512Truncation(256, detectionLocation));
+            default -> Optional.empty();
+        };
     }
 
-    public Sha512Truncation(@Nonnull Integer value, @Nonnull DetectionLocation detectionLocation) {
+    private Sha512Truncation(@Nonnull Integer value, @Nonnull DetectionLocation detectionLocation) {
         super(Sha512Truncation.class, detectionLocation);
         this.value = value;
     }

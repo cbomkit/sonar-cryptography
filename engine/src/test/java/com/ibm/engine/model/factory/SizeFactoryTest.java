@@ -24,10 +24,31 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.engine.detection.ResolvedValue;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.Size.UnitType;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class SizeFactoryTest {
+    @Test
+    void convertsOnlyByteLengthsThatFitInBits() {
+        var factory = new KeySizeFactory<String>(UnitType.BYTE);
+        assertThat(factory.apply(new ResolvedValue<>(268_435_455, "argument")))
+                .contains(new KeySize<>(2_147_483_640, UnitType.BIT, "argument"));
+        assertThat(factory.apply(new ResolvedValue<>(268_435_456, "argument"))).isEmpty();
+        // Unchecked multiplication would report a plausible 256-bit key.
+        assertThat(factory.apply(new ResolvedValue<>(536_870_944, "argument"))).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = UnitType.class,
+            names = {"BIT", "BYTE"})
+    void measuresNumericLookingStringsAsContent(UnitType unit) {
+        var factory = new KeySizeFactory<String>(unit);
+        assertThat(factory.apply(new ResolvedValue<>("256", "argument")))
+                .contains(new KeySize<>(24, UnitType.BIT, "argument"));
+    }
+
     @ParameterizedTest
     @EnumSource(
             value = UnitType.class,

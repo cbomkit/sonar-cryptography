@@ -20,8 +20,8 @@
 package com.ibm.plugin.translation.translator.contexts;
 
 import com.ibm.engine.model.Algorithm;
-import com.ibm.engine.model.DigestSize;
 import com.ibm.engine.model.IValue;
+import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.IContextTranslation;
@@ -42,18 +42,11 @@ public final class PycaDigestContextTranslator implements IContextTranslation<Tr
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        if (value instanceof DigestSize<Tree> digestSize) {
-            if (detectionContext.get("preHash").filter("SHA512"::equals).isPresent()) {
-                // Detected truncation option (e.g. SHA512.new(truncate="256")): keep it apart
-                // from the intrinsic digest size of SHA-512. A reorganizer rule consumes it.
-                // Unsupported values are ignored, so the marker never stays unconsumed.
-                if (!Sha512Truncation.isSupported(digestSize.getValue())) {
-                    return Optional.empty();
-                }
-                return Optional.of(new Sha512Truncation(digestSize.getValue(), detectionLocation));
-            }
-            return Optional.of(
-                    new com.ibm.mapper.model.DigestSize(digestSize.getValue(), detectionLocation));
+        if (value instanceof ParameterIdentifier<Tree> option
+                && detectionContext.get("preHash").filter("SHA512"::equals).isPresent()) {
+            // The truncate option selects a variant; SHA-512 itself still has a 512-bit digest.
+            return Sha512Truncation.fromOption(option.asString(), detectionLocation)
+                    .map(truncation -> truncation);
         }
         if (value instanceof ValueAction<Tree> || value instanceof Algorithm) {
             final PycaDigestMapper pycaDigestMapper = new PycaDigestMapper();

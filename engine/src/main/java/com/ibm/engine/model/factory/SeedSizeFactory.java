@@ -35,12 +35,6 @@ public class SeedSizeFactory<T> extends SizeFactory<T> implements IValueFactory<
         super(interpretAsUnitType);
     }
 
-    public SeedSizeFactory(
-            @Nonnull Size.UnitType interpretAsUnitType,
-            @Nonnull StringInterpretation stringInterpretation) {
-        super(interpretAsUnitType, stringInterpretation);
-    }
-
     @Nonnull
     @Override
     public Optional<IValue<T>> apply(@Nonnull ResolvedValue<Object, T> objectTResolvedValue) {

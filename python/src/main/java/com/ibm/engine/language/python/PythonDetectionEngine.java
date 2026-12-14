@@ -36,6 +36,7 @@ import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.IValueFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
+import com.ibm.engine.model.factory.ParameterIdentifierFactory;
 import com.ibm.engine.rule.DetectableParameter;
 import com.ibm.engine.rule.DetectionRule;
 import com.ibm.engine.rule.IDetectionRule;
@@ -227,6 +228,11 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                     detectionStore.getDetectionValueContext()
                             instanceof KeyDerivationFunctionContext;
             value = PythonInteger.evaluate(tree).filter(n -> positive ? n > 0 : n >= 0);
+        } else if (parameter.getParameterType().equals("str")
+                && parameter.getiValueFactory() instanceof ParameterIdentifierFactory<?>) {
+            // The factory also accepts integers. Check the traced argument before it turns
+            // different Python values such as 256, b"256" and "256" into the same identifier.
+            value = PythonSemantic.resolveStringLiteral(tree);
         } else if (parameter.getiValueFactory() instanceof AlgorithmFactory<?>) {
             // Preserve the full import path so the rule's factory can validate the package
             // before interpreting the module name as an algorithm.

@@ -45,7 +45,7 @@ import org.sonar.python.checks.utils.PythonCheckVerifier;
 public class SHA512_256Test extends TestBase {
 
     @Test
-    void test() {
+    void selectsSha512_256DirectlyAndThroughAWrapper() {
         PythonCheckVerifier.verify(
                 "src/test/files/rules/detection/pycrypto/hash/SHA512_256TestFile.py", this);
     }
@@ -55,8 +55,6 @@ public class SHA512_256Test extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        assertThat(findingId).isZero();
-
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(DigestContext.class);
         IValue<Tree> value = detectionStore.getDetectionValues().get(0);

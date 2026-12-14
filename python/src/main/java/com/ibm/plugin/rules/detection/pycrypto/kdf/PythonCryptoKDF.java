@@ -25,7 +25,6 @@ import com.ibm.engine.model.Size.UnitType;
 import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.engine.model.factory.IterationCountFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
-import com.ibm.engine.model.factory.StringInterpretation;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
@@ -55,8 +54,7 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("password", ANY)
                     .withNamedMethodParameter("salt", ANY)
                     .withNamedMethodParameter("dkLen", "int")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
+                    .shouldBeDetectedAs(new KeySizeFactory<>(UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("count", "int")
                     .shouldBeDetectedAs(new IterationCountFactory<>())
@@ -78,8 +76,7 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("password", ANY)
                     .withNamedMethodParameter("salt", ANY)
                     .withOptionalNamedMethodParameter("dkLen", "int")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
+                    .shouldBeDetectedAs(new KeySizeFactory<>(UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("count", "int")
                     .shouldBeDetectedAs(new IterationCountFactory<>())
@@ -102,8 +99,7 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("password", ANY)
                     .withNamedMethodParameter("salt", ANY)
                     .withNamedMethodParameter("key_len", "int")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
+                    .shouldBeDetectedAs(new KeySizeFactory<>(UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("N", "int")
                     .withNamedMethodParameter("r", "int")
@@ -120,8 +116,7 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("HKDF"))
                     .withNamedMethodParameter("master", ANY)
                     .withNamedMethodParameter("key_len", "int")
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
+                    .shouldBeDetectedAs(new KeySizeFactory<>(UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("salt", ANY)
                     .withNamedMethodParameter(
@@ -143,8 +138,7 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SP800_108_Counter"))
                     .withNamedMethodParameter("master", ANY) // master
                     .withNamedMethodParameter("key_len", "int") // key_len
-                    .shouldBeDetectedAs(
-                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
+                    .shouldBeDetectedAs(new KeySizeFactory<>(UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("prf", ANY)
                     .withOptionalNamedMethodParameter("num_keys", "int")

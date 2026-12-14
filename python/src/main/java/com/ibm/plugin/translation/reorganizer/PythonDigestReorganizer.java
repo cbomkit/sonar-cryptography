@@ -38,11 +38,11 @@ public final class PythonDigestReorganizer {
         // private
     }
 
+    @Nonnull
     private static Optional<Sha512Truncation> truncationOf(@Nonnull INode node) {
         return node.hasChildOfType(Sha512Truncation.class)
                 .filter(Sha512Truncation.class::isInstance)
-                .map(Sha512Truncation.class::cast)
-                .filter(truncation -> Sha512Truncation.isSupported(truncation.getValue()));
+                .map(Sha512Truncation.class::cast);
     }
 
     /**
