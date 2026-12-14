@@ -33,12 +33,17 @@ import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.model.PseudorandomNumberGenerator;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.StreamCipher;
+import com.ibm.mapper.model.Unknown;
+import com.ibm.mapper.model.algorithms.HashSLHDSA;
+import com.ibm.mapper.model.algorithms.MLDSA;
+import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class JcaAlgorithmMapperTest {
 
@@ -72,6 +77,92 @@ class JcaAlgorithmMapperTest {
             assertThat(algorithm.hasChildOfType(ParameterSetIdentifier.class))
                     .map(INode::asString)
                     .contains(parameterSet);
+            assertSameNode(algorithm, new JcaKemMapper().parse(name, location).orElseThrow());
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "ML-DSA-44, 2.16.840.1.101.3.4.3.17",
+        "ML-DSA-65, 2.16.840.1.101.3.4.3.18",
+        "ML-DSA-87, 2.16.840.1.101.3.4.3.19"
+    })
+    void resolvesMlDsaParameterSetsFromOids(String name, String oid) {
+        final DetectionLocation location =
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
+        final INode byName = new JcaAlgorithmMapper().parse(name, location).orElseThrow();
+        for (String alias : List.of(oid, "OID." + oid)) {
+            final INode algorithm = new JcaAlgorithmMapper().parse(alias, location).orElseThrow();
+            assertThat(algorithm).isExactlyInstanceOf(MLDSA.class);
+            assertSameNode(algorithm, byName);
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "SLH-DSA, SLH-DSA, SLH-DSA",
+        "SLH-DSA-SHA2-128s, SLH-DSA-SHA2-128S, 2.16.840.1.101.3.4.3.20",
+        "SLH-DSA-SHA2-128f, slh-dsa-sha2-128f, 2.16.840.1.101.3.4.3.21",
+        "SLH-DSA-SHA2-192s, SLH-DSA-SHA2-192S, 2.16.840.1.101.3.4.3.22",
+        "SLH-DSA-SHA2-192f, SLH-DSA-SHA2-192F, 2.16.840.1.101.3.4.3.23",
+        "SLH-DSA-SHA2-256s, SLH-DSA-SHA2-256S, 2.16.840.1.101.3.4.3.24",
+        "SLH-DSA-SHA2-256f, SLH-DSA-SHA2-256F, 2.16.840.1.101.3.4.3.25",
+        "SLH-DSA-SHAKE-128s, SLH-DSA-SHAKE-128S, 2.16.840.1.101.3.4.3.26",
+        "SLH-DSA-SHAKE-128f, SLH-DSA-SHAKE-128F, 2.16.840.1.101.3.4.3.27",
+        "SLH-DSA-SHAKE-192s, SLH-DSA-SHAKE-192S, 2.16.840.1.101.3.4.3.28",
+        "SLH-DSA-SHAKE-192f, SLH-DSA-SHAKE-192F, 2.16.840.1.101.3.4.3.29",
+        "SLH-DSA-SHAKE-256s, SLH-DSA-SHAKE-256S, 2.16.840.1.101.3.4.3.30",
+        "SLH-DSA-SHAKE-256f, SLH-DSA-SHAKE-256F, 2.16.840.1.101.3.4.3.31",
+        "HashSLH-DSA-SHA2-128s-SHA-256, SLH-DSA-SHA2-128S-WITH-SHA256, 2.16.840.1.101.3.4.3.35",
+        "HashSLH-DSA-SHA2-256f-SHA-512, SLH-DSA-SHA2-256F-WITH-SHA512, 2.16.840.1.101.3.4.3.40",
+        "HashSLH-DSA-SHAKE-128f-SHAKE128, SLH-DSA-SHAKE-128F-WITH-SHAKE128, 2.16.840.1.101.3.4.3.42",
+        "HashSLH-DSA-SHAKE-256f-SHAKE256, SLH-DSA-SHAKE-256F-WITH-SHAKE256, 2.16.840.1.101.3.4.3.46"
+    })
+    void resolvesSlhDsaFromNamesAndOidsAsTheSignatureMapperDoes(
+            String expected, String name, String oid) {
+        final DetectionLocation location =
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
+        final List<String> aliases =
+                name.equals(oid) ? List.of(name) : List.of(name, oid, "OID." + oid);
+        for (String alias : aliases) {
+            final INode algorithm = new JcaAlgorithmMapper().parse(alias, location).orElseThrow();
+            assertThat(algorithm).as(alias).isInstanceOf(SPHINCSPlus.class);
+            assertThat(algorithm.is(Signature.class)).as(alias).isTrue();
+            assertThat(algorithm.asString()).as(alias).isEqualTo(expected);
+            assertThat(algorithm instanceof HashSLHDSA)
+                    .as(alias)
+                    .isEqualTo(expected.startsWith("HashSLH-DSA"));
+            assertSameNode(
+                    algorithm, new JcaSignatureMapper().parse(alias, location).orElseThrow());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "2.16.840.1.101.3.4.3.99",
+                "OID.2.16.840.1.101.3.4.3.99",
+                "2.16.840.1.101.3.4.4.9",
+                "SLH-DSA-SHA2-128S-WITH-SHA512"
+            })
+    void leavesUnassignedIdentifiersUnknown(String name) {
+        final DetectionLocation location =
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
+        final INode algorithm = new JcaAlgorithmMapper().parse(name, location).orElseThrow();
+        assertThat(algorithm.is(Unknown.class)).isTrue();
+        assertThat(algorithm).isNotInstanceOf(SPHINCSPlus.class).isNotInstanceOf(MLDSA.class);
+        assertThat(algorithm.asString()).isEqualTo(name);
+        assertThat(algorithm.hasChildOfType(ParameterSetIdentifier.class)).isEmpty();
+    }
+
+    private static void assertSameNode(INode actual, INode expected) {
+        assertThat(actual.getClass()).isEqualTo(expected.getClass());
+        assertThat(actual.getKind()).isEqualTo(expected.getKind());
+        assertThat(actual.asString()).isEqualTo(expected.asString());
+        assertThat(actual.getChildren().keySet()).isEqualTo(expected.getChildren().keySet());
+        for (var child : expected.getChildren().entrySet()) {
+            assertThat(actual.getChildren().get(child.getKey()).asString())
+                    .isEqualTo(child.getValue().asString());
         }
     }
 
