@@ -43,25 +43,25 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 <a name="supported-languages-and-libraries"></a>
 
-| Language | Library or platform | API scope | Releases | Coverage[^coverage] |
+| Language | Library or platform ID | API scope | Releases | Coverage[^coverage] |
 | --- | --- | --- | --- | ---: |
-| Java | JDK | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 17, 21, 25 | 55.77% |
+| Java | `jdk` | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 17, 21, 25 | 55.77% |
 | | | [TLS configuration (JSSE)](coverage/profiles/ssl.json) | 17, 21, 25 | 93.33% |
 | | | [`SecureRandom`](coverage/profiles/random.json) | 17, 21, 25 | 44.44% |
-| | Bouncy Castle (`bcprov`) | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 to 1.87 | 78.47% |
-| | dcm4che | [Network TLS](coverage/profiles/dcm4che.json) | 5.36.0 | 71.43% |
-| | Auth0 java-jwt | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
-| | JJWT | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
-| | Nimbus JOSE + JWT | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
-| Python | pyca/cryptography | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
-| | PyCryptodome | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.10.1 to 4.8.0 | 61.24% |
-| Go[^go-build] | Go standard library | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
+| | `bcprov` | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 to 1.87 | 78.47% |
+| | `dcm4che` | [Network TLS](coverage/profiles/dcm4che.json) | 5.36.0 | 71.43% |
+| | `java-jwt` | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
+| | `jjwt` | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
+| | `nimbus-jose-jwt` | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
+| Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
+| | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.10.1 to 4.8.0 | 61.24% |
+| Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
 | | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 to v0.61.0 | 16.44% |
-| C# | .NET | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
+| C# | `dotnet` | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
 | | | [TLS configuration](coverage/profiles/dotnet-tls.json) | 8.0.0 to 11.0.0 | 88% |
-| | fo-dicom | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
-| | MailKit | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 to 5.1.0 | 60% |
-| | Npgsql | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
+| | `fo-dicom` | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
+| | `mailkit` | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 to 5.1.0 | 60% |
+| | `npgsql` | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
 
@@ -75,16 +75,16 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 Where coverage differs between the measured releases, this lists each one. A
 newer release can measure lower because it adds API the rules do not cover yet.
 
-| Library or platform | API scope | Release | Coverage |
+| Library or platform ID | API scope | Release | Coverage |
 | --- | --- | --- | ---: |
-| Bouncy Castle (`bcprov`) | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 | 87.07% |
+| `bcprov` | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 | 87.07% |
 | | | 1.82 | 87.03% |
 | | | 1.83 | 86.88% |
 | | | 1.84 | 86.42% |
 | | | 1.85 | 80.32% |
 | | | 1.86 | 78.74% |
 | | | 1.87 | 78.47% |
-| PyCryptodome | [Cryptographic primitives](coverage/profiles/pycryptodome.json) | 3.10.1 | 78.13% |
+| `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json) | 3.10.1 | 78.13% |
 | | | 3.11.0 | 78.79% |
 | | | 3.12.0 | 80.28% |
 | | | 3.13.0 | 80.28% |
@@ -108,11 +108,11 @@ newer release can measure lower because it adds API the rules do not cover yet.
 | | | 4.6.0 | 67.52% |
 | | | 4.7.0 | 65.29% |
 | | | 4.8.0 | 61.24% |
-| Go standard library | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 | 79.61% |
+| `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 | 79.61% |
 | | | 1.25.0 | 78.1% |
 | | | 1.26.0 | 66.13% |
 | | | 1.27.0 | 62.6% |
-| .NET | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 | 84.78% |
+| `dotnet` | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 | 84.78% |
 | | | 9.0.0 | 85.21% |
 | | | 10.0.0 | 87.65% |
 | | | 11.0.0 | 81.99% |
