@@ -14,6 +14,7 @@
         <module>python</module>
         <module>go</module>
         <module>csharp</module>
+        <module>cpp</module>
         <module>engine</module>
         <module>output</module>
         <module>enricher</module>
@@ -62,6 +63,9 @@
         <sonar.go.implementation-build>24acb6b6ff3d3ec110970086d3b87281d6fb5894</sonar.go.implementation-build>
         <sonar.go.native.build-revision>75a8242d114d980dc1c1f1c7012f2a1ab70b6d3e</sonar.go.native.build-revision>
         <sonar.analyzer-commons.version>2.30.0.5193</sonar.analyzer-commons.version>
+        <!-- sonar-cxx is not published to Maven Central. JitPack builds this upstream
+             pre-release tag; the cpp module declares the repository. -->
+        <sonar.cxx.version>cxx-2.4.0-beta.1</sonar.cxx.version>
 
         <google-java-format.version>2.0.0</google-java-format.version>
     </properties>
@@ -141,6 +145,16 @@
           <groupId>org.sonarsource.go</groupId>
           <artifactId>sonar-go-plugin</artifactId>
           <version>${sonar.go.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+          <artifactId>cxx-squid</artifactId>
+          <version>${sonar.cxx.version}</version>
+        </dependency>
+        <dependency>
+          <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+          <artifactId>cxx-squid-bridge</artifactId>
+          <version>${sonar.cxx.version}</version>
         </dependency>
       </dependencies>
     </dependencyManagement>
