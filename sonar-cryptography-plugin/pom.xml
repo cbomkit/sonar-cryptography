@@ -45,6 +45,12 @@
             <artifactId>output</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The profile check's plugin-path tests build sensor contexts for the language analyzers. -->
+        <dependency>
+            <groupId>org.sonarsource.scanner.engine</groupId>
+            <artifactId>sensor-test-fixtures</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -161,6 +167,10 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.15.0</version>
+                <configuration>
+                    <!-- Set by assemble-languages.groovy: the tests of languages this build omits. -->
+                    <testExcludes>${plugin.language.test.excludes}</testExcludes>
+                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
