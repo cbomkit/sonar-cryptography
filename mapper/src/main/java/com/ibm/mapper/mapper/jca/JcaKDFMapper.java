@@ -21,7 +21,9 @@ package com.ibm.mapper.mapper.jca;
 
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.algorithms.HKDF;
+import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -29,7 +31,7 @@ import javax.annotation.Nullable;
 /**
  * The algorithm names of {@code javax.crypto.KDF}: the JDK's standard names are {@code
  * HKDF-SHA256}, {@code HKDF-SHA384} and {@code HKDF-SHA512} (Java Security Standard Algorithm
- * Names, "KDF Algorithms").
+ * Names, "KDF Algorithms"). Providers can also register the RFC 8619 OIDs.
  */
 public class JcaKDFMapper implements IMapper {
 
@@ -40,16 +42,14 @@ public class JcaKDFMapper implements IMapper {
         if (str == null) {
             return Optional.empty();
         }
-        final String digest =
-                switch (str.toUpperCase().trim()) {
-                    case "HKDF-SHA256" -> "SHA-256";
-                    case "HKDF-SHA384" -> "SHA-384";
-                    case "HKDF-SHA512" -> "SHA-512";
-                    default -> null;
-                };
-        if (digest == null) {
-            return Optional.empty();
-        }
-        return new JcaMessageDigestMapper().parse(digest, detectionLocation).map(HKDF::new);
+        return switch (str.trim().toUpperCase(Locale.ROOT)) {
+            case "HKDF-SHA256", "1.2.840.113549.1.9.16.3.28", "OID.1.2.840.113549.1.9.16.3.28" ->
+                    Optional.of(new HKDF(new SHA2(256, detectionLocation)));
+            case "HKDF-SHA384", "1.2.840.113549.1.9.16.3.29", "OID.1.2.840.113549.1.9.16.3.29" ->
+                    Optional.of(new HKDF(new SHA2(384, detectionLocation)));
+            case "HKDF-SHA512", "1.2.840.113549.1.9.16.3.30", "OID.1.2.840.113549.1.9.16.3.30" ->
+                    Optional.of(new HKDF(new SHA2(512, detectionLocation)));
+            default -> Optional.empty();
+        };
     }
 }

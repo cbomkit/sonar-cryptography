@@ -115,11 +115,8 @@ public final class JavaTranslator
 
             // key derivation function context
         } else if (detectionValueContext.is(KeyDerivationFunctionContext.class)) {
-            final JavaKeyDerivationFunctionContextTranslator
-                    javaKeyDerivationFunctionContextTranslator =
-                            new JavaKeyDerivationFunctionContextTranslator();
-            return javaKeyDerivationFunctionContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+            return new JavaKeyDerivationFunctionContextTranslator()
+                    .translate(value, detectionValueContext, detectionLocation);
 
             // PRNG context
         } else if (detectionValueContext.is(PRNGContext.class)) {

@@ -27,6 +27,7 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyDerivationFunction;
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import com.ibm.plugin.TestBase;
@@ -40,12 +41,12 @@ import org.sonar.plugins.java.api.JavaFileScannerContext;
 import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Tree;
 
-// javax.crypto.KDF exists from Java 25; on an older JDK the test file's types do not resolve.
+// SonarJava resolves the final KDF API against the JDK running the test.
 @EnabledForJreRange(minVersion = 25)
 class JcaKDFGetInstanceTest extends TestBase {
 
     @Test
-    void test() {
+    void derivesTheDigestFromTheFactoryNameAcrossAllOverloads() {
         CheckVerifier.newVerifier()
                 .onFile("src/test/files/rules/detection/jca/kdf/JcaKDFGetInstanceTestFile.java")
                 .withChecks(this)
@@ -57,26 +58,25 @@ class JcaKDFGetInstanceTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        /*
-         * Detection Store
-         */
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
         assertThat(detectionStore.getDetectionValueContext())
                 .isInstanceOf(KeyDerivationFunctionContext.class);
-        IValue<Tree> value = detectionStore.getDetectionValues().get(0);
+        IValue<Tree> value = detectionStore.getDetectionValues().getFirst();
         assertThat(value).isInstanceOf(Algorithm.class);
-        assertThat(value.asString()).isEqualTo("HKDF-SHA256");
+        final String digest =
+                switch (value.asString()) {
+                    case "HKDF-SHA256" -> "SHA-256";
+                    case "HKDF-SHA384", "hkdf-sha384" -> "SHA-384";
+                    case "HKDF-SHA512" -> "SHA-512";
+                    default -> throw new AssertionError(value.asString());
+                };
 
-        /*
-         * Translation
-         */
         assertThat(nodes).hasSize(1);
-        INode node = nodes.get(0);
+        INode node = nodes.getFirst();
         assertThat(node.is(KeyDerivationFunction.class)).isTrue();
-        assertThat(node.asString()).isEqualTo("HKDF-SHA-256");
-        INode digest = node.getChildren().get(MessageDigest.class);
-        assertThat(digest).isNotNull();
-        assertThat(digest.asString()).isEqualTo("SHA-256");
+        assertThat(node.asString()).isEqualTo("HKDF-" + digest);
+        assertThat(node.hasChildOfType(MessageDigest.class)).map(INode::asString).contains(digest);
         assertThat(node.hasChildOfType(KeyDerivation.class)).isPresent();
+        assertThat(node.hasChildOfType(KeyLength.class)).isEmpty();
     }
 }

@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
+import com.ibm.mapper.model.KeyEncapsulationMechanism;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ParameterSetIdentifier;
@@ -53,6 +54,25 @@ class JcaAlgorithmMapperTest {
         assertThat(algorithm.asString()).isEqualTo(name);
         assertThat(algorithm.hasChildOfType(ParameterSetIdentifier.class).map(INode::asString))
                 .isEqualTo(Optional.ofNullable(parameterSet));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "2.16.840.1.101.3.4.4.1, 512",
+        "2.16.840.1.101.3.4.4.2, 768",
+        "2.16.840.1.101.3.4.4.3, 1024"
+    })
+    void resolvesMlKemParameterSetsFromProviderAliases(String oid, String parameterSet) {
+        final DetectionLocation location =
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
+        for (String name : List.of(oid, "OID." + oid)) {
+            final INode algorithm = new JcaAlgorithmMapper().parse(name, location).orElseThrow();
+            assertThat(algorithm).isInstanceOf(KeyEncapsulationMechanism.class);
+            assertThat(algorithm.asString()).isEqualTo("ML-KEM-" + parameterSet);
+            assertThat(algorithm.hasChildOfType(ParameterSetIdentifier.class))
+                    .map(INode::asString)
+                    .contains(parameterSet);
+        }
     }
 
     @Test

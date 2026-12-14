@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
@@ -34,88 +35,54 @@ import org.sonar.plugins.java.api.tree.Tree;
  * {@code javax.crypto.KDF.getInstance}, the key derivation API of the JDK (JEP 510, Java 25), whose
  * standard algorithms are {@code HKDF-SHA256}, {@code HKDF-SHA384} and {@code HKDF-SHA512}.
  */
-@SuppressWarnings("java:S1192")
+@LibraryVersions(
+        library = "jdk",
+        platform = true,
+        since = "24",
+        note = "Preview in 24, final in 25")
 public final class JcaKDFGetInstance extends DetectionRuleSet<Tree> {
 
-    private static final String KDF_TYPE = "javax.crypto.KDF";
+    private static final String PROVIDER_TYPE = "java.security.Provider";
     private static final String KDF_PARAMETERS_TYPE = "javax.crypto.KDFParameters";
 
-    private static final IDetectionRule<Tree> KDF_1 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes(KDF_TYPE)
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "Jca")
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<Tree> KDF_2 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes(KDF_TYPE)
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .withMethodParameter("java.security.Provider")
-                    .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "Jca")
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<Tree> KDF_3 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes(KDF_TYPE)
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .withMethodParameter(STRING_TYPE)
-                    .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "Jca")
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<Tree> KDF_4 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes(KDF_TYPE)
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .withMethodParameter(KDF_PARAMETERS_TYPE)
-                    .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "Jca")
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<Tree> KDF_5 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes(KDF_TYPE)
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .withMethodParameter(KDF_PARAMETERS_TYPE)
-                    .withMethodParameter("java.security.Provider")
-                    .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "Jca")
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<Tree> KDF_6 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes(KDF_TYPE)
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .withMethodParameter(KDF_PARAMETERS_TYPE)
-                    .withMethodParameter(STRING_TYPE)
-                    .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "Jca")
-                    .withoutDependingDetectionRules();
+    @Nonnull
+    private static IDetectionRule.PositionBuilder<Tree> getInstance() {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectExactTypes("javax.crypto.KDF")
+                .forMethods("getInstance")
+                .withMethodParameter(STRING_TYPE)
+                .shouldBeDetectedAs(new AlgorithmFactory<>());
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(KDF_1, KDF_2, KDF_3, KDF_4, KDF_5, KDF_6);
+        return List.of(
+                getInstance()
+                        .buildForContext(new KeyDerivationFunctionContext())
+                        .withoutDependingDetectionRules(),
+                getInstance()
+                        .withMethodParameter(PROVIDER_TYPE)
+                        .buildForContext(new KeyDerivationFunctionContext())
+                        .withoutDependingDetectionRules(),
+                getInstance()
+                        .withMethodParameter(STRING_TYPE)
+                        .buildForContext(new KeyDerivationFunctionContext())
+                        .withoutDependingDetectionRules(),
+                getInstance()
+                        .withMethodParameter(KDF_PARAMETERS_TYPE)
+                        .buildForContext(new KeyDerivationFunctionContext())
+                        .withoutDependingDetectionRules(),
+                getInstance()
+                        .withMethodParameter(KDF_PARAMETERS_TYPE)
+                        .withMethodParameter(PROVIDER_TYPE)
+                        .buildForContext(new KeyDerivationFunctionContext())
+                        .withoutDependingDetectionRules(),
+                getInstance()
+                        .withMethodParameter(KDF_PARAMETERS_TYPE)
+                        .withMethodParameter(STRING_TYPE)
+                        .buildForContext(new KeyDerivationFunctionContext())
+                        .withoutDependingDetectionRules());
     }
 }

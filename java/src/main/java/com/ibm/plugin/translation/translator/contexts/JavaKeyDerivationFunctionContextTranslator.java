@@ -42,11 +42,10 @@ public final class JavaKeyDerivationFunctionContextTranslator
         if (value instanceof Algorithm<Tree> algorithm) {
             return new JcaKDFMapper()
                     .parse(algorithm.asString(), detectionLocation)
-                    .map(
-                            kdf -> {
-                                kdf.put(new KeyDerivation(detectionLocation));
-                                return kdf;
-                            });
+                    .map(kdf -> {
+                        kdf.put(new KeyDerivation(detectionLocation));
+                        return kdf;
+                    });
         }
         return Optional.empty();
     }

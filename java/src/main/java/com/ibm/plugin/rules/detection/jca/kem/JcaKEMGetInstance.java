@@ -27,6 +27,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -37,47 +38,38 @@ import org.sonar.plugins.java.api.tree.Tree;
  * which provides ML-KEM from Java 24 (JEP 496). The algorithm is detected under a {@link
  * KeyContext} of {@code kind = "KEM"}, as the Go and C# rules for ML-KEM do.
  */
-@SuppressWarnings("java:S1192")
+@LibraryVersions(
+        library = "jdk",
+        platform = true,
+        since = "17",
+        note = "JDK 21 API backported to 17u")
 public final class JcaKEMGetInstance extends DetectionRuleSet<Tree> {
 
-    private static final IDetectionRule<Tree> KEM_1 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("javax.crypto.KEM")
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "Jca")
-                    .withDependingDetectionRules(RuleSets.rulesOf(JcaKEMOperations.class));
-
-    private static final IDetectionRule<Tree> KEM_2 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("javax.crypto.KEM")
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .withMethodParameter("java.security.Provider")
-                    .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "Jca")
-                    .withDependingDetectionRules(RuleSets.rulesOf(JcaKEMOperations.class));
-
-    private static final IDetectionRule<Tree> KEM_3 =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("javax.crypto.KEM")
-                    .forMethods("getInstance")
-                    .withMethodParameter(STRING_TYPE)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .withMethodParameter(STRING_TYPE)
-                    .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "Jca")
-                    .withDependingDetectionRules(RuleSets.rulesOf(JcaKEMOperations.class));
+    @Nonnull
+    private static IDetectionRule.PositionBuilder<Tree> getInstance() {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectExactTypes("javax.crypto.KEM")
+                .forMethods("getInstance")
+                .withMethodParameter(STRING_TYPE)
+                .shouldBeDetectedAs(new AlgorithmFactory<>());
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(KEM_1, KEM_2, KEM_3);
+        final List<IDetectionRule<Tree>> operations = RuleSets.rulesOf(JcaKEMOperations.class);
+        return List.of(
+                getInstance()
+                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                        .withDependingDetectionRules(operations),
+                getInstance()
+                        .withMethodParameter("java.security.Provider")
+                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                        .withDependingDetectionRules(operations),
+                getInstance()
+                        .withMethodParameter(STRING_TYPE)
+                        .buildForContext(new KeyContext(Map.of("kind", "KEM")))
+                        .withDependingDetectionRules(operations));
     }
 }

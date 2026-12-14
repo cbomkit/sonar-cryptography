@@ -53,7 +53,6 @@ import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecretKey;
-import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.KeyDerivation;
@@ -70,15 +69,10 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        if (value instanceof Algorithm<Tree> algorithm
-                && "KEM".equals(detectionContext.get("kind").orElse(null))) {
-            // KEM.getInstance("ML-KEM") takes its parameter set from the key, so the bare
-            // name gets no parameter set instead of JcaKemMapper's default of 768.
-            if ("ML-KEM".equalsIgnoreCase(algorithm.asString().trim())) {
-                return Optional.of(new MLKEM(detectionLocation));
+        if (value instanceof Algorithm<Tree> algorithm) {
+            if ("KEM".equals(detectionContext.get("kind").orElse(null))) {
+                return new JcaKemMapper().parse(algorithm.asString(), detectionLocation);
             }
-            return new JcaKemMapper().parse(algorithm.asString(), detectionLocation).map(n -> n);
-        } else if (value instanceof Algorithm<Tree> algorithm) {
             JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
             return jcaAlgorithmMapper
                     .parse(algorithm.asString(), detectionLocation)

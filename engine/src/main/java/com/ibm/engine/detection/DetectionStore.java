@@ -443,11 +443,12 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
         if (selected.isEmpty()) {
             return;
         }
-        statusReporting.addAdditionalExpectedRuleVisits(selected.size());
         final Optional<T> method = handler.getLanguageSupport().getEnclosingMethod(receiver);
         if (method.isEmpty()) {
+            // Initializers can still produce a finding even when there is no method to visit.
             return;
         }
+        statusReporting.addAdditionalExpectedRuleVisits(selected.size());
         final TraceSymbol<S> traceSymbol = getAssignedTraceSymbol(receiver);
         for (IDetectionRule<T> rule : selected) {
             createChildVisitor(-1, rule, traceSymbol).visitReceiverCalls(method.get(), receiver);
