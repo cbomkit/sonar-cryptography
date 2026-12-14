@@ -48,7 +48,13 @@ class NamedGroupMapperTest {
         "SecP256r1MLKEM768, secp256r1, ML-KEM-768",
         "SecP384r1MLKEM1024, secp384r1, ML-KEM-1024",
         "X448, Curve448,",
-        "secp521r1, secp521r1,"
+        "secp521r1, secp521r1,",
+        "brainpoolP256r1, Brainpoolp256r1,",
+        "brainpoolP384r1, Brainpoolp384r1,",
+        "brainpoolP512r1, Brainpoolp512r1,",
+        "brainpoolP256r1tls13, Brainpoolp256r1,",
+        "brainpoolP384r1tls13, Brainpoolp384r1,",
+        "brainpoolP512r1tls13, Brainpoolp512r1,"
     })
     void pairsTheCurveWithOnlyTheSpecifiedKem(String name, String curve, String kem) {
         final NamedGroup group = mapper.parse(name, location).orElseThrow();

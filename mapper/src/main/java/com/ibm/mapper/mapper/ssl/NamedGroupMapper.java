@@ -28,6 +28,9 @@ import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.algorithms.X448;
+import com.ibm.mapper.model.curves.Brainpoolp256r1;
+import com.ibm.mapper.model.curves.Brainpoolp384r1;
+import com.ibm.mapper.model.curves.Brainpoolp512r1;
 import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.curves.Secp384r1;
 import com.ibm.mapper.model.curves.Secp521r1;
@@ -93,6 +96,12 @@ public final class NamedGroupMapper implements IMapper {
             case "SECP256R1" -> group.put(new ECDH(new Secp256r1(location)));
             case "SECP384R1" -> group.put(new ECDH(new Secp384r1(location)));
             case "SECP521R1" -> group.put(new ECDH(new Secp521r1(location)));
+            case "BRAINPOOLP256R1", "BRAINPOOLP256R1TLS13" ->
+                    group.put(new ECDH(new Brainpoolp256r1(location)));
+            case "BRAINPOOLP384R1", "BRAINPOOLP384R1TLS13" ->
+                    group.put(new ECDH(new Brainpoolp384r1(location)));
+            case "BRAINPOOLP512R1", "BRAINPOOLP512R1TLS13" ->
+                    group.put(new ECDH(new Brainpoolp512r1(location)));
             case "FFDHE2048", "FFDHE3072", "FFDHE4096", "FFDHE6144", "FFDHE8192" -> {
                 final DH dh = new DH(KeyAgreement.class, location);
                 dh.put(new KeyLength(Integer.parseInt(name.substring("ffdhe".length())), location));

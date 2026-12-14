@@ -88,7 +88,7 @@ class OpenSslConfigurationTest {
                                   {"name":"system_default_sect:Ciphersuites",
                                    "value":"TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256"},
                                   {"name":"system_default_sect:Groups",
-                                   "value":"X25519MLKEM768:X25519:P-256"}
+                                   "value":"*X25519MLKEM768:X25519/P-256"}
                                 ]
                                 """));
 
@@ -130,6 +130,7 @@ class OpenSslConfigurationTest {
                     .isEqualTo("system_default_sect:Groups");
             assertThat(group.at("/evidence/occurrences/0/line").asInt()).isEqualTo(17);
         }
+        assertThat(x25519.at("/cryptoProperties/oid").asText()).isEqualTo("1.3.101.110");
         assertThat(kem.at("/cryptoProperties/algorithmProperties/parameterSetIdentifier").asText())
                 .isEqualTo("768");
         assertThat(p256.at("/cryptoProperties/algorithmProperties/curve").asText())

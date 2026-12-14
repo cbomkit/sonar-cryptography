@@ -101,6 +101,21 @@ class OpenSslTlsMapperTest {
         }
     }
 
+    @Test
+    void openSslMatchesCaseInsensitivelyAndKeepsCanonicalIanaSpelling() {
+        final TLS tls =
+                mapper.cipherString(
+                                "ecdhe-rsa-aes128-gcm-sha256:TLS_DH_ANON_WITH_AES_128_CBC_SHA",
+                                location)
+                        .orElseThrow();
+        assertThat(tls.getCipherSuits().orElseThrow().getCollection())
+                .extracting(CipherSuite::getName)
+                .containsExactly(
+                        "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256",
+                        "TLS_DH_anon_WITH_AES_128_CBC_SHA");
+        assertThat(CipherSuiteMapper.findCipherSuite("ecdhe-rsa-aes128-gcm-sha256")).isEmpty();
+    }
+
     @ParameterizedTest
     @NullAndEmptySource
     @ValueSource(
@@ -109,7 +124,7 @@ class OpenSslTlsMapperTest {
                 "HIGH:DEFAULT:!aNULL",
                 "DEFAULT@SECLEVEL=2",
                 "-AES128-SHA:+AES128-SHA:!AES128-SHA",
-                "aes128-sha",
+                "AES128-SHA/DES-CBC3-SHA",
                 "TLS_UNKNOWN"
             })
     void noResolvedSuitesMeansNoProtocol(String value) {
@@ -167,6 +182,16 @@ class OpenSslTlsMapperTest {
     }
 
     @Test
+    void keySharesAndTupleBoundariesKeepExplicitGroupsInOrder() {
+        assertThat(mapper.groups("P-521:*P-256/*P-384/*X25519:P-384:ffdhe2048", location))
+                .extracting(NamedGroup::asString)
+                .containsExactly("P-521", "P-256", "P-384", "X25519", "P-384", "ffdhe2048");
+        assertThat(mapper.groups("?*X25519:*?brainpoolP256r1tls13/?*unknown", location))
+                .extracting(NamedGroup::asString)
+                .containsExactly("X25519", "brainpoolP256r1tls13");
+    }
+
+    @Test
     void aliasesKeepTheirSpellingAndDoNotExtendTheStandardGroupNames() {
         final List<NamedGroup> groups =
                 mapper.groups("unknown :?p-256,prime256v1\tP-384::?UNKNOWN:P-521 P-384", location);
@@ -192,7 +217,8 @@ class OpenSslTlsMapperTest {
                 " :,\t",
                 "unknown:?unknown:?:??X25519",
                 "Ed25519:Ed448",
-                "DEFAULT:-P-256:*X25519:P-384/P-521"
+                "DEFAULT:*DEFAULT:-P-256/*-X25519",
+                "**X25519:*?*P-384:?*?P-521"
             })
     void ignoresUnknownGroupsAndUnsupportedExpressions(String value) {
         assertThat(mapper.groups(value, location)).isEmpty();

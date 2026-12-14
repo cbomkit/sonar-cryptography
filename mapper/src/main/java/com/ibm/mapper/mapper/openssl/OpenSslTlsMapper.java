@@ -39,7 +39,8 @@ import javax.annotation.Nullable;
  * names in input order, including repeats. Selectors and operators are not evaluated.
  */
 public final class OpenSslTlsMapper {
-    private static final Pattern SEPARATORS = Pattern.compile("[:,\\s]+");
+    private static final Pattern CIPHER_SEPARATORS = Pattern.compile("[:,\\s]+");
+    private static final Pattern GROUP_SEPARATORS = Pattern.compile("[:,/\\s]+");
     private final CipherSuiteMapper suiteMapper = new CipherSuiteMapper();
     private final NamedGroupMapper groupMapper = new NamedGroupMapper();
 
@@ -58,7 +59,7 @@ public final class OpenSslTlsMapper {
     @Nonnull
     private Optional<TLS> withSuites(@Nonnull TLS tls, @Nullable String value) {
         final List<CipherSuite> suites =
-                tokens(value)
+                tokens(value, CIPHER_SEPARATORS)
                         .map(name -> suiteMapper.parseOpenSsl(name, tls.getDetectionContext()))
                         .flatMap(Optional::stream)
                         .toList();
@@ -90,20 +91,32 @@ public final class OpenSslTlsMapper {
         return Optional.ofNullable(version).map(v -> new TLS(new Version(v, location)));
     }
 
-    /** Each recognized {@code Groups} or {@code Curves} entry is one choice, even for a hybrid. */
+    /**
+     * Each recognized {@code Groups} or {@code Curves} entry is one choice, even for a hybrid.
+     * Flatten OpenSSL 3.5 tuples in source order; key-share and optional markers don't change the
+     * algorithms a group names.
+     */
     @Nonnull
     public List<NamedGroup> groups(@Nullable String value, @Nonnull DetectionLocation location) {
-        return tokens(value)
-                .map(token -> token.startsWith("?") ? token.substring(1) : token)
+        return tokens(value, GROUP_SEPARATORS)
+                .map(OpenSslTlsMapper::groupName)
                 .map(name -> groupMapper.parseOpenSsl(name, location))
                 .flatMap(Optional::stream)
                 .toList();
     }
 
     @Nonnull
-    private static Stream<String> tokens(@Nullable String value) {
+    private static String groupName(@Nonnull String token) {
+        if (token.startsWith("*?") || token.startsWith("?*")) {
+            return token.substring(2);
+        }
+        return token.startsWith("*") || token.startsWith("?") ? token.substring(1) : token;
+    }
+
+    @Nonnull
+    private static Stream<String> tokens(@Nullable String value, @Nonnull Pattern separators) {
         return value == null
                 ? Stream.empty()
-                : SEPARATORS.splitAsStream(value).filter(token -> !token.isEmpty());
+                : separators.splitAsStream(value).filter(token -> !token.isEmpty());
     }
 }
