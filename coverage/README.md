@@ -67,7 +67,7 @@ artifact holds, so a measurement change appears as its own diff.
 when coverage was lost, and 2 when the check could not run.
 
 ```sh
-go install github.com/cbomkit/cribrate@v0.1.3
+go install github.com/cbomkit/cribrate@v0.1.4
 coverage/check-rule-coverage.sh                    # the pull request check
 coverage/check-rule-coverage.sh --update           # record coverage in baseline.json
 coverage/check-rule-coverage.sh --reports target/coverage-reports   # full gap reports
@@ -111,7 +111,7 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `ssl.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `random.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.0 to 51.0.0 |
-| `pycryptodome.json` | python | `pycryptodome` | PyPI `pycryptodome` | 3.10.1 to 4.8.0 |
+| `pycryptodome.json` | python | `pycryptodome` | PyPI `pycryptodome` | 3.2.1 to 4.8.0 |
 | `go-std-crypto.json` | go | `go` | Go standard library | 1.24.0 to 1.27.0 |
 | `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 to v0.61.0 |
 | `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
@@ -120,11 +120,12 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `npgsql.json` | csharp | `npgsql` | NuGet `Npgsql` | 10.0.0, 11.0.0 |
 | `fo-dicom.json` | csharp | `fo-dicom` | NuGet `fo-dicom` | 5.2.0 |
 
-A profile lists the first release of each release line it covers, such as `1.86`
-for Bouncy Castle, `1.27.0` for Go, or `11.0.0` for .NET, and no patch releases,
-which rarely change the public API. The lines run from the oldest one the rules
-are bounded at, such as Go 1.24 and .NET 8, to the newest. The JDK profiles
-measure the LTS releases 17, 21, and 25 instead, since each needs its own JDK.
+A profile lists the first release cribrate can inspect in each release line,
+such as `1.86` for Bouncy Castle, `1.27.0` for Go, or `11.0.0` for .NET. Later
+patch releases rarely change the public API. The lines run from the oldest
+one the rules are bounded at, such as Go 1.24 and .NET 8, to the newest. The
+JDK profiles measure the LTS releases 17, 21, and 25 instead, since each needs
+its own JDK.
 
 The `jca`, `ssl`, and `random` profiles select the same platform rules and differ
 only in scope, as do `dotnet-crypto` and `dotnet-tls`. The C# OpenSSL and
@@ -139,21 +140,15 @@ Use the [upstream changelog](https://github.com/Legrandin/pycryptodome/blob/v4.8
 and release sources to check `@LibraryVersions` bounds. The measured API can
 differ from the runtime API:
 
-- The first automatically inspectable release is 3.10.1. For earlier lines,
-  cribrate selects source archives it cannot read ([cribrate#4](https://github.com/cbomkit/cribrate/issues/4)).
-- `Crypto.Random.get_random_bytes` is an alias of `os.urandom`. It is missing
-  from the inventory. The reviewed 3.x stubs omit `pss.MGF1`, and the 4.x
-  `Crypto.Hash.__all__` omits `new`. The profile scores those two functions
-  only where visible ([cribrate#5](https://github.com/cbomkit/cribrate/issues/5)).
-- Some `**kwargs` signatures appear to take no arguments. This understates
-  coverage of `ECC` and 3.x `DH.key_agreement` and its key imports
-  ([cribrate#6](https://github.com/cbomkit/cribrate/issues/6)).
-- `DSS.new` and its DSA key factories stay in review because the detector
-  identifies keys by their factory module, while the annotations name key
-  classes. In 4.x the inventory also loses the string types of `Literal`
-  options ([cribrate#7](https://github.com/cbomkit/cribrate/issues/7)).
-  The 3.15 and 3.16 EdDSA stubs declare `mode` as `bytes`, although the
-  implementation expects the string `"rfc8032"`.
+- The oldest rule bound is 3.2. PyPI only offers a source archive with Python 2
+  syntax for 3.2, so the profile starts at the first Python 3 wheel, 3.2.1.
+  The first release available on PyPI for the 3.10 line is 3.10.1.
+- `Crypto.Random.get_random_bytes` is an external alias of `os.urandom` with
+  no local signature. Before 3.5.0, `MD5.new` and `SHA1.new` are assigned
+  dynamically. The profile only scores factories with an inspectable signature.
+- Open-ended `**kwargs` can leave a named-argument match in review, such as
+  `pss.new` in 3.x. The 3.15 and 3.16 EdDSA stubs declare `mode` as `bytes`,
+  although the implementation expects the string `"rfc8032"`.
 
 ### Review a new library release
 

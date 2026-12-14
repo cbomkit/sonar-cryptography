@@ -54,7 +54,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `jjwt` | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
 | | `nimbus-jose-jwt` | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
 | Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
-| | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.10.1 to 4.8.0 | 61.24% |
+| | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.2.1 to 4.8.0 | 64.06% |
 | Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
 | | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 to v0.61.0 | 16.44% |
 | C# | `dotnet` | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
@@ -84,30 +84,38 @@ newer release can measure lower because it adds API the rules do not cover yet.
 | | | 1.85 | 80.32% |
 | | | 1.86 | 78.74% |
 | | | 1.87 | 78.47% |
-| `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json) | 3.10.1 | 78.13% |
-| | | 3.11.0 | 78.79% |
-| | | 3.12.0 | 80.28% |
-| | | 3.13.0 | 80.28% |
-| | | 3.14.0 | 80.28% |
-| | | 3.15.0 | 77.03% |
-| | | 3.16.0 | 77.03% |
-| | | 3.17 | 83.75% |
-| | | 3.18.0 | 83.75% |
-| | | 3.19.0 | 82.72% |
-| | | 3.20.0 | 79.76% |
-| | | 3.21.0 | 76.14% |
-| | | 3.22.0 | 75.28% |
-| | | 3.23.0 | 75.28% |
-| | | 3.24.0 | 75.28% |
-| | | 4.0.0 | 81.91% |
-| | | 4.1.0 | 72.64% |
-| | | 4.2.0 | 70% |
-| | | 4.3.0 | 70% |
-| | | 4.4.0 | 70% |
-| | | 4.5.0 | 70.54% |
-| | | 4.6.0 | 67.52% |
-| | | 4.7.0 | 65.29% |
-| | | 4.8.0 | 61.24% |
+| `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json) | 3.2.1 | 73.58% |
+| | | 3.3 | 75% |
+| | | 3.4 | 76.27% |
+| | | 3.5.0 | 77.05% |
+| | | 3.6.0 | 77.05% |
+| | | 3.7.0 | 76.19% |
+| | | 3.8.0 | 87.3% |
+| | | 3.9.0 | 84.62% |
+| | | 3.10.1 | 84.62% |
+| | | 3.11.0 | 85.07% |
+| | | 3.12.0 | 86.11% |
+| | | 3.13.0 | 86.11% |
+| | | 3.14.0 | 86.11% |
+| | | 3.15.0 | 82.67% |
+| | | 3.16.0 | 82.67% |
+| | | 3.17 | 87.65% |
+| | | 3.18.0 | 87.65% |
+| | | 3.19.0 | 87.8% |
+| | | 3.20.0 | 84.71% |
+| | | 3.21.0 | 85.39% |
+| | | 3.22.0 | 84.44% |
+| | | 3.23.0 | 84.44% |
+| | | 3.24.0 | 84.44% |
+| | | 4.0.0 | 86.02% |
+| | | 4.1.0 | 76.19% |
+| | | 4.2.0 | 73.39% |
+| | | 4.3.0 | 73.39% |
+| | | 4.4.0 | 73.39% |
+| | | 4.5.0 | 73.87% |
+| | | 4.6.0 | 70.69% |
+| | | 4.7.0 | 68.33% |
+| | | 4.8.0 | 64.06% |
 | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 | 79.61% |
 | | | 1.25.0 | 78.1% |
 | | | 1.26.0 | 66.13% |
