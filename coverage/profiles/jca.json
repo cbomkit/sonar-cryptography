@@ -26,6 +26,7 @@
     "javax.crypto.KeyGenerator": {"family": "Engine", "methodsOnly": true, "methods": ["getInstance"], "reason": "Secret key generator factory"},
     "javax.crypto.SecretKeyFactory": {"family": "Engine", "methodsOnly": true, "methods": ["getInstance"], "reason": "Secret key factory"},
     "javax.crypto.KEM": {"family": "Engine", "methodsOnly": true, "methods": ["getInstance"], "reason": "Key encapsulation engine factory"},
+    "javax.crypto.KDF": {"family": "Engine", "methodsOnly": true, "methods": ["getInstance"], "since": "24", "reason": "Key derivation engine factory (preview in 24, final in 25)"},
     "java.security.MessageDigest": {"family": "Engine", "methodsOnly": true, "methods": ["getInstance"], "reason": "Message digest engine factory"},
     "java.security.Signature": {"family": "Engine", "methodsOnly": true, "methods": ["getInstance"], "reason": "Signature engine factory"},
     "java.security.KeyPairGenerator": {"family": "Engine", "methodsOnly": true, "methods": ["getInstance"], "reason": "Key pair generator factory"},

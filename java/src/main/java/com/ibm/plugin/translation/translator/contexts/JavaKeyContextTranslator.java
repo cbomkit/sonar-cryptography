@@ -42,6 +42,7 @@ import com.ibm.mapper.mapper.bc.BcParameterMapper;
 import com.ibm.mapper.mapper.bc.BcPasswordHashMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaCurveMapper;
+import com.ibm.mapper.mapper.jca.JcaKemMapper;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
@@ -52,6 +53,8 @@ import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.functionality.Decapsulate;
+import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -67,6 +70,9 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
         if (value instanceof Algorithm<Tree> algorithm) {
+            if ("KEM".equals(detectionContext.get("kind").orElse(null))) {
+                return new JcaKemMapper().parse(algorithm.asString(), detectionLocation);
+            }
             JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
             return jcaAlgorithmMapper
                     .parse(algorithm.asString(), detectionLocation)
@@ -115,6 +121,8 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
                         Optional.of(
                                 new KeyGeneration(
                                         KeyGeneration.Specification.SECRET_KEY, detectionLocation));
+                case ENCAPSULATION -> Optional.of(new Encapsulate(detectionLocation));
+                case DECAPSULATION -> Optional.of(new Decapsulate(detectionLocation));
                 default -> Optional.empty();
             };
         }

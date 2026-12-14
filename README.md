@@ -45,7 +45,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 | Language | Library or platform ID | API scope | Releases | Coverage[^coverage] |
 | --- | --- | --- | --- | ---: |
-| Java | `jdk` | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 17, 21, 25 | 55.77% |
+| Java | `jdk` | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 17, 21, 25 | 60.91% |
 | | | [TLS configuration (JSSE)](coverage/profiles/ssl.json) | 17, 21, 25 | 93.33% |
 | | | [`SecureRandom`](coverage/profiles/random.json) | 17, 21, 25 | 44.44% |
 | | `bcprov` | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 to 1.87 | 78.47% |
@@ -82,6 +82,9 @@ newer release can measure lower because it adds API the rules do not cover yet.
 
 | Library or platform ID | API scope | Release | Coverage |
 | --- | --- | --- | ---: |
+| `jdk` | [Java Cryptography Architecture (JCA)](coverage/profiles/jca.json) | 17 | 58.65% |
+| | | 21 | 58.65% |
+| | | 25 | 60.91% |
 | `bcprov` | [Lightweight API](coverage/profiles/bc-lightweight.json) | 1.81 | 87.07% |
 | | | 1.82 | 87.03% |
 | | | 1.83 | 86.88% |

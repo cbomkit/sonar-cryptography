@@ -27,6 +27,7 @@ import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.context.KeyAgreementContext;
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.engine.model.context.MacContext;
 import com.ibm.engine.model.context.PRNGContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
@@ -43,6 +44,7 @@ import com.ibm.plugin.translation.translator.contexts.JavaCipherContextTranslato
 import com.ibm.plugin.translation.translator.contexts.JavaDigestContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaKeyAgreementContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaKeyContextTranslator;
+import com.ibm.plugin.translation.translator.contexts.JavaKeyDerivationFunctionContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaMacContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaPRNGContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.JavaProtocolContextTranslator;
@@ -110,6 +112,11 @@ public final class JavaTranslator
                     new JavaKeyAgreementContextTranslator();
             return javaKeyAgreementContextTranslator.translate(
                     value, detectionValueContext, detectionLocation);
+
+            // key derivation function context
+        } else if (detectionValueContext.is(KeyDerivationFunctionContext.class)) {
+            return new JavaKeyDerivationFunctionContextTranslator()
+                    .translate(value, detectionValueContext, detectionLocation);
 
             // PRNG context
         } else if (detectionValueContext.is(PRNGContext.class)) {

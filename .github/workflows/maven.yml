@@ -21,12 +21,16 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        jdk: [21, 25]
     steps:
     - uses: actions/checkout@v7
-    - name: Set up JDK 21
+    - name: Set up JDK ${{ matrix.jdk }}
       uses: actions/setup-java@v6
       with:
-        java-version: '21'
+        java-version: ${{ matrix.jdk }}
         distribution: 'temurin'
         cache: maven
     - name: Build with Maven
@@ -48,7 +52,7 @@ jobs:
     # action walks the whole workspace and would then stop with EACCES.
     - name: Update dependency graph
       uses: advanced-security/maven-dependency-submission-action@v6
-      if: github.event_name != 'pull_request'
+      if: github.event_name != 'pull_request' && matrix.jdk == 21
       with:
         maven-args: -DclasspathScope=runtime
     # TEMPORARIIY DISABLED
