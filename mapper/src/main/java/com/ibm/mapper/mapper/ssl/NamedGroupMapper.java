@@ -22,6 +22,7 @@ package com.ibm.mapper.mapper.ssl;
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.MLKEM;
@@ -30,11 +31,9 @@ import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.curves.Secp384r1;
 import com.ibm.mapper.model.curves.Secp521r1;
-import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -43,54 +42,42 @@ public final class NamedGroupMapper implements IMapper {
 
     @Nonnull
     @Override
-    public Optional<TLS> parse(@Nullable String group, @Nonnull DetectionLocation source) {
-        if (group == null) {
+    public Optional<NamedGroup> parse(@Nullable String name, @Nonnull DetectionLocation location) {
+        if (name == null) {
             return Optional.empty();
         }
 
-        // CycloneDX 1.6 has no named-group field. Keep the name on each occurrence so a hybrid
-        // can be distinguished from two independently offered algorithms after components merge.
-        final DetectionLocation location =
-                new DetectionLocation(
-                        source.filePath(),
-                        source.lineNumber(),
-                        source.offSet(),
-                        Stream.concat(Stream.of(group), source.keywords().stream()).toList(),
-                        source.library(),
-                        source.libraryRange());
-        final TLS tls = new TLS(location);
-        switch (group.toUpperCase(Locale.ROOT)) {
+        final NamedGroup group = new NamedGroup(name, location);
+        switch (name.toUpperCase(Locale.ROOT)) {
             case "X25519MLKEM768" -> {
-                tls.put(new X25519(location));
-                tls.put(new MLKEM(768, location));
+                group.put(new X25519(location));
+                group.put(new MLKEM(768, location));
             }
             case "SECP256R1MLKEM768" -> {
-                tls.put(new ECDH(new Secp256r1(location)));
-                tls.put(new MLKEM(768, location));
+                group.put(new ECDH(new Secp256r1(location)));
+                group.put(new MLKEM(768, location));
             }
             case "SECP384R1MLKEM1024" -> {
-                tls.put(new ECDH(new Secp384r1(location)));
-                tls.put(new MLKEM(1024, location));
+                group.put(new ECDH(new Secp384r1(location)));
+                group.put(new MLKEM(1024, location));
             }
-            case "MLKEM512" -> tls.put(new MLKEM(512, location));
-            case "MLKEM768" -> tls.put(new MLKEM(768, location));
-            case "MLKEM1024" -> tls.put(new MLKEM(1024, location));
-            case "X25519" -> tls.put(new X25519(location));
-            case "X448" -> tls.put(new X448(location));
-            case "SECP256R1" -> tls.put(new ECDH(new Secp256r1(location)));
-            case "SECP384R1" -> tls.put(new ECDH(new Secp384r1(location)));
-            case "SECP521R1" -> tls.put(new ECDH(new Secp521r1(location)));
+            case "MLKEM512" -> group.put(new MLKEM(512, location));
+            case "MLKEM768" -> group.put(new MLKEM(768, location));
+            case "MLKEM1024" -> group.put(new MLKEM(1024, location));
+            case "X25519" -> group.put(new X25519(location));
+            case "X448" -> group.put(new X448(location));
+            case "SECP256R1" -> group.put(new ECDH(new Secp256r1(location)));
+            case "SECP384R1" -> group.put(new ECDH(new Secp384r1(location)));
+            case "SECP521R1" -> group.put(new ECDH(new Secp521r1(location)));
             case "FFDHE2048", "FFDHE3072", "FFDHE4096", "FFDHE6144", "FFDHE8192" -> {
                 final DH dh = new DH(KeyAgreement.class, location);
-                dh.put(
-                        new KeyLength(
-                                Integer.parseInt(group.substring("ffdhe".length())), location));
-                tls.put(dh);
+                dh.put(new KeyLength(Integer.parseInt(name.substring("ffdhe".length())), location));
+                group.put(dh);
             }
             default -> {
                 return Optional.empty();
             }
         }
-        return Optional.of(tls);
+        return Optional.of(group);
     }
 }

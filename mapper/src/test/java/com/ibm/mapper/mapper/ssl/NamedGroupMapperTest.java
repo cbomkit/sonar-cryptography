@@ -22,12 +22,14 @@ package com.ibm.mapper.mapper.ssl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.EllipticCurve;
+import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyEncapsulationMechanism;
 import com.ibm.mapper.model.KeyLength;
-import com.ibm.mapper.model.protocol.TLS;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,7 +39,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class NamedGroupMapperTest {
     private final NamedGroupMapper mapper = new NamedGroupMapper();
-    private final DetectionLocation location = new DetectionLocation("Test.java", 1);
+    private final DetectionLocation location =
+            new DetectionLocation("Test.java", 1, 3, List.of("setNamedGroups"), "jdk");
 
     @ParameterizedTest
     @CsvSource({
@@ -47,30 +50,36 @@ class NamedGroupMapperTest {
         "X448, Curve448,",
         "secp521r1, secp521r1,"
     })
-    void pairsTheCurveWithOnlyTheSpecifiedKem(String group, String curve, String kem) {
-        final TLS tls = mapper.parse(group, location).orElseThrow();
+    void pairsTheCurveWithOnlyTheSpecifiedKem(String name, String curve, String kem) {
+        final NamedGroup group = mapper.parse(name, location).orElseThrow();
+        assertThat(group.asString()).isEqualTo(name);
+        assertThat(group.getDetectionContext()).isEqualTo(location);
+        assertThat(group.getChildren().values())
+                .allSatisfy(child ->
+                        assertThat(((ILocatedNode) child).getDetectionContext())
+                                .isEqualTo(location));
         assertThat(
-                        tls.hasChildOfType(KeyAgreement.class)
+                        group.hasChildOfType(KeyAgreement.class)
                                 .flatMap(agreement -> agreement.hasChildOfType(EllipticCurve.class))
                                 .map(INode::asString))
                 .contains(curve);
-        assertThat(tls.hasChildOfType(KeyEncapsulationMechanism.class).map(INode::asString))
+        assertThat(group.hasChildOfType(KeyEncapsulationMechanism.class).map(INode::asString))
                 .isEqualTo(Optional.ofNullable(kem));
     }
 
     @Test
     void standaloneKemHasNoClassicalAgreement() {
-        final TLS tls = mapper.parse("MLKEM512", location).orElseThrow();
-        assertThat(tls.hasChildOfType(KeyEncapsulationMechanism.class))
+        final NamedGroup group = mapper.parse("MLKEM512", location).orElseThrow();
+        assertThat(group.hasChildOfType(KeyEncapsulationMechanism.class))
                 .map(INode::asString)
                 .contains("ML-KEM-512");
-        assertThat(tls.hasChildOfType(KeyAgreement.class)).isEmpty();
+        assertThat(group.hasChildOfType(KeyAgreement.class)).isEmpty();
     }
 
     @Test
     void finiteFieldGroupSpecifiesTheModulusSize() {
-        final TLS tls = mapper.parse("ffdhe3072", location).orElseThrow();
-        final INode agreement = tls.hasChildOfType(KeyAgreement.class).orElseThrow();
+        final NamedGroup group = mapper.parse("ffdhe3072", location).orElseThrow();
+        final INode agreement = group.hasChildOfType(KeyAgreement.class).orElseThrow();
         assertThat(agreement.asString()).isEqualTo("FFDH");
         assertThat(agreement.hasChildOfType(KeyLength.class)).map(INode::asString).contains("3072");
     }

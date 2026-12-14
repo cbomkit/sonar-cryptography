@@ -61,9 +61,7 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
             return dcm4cheProtocol(protocol.asString(), detectionLocation);
         }
         if (value instanceof ParameterIdentifier<Tree> group && "TLS".equals(kind)) {
-            return new NamedGroupMapper()
-                    .parse(group.asString(), detectionLocation)
-                    .map(tls -> tls);
+            return new NamedGroupMapper().parse(group.asString(), detectionLocation).map(TLS::new);
         }
         if (value instanceof com.ibm.engine.model.Protocol<Tree> protocol) {
             return switch (kind) {

@@ -24,13 +24,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.Identifier;
 import com.ibm.mapper.model.KeyAgreement;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Version;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
+import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.collections.IdentifierCollection;
@@ -38,6 +41,7 @@ import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.protocol.IPSec;
 import com.ibm.mapper.model.protocol.TLS;
+import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
@@ -47,9 +51,41 @@ import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.Mode;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.crypto.enums.ProtocolType;
+import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 
 class ProtocolTest extends TestBase {
+
+    @Test
+    void namedGroupContextIsLocalToTheOffer() {
+        final DetectionLocation source =
+                new DetectionLocation("Example.java", 13, 8, List.of("source context"), "jdk");
+        final X25519 agreement = new X25519(source);
+        final NamedGroup hybrid = new NamedGroup("X25519MLKEM768", source);
+        hybrid.put(agreement);
+        hybrid.put(new MLKEM(768, source));
+
+        // The same algorithm also occurs outside the group, at the same coordinates.
+        this.assertsNodes(
+                () -> List.of(new TLS(hybrid), agreement),
+                bom -> {
+                    assertThat(bom.getComponents())
+                            .extracting(Component::getName)
+                            .containsExactlyInAnyOrder("TLS", "x25519", "ML-KEM-768");
+                    for (Component component : bom.getComponents()) {
+                        final List<String> contexts =
+                                component.getEvidence().getOccurrences().stream()
+                                        .map(Occurrence::getAdditionalContext)
+                                        .toList();
+                        if (component.getName().equals("x25519")) {
+                            assertThat(contexts)
+                                    .containsExactlyInAnyOrder("X25519MLKEM768", "source context");
+                        } else {
+                            assertThat(contexts).containsExactly("X25519MLKEM768");
+                        }
+                    }
+                });
+    }
 
     @Test
     void base() {

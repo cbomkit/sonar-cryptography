@@ -36,6 +36,7 @@ import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.NonceLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Padding;
@@ -149,6 +150,8 @@ public class CBOMOutputFile implements IOutputFile {
                 createProtocolComponent(parentBomRef, protocol);
             } else if (node instanceof CipherSuite cipherSuite) {
                 createCipherSuiteComponent(parentBomRef, cipherSuite);
+            } else if (node instanceof NamedGroup group) {
+                addNamedGroupAlgorithms(parentBomRef, group);
             } else if (node instanceof Configuration configuration) {
                 createConfigurationComponent(parentBomRef, configuration);
             } else if (node instanceof SaltLength
@@ -170,6 +173,14 @@ public class CBOMOutputFile implements IOutputFile {
 
     @Nullable private String createAlgorithmComponent(
             @Nullable String parentBomRef, @Nonnull Algorithm node) {
+        return createAlgorithmComponent(
+                parentBomRef, node, createOccurrenceForm(node.getDetectionContext()));
+    }
+
+    @Nullable private String createAlgorithmComponent(
+            @Nullable String parentBomRef,
+            @Nonnull Algorithm node,
+            @Nonnull Occurrence occurrence) {
         // Observe opted-in behaviors on every algorithm path, including cipher-suite constituents.
         if (behaviorsEnabled) {
             this.behaviorCollector.observe(node);
@@ -202,7 +213,7 @@ public class CBOMOutputFile implements IOutputFile {
                                         children.get(Tag.class),
                                         children.get(Verify.class)))
                         .primitive(node)
-                        .occurrences(createOccurrenceForm(node.getDetectionContext()))
+                        .occurrences(occurrence)
                         .oid(children.get(Oid.class))
                         .build();
         final Optional<String> optionalId = getIdentifierFunction().apply(algorithm);
@@ -248,6 +259,10 @@ public class CBOMOutputFile implements IOutputFile {
         // algorithms belong under that component's reference rather than a discarded one.
         final Component reported = this.components.get(node.asString());
         Map<Class<? extends INode>, INode> children = node.getChildren();
+        final Occurrence occurrence =
+                children.get(NamedGroup.class) instanceof NamedGroup group
+                        ? namedGroupOccurrence(node, group)
+                        : createOccurrenceForm(node.getDetectionContext());
         Component protocol =
                 ProtocolComponentBuilder.create((ref, algorithm) ->
                                 createAlgorithmComponent(
@@ -256,7 +271,7 @@ public class CBOMOutputFile implements IOutputFile {
                         .type(node)
                         .version(children.get(com.ibm.mapper.model.Version.class))
                         .cipherSuites(children.get(CipherSuiteCollection.class))
-                        .occurrences(createOccurrenceForm(node.getDetectionContext()))
+                        .occurrences(occurrence)
                         .build();
         final Optional<String> optionalId = getIdentifierFunction().apply(protocol);
         if (optionalId.isEmpty()) {
@@ -278,6 +293,15 @@ public class CBOMOutputFile implements IOutputFile {
         final TLS tls = new TLS(node.getDetectionContext());
         tls.put(new CipherSuiteCollection(List.of(node)));
         createProtocolComponent(parentBomRef, tls);
+    }
+
+    private void addNamedGroupAlgorithms(@Nullable String parentBomRef, @Nonnull NamedGroup group) {
+        for (INode member : group.getChildren().values()) {
+            if (member instanceof Algorithm algorithm) {
+                createAlgorithmComponent(
+                        parentBomRef, algorithm, namedGroupOccurrence(algorithm, group));
+            }
+        }
     }
 
     private void createConfigurationComponent(
@@ -693,6 +717,15 @@ public class CBOMOutputFile implements IOutputFile {
     @Nonnull
     private Function<Component, Optional<String>> getIdentifierFunction() {
         return (component -> Optional.ofNullable(component.getName()));
+    }
+
+    // CycloneDX 1.6 has no named-group field. Keep the group name on the protocol and its
+    // algorithms so a hybrid remains distinguishable from separate offers after components merge.
+    @Nonnull
+    private Occurrence namedGroupOccurrence(@Nonnull ILocatedNode node, @Nonnull NamedGroup group) {
+        final Occurrence occurrence = createOccurrenceForm(node.getDetectionContext());
+        occurrence.setAdditionalContext(group.asString());
+        return occurrence;
     }
 
     @Nonnull

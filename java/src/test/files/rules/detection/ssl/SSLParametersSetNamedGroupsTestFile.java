@@ -17,7 +17,7 @@ public class SSLParametersSetNamedGroupsTestFile {
     void alternatives(SSLSocket socket) {
         SSLParameters parameters = new SSLParameters();
         String[] groups = { "x25519", "X25519MLKEM1024", "secp256r1" };
-        // Noncompliant@+2 {{(TLS) TLS}}
+        // One TLS issue for this call; both recognized groups reach the CBOM.
         // Noncompliant@+1 {{(TLS) TLS}}
         parameters.setNamedGroups(groups);
         socket.setSSLParameters(parameters);
