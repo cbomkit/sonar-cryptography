@@ -62,7 +62,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `fo-dicom` | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
 | | `mailkit` | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 to 5.1.0 | 60% |
 | | `npgsql` | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
-| C/C++[^cpp-build] | `openssl` | EVP message digests[^cpp-coverage] | 1.1.0 and later | |
+| C/C++[^cpp-build] | `openssl` | [libcrypto cryptography](coverage/profiles/openssl-crypto.json)[^cpp-coverage] | 1.1.0 to 3.6.0 | 2.9% |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
 
@@ -70,7 +70,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 [^cpp-build]: C/C++ detection needs a plugin built with the `cpp` profile, and the [C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx) 2.4.0 or later installed on the server. See [Installation](#c-and-c).
 
-[^cpp-coverage]: The digest functions such as `EVP_sha256()`, `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256` or `EVP_get_digestbynid(NID_sha256)`, are not resolved. Coverage is not measured yet: it needs C support in cribrate ([cbomkit/cribrate#11](https://github.com/cbomkit/cribrate/issues/11)).
+[^cpp-coverage]: The scope is libcrypto's cryptography API: EVP digests, ciphers, MACs, KDFs, keys, signatures, key agreement and KEM, random numbers, HPKE, and the legacy per-algorithm APIs, 828 entry points in 3.6.0. The rules cover the EVP message digests so far: the digest functions such as `EVP_sha256()`, and `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256` or `NID_sha256`, are not resolved. OpenSSL 4.x is not measured yet ([cbomkit/cribrate#21](https://github.com/cbomkit/cribrate/issues/21)).
 
 [^pycryptodome]: Detection covers `Crypto.*` and `Cryptodome.*`; the profile measures `Crypto.*` once. See [measurement limits](coverage/README.md#pycryptodome). RSA, DSA and ECC keys are detected as dependencies of supported operations. Standalone key calls are covered for ElGamal only. A generated peer's `public_key()` may be reported as generic ECDH instead of X25519 or X448. Cipher and signature actions require an unambiguous assigned receiver. bcrypt and HPKE are not covered.
 
@@ -132,6 +132,13 @@ newer release can measure lower because it adds API the rules do not cover yet.
 | | | 9.0.0 | 85.21% |
 | | | 10.0.0 | 87.65% |
 | | | 11.0.0 | 81.99% |
+| `openssl` | [libcrypto cryptography](coverage/profiles/openssl-crypto.json) | 1.1.0 | 2.15% |
+| | | 1.1.1 | 3.22% |
+| | | 3.0.0 | 3.08% |
+| | | 3.2.0 | 3.02% |
+| | | 3.4.0 | 2.96% |
+| | | 3.5.0 | 2.91% |
+| | | 3.6.0 | 2.9% |
 
 </details>
 

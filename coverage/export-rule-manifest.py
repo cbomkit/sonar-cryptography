@@ -15,7 +15,7 @@ def main():
     # Select a complete language module and an optional library filter.
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project", type=Path, default=ROOT, help="Detector checkout to compile")
-    parser.add_argument("--module", default="java", choices=["java", "python", "go", "csharp"])
+    parser.add_argument("--module", default="java", choices=["java", "python", "go", "csharp", "cpp"])
     parser.add_argument("--library", help="Limit module roots to this @LibraryVersions library id")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()

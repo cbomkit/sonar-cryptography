@@ -67,7 +67,7 @@ artifact holds, so a measurement change appears as its own diff.
 when coverage was lost, and 2 when the check could not run.
 
 ```sh
-go install github.com/cbomkit/cribrate@v0.1.4
+go install github.com/cbomkit/cribrate@v0.1.6
 coverage/check-rule-coverage.sh                    # the pull request check
 coverage/check-rule-coverage.sh --update           # record coverage in baseline.json
 coverage/check-rule-coverage.sh --reports target/coverage-reports   # full gap reports
@@ -119,6 +119,7 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `mailkit.json` | csharp | `mailkit` | NuGet `MailKit` | 4.8.0 to 5.1.0 |
 | `npgsql.json` | csharp | `npgsql` | NuGet `Npgsql` | 10.0.0, 11.0.0 |
 | `fo-dicom.json` | csharp | `fo-dicom` | NuGet `fo-dicom` | 5.2.0 |
+| `openssl-crypto.json` | cpp | `openssl` | OpenSSL source release (libcrypto) | 1.1.0, 1.1.0l, 1.1.1, 1.1.1w, 3.0.0 to 3.6.0 |
 
 A profile lists the first release cribrate can inspect in each release line,
 such as `1.86` for Bouncy Castle, `1.27.0` for Go, or `11.0.0` for .NET. Later
@@ -131,6 +132,18 @@ The `jca`, `ssl`, and `random` profiles select the same platform rules and diffe
 only in scope, as do `dotnet-crypto` and `dotnet-tls`. The C# OpenSSL and
 Schannel rules detect native APIs called through P/Invoke, which have no managed
 artifact to inspect, so they have no profile.
+
+`openssl-crypto.json` measures the C/C++ rules against OpenSSL's source release.
+Its scope is libcrypto's cryptography API, not the functions the rules already
+recognize: every function and callable macro of `evp.h`, `kdf.h`, `rand.h`,
+`hpke.h`, the public-key headers and the legacy digest, cipher and MAC headers,
+matched by name and argument count. The notes list the reviewed exclusions, such
+as lifecycle, accessors, introspection, method tables and serialisation, which
+state no cryptographic choice. Entry points carry the releases that declare them,
+so each release is measured against its own API. The profile measures the first
+and last release of the 1.1.0 and 1.1.1 lines, because the rules are bounded at
+1.1.0, 1.1.1 and 3.0, and the first release of each 3.x line. cribrate cannot
+read OpenSSL 4.x yet ([cbomkit/cribrate#21](https://github.com/cbomkit/cribrate/issues/21)).
 
 ### PyCryptodome
 

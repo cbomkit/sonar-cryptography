@@ -33,7 +33,7 @@ env:
   # bump each in a pull request of its own that commits the baseline it measured.
   # JAVA_VERSION builds the exporter and measures release 21; the other JDKs measure
   # 17 and 25, which cribrate finds through JAVA_HOME_17_X64 and JAVA_HOME_25_X64.
-  CRIBRATE_VERSION: v0.1.4
+  CRIBRATE_VERSION: v0.1.6
   GO_VERSION: '1.27.5'
   JAVA_VERSION: '21.0.13.1+2'
   JAVA_17_VERSION: '17.0.21.1+2'
