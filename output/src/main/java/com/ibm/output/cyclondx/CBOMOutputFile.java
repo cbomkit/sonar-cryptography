@@ -36,6 +36,7 @@ import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.NonceLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Padding;
@@ -256,7 +257,7 @@ public class CBOMOutputFile implements IOutputFile {
                         .type(node)
                         .version(children.get(com.ibm.mapper.model.Version.class))
                         .cipherSuites(children.get(CipherSuiteCollection.class))
-                        .occurrences(createOccurrenceForm(node.getDetectionContext()))
+                        .occurrences(createProtocolOccurrence(node))
                         .build();
         final Optional<String> optionalId = getIdentifierFunction().apply(protocol);
         if (optionalId.isEmpty()) {
@@ -693,6 +694,15 @@ public class CBOMOutputFile implements IOutputFile {
     @Nonnull
     private Function<Component, Optional<String>> getIdentifierFunction() {
         return (component -> Optional.ofNullable(component.getName()));
+    }
+
+    @Nonnull
+    private Occurrence createProtocolOccurrence(@Nonnull Protocol protocol) {
+        final Occurrence occurrence = createOccurrenceForm(protocol.getDetectionContext());
+        // CycloneDX 1.6 has no named-group field. Preserve the offer on the TLS occurrence.
+        protocol.hasChildOfType(NamedGroup.class)
+                .ifPresent(group -> occurrence.setAdditionalContext(group.asString()));
+        return occurrence;
     }
 
     @Nonnull

@@ -21,11 +21,13 @@ package com.ibm.plugin.translation.translator.contexts;
 
 import com.ibm.engine.model.CipherSuite;
 import com.ibm.engine.model.IValue;
+import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.context.ProtocolContext;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
+import com.ibm.mapper.mapper.ssl.NamedGroupMapper;
 import com.ibm.mapper.mapper.ssl.SSLVersionMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Protocol;
@@ -57,6 +59,9 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
         }
         if (value instanceof com.ibm.engine.model.Protocol<Tree> protocol && "DICOM".equals(kind)) {
             return dcm4cheProtocol(protocol.asString(), detectionLocation);
+        }
+        if (value instanceof ParameterIdentifier<Tree> group && "TLS".equals(kind)) {
+            return new NamedGroupMapper().parse(group.asString(), detectionLocation).map(TLS::new);
         }
         if (value instanceof com.ibm.engine.model.Protocol<Tree> protocol) {
             return switch (kind) {
