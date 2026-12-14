@@ -48,7 +48,8 @@ public final class RuleManifestExporter {
                     "java", "com.ibm.plugin.rules.detection.JavaDetectionRules",
                     "python", "com.ibm.plugin.rules.detection.PythonDetectionRules",
                     "go", "com.ibm.plugin.rules.detection.GoDetectionRules",
-                    "csharp", "com.ibm.plugin.rules.detection.CSharpDetectionRules");
+                    "csharp", "com.ibm.plugin.rules.detection.CSharpDetectionRules",
+                    "cpp", "com.ibm.plugin.rules.detection.CxxDetectionRules");
 
     public static void main(String[] args) throws Exception {
         // The module identifies its complete registry and library filtering is optional.

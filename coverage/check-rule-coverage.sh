@@ -18,7 +18,7 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 manifests="$root/target/rule-manifests"
 
 # Each export compiles one language module; the exporter prints only its output path.
-for module in java python go csharp; do
+for module in java python go csharp cpp; do
   if ! python3 "$root/coverage/export-rule-manifest.py" --module "$module" \
     --output "$manifests/$module.json" > /dev/null; then
     echo "check-rule-coverage: exporting the $module rules failed" >&2
