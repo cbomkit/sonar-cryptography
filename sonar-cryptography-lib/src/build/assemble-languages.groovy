@@ -30,14 +30,32 @@ if (languages.isEmpty()) {
             'No library languages selected. Use -Psonar-cryptography-lib,assemble,<language> with one or more of java, python, csharp, go.')
 }
 
-// Filter adapters and tests within the standard Java source directories. A test that needs
-// several languages lives under org/pqca/**/multilanguage/ and is kept only if all are selected.
-def omittedLanguages = project.originalModel.profiles.findAll { profile ->
+// Filter adapters and tests within the standard Java source directories.
+def languageProfiles = project.originalModel.profiles.findAll { profile ->
     profile.dependencies.any { isLanguage(it) && it.artifactId == profile.id }
-}.collect { it.id } - languages
+}.collect { it.id }
+def omittedLanguages = languageProfiles - languages
 def excludes = omittedLanguages.collect { "org/pqca/**/${it}/**" }
-if (!languages.containsAll(['java', 'python', 'csharp'])) {
-    excludes << 'org/pqca/**/multilanguage/**'
+
+// Leave out a test whose @RequiresLanguages names a language this build omits. The script runs
+// before compilation, so it reads the annotation from the source: each Language constant names
+// the profile of the same name in lower case.
+def testSources = new File(project.basedir, 'src/test/java')
+def requiresLanguages = ~/(?m)^\s*@RequiresLanguages\s*\(([^)]*)\)/
+testSources.eachFileRecurse(groovy.io.FileType.FILES) { source ->
+    def annotation = source.name.endsWith('.java') ? requiresLanguages.matcher(source.text) : null
+    if (annotation == null || !annotation.find()) {
+        return
+    }
+    def needed = (annotation.group(1) =~ /\bLanguage\.([A-Z]+)\b/).collect { it[1].toLowerCase() }
+    def unknown = needed - languageProfiles
+    if (needed.isEmpty() || !unknown.isEmpty()) {
+        throw new IllegalStateException(
+                "${source}: @RequiresLanguages must name Language constants of ${languageProfiles}, not ${unknown}")
+    }
+    if (!languages.containsAll(needed)) {
+        excludes << testSources.toPath().relativize(source.toPath()).toString().replace(File.separator, '/')
+    }
 }
 project.properties.setProperty('library.language.excludes', excludes.join(','))
 
