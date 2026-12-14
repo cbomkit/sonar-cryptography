@@ -45,6 +45,25 @@ public class JavaBaseMethodVisitor extends BaseTreeVisitor implements IBaseMetho
     }
 
     @Override
+    public void visitReceiverCalls(@Nonnull Tree method, @Nonnull Tree receiver) {
+        if (!traceSymbol.is(TraceSymbol.State.NO_SYMBOL)) {
+            visitMethodDefinition(method);
+            return;
+        }
+
+        // Follow only receiver edges: in a().b(other()).c(), a() reaches b() and c(), but
+        // other() reaches neither. The result of the last call may itself be assigned.
+        Tree current = JavaTreeUtils.skipEnclosingCastsAndParentheses(receiver);
+        while (current.parent() instanceof MemberSelectExpressionTree select
+                && select.expression() == current
+                && select.parent() instanceof MethodInvocationTree invocation
+                && invocation.methodSelect() == select) {
+            detectionEngine.run(invocation);
+            current = JavaTreeUtils.skipEnclosingCastsAndParentheses(invocation);
+        }
+    }
+
+    @Override
     public void visitMethodInvocation(@Nonnull MethodInvocationTree tree) {
         detectionEngine.run(traceSymbol, tree);
         super.visitMethodInvocation(tree);

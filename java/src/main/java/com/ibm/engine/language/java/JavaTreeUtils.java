@@ -31,6 +31,7 @@ import org.sonar.plugins.java.api.tree.MethodInvocationTree;
 import org.sonar.plugins.java.api.tree.MethodTree;
 import org.sonar.plugins.java.api.tree.ParenthesizedTree;
 import org.sonar.plugins.java.api.tree.Tree;
+import org.sonar.plugins.java.api.tree.TypeCastTree;
 import org.sonar.plugins.java.api.tree.VariableTree;
 
 /**
@@ -65,13 +66,13 @@ final class JavaTreeUtils {
     }
 
     /**
-     * Returns the symbol the expression is assigned to, if its direct parent is an assignment
-     * ({@code x = expr}, {@code this.x = expr}) or a variable declaration ({@code T x = expr}).
+     * Returns the symbol the expression is assigned to, if its parent is an assignment ({@code x =
+     * expr}, {@code this.x = expr}) or a variable declaration ({@code T x = expr}).
      */
     @Nonnull
     static Optional<Symbol> getAssignedSymbol(@Nonnull ExpressionTree expression) {
         // Resolve the destination of a write or the symbol introduced by a declaration.
-        final Tree parent = expression.parent();
+        final Tree parent = skipEnclosingCastsAndParentheses(expression).parent();
         if (parent instanceof AssignmentExpressionTree assignment
                 && parent.is(Tree.Kind.ASSIGNMENT)) {
             return extractIdentifierSymbol(assignment.variable());
@@ -80,6 +81,18 @@ final class JavaTreeUtils {
             return Optional.of(variable.simpleName().symbol());
         }
         return Optional.empty();
+    }
+
+    /** Casts and parentheses preserve the receiver's identity, including on assignment. */
+    @Nonnull
+    static Tree skipEnclosingCastsAndParentheses(@Nonnull Tree expression) {
+        Tree current = expression;
+        Tree parent = current.parent();
+        while (parent instanceof ParenthesizedTree || parent instanceof TypeCastTree) {
+            current = parent;
+            parent = current.parent();
+        }
+        return current;
     }
 
     /**
