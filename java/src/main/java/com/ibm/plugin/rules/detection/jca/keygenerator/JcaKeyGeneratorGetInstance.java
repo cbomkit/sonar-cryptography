@@ -21,7 +21,7 @@ package com.ibm.plugin.rules.detection.jca.keygenerator;
 
 import static com.ibm.plugin.rules.detection.TypeShortcuts.STRING_TYPE;
 
-import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
@@ -43,7 +43,7 @@ public final class JcaKeyGeneratorGetInstance extends DetectionRuleSet<Tree> {
                     .forMethods("getInstance")
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .buildForContext(new KeyContext(Map.of("kind", "NONE")))
+                    .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
                     .withDependingDetectionRules(RuleSets.rulesOf(JcaKeyGeneratorInit.class));
 
     private static final IDetectionRule<Tree> KEY_GENERATOR_2 =
@@ -54,7 +54,7 @@ public final class JcaKeyGeneratorGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(STRING_TYPE)
-                    .buildForContext(new KeyContext(Map.of("kind", "NONE")))
+                    .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
                     .withDependingDetectionRules(RuleSets.rulesOf(JcaKeyGeneratorInit.class));
 
     private static final IDetectionRule<Tree> KEY_GENERATOR_3 =
@@ -65,7 +65,7 @@ public final class JcaKeyGeneratorGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter("java.security.Provider")
-                    .buildForContext(new KeyContext(Map.of("kind", "NONE")))
+                    .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
                     .withDependingDetectionRules(RuleSets.rulesOf(JcaKeyGeneratorInit.class));
 
     @Nonnull

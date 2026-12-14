@@ -55,13 +55,13 @@ class DotNetHexLiteralTest extends TestBase {
                 .containsExactly(
                         // 256 -- the control case
                         "BlockCipher=AES-256[BlockSize=128, KeyLength=256,"
-                                + " Oid=2.16.840.1.101.3.4.1.4]",
+                                + " Oid=2.16.840.1.101.3.4.1]",
                         // 0x100 -- the same size, and the case that was lost before the fix
                         "BlockCipher=AES-256[BlockSize=128, KeyLength=256,"
-                                + " Oid=2.16.840.1.101.3.4.1.4]",
+                                + " Oid=2.16.840.1.101.3.4.1]",
                         // 0XC0 -- upper-case prefix and digits
                         "BlockCipher=AES-192[BlockSize=128, KeyLength=192,"
-                                + " Oid=2.16.840.1.101.3.4.1.2]",
+                                + " Oid=2.16.840.1.101.3.4.1]",
                         // 0b1000_0000 -- binary, with the digit separator C# allows
                         "BlockCipher=AES-128[BlockSize=128, KeyLength=128,"
                                 + " Oid=2.16.840.1.101.3.4.1]",

@@ -295,7 +295,10 @@ class KeyMetadataTest {
                         "private-key"),
                 Arguments.of(new PublicKey(new MLDSA(ALGORITHM_LOCATION)), "public-key"),
                 Arguments.of(new PrivateKey(new MLDSA(ALGORITHM_LOCATION)), "private-key"),
-                Arguments.of(new Key(new RSA(ALGORITHM_LOCATION)), "secret-key"),
+                Arguments.of(new Key(new RSA(ALGORITHM_LOCATION)), "key"),
+                Arguments.of(new Key(new AES(ALGORITHM_LOCATION)), "key"),
+                Arguments.of(new Key(new MLKEM(ALGORITHM_LOCATION)), "key"),
+                Arguments.of(new SecretKey(new MLKEM(ALGORITHM_LOCATION)), "secret-key"),
                 Arguments.of(new SecretKey(new AES(ALGORITHM_LOCATION)), "secret-key"));
     }
 

@@ -220,20 +220,23 @@ class KeyTest extends TestBase {
                 });
     }
 
-    /** {@code KeyPairGenerator.getInstance("RSA")} and {@code ("ML-KEM")} produce such keys. */
     @Test
-    void keyOfAnAsymmetricAlgorithmIsNotASecretKey() {
+    void plainKeyKeepsItsUnspecifiedKindRegardlessOfAlgorithm() {
         assertsRelatedCryptoMaterialType(
                 () -> new Key(new RSA(2048, detectionLocation)), RelatedCryptoMaterialType.KEY);
         assertsRelatedCryptoMaterialType(
                 () -> new Key(new MLKEM(768, detectionLocation)), RelatedCryptoMaterialType.KEY);
+        assertsRelatedCryptoMaterialType(
+                () -> new Key(new AES(128, detectionLocation)), RelatedCryptoMaterialType.KEY);
     }
 
-    /** {@code KeyGenerator.getInstance("AES")} produces such a key. */
     @Test
-    void keyOfASymmetricAlgorithmIsASecretKey() {
+    void secretKeyKeepsItsKindRegardlessOfAlgorithm() {
         assertsRelatedCryptoMaterialType(
-                () -> new Key(new AES(128, detectionLocation)),
+                () -> new SecretKey(new AES(128, detectionLocation)),
+                RelatedCryptoMaterialType.SECRET_KEY);
+        assertsRelatedCryptoMaterialType(
+                () -> new SecretKey(new MLKEM(768, detectionLocation)),
                 RelatedCryptoMaterialType.SECRET_KEY);
     }
 
@@ -244,17 +247,13 @@ class KeyTest extends TestBase {
                 bom ->
                         assertThat(bom.getComponents())
                                 .map(Component::getCryptoProperties)
-                                .filteredOn(
-                                        properties ->
-                                                properties
-                                                        .getAssetType()
-                                                        .equals(AssetType.RELATED_CRYPTO_MATERIAL))
+                                .filteredOn(properties ->
+                                        properties
+                                                .getAssetType()
+                                                .equals(AssetType.RELATED_CRYPTO_MATERIAL))
                                 .singleElement()
-                                .extracting(
-                                        properties ->
-                                                properties
-                                                        .getRelatedCryptoMaterialProperties()
-                                                        .getType())
+                                .extracting(properties ->
+                                        properties.getRelatedCryptoMaterialProperties().getType())
                                 .isEqualTo(expected));
     }
 }

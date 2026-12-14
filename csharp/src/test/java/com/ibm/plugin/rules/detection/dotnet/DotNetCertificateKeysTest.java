@@ -96,8 +96,7 @@ class DotNetCertificateKeysTest extends TestBase {
                         : signatureStore.getDetectionValues().get(0).asString();
         assertThat(nodes).hasSize(1);
         final INode keyNode = nodes.get(0);
-        // The node must be the concrete key kind, never a bare Key: the CycloneDX builder maps a
-        // plain Key to secret-key, which would file an asymmetric key under symmetric material.
+        // The certificate accessor identifies which half of the key pair it returns.
         assertThat(keyNode.is(PrivateKey.class) || keyNode.is(PublicKey.class))
                 .as("node %s must be a PrivateKey or a PublicKey", keyNode.getKind())
                 .isTrue();
