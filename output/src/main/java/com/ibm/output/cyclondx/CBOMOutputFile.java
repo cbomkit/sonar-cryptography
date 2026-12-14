@@ -44,6 +44,7 @@ import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordLength;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.SaltLength;
+import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Decrypt;
@@ -625,6 +626,8 @@ public class CBOMOutputFile implements IOutputFile {
                 if (ref != null) {
                     algorithmRefs.add(ref);
                 }
+            } else if (child instanceof SecuredBy securedBy) {
+                addSecuredBy(component, securedBy);
             } else {
                 add(component.getBomRef(), List.of(child));
             }
@@ -638,6 +641,28 @@ public class CBOMOutputFile implements IOutputFile {
                     .getRelatedCryptoMaterialProperties()
                     .setAlgorithmRef(algorithmRefs.getFirst());
         }
+    }
+
+    private void addSecuredBy(@Nonnull Component component, @Nonnull SecuredBy node) {
+        // The protecting algorithm becomes a dependency of the key, never its algorithmRef.
+        final String algorithmRef =
+                node.getAlgorithm()
+                        .map(algorithm ->
+                                createAlgorithmComponent(component.getBomRef(), algorithm))
+                        .orElse(null);
+        if (algorithmRef == null) {
+            return;
+        }
+
+        // Report the mechanism only when the caller supplied one.
+        final org.cyclonedx.model.component.crypto.SecuredBy securedBy =
+                new org.cyclonedx.model.component.crypto.SecuredBy();
+        securedBy.setAlgorithmRef(algorithmRef);
+        securedBy.setMechanism(node.getMechanism().orElse(null));
+        component
+                .getCryptoProperties()
+                .getRelatedCryptoMaterialProperties()
+                .setSecuredBy(securedBy);
     }
 
     @Nonnull

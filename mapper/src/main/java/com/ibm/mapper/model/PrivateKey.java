@@ -48,6 +48,18 @@ public final class PrivateKey extends Key {
             @Nonnull DetectionLocation detectionLocation,
             @Nullable String keyFormat,
             @Nullable IAlgorithm algorithm) {
-        super(detectionLocation, keyFormat, algorithm, PrivateKey.class);
+        this(detectionLocation, keyFormat, algorithm, null);
+    }
+
+    /**
+     * A private key whose envelope, such as a PKCS#8 {@code EncryptedPrivateKeyInfo}, is protected
+     * by {@code securedBy}. The protecting algorithm is never taken as the key's own algorithm.
+     */
+    public PrivateKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm,
+            @Nullable SecuredBy securedBy) {
+        super(detectionLocation, keyFormat, algorithm, securedBy, PrivateKey.class);
     }
 }
