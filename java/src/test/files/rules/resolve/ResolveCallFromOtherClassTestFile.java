@@ -11,7 +11,7 @@ public class ResolveCallFromOtherClassTestFile {
         try {
             KeyGenerator keyGenerator = KeyGenerator.getInstance(algo);
             keyGenerator.init(keySize);
-            Key key = keyGenerator.generateKey();
+            key = keyGenerator.generateKey();
         } catch (NoSuchAlgorithmException e) {
             // nothing
         }
@@ -21,8 +21,8 @@ public class ResolveCallFromOtherClassTestFile {
 
 public class OtherClass {
     public void callCryptoFunction() {
-        int keySize = 4096;
-        Key test = ResolveCallFromOtherClassTestFile.generate("RSA", keySize);  // Noncompliant {{(Key) RSA}}
+        int keySize = 256;
+        Key test = ResolveCallFromOtherClassTestFile.generate("ChaCha20", keySize);  // Noncompliant {{(SecretKey) ChaCha20}}
     }
 
     public void callCryptoFunction2() {

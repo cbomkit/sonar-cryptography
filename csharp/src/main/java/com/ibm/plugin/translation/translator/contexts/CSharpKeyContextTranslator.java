@@ -430,10 +430,6 @@ public final class CSharpKeyContextTranslator implements IContextTranslation<CSh
      * {@link com.ibm.mapper.model.functionality.Functionality} node that belongs under an
      * already-typed algorithm — {@code Rfc2898DeriveBytes.GetBytes} is one — and wrapping such a
      * child in a key would misplace it.
-     *
-     * <p>A bare {@link Key} is never produced: {@code RelatedCryptoMaterialComponentBuilder} maps
-     * it to CycloneDX {@code secret-key}, which would mislabel an asymmetric key as symmetric key
-     * material.
      */
     @Nonnull
     private static INode asKeyMaterial(

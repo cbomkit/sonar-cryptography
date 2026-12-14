@@ -84,7 +84,8 @@ public class AESEnricher implements IEnricher {
 
     @Nonnull
     private String buildOid(@Nullable KeyLength keyLength, @Nullable Mode mode) {
-        if (keyLength == null) {
+        // A size prefix alone would identify a different cipher (e.g. .4 is AES-128-CFB).
+        if (keyLength == null || mode == null) {
             return BASE_OID;
         }
 
@@ -104,9 +105,6 @@ public class AESEnricher implements IEnricher {
             builder.append(".").append(keySizeOidNumber);
         }
 
-        if (mode == null) {
-            return builder.toString();
-        }
         Integer modeOidNumber = MODE_OID_MAP.get(mode.getClass());
         if (modeOidNumber != null) {
             if (keySizeOidNumber == null) {

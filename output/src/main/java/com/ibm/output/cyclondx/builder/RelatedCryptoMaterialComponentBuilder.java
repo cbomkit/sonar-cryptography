@@ -136,7 +136,9 @@ public class RelatedCryptoMaterialComponentBuilder
             types = RelatedCryptoMaterialType.SALT;
         } else if (type instanceof PasswordLength) {
             types = RelatedCryptoMaterialType.PASSWORD;
-        } else if (type.is(SecretKey.class) || type.is(Key.class)) {
+        } else if (type.is(Key.class)) {
+            types = RelatedCryptoMaterialType.KEY;
+        } else if (type.is(SecretKey.class)) {
             types = RelatedCryptoMaterialType.SECRET_KEY;
         } else if (type.is(PrivateKey.class)) {
             types = RelatedCryptoMaterialType.PRIVATE_KEY;

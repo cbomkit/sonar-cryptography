@@ -31,6 +31,7 @@ import com.ibm.engine.model.context.AlgorithmParameterContext;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.PRNGContext;
+import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
@@ -80,7 +81,8 @@ class JcaIvParameterSpecTest extends TestBase {
              */
 
             assertThat(detectionStore.getDetectionValues()).hasSize(1);
-            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(KeyContext.class);
+            assertThat(detectionStore.getDetectionValueContext())
+                    .isInstanceOf(SecretKeyContext.class);
             IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
             assertThat(value0).isInstanceOf(Algorithm.class);
             assertThat(value0.asString()).isEqualTo("AES");
@@ -114,8 +116,8 @@ class JcaIvParameterSpecTest extends TestBase {
             // BlockCipher under SecretKey
             INode blockCipherNode = secretKeyNode.getChildren().get(BlockCipher.class);
             assertThat(blockCipherNode).isNotNull();
-            assertThat(blockCipherNode.getChildren()).hasSize(3);
-            assertThat(blockCipherNode.asString()).isEqualTo("AES");
+            assertThat(blockCipherNode.getChildren()).hasSize(4);
+            assertThat(blockCipherNode.asString()).isEqualTo("AES-256");
 
             // BlockSize under BlockCipher under SecretKey
             INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
@@ -130,7 +132,9 @@ class JcaIvParameterSpecTest extends TestBase {
             assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
 
             // KeyLength under BlockCipher under SecretKey
-            assertThat(blockCipherNode.hasChildOfType(KeyLength.class)).isEmpty();
+            assertThat(blockCipherNode.hasChildOfType(KeyLength.class))
+                    .map(INode::asString)
+                    .contains("256");
 
             // Oid under BlockCipher under SecretKey
             INode oidNode = blockCipherNode.getChildren().get(Oid.class);

@@ -27,8 +27,11 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.KeyEncapsulationMechanism;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.PublicKeyEncryption;
+import com.ibm.mapper.model.Unknown;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -42,7 +45,7 @@ import org.sonar.plugins.java.api.tree.Tree;
 class JcaKeyPairGeneratorGetInstanceTest extends TestBase {
 
     @Test
-    void test() {
+    void keyPairGeneratorsLeaveTheKeyKindUnspecified() {
         CheckVerifier.newVerifier()
                 .onFile(
                         "src/test/files/rules/detection/jca/keygenerator/JcaKeyPairGeneratorGetInstanceTestFile.java")
@@ -50,35 +53,30 @@ class JcaKeyPairGeneratorGetInstanceTest extends TestBase {
                 .verifyIssues();
     }
 
-    /**
-     * DEBUG [detectionStore] (KeyContext<>, Algorithm) RSA DEBUG [translation] (Key) RSA DEBUG
-     * [translation] └─ (Algorithm) RSA DEBUG [translation] └─ (KeyLength) 2048
-     */
     @Override
     public void asserts(
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        /*
-         * Detection Store
-         */
+        assertThat(detectionStore.getDetectionValueContext()).isExactlyInstanceOf(KeyContext.class);
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
-        IValue<Tree> value = detectionStore.getDetectionValues().get(0);
-        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(KeyContext.class);
+        IValue<Tree> value = detectionStore.getDetectionValues().getFirst();
         assertThat(value).isInstanceOf(Algorithm.class);
-        assertThat(value.asString()).isEqualTo("RSA");
-        /*
-         * Translation
-         */
+
         assertThat(nodes).hasSize(1);
-        INode node = nodes.get(0);
-        assertThat(node).isInstanceOf(Key.class);
-        assertThat(node.asString()).isEqualTo("RSA");
+        INode node = nodes.getFirst();
+        assertThat(node).isExactlyInstanceOf(Key.class);
+        assertThat(node.hasChildOfType(KeyLength.class)).isEmpty();
 
-        INode blockCipher = node.getChildren().get(PublicKeyEncryption.class);
-        assertThat(blockCipher).isNotNull();
-        assertThat(blockCipher.asString()).isEqualTo("RSA");
-
-        assertThat(blockCipher.hasChildOfType(KeyLength.class)).isEmpty();
+        Class<? extends INode> kind =
+                switch (value.asString()) {
+                    case "RSA" -> PublicKeyEncryption.class;
+                    case "ML-KEM" -> KeyEncapsulationMechanism.class;
+                    case "RSASSA-PSS" -> ProbabilisticSignatureScheme.class;
+                    case "1.2.840.113549.1.1.1" -> Unknown.class;
+                    default -> throw new AssertionError(value.asString());
+                };
+        INode algorithm = node.hasChildOfType(kind).orElseThrow();
+        assertThat(algorithm.hasChildOfType(KeyLength.class)).isEmpty();
     }
 }
