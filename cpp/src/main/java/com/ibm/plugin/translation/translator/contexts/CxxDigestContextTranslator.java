@@ -21,6 +21,7 @@ package com.ibm.plugin.translation.translator.contexts;
 
 import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
+import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.openssl.OpenSslMessageDigestMapper;
@@ -37,7 +38,8 @@ public final class CxxDigestContextTranslator implements IContextTranslation<Ast
             @Nonnull IValue<AstNode> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        if (value instanceof Algorithm<AstNode>
+        // A digest selected by name, or the digest a function such as EVP_sha256 names.
+        if ((value instanceof Algorithm<AstNode> || value instanceof ValueAction<AstNode>)
                 && detectionLocation.libraryIfAny().filter("openssl"::equals).isPresent()) {
             return new OpenSslMessageDigestMapper()
                     .parse(value.asString(), detectionLocation)

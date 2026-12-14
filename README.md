@@ -62,10 +62,13 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `fo-dicom` | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
 | | `mailkit` | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 to 5.1.0 | 60% |
 | | `npgsql` | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
+| C/C++ | `openssl` | EVP message digests[^cpp-coverage] | 1.1.0 and later | |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
 
 [^go-build]: The default plugin includes Java, Python, C#, and C/C++. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
+
+[^cpp-coverage]: The digest functions such as `EVP_sha256()`, `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256` or `EVP_get_digestbynid(NID_sha256)`, are not resolved. Coverage is not measured yet: it needs C support in cribrate ([cbomkit/cribrate#11](https://github.com/cbomkit/cribrate/issues/11)).
 
 [^pycryptodome]: Detection covers `Crypto.*` and `Cryptodome.*`; the profile measures `Crypto.*` once. See [measurement limits](coverage/README.md#pycryptodome). RSA, DSA and ECC keys are detected as dependencies of supported operations. Standalone key calls are covered for ElGamal only. A generated peer's `public_key()` may be reported as generic ECDH instead of X25519 or X448. Cipher and signature actions require an unambiguous assigned receiver. bcrypt and HPKE are not covered.
 
@@ -329,6 +332,7 @@ the component too, it also lists `*`.
 | C# | MailKit | `mailkit` |
 | C# | Npgsql (its rule also matches MySqlConnector's `SslMode`) | `npgsql` |
 | C# | OpenSSL through P/Invoke | `openssl` |
+| C/C++ | OpenSSL | `openssl` |
 
 Platforms, whose rules run unless listed with a release they do not apply to:
 
@@ -350,6 +354,10 @@ for APIs that also ship as a NuGet package for earlier targets (ML-KEM, ML-DSA, 
 COSE, PKCS, XML signing and DPAPI) run for every release. A `dotnet` release does not select the
 `dotnet-framework` rules: list `dotnet-framework` too, or nothing, to keep them for a project that
 also targets .NET Framework.
+
+The C/C++ OpenSSL rules also apply only from the release that added their function: `openssl@1.1.0`
+skips the 1.1.1 digests (SHA-3, SHAKE, SHA-512/t and SM3), and `openssl@1.1.1` also skips
+`EVP_MD_fetch` and `EVP_Q_digest`, which 3.0 added.
 
 </details>
 
