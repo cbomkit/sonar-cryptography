@@ -30,13 +30,8 @@ import org.sonar.cxx.squidbridge.api.AstNodeTraversal;
 import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.utils.CxxAstNodeHelper;
 
-/**
- * Runs a detection engine on every function call in a function or translation unit. sonar-cxx has
- * no tree visitor base class, so the subtree is walked with {@link AstNodeTraversal}.
- */
-public final class CxxBaseMethodVisitor implements IBaseMethodVisitor<AstNode> {
-
-    private static final AstNodeType[] CALLS = {CxxGrammarImpl.postfixExpression};
+public class CxxBaseMethodVisitor implements IBaseMethodVisitor<AstNode> {
+    private static final AstNodeType[] METHOD_INVOCATIONS = {CxxGrammarImpl.postfixExpression};
 
     @Nonnull private final TraceSymbol<Symbol> traceSymbol;
     @Nonnull private final IDetectionEngine<AstNode, Symbol> detectionEngine;
@@ -51,13 +46,14 @@ public final class CxxBaseMethodVisitor implements IBaseMethodVisitor<AstNode> {
     @Override
     public void visitMethodDefinition(@Nonnull AstNode method) {
         if (method.is(CxxGrammarImpl.functionDefinition, CxxGrammarImpl.translationUnit)) {
-            AstNodeTraversal.traverse(method, CALLS, this::visitCall);
+            // sonar-cxx has no tree visitor to extend, so the method is traversed directly
+            AstNodeTraversal.traverse(method, METHOD_INVOCATIONS, this::visitMethodInvocation);
         }
     }
 
-    private void visitCall(@Nonnull AstNode node) {
-        if (CxxAstNodeHelper.isFunctionCall(node)) {
-            detectionEngine.run(traceSymbol, node);
+    private void visitMethodInvocation(@Nonnull AstNode tree) {
+        if (CxxAstNodeHelper.isFunctionCall(tree)) {
+            detectionEngine.run(traceSymbol, tree);
         }
     }
 }

@@ -27,32 +27,26 @@ import org.sonar.api.batch.fs.InputFile;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
-/**
- * The sonar-cxx visitor context of the file being scanned.
- *
- * <p>Issues are reported as line violations: sonar-cxx saves the check messages of a file as
- * SonarQube issues, and does not read the precise issues that {@code SquidCheck.addIssue} records.
- */
-public record CxxScanContext(@Nonnull SquidAstVisitorContext<Grammar> visitorContext)
+public record CxxScanContext(@Nonnull SquidAstVisitorContext<Grammar> squidAstVisitorContext)
         implements IScanContext<SquidCheck<Grammar>, AstNode> {
-
     @Override
     public void reportIssue(
             @Nonnull SquidCheck<Grammar> currentRule,
             @Nonnull AstNode tree,
             @Nonnull String message) {
-        visitorContext.createLineViolation(currentRule, message, tree);
+        // sonar-cxx saves the line violations of a file as issues, not its precise issues
+        this.squidAstVisitorContext.createLineViolation(currentRule, message, tree);
     }
 
     @Nonnull
     @Override
     public InputFile getInputFile() {
-        return visitorContext.getInputFile();
+        return this.squidAstVisitorContext.getInputFile();
     }
 
     @Nonnull
     @Override
     public String getFilePath() {
-        return visitorContext.getInputFile().uri().getPath();
+        return this.squidAstVisitorContext.getInputFile().uri().getPath();
     }
 }

@@ -36,32 +36,25 @@ import com.sonar.cxx.sslr.api.Grammar;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.sonar.cxx.parser.CxxGrammarImpl;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
-import org.sonar.cxx.utils.CxxAstNodeHelper;
 
-/** Language support for C and C++, on the syntax tree and symbols of sonar-cxx. */
 public final class CxxLanguageSupport
         implements ILanguageSupport<
                 SquidCheck<Grammar>, AstNode, Symbol, SquidAstVisitorContext<Grammar>> {
-
     @Nonnull
     private final Handler<SquidCheck<Grammar>, AstNode, Symbol, SquidAstVisitorContext<Grammar>>
             handler;
 
-    @Nonnull private final CxxLanguageTranslation translation;
-
     public CxxLanguageSupport() {
         this.handler = new Handler<>(this);
-        this.translation = new CxxLanguageTranslation();
     }
 
     @Nonnull
     @Override
     public ILanguageTranslation<AstNode> translation() {
-        return translation;
+        return new CxxLanguageTranslation();
     }
 
     @Nonnull
@@ -93,27 +86,23 @@ public final class CxxLanguageSupport
         return CxxBaseMethodVisitor::new;
     }
 
-    /** The function a node is in, or its translation unit for a node outside any function. */
     @Nonnull
     @Override
     public Optional<AstNode> getEnclosingMethod(@Nonnull AstNode expression) {
-        final AstNode function = CxxAstNodeHelper.getEnclosingFunction(expression);
-        if (function != null) {
-            return Optional.of(function);
-        }
-        return Optional.ofNullable(expression.getFirstAncestor(CxxGrammarImpl.translationUnit));
+        return Optional.ofNullable(CxxTreeUtils.getEnclosingMethod(expression));
     }
 
     @Nullable @Override
     public MethodMatcher<AstNode> createMethodMatcherBasedOn(@Nonnull AstNode methodDefinition) {
-        // only used by hooks, which are not created yet
+        // Only hooks use this, and none are created yet.
         return null;
     }
 
     @Nullable @Override
     public EnumMatcher<AstNode> createSimpleEnumMatcherFor(
             @Nonnull AstNode enumIdentifier, @Nonnull MatchContext matchContext) {
-        // enum constants are resolved to their values with the other constants
-        return null;
+        Optional<String> enumIdentifierName =
+                translation().getEnumIdentifierName(matchContext, enumIdentifier);
+        return enumIdentifierName.<EnumMatcher<AstNode>>map(EnumMatcher::new).orElse(null);
     }
 }

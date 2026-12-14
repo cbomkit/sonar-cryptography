@@ -32,25 +32,32 @@ import com.ibm.engine.rule.DetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import com.sonar.cxx.sslr.api.AstNode;
-import com.sonar.cxx.sslr.api.GenericTokenType;
 import com.sonar.cxx.sslr.api.Grammar;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.cxx.parser.CxxGrammarImpl;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
-import org.sonar.cxx.squidbridge.api.AstNodeSymbolExtension;
 import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 import org.sonar.cxx.utils.CxxAstNodeHelper;
+import org.sonar.cxx.utils.CxxConstantUtils;
 
 /**
  * Applies a detection rule to C/C++ function calls.
  *
- * <p>Values are resolved within the file, see {@link CxxSemantic}. Values passed in by the callers
- * of a function are not followed yet, so no hooks are created and calls are not recorded for them.
+ * <p>Values are resolved within the file: literals and constant expressions, and local or global
+ * variables through their initializer and plain assignments. Values passed in by callers and
+ * returned by functions are not followed yet, so no hooks are created. sonar-cxx reads headers only
+ * when the project configures them, so a macro defined in a header that is not read is a name
+ * without a symbol and has no value.
  *
  * <p>A C API usually passes the object it operates on as an argument, {@code f(ctx, ...)}, rather
  * than calling a member function on it. Such a call is not an invocation on the variable, so a rule
@@ -90,11 +97,12 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
 
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull AstNode tree) {
-        if (CxxAstNodeHelper.isFunctionCall(tree)
-                && detectionStore
-                        .getDetectionRule()
-                        .match(tree, handler.getLanguageSupport().translation())) {
-            analyseExpression(traceSymbol, tree);
+        if (CxxAstNodeHelper.isFunctionCall(tree)) {
+            if (detectionStore
+                    .getDetectionRule()
+                    .match(tree, handler.getLanguageSupport().translation())) {
+                this.analyseExpression(traceSymbol, tree);
+            }
         }
     }
 
@@ -103,6 +111,7 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
             @Nonnull AstNode methodDefinition,
             @Nonnull AstNode methodInvocation,
             @Nonnull AstNode methodParameterIdentifier) {
+        // only used by hooks, which are not created yet
         return null;
     }
 
@@ -112,21 +121,99 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
             @Nonnull Class<O> clazz,
             @Nonnull AstNode expression,
             @Nullable IValueFactory<AstNode> valueFactory) {
-        return CxxSemantic.resolveValues(clazz, expression);
+        return resolveValues(clazz, expression, new HashSet<>());
+    }
+
+    @Nonnull
+    private <O> List<ResolvedValue<O, AstNode>> resolveValues(
+            @Nonnull Class<O> clazz,
+            @Nonnull AstNode tree,
+            @Nonnull Set<Symbol> resolvingVariables) {
+        final Optional<Symbol> symbol = CxxTreeUtils.extractIdentifierSymbol(tree);
+        if (symbol.isPresent()) {
+            if (symbol.get() instanceof Symbol.VariableSymbol variableSymbol) {
+                // variable
+                return resolveVariableValues(clazz, variableSymbol, resolvingVariables);
+            }
+            return Collections.emptyList();
+        }
+        // value
+        final Optional<O> value = resolveConstant(clazz, tree);
+        return value.map(t -> List.of(new ResolvedValue<>(t, tree)))
+                .orElse(Collections.emptyList());
+    }
+
+    /**
+     * Resolves the possible values of a variable by following the assignments to it and its
+     * initializer. The assignment graph can contain cycles (e.g. {@code a = b;} together with
+     * {@code b = a;}): a variable that is already being resolved further up the call chain is not
+     * followed again, since it cannot contribute a new value and following it would recurse
+     * forever.
+     *
+     * <p>A variable that may change other than by a plain assignment has no value: one that is
+     * compound assigned ({@code x += 1}), incremented, or whose address is taken ({@code &x}), and
+     * an array whose elements are not {@code const}. Neither has a parameter or a field.
+     */
+    @Nonnull
+    private <O> List<ResolvedValue<O, AstNode>> resolveVariableValues(
+            @Nonnull Class<O> clazz,
+            @Nonnull Symbol.VariableSymbol variableSymbol,
+            @Nonnull Set<Symbol> resolvingVariables) {
+        if (variableSymbol.isParameter()
+                || variableSymbol.isField()
+                || CxxTreeUtils.isWritableArray(variableSymbol)) {
+            return Collections.emptyList();
+        }
+        if (!resolvingVariables.add(variableSymbol)) {
+            // cycle: this variable is already being resolved further up the call chain
+            return Collections.emptyList();
+        }
+        try {
+            final List<AstNode> assignedValues = new ArrayList<>();
+            CxxTreeUtils.getInitializer(variableSymbol).ifPresent(assignedValues::add);
+
+            // not only initialization, also other assignments
+            for (Symbol.Usage usage : variableSymbol.usages()) {
+                final AstNode usageNode = usage.node();
+                if (usageNode == null) {
+                    continue;
+                }
+                if (usage.kind() == Symbol.Usage.UsageKind.READ_WRITE
+                        || CxxTreeUtils.isChangedIndirectly(usageNode)) {
+                    return Collections.emptyList();
+                }
+                if (usage.kind() == Symbol.Usage.UsageKind.WRITE) {
+                    final AstNode assignment =
+                            usageNode.getFirstAncestor(CxxGrammarImpl.assignmentExpression);
+                    if (assignment == null) {
+                        return Collections.emptyList();
+                    }
+                    assignedValues.add(assignment.getLastChild());
+                }
+            }
+
+            final Set<ResolvedValue<O, AstNode>> result = new LinkedHashSet<>();
+            for (AstNode assignedValue : assignedValues) {
+                result.addAll(resolveValues(clazz, assignedValue, resolvingVariables));
+            }
+            return new ArrayList<>(result);
+        } finally {
+            resolvingVariables.remove(variableSymbol);
+        }
     }
 
     @Override
     public void resolveValuesInOuterScope(
-            @Nonnull AstNode expression, @Nonnull Parameter<AstNode> parameter) {
+            @Nonnull final AstNode expression, @Nonnull final Parameter<AstNode> parameter) {
         // values passed in by callers are not followed yet
     }
 
     @Override
     public <O> void resolveMethodReturnValues(
-            @Nonnull Class<O> clazz,
-            @Nonnull AstNode methodDefinition,
-            @Nonnull Parameter<AstNode> parameter) {
-        // only reached through hooks, which are not created yet
+            @Nonnull final Class<O> clazz,
+            @Nonnull final AstNode methodDefinition,
+            @Nonnull final Parameter<AstNode> parameter) {
+        // only used by hooks, which are not created yet
     }
 
     @Nullable @Override
@@ -138,32 +225,12 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
         return null;
     }
 
-    /**
-     * The variable a call's result initializes or is assigned to: {@code x} of {@code T *x = f()}
-     * and {@code x = f()}. A result stored elsewhere, such as {@code ctx->md = f()}, {@code a[i] =
-     * f()} or {@code *p = f()}, or not stored, has no variable.
-     */
     @Nonnull
     @Override
     public Optional<TraceSymbol<Symbol>> getAssignedSymbol(@Nonnull AstNode expression) {
-        final AstNode parent = expression.getParent();
-        if (parent == null || parent.getLastChild() != expression) {
-            return Optional.empty();
-        }
-        AstNode variable = null;
-        if (parent.is(CxxGrammarImpl.initializer)
-                && parent.getParent() != null
-                && parent.getParent().is(CxxGrammarImpl.initDeclarator)) {
-            final AstNode declaratorId = CxxAstNodeHelper.getDeclaratorId(parent.getParent());
-            variable = declaratorId == null ? null : CxxSemantic.unwrap(declaratorId);
-        } else if (parent.is(CxxGrammarImpl.assignmentExpression)) {
-            // a pointer declaration read as an expression, T *x = f(), or an assignment x = f()
-            variable = CxxAstNodeHelper.getPointerDeclarationIdentifierOf(parent);
-            if (variable == null) {
-                variable = CxxSemantic.unwrap(parent.getFirstChild());
-            }
-        }
-        return Optional.ofNullable(variable == null ? null : variableOf(variable))
+        // try to get the variable symbol
+        return CxxTreeUtils.getAssignedSymbol(expression)
+                .filter(Symbol.VariableSymbol.class::isInstance)
                 .map(TraceSymbol::createFrom);
     }
 
@@ -171,18 +238,11 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
     @Override
     public Optional<TraceSymbol<Symbol>> getMethodInvocationParameterSymbol(
             @Nonnull AstNode methodInvocation, @Nonnull Parameter<AstNode> parameter) {
-        if (!CxxAstNodeHelper.isFunctionCall(methodInvocation)) {
-            return Optional.empty();
+        if (CxxAstNodeHelper.isFunctionCall(methodInvocation)) {
+            return getTraceSymbol(
+                    parameter, CxxAstNodeHelper.getFunctionCallArguments(methodInvocation));
         }
-        final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(methodInvocation);
-        if (parameter.getIndex() >= arguments.size()) {
-            return Optional.of(TraceSymbol.createWithStateDifferent());
-        }
-        final Symbol variable = variableOf(arguments.get(parameter.getIndex()));
-        return Optional.of(
-                variable == null
-                        ? TraceSymbol.createWithStateNoSymbol()
-                        : TraceSymbol.createFrom(variable));
+        return Optional.empty();
     }
 
     @Nonnull
@@ -196,91 +256,158 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
     @Override
     public boolean isInvocationOnVariable(
             AstNode methodInvocation, @Nonnull TraceSymbol<Symbol> variableSymbol) {
-        return variableSymbol.is(TraceSymbol.State.SYMBOL)
-                && CxxAstNodeHelper.isInvocationOnVariable(
-                        methodInvocation, variableSymbol.getSymbol(), true);
+        if (CxxAstNodeHelper.isFunctionCall(methodInvocation)) {
+            if (!variableSymbol.is(TraceSymbol.State.SYMBOL)) {
+                return false;
+            }
+            final Symbol variable = variableSymbol.getSymbol();
+            if (variable == null) {
+                return false;
+            }
+            return CxxAstNodeHelper.isInvocationOnVariable(methodInvocation, variable, true);
+        }
+        return false;
     }
 
     @Override
     public boolean isInitForVariable(
             AstNode newClass, @Nonnull TraceSymbol<Symbol> variableSymbol) {
-        return variableSymbol.is(TraceSymbol.State.SYMBOL)
-                && getAssignedSymbol(newClass)
-                        .map(TraceSymbol::getSymbol)
-                        .filter(symbol -> symbol == variableSymbol.getSymbol())
-                        .isPresent();
+        if (CxxAstNodeHelper.isFunctionCall(newClass)) {
+            if (!variableSymbol.is(TraceSymbol.State.SYMBOL)) {
+                return false;
+            }
+
+            final Symbol variable = variableSymbol.getSymbol();
+            final Optional<Symbol> symbolOptional = CxxTreeUtils.getAssignedSymbol(newClass);
+            if (symbolOptional.isEmpty()) {
+                return false;
+            }
+            return symbolOptional.get() == variable;
+        }
+        return false;
+    }
+
+    @Nonnull
+    private Optional<TraceSymbol<Symbol>> getTraceSymbol(
+            @Nonnull Parameter<AstNode> parameter, @Nonnull List<AstNode> arguments) {
+        if (parameter.getIndex() >= arguments.size()) {
+            return Optional.of(TraceSymbol.createWithStateDifferent());
+        }
+        final AstNode arg = CxxTreeUtils.skipParentheses(arguments.get(parameter.getIndex()));
+        final Optional<Symbol> symbol = CxxTreeUtils.extractIdentifierSymbol(arg);
+        if (symbol.isPresent() && symbol.get() instanceof Symbol.VariableSymbol) {
+            return Optional.of(TraceSymbol.createFrom(symbol.get()));
+        }
+        if (CxxAstNodeHelper.isFunctionCall(arg)) {
+            return Optional.of(TraceSymbol.createWithStateNoSymbol());
+        }
+
+        return Optional.of(TraceSymbol.createWithStateDifferent());
     }
 
     private void analyseExpression(
-            @Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull AstNode call) {
-        // A rule followed from another call applies only to the call the trace leads to.
+            @Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull AstNode expressionTree) {
+        // check if it is an invocation
         final boolean isInvocation =
-                isInvocationOnVariable(call, traceSymbol) || isInitForVariable(call, traceSymbol);
-        if (!isConnectedToTrace(isInvocation, traceSymbol, call)) {
+                isInvocationOnVariable(expressionTree, traceSymbol)
+                        || isInitForVariable(expressionTree, traceSymbol);
+
+        final Optional<Symbol> assignedSymbol = CxxTreeUtils.getAssignedSymbol(expressionTree);
+        // Check if the variable symbols for the method (if applicable) are connected
+        if (traceSymbol.is(TraceSymbol.State.DIFFERENT)
+                ||
+                // checks if a symbol is set and therefore expected, then check if the symbols
+                // match.
+                (traceSymbol.is(TraceSymbol.State.SYMBOL) && !isInvocation)
+                ||
+                // checks if no symbol is expected, but the matched method has one.
+                (traceSymbol.is(TraceSymbol.State.NO_SYMBOL) && assignedSymbol.isPresent())) {
             return;
         }
 
         if (detectionStore.getDetectionRule().is(MethodDetectionRule.class)) {
-            detectionStore.onReceivingNewDetection(new MethodDetection<>(call, null));
+            MethodDetection<AstNode> methodDetection = new MethodDetection<>(expressionTree, null);
+            detectionStore.onReceivingNewDetection(methodDetection);
             return;
         }
 
-        final DetectionRule<AstNode> detectionRule =
+        DetectionRule<AstNode> detectionRule =
                 (DetectionRule<AstNode>) detectionStore.getDetectionRule();
         if (detectionRule.actionFactory() != null) {
-            detectionStore.onReceivingNewDetection(new MethodDetection<>(call, null));
+            MethodDetection<AstNode> methodDetection = new MethodDetection<>(expressionTree, null);
+            detectionStore.onReceivingNewDetection(methodDetection);
         }
 
-        final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(call);
+        // Extracts the arguments for the provided expression
+        final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(expressionTree);
+        /*
+         * Check if the matched method does have equal or less number of arguments compared to the index
+         * of interested defined in the detection rule.
+         * This will prevent an index out of bound
+         */
+        int index = 0;
         for (Parameter<AstNode> parameter : detectionRule.parameters()) {
-            final int index = parameter.getIndex();
-            if (index >= arguments.size()) {
+            if (arguments.size() <= index) {
+                index++;
                 continue;
             }
-            final AstNode argument = arguments.get(index);
+            // the expression tree of the parameter
+            final AstNode expression = arguments.get(index);
 
-            if (parameter instanceof DetectableParameter<AstNode> detectableParameter) {
-                final List<ResolvedValue<Object, AstNode>> resolvedValues =
+            if (parameter.is(DetectableParameter.class)) {
+                DetectableParameter<AstNode> detectableParameter =
+                        (DetectableParameter<AstNode>) parameter;
+                // try to resolve value in inner scope
+                List<ResolvedValue<Object, AstNode>> resolvedValues =
                         resolveValuesInInnerScope(
-                                Object.class, argument, detectableParameter.getiValueFactory());
+                                Object.class, expression, detectableParameter.getiValueFactory());
                 if (resolvedValues.isEmpty()) {
-                    resolveValuesInOuterScope(argument, detectableParameter);
+                    // goto outer scope
+                    resolveValuesInOuterScope(expression, detectableParameter);
+                } else {
+                    resolvedValues.stream()
+                            .map(resolvedValue ->
+                                    new ValueDetection<>(
+                                            resolvedValue,
+                                            detectableParameter,
+                                            expressionTree,
+                                            expressionTree))
+                            .forEach(detectionStore::onReceivingNewDetection);
                 }
-                resolvedValues.stream()
-                        .map(resolvedValue ->
-                                new ValueDetection<>(
-                                        resolvedValue, detectableParameter, call, call))
-                        .forEach(detectionStore::onReceivingNewDetection);
             } else if (!parameter.getDetectionRules().isEmpty()) {
-                // an argument that is a call is followed into that call only
-                detectionStore.onDetectedDependingParameter(
-                        parameter, argument, DetectionStore.Scope.EXPRESSION);
+                if (CxxAstNodeHelper.isFunctionCall(CxxTreeUtils.skipParentheses(expression))) {
+                    // follow expression directly, do not find matching expression in the method
+                    // scope
+                    detectionStore.onDetectedDependingParameter(
+                            parameter, expression, DetectionStore.Scope.EXPRESSION);
+                } else {
+                    // handle next rules
+                    detectionStore.onDetectedDependingParameter(
+                            parameter, expressionTree, DetectionStore.Scope.ENCLOSED_METHOD);
+                }
             }
+            index++;
         }
     }
 
     /**
-     * Whether a call is one a rule followed from another call applies to. With no trace, every call
-     * is. With a traced variable, a call made on it or initializing it is. When the variable is
-     * unknown, a call whose result is not stored in a variable is. A call that cannot be the traced
-     * one never is.
+     * Returns the constant value of a given expression tree.
+     *
+     * @param clazz the class type to expect in the expression tree
+     * @param tree the expression tree
+     * @return an Optional with the constant value if found, otherwise empty.
      */
-    private boolean isConnectedToTrace(
-            boolean isInvocation, @Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull AstNode call) {
-        return !(traceSymbol.is(TraceSymbol.State.DIFFERENT)
-                || (traceSymbol.is(TraceSymbol.State.SYMBOL) && !isInvocation)
-                || (traceSymbol.is(TraceSymbol.State.NO_SYMBOL)
-                        && getAssignedSymbol(call).isPresent()));
-    }
+    @Nonnull
+    private <T> Optional<T> resolveConstant(@Nonnull Class<T> clazz, @Nullable AstNode tree) {
+        if (tree == null) {
+            return Optional.empty();
+        }
 
-    /** The variable an expression is, or null for any other expression. */
-    @Nullable private static Symbol variableOf(@Nonnull AstNode expression) {
-        final AstNode node = CxxSemantic.unwrap(expression);
-        return node.is(GenericTokenType.IDENTIFIER)
-                        && AstNodeSymbolExtension.getSymbol(node)
-                                instanceof Symbol.VariableSymbol variable
-                        && !variable.isUnknown()
-                ? variable
-                : null;
+        final Object result = CxxConstantUtils.resolveAsConstant(tree);
+        try {
+            return Optional.ofNullable(clazz.cast(result));
+        } catch (ClassCastException exc) {
+            return Optional.empty();
+        }
     }
 }
