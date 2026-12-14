@@ -21,9 +21,11 @@ package org.pqca.scanning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.model.INode;
 import java.io.File;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Component.Type;
 import org.cyclonedx.model.Evidence;
@@ -63,7 +65,8 @@ public class ScannerServiceTest {
         ScannerService scannerService =
                 new ScannerService(null, new File(".")) {
                     @Override
-                    public ScanResultDTO scan(List<ProjectModule> index) {
+                    protected ScanResultDTO analyze(
+                            List<ProjectModule> index, Consumer<List<INode>> findings) {
                         throw new UnsupportedOperationException();
                     }
                 };

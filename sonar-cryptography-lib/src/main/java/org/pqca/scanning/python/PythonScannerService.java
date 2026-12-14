@@ -20,17 +20,18 @@
 package org.pqca.scanning.python;
 
 import com.ibm.engine.rule.version.LibrarySelections;
+import com.ibm.mapper.model.INode;
 import com.ibm.plugin.PythonAggregator;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
+import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
-import org.pqca.scanning.CBOM;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
@@ -52,14 +53,15 @@ public final class PythonScannerService extends ScannerService {
     }
 
     @Override
-    public @Nonnull ScanResultDTO scan(@Nonnull List<ProjectModule> index)
+    protected @Nonnull ScanResultDTO analyze(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = PythonAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index);
+                return scanProjects(index, findings);
             } finally {
                 PythonAggregator.reset();
                 LibrarySelections.reset(language);
@@ -68,9 +70,10 @@ public final class PythonScannerService extends ScannerService {
     }
 
     @Nonnull
-    private ScanResultDTO scanProjects(@Nonnull List<ProjectModule> index)
+    private ScanResultDTO scanProjects(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
-        final PythonCheck visitor = new PythonDetectionCollectionRule(this);
+        final PythonCheck visitor = new PythonDetectionCollectionRule(findings);
         LOGGER.info("Start scanning {} python projects", index.size());
 
         // Scan each module and report progress as its files are parsed.
@@ -107,12 +110,12 @@ public final class PythonScannerService extends ScannerService {
         }
         LOGGER.info("Scanned {} python projects", index.size());
 
-        // Return the CBOM with the scan timing and source counts.
+        // Return the scan timing and source counts.
         return new ScanResultDTO(
                 scanTimeStart,
                 System.currentTimeMillis(),
                 numberOfScannedLines,
                 numberOfScannedFiles,
-                this.getBOM().map(CBOM::new).orElse(null));
+                null);
     }
 }

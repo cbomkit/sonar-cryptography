@@ -71,6 +71,17 @@ class JavaIndexServiceTest {
     }
 
     @Test
+    void keysFilesBelowTheScanRootSoModulesWithTheSamePathStayApart() throws ClientDisconnected {
+        // Both modules of the checkout contain src/Hash.java.
+        final List<ProjectModule> projectModules =
+                new JavaIndexService(new File("src/test/files/checkout")).index(null);
+        assertThat(projectModules)
+                .flatExtracting(ProjectModule::inputFileList)
+                .extracting(InputFile::toString)
+                .containsExactlyInAnyOrder("first/src/Hash.java", "second/src/Hash.java");
+    }
+
+    @Test
     void plain() throws ClientDisconnected {
         final JavaIndexService javaIndexService =
                 new JavaIndexService(new File("src/test/files/java/plain"));

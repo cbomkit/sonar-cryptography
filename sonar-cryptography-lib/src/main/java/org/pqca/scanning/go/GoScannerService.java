@@ -20,6 +20,7 @@
 package org.pqca.scanning.go;
 
 import com.ibm.engine.rule.version.LibrarySelections;
+import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CryptoGoSensor;
 import com.ibm.plugin.GoAggregator;
 import com.ibm.plugin.GoScannerRuleDefinition;
@@ -31,13 +32,13 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.List;
+import java.util.function.Consumer;
 import org.apache.commons.io.FileUtils;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
-import org.pqca.scanning.CBOM;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
@@ -61,13 +62,15 @@ public final class GoScannerService extends ScannerService {
 
     @Override
     @Nonnull
-    public ScanResultDTO scan(@Nonnull List<ProjectModule> index) throws ClientDisconnected {
+    protected ScanResultDTO analyze(
+            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            throws ClientDisconnected {
         // Reset the shared Go analysis state after every scan, including an interrupted scan.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = GoAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index);
+                return scanProjects(index, findings);
             } finally {
                 GoAggregator.reset();
                 LibrarySelections.reset(language);
@@ -76,7 +79,8 @@ public final class GoScannerService extends ScannerService {
     }
 
     @Nonnull
-    private ScanResultDTO scanProjects(List<ProjectModule> index) throws ClientDisconnected {
+    private ScanResultDTO scanProjects(List<ProjectModule> index, Consumer<List<INode>> findings)
+            throws ClientDisconnected {
         // Count Go sources separately from module metadata and skip native startup for an empty
         // scan.
         long started = System.currentTimeMillis();
@@ -87,21 +91,22 @@ public final class GoScannerService extends ScannerService {
                                 file.type() == InputFile.Type.MAIN && "go".equals(file.language()))
                         .toList();
         if (!sources.isEmpty()) {
-            analyzeModules(index);
+            analyzeModules(index, findings);
         }
 
-        // Return the inventory and source counts through the shared library API.
+        // Return the scan timing and source counts.
         return new ScanResultDTO(
                 started,
                 System.currentTimeMillis(),
                 sources.stream().mapToInt(InputFile::lines).sum(),
                 sources.size(),
-                getBOM().map(CBOM::new).orElse(null));
+                null);
     }
 
-    private void analyzeModules(List<ProjectModule> index) throws ClientDisconnected {
+    private void analyzeModules(List<ProjectModule> index, Consumer<List<INode>> findings)
+            throws ClientDisconnected {
         // Reuse the Go sensor's package analysis with just the inventory check.
-        GoChecks checks = new InventoryChecks(new GoDetectionCollectionRule(this));
+        GoChecks checks = new InventoryChecks(new GoDetectionCollectionRule(findings));
 
         // Share one native process across the modules in this scan.
         File workDirectory;

@@ -219,9 +219,11 @@ public abstract class IndexingService {
             throw new IOException("Invalid encoding of file " + file);
         }
 
-        // Keep the module path and source encoding on the scanner input.
-        return new TestInputFileBuilder("", projectDirectory, file)
-                .setProjectBaseDir(projectDirectory.toPath())
+        // Key the file by its path below the scan root, so files with the same path in different
+        // modules (e.g. two modules' src/Hash.java) stay distinct in one analysis.
+        final File root = baseDirectory.getAbsoluteFile();
+        return new TestInputFileBuilder("", root, file.getAbsoluteFile())
+                .setProjectBaseDir(root.toPath())
                 .setContents(contents)
                 .setCharset(encoding)
                 .setType(InputFile.Type.MAIN);
