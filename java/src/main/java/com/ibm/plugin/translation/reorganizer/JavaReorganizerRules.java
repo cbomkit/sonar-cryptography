@@ -21,6 +21,7 @@ package com.ibm.plugin.translation.reorganizer;
 
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.mapper.reorganizer.rules.AeadBlockCipherReorganizer;
 import com.ibm.mapper.reorganizer.rules.AsymmetricBlockCipherReorganizer;
@@ -57,6 +58,8 @@ public final class JavaReorganizerRules {
                 SignatureReorganizer.MERGE_UNKNOWN_SIGNATURE_PARENT_AND_CHILD,
                 SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
                         Sign.class, Signature.class),
+                SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
+                        Verify.class, Signature.class),
                 SignatureReorganizer.MERGE_SIGNATURE_PARENT_AND_CHILD,
                 KeyReorgenizer.SPECIFY_KEY_TYPE_BY_LOOKING_AT_KEY_GENERATION,
                 KeyReorgenizer.MOVE_KEY_UNDER_ALGORITHM_AND_REPLACE_INNER_ALGORITHM,

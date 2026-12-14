@@ -56,110 +56,29 @@ class GoCryptoSHA256Test extends TestBase {
             @Nonnull DetectionStore<GoCheck, Tree, Symbol, GoScanContext> detectionStore,
             @Nonnull List<INode> nodes) {
 
-        if (findingId == 0) {
-            // sha256.New() - SHA-256
-            /*
-             * Detection Store
-             */
-            assertThat(detectionStore).isNotNull();
-            assertThat(detectionStore.getDetectionValues()).hasSize(1);
-            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(DigestContext.class);
-            IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
-            assertThat(value0).isInstanceOf(ValueAction.class);
-            assertThat(value0.asString()).isEqualTo("SHA256");
+        // Match the digest sizes expected for the calls in the fixture.
+        String expectedSize =
+                switch (findingId) {
+                    case 0, 2, 4, 5, 7 -> "256";
+                    case 1, 3, 6 -> "224";
+                    default -> throw new AssertionError("Unexpected finding " + findingId);
+                };
 
-            /*
-             * Translation
-             */
-            assertThat(nodes).hasSize(1);
+        // Check the digest identified by the detection rule.
+        assertThat(detectionStore).isNotNull();
+        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(DigestContext.class);
+        assertThat(detectionStore.getDetectionValues()).hasSize(1);
+        IValue<Tree> value = detectionStore.getDetectionValues().get(0);
+        assertThat(value).isInstanceOf(ValueAction.class);
+        assertThat(value.asString()).isEqualTo("SHA" + expectedSize);
 
-            // MessageDigest
-            INode messageDigestNode = nodes.get(0);
-            assertThat(messageDigestNode.getKind()).isEqualTo(MessageDigest.class);
-            assertThat(messageDigestNode.asString()).isEqualTo("SHA-256");
-
-            // DigestSize under MessageDigest
-            INode digestSizeNode = messageDigestNode.getChildren().get(DigestSize.class);
-            assertThat(digestSizeNode).isNotNull();
-            assertThat(digestSizeNode.asString()).isEqualTo("256");
-        } else if (findingId == 1) {
-            // sha256.New224() - SHA-224
-            /*
-             * Detection Store
-             */
-            assertThat(detectionStore).isNotNull();
-            assertThat(detectionStore.getDetectionValues()).hasSize(1);
-            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(DigestContext.class);
-            IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
-            assertThat(value0).isInstanceOf(ValueAction.class);
-            assertThat(value0.asString()).isEqualTo("SHA224");
-
-            /*
-             * Translation
-             */
-            assertThat(nodes).hasSize(1);
-
-            // MessageDigest
-            INode messageDigestNode = nodes.get(0);
-            assertThat(messageDigestNode.getKind()).isEqualTo(MessageDigest.class);
-            assertThat(messageDigestNode.asString()).isEqualTo("SHA-224");
-
-            // DigestSize under MessageDigest
-            INode digestSizeNode = messageDigestNode.getChildren().get(DigestSize.class);
-            assertThat(digestSizeNode).isNotNull();
-            assertThat(digestSizeNode.asString()).isEqualTo("224");
-        } else if (findingId == 2) {
-            // sha256.Sum256() - SHA-256
-            /*
-             * Detection Store
-             */
-            assertThat(detectionStore).isNotNull();
-            assertThat(detectionStore.getDetectionValues()).hasSize(1);
-            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(DigestContext.class);
-            IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
-            assertThat(value0).isInstanceOf(ValueAction.class);
-            assertThat(value0.asString()).isEqualTo("SHA256");
-
-            /*
-             * Translation
-             */
-            assertThat(nodes).hasSize(1);
-
-            // MessageDigest
-            INode messageDigestNode = nodes.get(0);
-            assertThat(messageDigestNode.getKind()).isEqualTo(MessageDigest.class);
-            assertThat(messageDigestNode.asString()).isEqualTo("SHA-256");
-
-            // DigestSize under MessageDigest
-            INode digestSizeNode = messageDigestNode.getChildren().get(DigestSize.class);
-            assertThat(digestSizeNode).isNotNull();
-            assertThat(digestSizeNode.asString()).isEqualTo("256");
-        } else if (findingId == 3) {
-            // sha256.Sum224() - SHA-224
-            /*
-             * Detection Store
-             */
-            assertThat(detectionStore).isNotNull();
-            assertThat(detectionStore.getDetectionValues()).hasSize(1);
-            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(DigestContext.class);
-            IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
-            assertThat(value0).isInstanceOf(ValueAction.class);
-            assertThat(value0.asString()).isEqualTo("SHA224");
-
-            /*
-             * Translation
-             */
-            assertThat(nodes).hasSize(1);
-
-            // MessageDigest
-            INode messageDigestNode = nodes.get(0);
-            assertThat(messageDigestNode.getKind()).isEqualTo(MessageDigest.class);
-            assertThat(messageDigestNode.asString()).isEqualTo("SHA-224");
-
-            // DigestSize under MessageDigest
-            INode digestSizeNode = messageDigestNode.getChildren().get(DigestSize.class);
-            assertThat(digestSizeNode).isNotNull();
-            assertThat(digestSizeNode.asString()).isEqualTo("224");
-        }
+        // Check that translation preserves the digest name and size.
+        assertThat(nodes).hasSize(1);
+        INode digest = nodes.get(0);
+        assertThat(digest.getKind()).isEqualTo(MessageDigest.class);
+        assertThat(digest.asString()).isEqualTo("SHA-" + expectedSize);
+        INode digestSize = digest.getChildren().get(DigestSize.class);
+        assertThat(digestSize).isNotNull();
+        assertThat(digestSize.asString()).isEqualTo(expectedSize);
     }
 }

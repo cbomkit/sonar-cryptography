@@ -23,7 +23,6 @@ import com.ibm.engine.model.Curve;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.pyca.PycaCurveMapper;
 import com.ibm.mapper.mapper.pyca.PycaKeyBasedAlgorithmMapper;
@@ -38,7 +37,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 public final class PycaKeyContextTranslator implements IContextTranslation<Tree> {
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -48,12 +46,11 @@ public final class PycaKeyContextTranslator implements IContextTranslation<Tree>
             return detectionContext
                     .get("algorithm")
                     .flatMap(str -> mapper.parse(str, detectionLocation))
-                    .map(
-                            algo -> {
-                                final Key key = new Key(algo);
-                                key.put(new KeyGeneration(detectionLocation));
-                                return key;
-                            });
+                    .map(algo -> {
+                        final Key key = new Key(algo);
+                        key.put(new KeyGeneration(detectionLocation));
+                        return key;
+                    });
         } else if (value instanceof Curve<Tree> curve
                 && detectionContext
                         .get("algorithm")
@@ -61,15 +58,14 @@ public final class PycaKeyContextTranslator implements IContextTranslation<Tree>
                         .orElse(false)) {
             final PycaCurveMapper mapper = new PycaCurveMapper();
             return mapper.parse(curve.asString(), detectionLocation)
-                    .map(
-                            ec -> {
-                                Key key = new Key(ec);
-                                key.put(new KeyGeneration(detectionLocation));
-                                // currently only GENERATE is
-                                // used as key action is this
-                                // context
-                                return key;
-                            });
+                    .map(ec -> {
+                        Key key = new Key(ec);
+                        key.put(new KeyGeneration(detectionLocation));
+                        // currently only GENERATE is
+                        // used as key action is this
+                        // context
+                        return key;
+                    });
         }
         return Optional.empty();
     }

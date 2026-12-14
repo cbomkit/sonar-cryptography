@@ -59,7 +59,6 @@ class NamedAllKeywordParametersTest extends TestBase {
                                                 AlgorithmParameter.Kind.ANY))
                                 .asChildOfParameterWithId(2)
                                 .buildForContext(new DigestContext())
-                                .inBundle(() -> "Test")
                                 .withoutDependingDetectionRules()));
     }
 

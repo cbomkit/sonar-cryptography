@@ -22,7 +22,6 @@ package com.ibm.plugin.translation.translator.contexts;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
@@ -37,7 +36,6 @@ public final class PycaRandomContextTranslator implements IContextTranslation<Tr
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

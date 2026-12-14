@@ -28,6 +28,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -47,6 +48,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
 
     // ed25519.GenerateKey(rand io.Reader) (PublicKey, PrivateKey, error)
@@ -60,7 +62,6 @@ public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
                     .withMethodParameter("io.Reader")
                     .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoRand.class))
                     .buildForContext(new KeyContext(Map.of("kind", "Ed25519")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ed25519.NewKeyFromSeed(seed []byte) PrivateKey
@@ -73,7 +74,6 @@ public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("Ed25519"))
                     .withMethodParameter("[]byte")
                     .buildForContext(new KeyContext(Map.of("kind", "Ed25519")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ed25519.Sign(privateKey PrivateKey, message []byte) []byte
@@ -88,7 +88,6 @@ public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(GENERATE_KEY, NEW_KEY_FROM_SEED))
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "Ed25519")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ed25519.Verify(publicKey PublicKey, message, sig []byte) bool
@@ -104,7 +103,6 @@ public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "Ed25519")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ed25519.VerifyWithOptions(publicKey PublicKey, message, sig []byte, opts *Options) error
@@ -121,7 +119,6 @@ public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .withMethodParameter("*ed25519.Options")
                     .buildForContext(new SignatureContext(Map.of("kind", "Ed25519")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

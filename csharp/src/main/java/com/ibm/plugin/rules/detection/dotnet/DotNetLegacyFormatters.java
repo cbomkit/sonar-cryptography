@@ -35,6 +35,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -154,6 +155,7 @@ import javax.annotation.Nonnull;
  * right-hand sides — only literals and bare identifiers), so they are likewise left undetected.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -170,7 +172,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // deformatter.VerifySignature(hash, signature) — byte[] or inherited HashAlgorithm override.
@@ -182,7 +183,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // (de)formatter.SetHashAlgorithm("SHA256") — literal string, shared across all four
@@ -195,7 +195,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> SIGN_DEPENDING_RULES =
@@ -220,7 +219,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // rgbData (symmetric key material)
                     .shouldBeDetectedAs(new PaddingFactory<>("OAEP"))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // oaepFormatter.CreateKeyExchange(rgbData, symAlgType)
@@ -234,7 +232,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>("OAEP"))
                     .withMethodParameter(MethodMatcher.ANY) // symAlgType
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // oaepDeformatter.DecryptKeyExchange(rgbData) — single overload per the official reference.
@@ -247,7 +244,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // rgbIn
                     .shouldBeDetectedAs(new PaddingFactory<>("OAEP"))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // pkcs1Formatter.CreateKeyExchange(rgbData)
@@ -260,7 +256,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // rgbData
                     .shouldBeDetectedAs(new PaddingFactory<>("PKCS1Padding"))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // pkcs1Formatter.CreateKeyExchange(rgbData, symAlgType)
@@ -274,7 +269,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>("PKCS1Padding"))
                     .withMethodParameter(MethodMatcher.ANY) // symAlgType
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // pkcs1Deformatter.DecryptKeyExchange(rgbIn) — single overload.
@@ -287,7 +281,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // rgbIn
                     .shouldBeDetectedAs(new PaddingFactory<>("PKCS1Padding"))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> OAEP_FORMATTER_DEPENDING_RULES =
@@ -315,7 +308,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -331,7 +323,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SIGN_DEPENDING_RULES);
 
     // new DSASignatureDeformatter() / new DSASignatureDeformatter(AsymmetricAlgorithm)
@@ -343,7 +334,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(VERIFY_DEPENDING_RULES);
 
     // new RSAPKCS1SignatureFormatter() / new RSAPKCS1SignatureFormatter(AsymmetricAlgorithm)
@@ -355,7 +345,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SIGN_DEPENDING_RULES);
 
     // new RSAPKCS1SignatureDeformatter() / new RSAPKCS1SignatureDeformatter(AsymmetricAlgorithm)
@@ -367,7 +356,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(VERIFY_DEPENDING_RULES);
 
     // new RSAOAEPKeyExchangeFormatter() / new RSAOAEPKeyExchangeFormatter(AsymmetricAlgorithm)
@@ -379,7 +367,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(OAEP_FORMATTER_DEPENDING_RULES);
 
     // new RSAOAEPKeyExchangeDeformatter() / new RSAOAEPKeyExchangeDeformatter(AsymmetricAlgorithm)
@@ -391,7 +378,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(OAEP_DEFORMATTER_DEPENDING_RULES);
 
     // new RSAPKCS1KeyExchangeFormatter() / new RSAPKCS1KeyExchangeFormatter(AsymmetricAlgorithm)
@@ -403,7 +389,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(PKCS1_KX_FORMATTER_DEPENDING_RULES);
 
     // new RSAPKCS1KeyExchangeDeformatter() / new
@@ -416,7 +401,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RSA"))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "RSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(PKCS1_KX_DEFORMATTER_DEPENDING_RULES);
 
     // new PKCS1MaskGenerationMethod() — single, parameterless constructor.
@@ -428,7 +412,6 @@ public final class DotNetLegacyFormatters extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MGF1"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "MGF1")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of(MGF1_SET_HASH_NAME));
 
     @Nonnull

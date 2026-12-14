@@ -35,6 +35,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import com.ibm.plugin.rules.detection.pycrypto.hash.PythonCryptoHash;
 import com.ibm.plugin.rules.detection.pycrypto.publickey.PythonCryptoDSA;
@@ -47,6 +48,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
 
     private PythonCryptoSignature() {
@@ -62,7 +64,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("msg_hash", ANY) // Crypto.Hash.* or Cryptodome.Hash.*
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoHash.class))
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> VERIFY =
@@ -75,7 +76,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoHash.class))
                     .withNamedMethodParameter("signature", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // PKCS#1 v1.5 signature scheme
@@ -90,7 +90,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                             "rsa_key", ANY) // Crypto.PublicKey.RSA or Cryptodome.PublicKey.RSA
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoRSA.class))
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(SIGN, VERIFY));
 
     // PSS signature scheme - sign and verify methods (called on the result of .new())
@@ -109,7 +108,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("rand_func", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(SIGN, VERIFY));
 
     // PSS signature scheme - sign and verify methods (called on the result of .new())
@@ -125,7 +123,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(PythonCryptoModuleFactory.HASH)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // DSS signature scheme - sign and verify methods (called on the result of .new())
@@ -141,7 +138,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("encoding", "str")
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(SIGN, VERIFY));
 
     // DSS signature scheme - sign and verify methods (called on the result of .new())
@@ -157,7 +153,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("encoding", "str")
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(SIGN, VERIFY));
 
     // DSS signature scheme - sign and verify methods (called on the result of .new())
@@ -173,7 +168,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("encoding", "str")
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(SIGN, VERIFY));
 
     // DSS signature scheme - sign and verify methods (called on the result of .new())
@@ -189,7 +183,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("encoding", "str")
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(SIGN, VERIFY));
 
     private static final IDetectionRule<Tree> EDDSA_SIGN =
@@ -201,7 +194,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("msg_or_hash", ANY)
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoHash.class))
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> EDDSA_VERIFY =
@@ -214,7 +206,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoHash.class))
                     .withNamedMethodParameter("signature", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // EdDSA import private key
@@ -227,7 +218,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // EdDSA import public key
@@ -240,7 +230,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // EdDSA signature scheme - sign and verify methods (called on the result of .new())
@@ -262,7 +251,6 @@ public final class PythonCryptoSignature extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("mode", "str")
                     .withOptionalNamedMethodParameter("context", ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(EDDSA_SIGN, EDDSA_VERIFY));
 
     @Nonnull

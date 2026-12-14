@@ -25,6 +25,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.Arrays;
 import java.util.LinkedList;
 import java.util.List;
@@ -32,6 +33,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaHash extends DetectionRuleSet<Tree> {
 
     @SuppressWarnings("java:S2386")
@@ -66,7 +68,6 @@ public final class PycaHash extends DetectionRuleSet<Tree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(hash))
                             .withAnyParameters()
                             .buildForContext(new DigestContext())
-                            .inBundle(() -> "Pyca")
                             .withoutDependingDetectionRules());
         }
         return rules;
@@ -80,7 +81,6 @@ public final class PycaHash extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cryptography.hazmat.primitives.hashes.*")
                     .addDependingDetectionRules(hashesRules())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     // Detects hashes.Hash(hashes.SHA256()) and similar direct hash-computation usages.
@@ -92,7 +92,6 @@ public final class PycaHash extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cryptography.hazmat.primitives.hashes.*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

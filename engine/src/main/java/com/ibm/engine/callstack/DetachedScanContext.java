@@ -34,21 +34,21 @@ import org.sonar.api.batch.fs.InputFile;
  * cross-file SonarQube issue reporting.
  *
  * <p>{@link #reportIssue} raises the issue through {@link #issueReporter} when the location is a
- * {@link DetachedSyntaxToken}; if no reporter is available it logs and skips (the CBOM node is
- * still produced via translation).
+ * {@link DetachedLocation}; if no reporter is available it logs and skips (the CBOM node is still
+ * produced via translation).
  */
 public record DetachedScanContext<R, T>(
         @Nonnull InputFile inputFile,
         @Nonnull String filePath,
-        @Nullable IDetachedIssueReporter<R> issueReporter)
+        @Nullable IDetachedIssueReporter<R, T> issueReporter)
         implements IScanContext<R, T> {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DetachedScanContext.class);
 
     @Override
     public void reportIssue(@Nonnull R currentRule, @Nonnull T tree, @Nonnull String message) {
-        if (issueReporter != null && tree instanceof DetachedSyntaxToken location) {
-            issueReporter.report(currentRule, location, message);
+        if (issueReporter != null && tree instanceof DetachedLocation) {
+            issueReporter.report(currentRule, tree, message);
             return;
         }
         LOGGER.debug(

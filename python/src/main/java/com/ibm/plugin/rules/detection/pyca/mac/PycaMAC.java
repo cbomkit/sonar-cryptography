@@ -27,12 +27,14 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaMAC extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> NEW_CMAC =
@@ -43,7 +45,6 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     .withMethodParameter("cryptography.hazmat.primitives.ciphers.algorithms.*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new MacContext(Map.of("kind", "cmac")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NEW_HMAC =
@@ -57,7 +58,6 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     // pre-hashes)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new MacContext(Map.of("kind", "hmac")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NEW_POLY1305 =
@@ -68,7 +68,6 @@ public final class PycaMAC extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("Poly1305"))
                     .withAnyParameters()
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -84,14 +84,11 @@ public class PKCS1OAEPTest extends TestBase {
                 getStoresOfValueType(Algorithm.class, detectionStore.getChildren());
         assertThat(algorithmStores).hasSize(1);
         assertThat(algorithmStores)
-                .allSatisfy(
-                        store -> {
-                            assertThat(store.getDetectionValues()).hasSize(1);
-                            assertThat(store.getDetectionValues().get(0))
-                                    .isInstanceOf(Algorithm.class);
-                            assertThat(store.getDetectionValueContext())
-                                    .isInstanceOf(CipherContext.class);
-                        });
+                .allSatisfy(store -> {
+                    assertThat(store.getDetectionValues()).hasSize(1);
+                    assertThat(store.getDetectionValues().get(0)).isInstanceOf(Algorithm.class);
+                    assertThat(store.getDetectionValueContext()).isInstanceOf(CipherContext.class);
+                });
         assertThat(algorithmStores)
                 .extracting(store -> store.getDetectionValues().get(0).asString())
                 .containsExactly("SHA256");

@@ -24,11 +24,13 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoRandom extends DetectionRuleSet<Tree> {
 
     private PythonCryptoRandom() {
@@ -43,7 +45,6 @@ public final class PythonCryptoRandom extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("PRNG"))
                     .withNamedMethodParameter("N", "int")
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> RANDOM_FUNC =
@@ -55,7 +56,6 @@ public final class PythonCryptoRandom extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("PRNG"))
                     .withAnyParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -29,6 +29,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -49,6 +50,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
 
     // Curve.GenerateKey(rand io.Reader) (*PrivateKey, error)
@@ -63,7 +65,6 @@ public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
                     .withMethodParameter("io.Reader")
                     .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoRand.class))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // Curve.NewPrivateKey(key []byte) (*PrivateKey, error)
@@ -78,7 +79,6 @@ public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // Curve.NewPublicKey(key []byte) (*PublicKey, error)
@@ -93,7 +93,6 @@ public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // ecdh.P256() returns a Curve that implements P-256 (FIPS 186-3, section D.2.3)
@@ -105,7 +104,6 @@ public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("P256"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(
                             List.of(GENERATE_KEY, NEW_PRIVATE_KEY, NEW_PUBLIC_KEY));
 
@@ -118,7 +116,6 @@ public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("P384"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(
                             List.of(GENERATE_KEY, NEW_PRIVATE_KEY, NEW_PUBLIC_KEY));
 
@@ -131,7 +128,6 @@ public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("P521"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(
                             List.of(GENERATE_KEY, NEW_PRIVATE_KEY, NEW_PUBLIC_KEY));
 
@@ -144,7 +140,6 @@ public final class GoCryptoECDH extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("X25519"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "ECDH")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(
                             List.of(GENERATE_KEY, NEW_PRIVATE_KEY, NEW_PUBLIC_KEY));
 

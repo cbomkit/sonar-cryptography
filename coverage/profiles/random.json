@@ -1,0 +1,29 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "Java SecureRandom",
+  "reviewedVersions": ["17", "21", "25"],
+  "library": "jdk",
+  "language": "java",
+  "artifact": {
+    "ecosystem": "jdk",
+    "coordinates": "java.base"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "java.security", "recursive": false}
+  ],
+  "families": {
+    "Random": ["java.util.Random"]
+  },
+  "explicitTypes": {
+    "java.security.SecureRandom": {"family": "Random", "methods": ["getInstance", "getInstanceStrong"], "reason": "Cryptographically strong random number generator"}
+  },
+  "factoryMethods": ["getInstance", "getInstanceStrong"],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "SecureRandom counts once through its constructors and static factories.",
+    "--version names the JDK feature release of the selected runtime."
+  ]
+}

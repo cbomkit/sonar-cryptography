@@ -30,6 +30,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
 
     private PythonCryptoKDF() {
@@ -64,7 +66,6 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .buildForContext(
                             new KeyDerivationFunctionContext(Map.of("kind", "pycrypto-pbkdf1")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // PBKDF2 - module function call
@@ -89,7 +90,6 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .buildForContext(
                             new KeyDerivationFunctionContext(Map.of("kind", "pycrypto-pbkdf2")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // scrypt - module function call
@@ -110,7 +110,6 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("p", "int")
                     .withOptionalNamedMethodParameter("num_keys", "int")
                     .buildForContext(new KeyDerivationFunctionContext(Map.of("kind", "scrypt")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> HKDF =
@@ -133,7 +132,6 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("context", ANY)
                     .buildForContext(
                             new KeyDerivationFunctionContext(Map.of("kind", "pycrypto-hkdf")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // scrypt - module function call
@@ -153,7 +151,6 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("label", ANY)
                     .withOptionalNamedMethodParameter("context", ANY)
                     .buildForContext(new KeyDerivationFunctionContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

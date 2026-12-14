@@ -1,0 +1,36 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "fo-dicom network TLS entry points",
+  "reviewedVersions": ["5.2.0"],
+  "library": "fo-dicom",
+  "language": "csharp",
+  "artifact": {
+    "ecosystem": "nuget",
+    "coordinates": "fo-dicom"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "FellowOakDicom.Network", "recursive": false},
+    {"name": "FellowOakDicom.Network.Client", "recursive": false}
+  ],
+  "inventoryPackages": [
+    {"name": "FellowOakDicom.Network", "recursive": true}
+  ],
+  "families": {
+    "TLS": ["FellowOakDicom.Network.Tls.ITlsInitiator"]
+  },
+  "explicitTypes": {
+    "FellowOakDicom.Network.Client.DicomClient": {"family": "TLS", "reason": "DICOM association client constructed with a TLS initiator"},
+    "FellowOakDicom.Network.Client.DicomClientFactory": {"family": "TLS", "methods": ["Create"], "reason": "Static DICOM client factory"},
+    "FellowOakDicom.Network.DicomServerFactory": {"family": "TLS", "methods": ["Create"], "reason": "Static DICOM server factory"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Each listed type counts once. Factories count through their static Create overloads, the client through its constructors.",
+    "The inventory includes FellowOakDicom.Network.Tls so TLS initiators and acceptors resolve as parameter types; the handshake classes themselves are supporting types.",
+    "fo-dicom ships one netstandard2.0 assembly; dependency packages are not needed because inherited members come from System.Object."
+  ]
+}

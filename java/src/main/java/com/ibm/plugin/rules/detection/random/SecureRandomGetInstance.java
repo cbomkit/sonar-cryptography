@@ -20,19 +20,21 @@
 package com.ibm.plugin.rules.detection.random;
 
 import static com.ibm.plugin.rules.detection.TypeShortcuts.BYTE_ARRAY_TYPE;
+import static com.ibm.plugin.rules.detection.TypeShortcuts.STRING_TYPE;
 
 import com.ibm.engine.model.context.PRNGContext;
+import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.SeedSizeFactory;
+import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 /**
- *
- *
  * <h1>Secure Random</h1>
  *
  * <p>Links:
@@ -83,6 +85,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  *     could however be used if a FIPS compliant random number generator is required.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_1 =
@@ -93,7 +96,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .shouldBeDetectedAs(new SeedSizeFactory<>())
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_2 =
@@ -104,7 +106,6 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(BYTE_ARRAY_TYPE)
                     .shouldBeDetectedAs(new SeedSizeFactory<>())
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SECURE_RANDOM_3 =
@@ -115,12 +116,49 @@ public final class SecureRandomGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter("long")
                     .shouldBeDetectedAs(new SeedSizeFactory<>())
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "Random")
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SECURE_RANDOM_GET_INSTANCE =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("java.security.SecureRandom")
+                    .forMethods("getInstance")
+                    .withMethodParameter(STRING_TYPE)
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .buildForContext(new PRNGContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SECURE_RANDOM_GET_INSTANCE_STRONG =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("java.security.SecureRandom")
+                    .forMethods("getInstanceStrong")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("DRBG"))
+                    .withoutParameters()
+                    .buildForContext(new PRNGContext())
+                    .withoutDependingDetectionRules();
+
+    // "NativePRNG" is only the probe key handed to JcaPRNGMapper; the emitted CBOM asset is the
+    // generic "PRNG" model regardless of the platform's actual default SecureRandom algorithm.
+    private static final IDetectionRule<Tree> SECURE_RANDOM_NO_ARG =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("java.security.SecureRandom")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("NativePRNG"))
+                    .withoutParameters()
+                    .buildForContext(new PRNGContext())
                     .withoutDependingDetectionRules();
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(SECURE_RANDOM_1, SECURE_RANDOM_2, SECURE_RANDOM_3);
+        return List.of(
+                SECURE_RANDOM_1,
+                SECURE_RANDOM_2,
+                SECURE_RANDOM_3,
+                SECURE_RANDOM_GET_INSTANCE,
+                SECURE_RANDOM_GET_INSTANCE_STRONG,
+                SECURE_RANDOM_NO_ARG);
     }
 }

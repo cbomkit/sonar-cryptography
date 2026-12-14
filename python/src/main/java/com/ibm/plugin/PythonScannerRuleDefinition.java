@@ -19,12 +19,11 @@
  */
 package com.ibm.plugin;
 
+import com.ibm.rules.SonarRuleMetadata;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
-import org.sonar.api.SonarRuntime;
 import org.sonar.api.server.rule.RulesDefinition;
-import org.sonarsource.analyzer.commons.RuleMetadataLoader;
 
 public class PythonScannerRuleDefinition implements RulesDefinition {
     public static final String REPOSITORY_KEY = "sonar-python-crypto";
@@ -35,20 +34,12 @@ public class PythonScannerRuleDefinition implements RulesDefinition {
 
     private static final String RESOURCE_BASE_PATH = "/org/sonar/l10n/python/rules/python";
 
-    private final SonarRuntime sonarRuntime;
-
-    public PythonScannerRuleDefinition(SonarRuntime sonarRuntime) {
-        this.sonarRuntime = sonarRuntime;
-    }
-
     @Override
     public void define(Context context) {
+        // Add the annotated checks and their metadata to the language repository.
         NewRepository repository =
                 context.createRepository(REPOSITORY_KEY, "py").setName(REPOSITORY_NAME);
-
-        RuleMetadataLoader ruleMetadataLoader =
-                new RuleMetadataLoader(RESOURCE_BASE_PATH, sonarRuntime);
-        ruleMetadataLoader.addRulesByAnnotatedClass(repository, PythonRuleList.getChecks());
+        SonarRuleMetadata.load(repository, PythonRuleList.getChecks(), RESOURCE_BASE_PATH);
         setTemplates(repository);
 
         repository.done();

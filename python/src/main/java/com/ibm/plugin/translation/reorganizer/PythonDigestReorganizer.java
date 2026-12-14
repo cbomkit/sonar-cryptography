@@ -55,39 +55,37 @@ public final class PythonDigestReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("WRAP_SHA512_TRUNCATED")
                     .forNodeKind(MessageDigest.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node instanceof SHA2
-                                            && "SHA-512".equals(node.asString())
-                                            && truncationOf(node).isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                final Optional<Sha512Truncation> truncation = truncationOf(node);
-                                if (truncation.isEmpty() || !(node instanceof SHA2 sha512)) {
-                                    return roots;
-                                }
-                                final SHA2 truncated =
-                                        new SHA2(
-                                                truncation.get().getValue(),
-                                                new SHA2(512, sha512.getDetectionContext()),
-                                                sha512.getDetectionContext());
+                    .withDetectionCondition((node, parent, roots) ->
+                            node instanceof SHA2
+                                    && "SHA-512".equals(node.asString())
+                                    && truncationOf(node).isPresent())
+                    .perform((node, parent, roots) -> {
+                        final Optional<Sha512Truncation> truncation = truncationOf(node);
+                        if (truncation.isEmpty() || !(node instanceof SHA2 sha512)) {
+                            return roots;
+                        }
+                        final SHA2 truncated =
+                                new SHA2(
+                                        truncation.get().getValue(),
+                                        new SHA2(512, sha512.getDetectionContext()),
+                                        sha512.getDetectionContext());
 
-                                // Transfer unrelated children (e.g. functionalities). The digest
-                                // size, the nested pre-hash and the OID of SHA-512 must not
-                                // override the ones of the variant; the marker is consumed.
-                                sha512.getChildren().values().stream()
-                                        .filter(child -> !(child instanceof DigestSize))
-                                        .filter(child -> !(child instanceof MessageDigest))
-                                        .filter(child -> !(child instanceof Oid))
-                                        .filter(child -> !(child instanceof Sha512Truncation))
-                                        .forEach(truncated::put);
+                        // Transfer unrelated children (e.g. functionalities). The digest
+                        // size, the nested pre-hash and the OID of SHA-512 must not
+                        // override the ones of the variant; the marker is consumed.
+                        sha512.getChildren().values().stream()
+                                .filter(child -> !(child instanceof DigestSize))
+                                .filter(child -> !(child instanceof MessageDigest))
+                                .filter(child -> !(child instanceof Oid))
+                                .filter(child -> !(child instanceof Sha512Truncation))
+                                .forEach(truncated::put);
 
-                                if (parent != null) {
-                                    parent.put(truncated);
-                                    return roots;
-                                }
-                                final List<INode> newRoots = new LinkedList<>(roots);
-                                newRoots.replaceAll(root -> root == node ? truncated : root);
-                                return newRoots;
-                            });
+                        if (parent != null) {
+                            parent.put(truncated);
+                            return roots;
+                        }
+                        final List<INode> newRoots = new LinkedList<>(roots);
+                        newRoots.replaceAll(root -> root == node ? truncated : root);
+                        return newRoots;
+                    });
 }

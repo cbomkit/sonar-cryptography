@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pyca.symmetric.PycaCipher;
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -35,6 +36,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaPadding extends DetectionRuleSet<Tree> {
 
     private static final List<String> paddings = Arrays.asList("PKCS7", "ANSIX923");
@@ -53,7 +55,6 @@ public final class PycaPadding extends DetectionRuleSet<Tree> {
                             .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                             .asChildOfParameterWithId(0)
                             .buildForContext(new CipherContext(Map.of("kind", "padding")))
-                            .inBundle(() -> "Pyca")
                             .withoutDependingDetectionRules());
         }
         // When the block size is specified using a `block_size` attribute
@@ -72,7 +73,6 @@ public final class PycaPadding extends DetectionRuleSet<Tree> {
                                 .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                                 .asChildOfParameterWithId(0)
                                 .buildForContext(new CipherContext(Map.of("kind", "padding")))
-                                .inBundle(() -> "Pyca")
                                 .withoutDependingDetectionRules());
             }
         }

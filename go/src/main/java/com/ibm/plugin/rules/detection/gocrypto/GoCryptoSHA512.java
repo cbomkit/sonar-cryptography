@@ -24,6 +24,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
@@ -41,6 +42,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoSHA512 extends DetectionRuleSet<Tree> {
 
     // sha512.New() hash.Hash
@@ -53,7 +55,6 @@ public final class GoCryptoSHA512 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // sha512.New384() hash.Hash
@@ -66,7 +67,6 @@ public final class GoCryptoSHA512 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA384"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // sha512.Sum512(data []byte) [Size]byte
@@ -79,7 +79,6 @@ public final class GoCryptoSHA512 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withMethodParameter("[]byte")
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // sha512.Sum384(data []byte) [Size]byte
@@ -92,7 +91,6 @@ public final class GoCryptoSHA512 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA384"))
                     .withMethodParameter("[]byte")
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

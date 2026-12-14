@@ -11,4 +11,3 @@ session_key = key_agreement(               # Noncompliant {{(KeyAgreement) x2551
         kdf=kdf,
         static_priv=priv_key,
         static_pub=pub_key)
-

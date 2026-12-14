@@ -24,7 +24,6 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.pyca.PycaCurveMapper;
 import com.ibm.mapper.mapper.pyca.PycaKeyBasedAlgorithmMapper;
@@ -47,7 +46,6 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -65,20 +63,19 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
                         .orElse(false)) {
             final PycaCurveMapper mapper = new PycaCurveMapper();
             return mapper.parse(curve.asString(), detectionLocation)
-                    .map(
-                            ec -> {
-                                // currently only GENERATE is used as key action in this context
-                                PrivateKey privateKey;
-                                if (ec instanceof Signature sig) {
-                                    privateKey = new PrivateKey(sig);
-                                } else if (ec instanceof KeyAgreement ka) {
-                                    privateKey = new PrivateKey(ka);
-                                } else {
-                                    privateKey = new PrivateKey((PublicKeyEncryption) ec);
-                                }
-                                privateKey.put(new KeyGeneration(detectionLocation));
-                                return privateKey;
-                            });
+                    .map(ec -> {
+                        // currently only GENERATE is used as key action in this context
+                        PrivateKey privateKey;
+                        if (ec instanceof Signature sig) {
+                            privateKey = new PrivateKey(sig);
+                        } else if (ec instanceof KeyAgreement ka) {
+                            privateKey = new PrivateKey(ka);
+                        } else {
+                            privateKey = new PrivateKey((PublicKeyEncryption) ec);
+                        }
+                        privateKey.put(new KeyGeneration(detectionLocation));
+                        return privateKey;
+                    });
         }
         return Optional.empty();
     }
@@ -92,17 +89,15 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
                 .get("algorithm")
                 .flatMap(str -> mapper.parse(str, detectionLocation))
                 .map(algorithm -> new PrivateKey(new Key(algorithm)))
-                .map(
-                        privateKey -> {
-                            privateKey.put(new KeyGeneration(detectionLocation));
-                            return privateKey;
-                        })
-                .map(
-                        key -> {
-                            if (keySize != null) {
-                                key.put(new KeyLength(keySize, detectionLocation));
-                            }
-                            return key;
-                        });
+                .map(privateKey -> {
+                    privateKey.put(new KeyGeneration(detectionLocation));
+                    return privateKey;
+                })
+                .map(key -> {
+                    if (keySize != null) {
+                        key.put(new KeyLength(keySize, detectionLocation));
+                    }
+                    return key;
+                });
     }
 }

@@ -14,7 +14,7 @@ public class BcDigestingStateAwareMessageSignerTestFile {
         Digest digest = new SHA256Digest(); // Noncompliant {{(MessageDigest) SHA-256}}
 
         // Create SPHINCS signer with SHAKEDigest
-        GMSSStateAwareSigner gmssSigner = new GMSSStateAwareSigner(new SHAKEDigest(256)); // Noncompliant {{(ExtendableOutputFunction) SHAKE256}}
+        GMSSStateAwareSigner gmssSigner = new GMSSStateAwareSigner(new SHAKEDigest(256)); // Noncompliant {{(Signature) GMSS}} {{(ExtendableOutputFunction) SHAKE256}}
 
         // Initialize DigestingStateAwareMessageSigner with SPHINCS signer and SHAKEDigest
         DigestingStateAwareMessageSigner signer = new DigestingStateAwareMessageSigner(gmssSigner, digest);

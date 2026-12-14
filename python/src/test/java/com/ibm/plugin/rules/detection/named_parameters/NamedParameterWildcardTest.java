@@ -50,7 +50,6 @@ class NamedParameterWildcardTest extends TestBase {
                                 .withMethodParameter(ANY)
                                 .withNamedMethodParameter("b", "int")
                                 .buildForContext(new DigestContext())
-                                .inBundle(() -> "Test")
                                 .withoutDependingDetectionRules()));
     }
 

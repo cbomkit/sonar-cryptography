@@ -24,12 +24,14 @@ import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class SSLContext extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> SSLContext_1 =
@@ -40,7 +42,6 @@ public final class SSLContext extends DetectionRuleSet<Tree> {
                     .withMethodParameter("java.lang.String")
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "SSL")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SSLContext_2 =
@@ -52,7 +53,6 @@ public final class SSLContext extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .withMethodParameter("java.lang.String")
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "SSL")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SSLContext_3 =
@@ -64,7 +64,6 @@ public final class SSLContext extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .withMethodParameter("java.security.Provider")
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "SSL")
                     .withoutDependingDetectionRules();
 
     @Nonnull

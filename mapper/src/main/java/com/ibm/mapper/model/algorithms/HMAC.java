@@ -27,8 +27,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>
@@ -46,14 +44,25 @@ import javax.annotation.Nonnull;
  */
 public final class HMAC extends Algorithm implements Mac {
     private static final String NAME = "HMAC";
+    private final boolean usesDefaultDigest;
 
     public HMAC(@Nonnull DetectionLocation detectionLocation) {
+        this(detectionLocation, false);
+    }
+
+    public HMAC(@Nonnull DetectionLocation detectionLocation, boolean usesDefaultDigest) {
         super(NAME, Mac.class, detectionLocation);
+        this.usesDefaultDigest = usesDefaultDigest;
     }
 
     public HMAC(@Nonnull MessageDigest messageDigest) {
-        super(NAME, Mac.class, messageDigest.getDetectionContext());
+        this(messageDigest.getDetectionContext());
         this.put(messageDigest);
+    }
+
+    /** True only when the call requests its library's default, never for an unknown digest. */
+    public boolean usesDefaultDigest() {
+        return usesDefaultDigest;
     }
 
     @Override

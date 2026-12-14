@@ -21,7 +21,6 @@ package com.ibm.mapper;
 
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
@@ -29,9 +28,12 @@ import javax.annotation.Nonnull;
 
 public interface IContextTranslation<T> {
 
+    /**
+     * Translates one detected value. The location carries the library or platform of the detecting
+     * rule set ({@link DetectionLocation#libraryIfAny()}), for translators that differ by library.
+     */
     @Nonnull
     Optional<INode> translate(
-            @Nonnull final IBundle bundleIdentifier,
             @Nonnull final IValue<T> value,
             @Nonnull final DetectionContext detectionContext,
             @Nonnull final DetectionLocation detectionLocation);

@@ -39,6 +39,10 @@ import org.sonar.plugins.python.api.tree.Tree;
 
 public abstract class TestBase extends PythonInventoryRule {
 
+    private static final String PINNED_LGPL_VERSION = "4.23.0.17664";
+    private static final boolean PINNED_LGPL =
+            PINNED_LGPL_VERSION.equals(PythonCheck.class.getPackage().getImplementationVersion());
+
     @Nonnull
     private final DetectionStoreLogger<PythonCheck, Tree, Symbol, PythonVisitorContext>
             detectionStoreLogger = new DetectionStoreLogger<>();
@@ -53,6 +57,10 @@ public abstract class TestBase extends PythonInventoryRule {
         super(RuleSets.rulesOf(PythonDetectionRules.class));
     }
 
+    public static boolean usesPinnedLgplAnalyzer() {
+        return PINNED_LGPL;
+    }
+
     @Override
     public void update(@Nonnull Finding<PythonCheck, Tree, Symbol, PythonVisitorContext> finding) {
         final DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore =
@@ -64,11 +72,10 @@ public abstract class TestBase extends PythonInventoryRule {
         findingId++;
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     public abstract void asserts(
@@ -83,25 +90,19 @@ public abstract class TestBase extends PythonInventoryRule {
                             detectionStores) {
         Optional<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>> relevantStore =
                 detectionStores.stream()
-                        .filter(
-                                store ->
-                                        store.getDetectionValues().stream()
-                                                .anyMatch(
-                                                        value ->
-                                                                value.getClass().equals(valueType)))
+                        .filter(store ->
+                                store.getDetectionValues().stream()
+                                        .anyMatch(value -> value.getClass().equals(valueType)))
                         .findFirst();
-        return relevantStore.orElseGet(
-                () ->
-                        detectionStores.stream()
-                                .map(
-                                        store ->
-                                                Optional.ofNullable(
-                                                        getStoreOfValueType(
-                                                                valueType, store.getChildren())))
-                                .filter(Optional::isPresent)
-                                .map(Optional::get)
-                                .findFirst()
-                                .orElse(null));
+        return relevantStore.orElseGet(() ->
+                detectionStores.stream()
+                        .map(store ->
+                                Optional.ofNullable(
+                                        getStoreOfValueType(valueType, store.getChildren())))
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .findFirst()
+                        .orElse(null));
     }
 
     @Nonnull
@@ -112,10 +113,9 @@ public abstract class TestBase extends PythonInventoryRule {
                             List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
                                     detectionStores) {
         return detectionStores.stream()
-                .filter(
-                        store ->
-                                store.getDetectionValues().stream()
-                                        .anyMatch(value -> value.getClass().equals(valueType)))
+                .filter(store ->
+                        store.getDetectionValues().stream()
+                                .anyMatch(value -> value.getClass().equals(valueType)))
                 .toList();
     }
 

@@ -46,18 +46,16 @@ public final class NoMD5UseForMessageDigestRule<T> implements IReportableDetecti
     public @Nonnull List<Issue<T>> report(
             @Nonnull T markerTree, @Nonnull List<INode> translatedNodes) {
         return IssueCreator.using(markerTree, translatedNodes)
-                .matchesCondition(
-                        (node, parent) -> {
-                            if (node instanceof MD5 md5) {
-                                return md5.hasChildOfType(Digest.class)
-                                        .isPresent(); // only as tag is allowed
-                            }
-                            return false;
-                        })
-                .create(
-                        (markedTree, node, parent) ->
-                                new Issue<>(
-                                        markedTree,
-                                        "Do not use MD5 for cryptographic purposes like hashing"));
+                .matchesCondition((node, parent) -> {
+                    if (node instanceof MD5 md5) {
+                        return md5.hasChildOfType(Digest.class)
+                                .isPresent(); // only as tag is allowed
+                    }
+                    return false;
+                })
+                .create((markedTree, node, parent) ->
+                        new Issue<>(
+                                markedTree,
+                                "Do not use MD5 for cryptographic purposes like hashing"));
     }
 }

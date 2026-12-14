@@ -60,7 +60,6 @@ class DuplicateDependingRules2Test extends TestBase {
                                 .shouldBeDetectedAs(new AlgorithmFactory<>())
                                 .asChildOfParameterWithId(-1)
                                 .buildForContext(detectionContext)
-                                .inBundle(() -> "testBundle")
                                 .withDependingDetectionRules(
                                         List.of(
                                                 new DetectionRuleBuilder<Tree>()
@@ -72,7 +71,6 @@ class DuplicateDependingRules2Test extends TestBase {
                                                         .shouldBeDetectedAs(
                                                                 new AlgorithmFactory<>())
                                                         .buildForContext(detectionContext)
-                                                        .inBundle(() -> "testBundle")
                                                         .withoutDependingDetectionRules()))));
     }
 
@@ -123,9 +121,8 @@ class DuplicateDependingRules2Test extends TestBase {
                 .print(detectionStore);
         detectionStore
                 .getDetectionValues()
-                .forEach(
-                        iValue -> {
-                            this.reportIssue(iValue.getLocation(), iValue.asString());
-                        });
+                .forEach(iValue -> {
+                    this.reportIssue(iValue.getLocation(), iValue.asString());
+                });
     }
 }

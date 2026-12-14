@@ -38,6 +38,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pyca.hash.PycaHash;
 import java.util.List;
 import java.util.Map;
@@ -45,6 +46,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaRSA extends DetectionRuleSet<Tree> {
 
     private static final String PADDING_TYPE = "cryptography.hazmat.primitives.asymmetric.padding";
@@ -61,7 +63,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     // and pre-hashes
                     .addDependingDetectionRules(RuleSets.rulesOf(PycaHash.class))
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PSS =
@@ -74,7 +75,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(MGF1))
                     .withMethodParameter(ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PKCS1v15 =
@@ -88,7 +88,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     // trigger the translation
                     .withAnyParameters()
                     .buildForContext(new SignatureContext(Map.of("kind", "padding")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> OAEP =
@@ -110,7 +109,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     // hash, or a hash enclosed in the pre-hash
                     .withMethodParameter(ANY)
                     .buildForContext(new CipherContext(Map.of("kind", "padding")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SIGN_RSA =
@@ -134,7 +132,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     // immediate
                     // hash, or a hash enclosed in the pre-hash
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> DECRYPT_RSA =
@@ -152,7 +149,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                                     PKCS1v15)) // For encryption/decryption, padding can only be
                     // OAEP or PKCSv15
                     .buildForContext(new CipherContext(Map.of("algorithm", "RSA")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> GENERATION_RSA =
@@ -164,7 +160,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "RSA")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_RSA /*,VERIFY_RSA*/, DECRYPT_RSA));
 
     private static final IDetectionRule<Tree> PUBLIC_NUMBERS_RSA =
@@ -175,7 +170,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "RSA")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_RSA /*, VERIFY_RSA*/, DECRYPT_RSA));
 
     private static final IDetectionRule<Tree> PRIVATE_NUMBERS_RSA =
@@ -186,7 +180,6 @@ public final class PycaRSA extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "RSA")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_RSA /*, VERIFY_RSA*/, DECRYPT_RSA));
 
     @Nonnull

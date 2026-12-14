@@ -59,6 +59,11 @@ public abstract class SizeFactory<T> {
     protected Optional<IValue<T>> apply(
             @Nonnull ResolvedValue<Object, T> objectTResolvedValue,
             @Nonnull BiFunction<Integer, T, IValue<T>> createSize) {
+        // A negative length can wrap to zero or a positive value during byte-to-bit conversion.
+        if (objectTResolvedValue.value() instanceof Integer length && length < 0) {
+            return Optional.empty();
+        }
+
         final Optional<Integer> bitSize =
                 this.stringInterpretation == null
                         ? legacyBitSize(objectTResolvedValue)
@@ -94,6 +99,9 @@ public abstract class SizeFactory<T> {
 
     @Nonnull
     private Optional<Integer> parseNumericToBitSize(@Nonnull String str) {
+        if (str.startsWith("-")) {
+            return Optional.empty();
+        }
         try {
             if (this.interpretAsUnitType == Size.UnitType.PRIME_P) {
                 return Optional.of(new BigInteger(str).bitLength());

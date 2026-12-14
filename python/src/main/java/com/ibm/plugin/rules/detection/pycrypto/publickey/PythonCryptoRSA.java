@@ -31,6 +31,7 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -40,6 +41,7 @@ import org.sonar.plugins.python.api.tree.Tree;
 // that use them as a parameter. In order the detect the key object in the context of
 // these higher-level methods the corresponding rules are used as dependent rules.
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
 
     private PythonCryptoRSA() {
@@ -60,7 +62,6 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .withOptionalNamedMethodParameter("e", "int")
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "RSA")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // RSA construct and import_key -> public or private key
@@ -72,7 +73,6 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("algorithm", "RSA")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // RsaKey public_key -> public key
@@ -85,7 +85,6 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
                     .withoutParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "RSA")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

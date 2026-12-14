@@ -27,7 +27,7 @@ import javax.annotation.Nonnull;
  * Counts only — byte attribution is the manual {@code jmap} runbook in {@code
  * docs/PERFORMANCE_TESTING.md}.
  *
- * @param detectedNodes retained CBOM {@code INode}s (Java aggregator)
+ * @param detectedNodes retained CBOM {@code INode}s from scanners that report heap statistics
  * @param detachedCalls tree-free {@code DetachedCall}s in the call stack
  * @param totalCalls total recorded calls (detached + retained-with-tree)
  * @param callStackBuckets number of hash buckets in the call stack

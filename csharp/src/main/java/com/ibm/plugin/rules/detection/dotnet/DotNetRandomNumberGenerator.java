@@ -21,11 +21,14 @@ package com.ibm.plugin.rules.detection.dotnet;
 
 import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
+import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.PRNGContext;
+import com.ibm.engine.model.factory.SeedSizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -112,6 +115,7 @@ import javax.annotation.Nonnull;
  * {@code withAnyParameters()} rule per method name.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -128,9 +132,12 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("GetBytes")
                     .shouldBeDetectedAs(new ValueActionFactory<>("GetBytes"))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("data", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(new SeedSizeFactory<>(Size.UnitType.BYTE))
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("offset", "int")
+                    .withOptionalNamedMethodParameter("count", "int")
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // rng.GetNonZeroBytes(data)
@@ -140,9 +147,10 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("GetNonZeroBytes")
                     .shouldBeDetectedAs(new ValueActionFactory<>("GetNonZeroBytes"))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("data", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(new SeedSizeFactory<>(Size.UnitType.BYTE))
+                    .asChildOfParameterWithId(-1)
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> RNG_INSTANCE_DEPENDING_RULES =
@@ -161,7 +169,6 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withoutParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RNG_INSTANCE_DEPENDING_RULES);
 
     // RandomNumberGenerator.Create(string rngName) — Obsolete in recent .NET, still detectable.
@@ -173,7 +180,6 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RNG_INSTANCE_DEPENDING_RULES);
 
     // =========================================================================
@@ -190,9 +196,10 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .forObjectTypes("RandomNumberGenerator")
                     .forMethods("Fill")
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("data", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(new SeedSizeFactory<>(Size.UnitType.BYTE))
+                    .asChildOfParameterWithId(-1)
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // RandomNumberGenerator.GetBytes(int count) — the only genuinely static GetBytes overload
@@ -204,9 +211,12 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .forObjectTypes("RandomNumberGenerator")
                     .forMethods("GetBytes")
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("data", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(new SeedSizeFactory<>(Size.UnitType.BYTE))
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("offset", "int")
+                    .withOptionalNamedMethodParameter("count", "int")
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // RandomNumberGenerator.GetHexString(int count, bool lowercase = false)
@@ -217,9 +227,9 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .forObjectTypes("RandomNumberGenerator")
                     .forMethods("GetHexString")
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("stringLength", "int")
+                    .withOptionalNamedMethodParameter("lowercase", "bool")
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // RandomNumberGenerator.GetInt32(int toExclusive) / GetInt32(int fromInclusive, int
@@ -232,7 +242,6 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withAnyParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // RandomNumberGenerator.GetItems<T>(ReadOnlySpan<T> choices, int length)
@@ -245,7 +254,6 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withAnyParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // NOTE: there is no static GetNonZeroBytes rule here — GetNonZeroBytes(byte[]) *and*
@@ -264,9 +272,9 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .forObjectTypes("RandomNumberGenerator")
                     .forMethods("GetString")
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("choices", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("length", "int")
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // RandomNumberGenerator.Shuffle<T>(Span<T> values)
@@ -278,7 +286,6 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withAnyParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -300,7 +307,6 @@ public final class DotNetRandomNumberGenerator extends DetectionRuleSet<CSharpTr
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withAnyParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RNG_INSTANCE_DEPENDING_RULES);
 
     @Nonnull

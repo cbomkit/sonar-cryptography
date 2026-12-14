@@ -23,11 +23,13 @@ import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.CipherActionFactory;
+import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.ModeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pyca.padding.PycaPadding;
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -36,6 +38,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings({"java:S2386", "java:S1192"})
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaCipher extends DetectionRuleSet<Tree> {
 
     public static final List<String> blockCiphers =
@@ -55,6 +58,16 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
     public static final List<String> modes =
             Arrays.asList("CBC", "CTR", "OFB", "CFB", "CFB8", "GCM", "XTS", "ECB");
 
+    private static final IDetectionRule<Tree> AES_KEY_SIZE =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("cryptography.hazmat.primitives.ciphers.algorithms.AES")
+                    .forConstructor()
+                    .withMethodParameter("bytes")
+                    .shouldBeDetectedAs(new KeySizeFactory<>())
+                    .buildForContext(new CipherContext())
+                    .withoutDependingDetectionRules();
+
     private static final IDetectionRule<Tree> ENCRYPT_CIPHER =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
@@ -63,7 +76,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> DECRYPT_CIPHER =
@@ -74,14 +86,13 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static @Nonnull List<IDetectionRule<Tree>> followingNewCipherRules() {
-        final List<IDetectionRule<Tree>> encryptionRules =
-                new LinkedList<>(List.of(DECRYPT_CIPHER, ENCRYPT_CIPHER));
-        encryptionRules.addAll(RuleSets.rulesOf(PycaPadding.class));
-        return encryptionRules;
+        final List<IDetectionRule<Tree>> rules =
+                new LinkedList<>(List.of(DECRYPT_CIPHER, ENCRYPT_CIPHER, AES_KEY_SIZE));
+        rules.addAll(RuleSets.rulesOf(PycaPadding.class));
+        return rules;
     }
 
     private static final IDetectionRule<Tree> NEW_CIPHER =
@@ -96,7 +107,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .asChildOfParameterWithId(0)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> STREAM_CIPHER =
@@ -111,7 +121,6 @@ public final class PycaCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .asChildOfParameterWithId(0)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

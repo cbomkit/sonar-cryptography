@@ -64,10 +64,10 @@ flowchart TB
 
 ### The plugin
 
-The ([`sonar-cryptography-plugin`](../sonar-cryptography-plugin/)) module creates the single SonarQube plugin, for all supported languages, so that we have only one cryptography plugin (and not one per language). 
+The [`sonar-cryptography-plugin`](../sonar-cryptography-plugin/) module creates one JAR with the selected languages.
 
-Its main class is [`CryptographyPlugin`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/CryptographyPlugin.java) which implements the Sonar [`Plugin`](https://javadocs.sonarsource.org/10.3.0.1951/org/sonar/api/Plugin.html) interface, and registers all rules for all languages.
-This is done through the `addExtensions` method, and the extension classes to add vary depending on the language (they are usually mentioned in the documentation, or at least appear in the example plugins provided by Sonar – in the class implementing `Plugin`).
+Its main class is [`CryptographyPlugin`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/CryptographyPlugin.java), which implements the Sonar [`Plugin`](https://javadocs.sonarsource.org/10.3.0.1951/org/sonar/api/Plugin.html) interface and registers the rules for the languages included in the build.
+Each language adapter supplies the extension classes for its language.
 
 This module also defines the choice of output format for all the findings (in [`OutputFileJob`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/OutputFileJob.java)).
 Indeed, while any SonarQube plugin will natively report the detected cryptographic findings to the SonarQube instance, our plugin adds an output layer capable of exporting the results in any other format.
@@ -184,16 +184,11 @@ And add the dependency (using this version reference) under `<!-- language suppo
 </dependency>
 ```
 
-### Specifying related file extensions
+### Specifying SonarQube language keys
 
-Now, open the [`pom.xml`](../sonar-cryptography-plugin/pom.xml) of the `sonar-cryptography-plugin` module, and look for the tag `<requiredForLanguages>`.
-This is where you should specify the file extensions for which you want the plugin to run.
-In the case of Java, we want the Cryptography Plugin to run on `.java` and `.jsp` files, so we add these file extensions inside the tag, in addition to already existing ones (like `py`, `ipynb` and `go` below). 
-
-```xml
-<!-- This line must specify all file extensions which should be scanned by the plugin -->
-<requiredForLanguages>java,jsp,py,ipynb,go</requiredForLanguages>
-```
+Set `sonarLanguageKeys` in the language module's `src/main/resources/META-INF/cryptography/language.properties`.
+For example, the Java module declares `sonarLanguageKeys=java,jsp`.
+The build combines the keys from the selected modules into the plugin manifest.
 
 ### Identifying the four classes to use in generics
 
@@ -263,6 +258,7 @@ Now that the language analyzer has been registered in the main `pom.xml` and tha
 The first step is to create another [`pom.xml`](../java/pom.xml) for your new module.
 Take inspiration from the `pom.xml` of the existing language modules to write it.
 In short, it should contain a reference to the parent `sonar-cryptography`, maven properties, dependencies to the other modules that will be used (typically `common`, `output` and `enricher`), and a dependency to the language-specific sonar test kit.
+Add the module to `<modules>` in the [root POM](../pom.xml) so Maven builds it in the same reactor.
 
 Then, fill your module folder with the same basic structure as the other language modules. For example for java:
 ```
@@ -336,7 +332,7 @@ public void visitNode(@Nonnull Tree tree) {
                     JavaAggregator.getLanguageSupport()
                         .createDetectionExecutive(
                             tree, rule, new JavaScanContext(this.context));
-            detectionExecutive.subscribe(this);
+            detectionExecutive.subscribe(this::update);
             detectionExecutive.start();
         });
 }
@@ -344,7 +340,7 @@ public void visitNode(@Nonnull Tree tree) {
 
 Here, for each visited node of the AST and for each `IDetectionRule` detection rule, we enable a [`DetectionExecutive`](../engine/src/main/java/com/ibm/engine/executive/DetectionExecutive.java), which is a class from the engine that will take care of applying our detection rules.
 
-Additionally, the intermediary class (`JavaBaseDetectionRule` in Java) should implement the [`IObserver`](../common/src/main/java/com/ibm/common/IObserver.java) interface, consisting of an `update` method. This function will be called each time the scanner detects a finding, and will pass the finding as a parameter.
+The intermediary class (`JavaBaseDetectionRule` in Java) passes its `update` method to `subscribe` as the finding callback. The engine calls this method with each finding.
 If we want to export all of our findings in a single output structure, like a CBOM, we need some way to aggregate all results.
 This is therefore the purpose of the (empty) interface [`IAggregator`](../output/src/main/java/com/ibm/output/IAggregator.java), implemented in Java by the class [`JavaAggregator`](../java/src/main/java/com/ibm/plugin/JavaAggregator.java) directly in the `plugin` directory.
 The aggregator class can maintain a list of findings, that gets extended each time a new finding is detected and reported through the `update` function.
@@ -364,30 +360,11 @@ In the Java case, these resource files have to be named with the name of the rul
 
 #### Registering the extension points
 
-Now that we have created our extension points, we need to register them at the plugin level.
-As explained [previously](#the-plugin), it should be done in the `addExtensions` method of [`CryptographyPlugin`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/CryptographyPlugin.java).
-For Java, we add the following lines:
-```java
-context.addExtensions(
-        // java
-        JavaScannerRuleDefinition.class,
-        JavaCheckRegistrar.class,
-
-        // ...
-)
-```
-Additionally, update the function `getOutputFile` of the [`ScannerManager`](../sonar-cryptography-plugin/src/main/java/com/ibm/plugin/ScannerManager.java) of the plugin module, to add your aggregate of detections to the final list of detections that will be used for generating the CBOM.
-For Java, it looks like:
-```java
-public IOutputFile getOutputFile() {
-        List<INode> nodes = new ArrayList<>();
-
-        // java
-        nodes.addAll(JavaAggregator.getDetectedNodes());
-
-        // ...
-}
-```
+Add a language adapter like [`JavaLanguageModule`](../java/src/main/java/com/ibm/plugin/JavaLanguageModule.java).
+The adapter supplies rule definitions, scanner extensions, the callbacks that collect and reset findings, and `buildDetectionRules()`, which builds the language's rule sets so the library ids they declare can be selected.
+Set `registrationClass` in the language descriptor to the adapter's fully qualified class name,
+then add a profile in the [plugin POM](../sonar-cryptography-plugin/pom.xml) that depends on the language module.
+The build generates registration for the selected adapters. See the [language assembly decision](spec/language-module-assembly.md) for descriptor fields and build commands.
 ---
 
 When you reach this point, congrats! You now have completed all the steps to make our Sonar Cryptography Plugin support your programming language 🥳
@@ -511,9 +488,9 @@ For example, Bouncy Castle asymmetric cipher rules use `AsymmetricCipherOverride
 Once this is done, try to run your unit test and look at the logs.
 If it works, you should see logs[^4] of your detected values, in a tree structure looking like this (but with the values of your test file that you specified to detect in *MyRule*):
 ```
-[id: afeca, bundle: Bc, level: 0, hash: -1948…] (CipherContext<{kind=BLOCK_CIPHER}>, ValueAction) CBCBlockCipher
-[id: cca99, bundle: Bc, level: 1, hash: 10584…]    └─ (CipherContext<{kind=ENCRYPTION_STATUS}>, OperationMode) 0
-[id: bb6ad, bundle: Bc, level: 1, hash: -6352…]    └─ (CipherContext<{kind=BLOCK_CIPHER_ENGINE}>, ValueAction) AESEngine
+[id: afeca, library: bcprov, level: 0, hash: -1948…] (CipherContext<{kind=BLOCK_CIPHER}>, ValueAction) CBCBlockCipher
+[id: cca99, library: bcprov, level: 1, hash: 10584…]    └─ (CipherContext<{kind=ENCRYPTION_STATUS}>, OperationMode) 0
+[id: bb6ad, library: bcprov, level: 1, hash: -6352…]    └─ (CipherContext<{kind=BLOCK_CIPHER_ENGINE}>, ValueAction) AESEngine
 ```
 
 [^4]: If you wrote your own `TestBase`, make sure that you call the `DetectionStoreLogger.print(DetectionStore ds)` method at the right place to display your findings in the logs.
@@ -578,7 +555,7 @@ In your main translator file, you can switch over the detection context of the v
 Look at how it is done in Java for more details.
 
 In each context translation file, you may want to have a different translation process depending on the cryptography library.
-If so, have a look to how it is done in Java, where an abstract class [`JavaAbstractLibraryTranslator`](../java/src/main/java/com/ibm/plugin/translation/translator/contexts/JavaAbstractLibraryTranslator.java) implementing `IContextTranslation` is defined, and performs a switch on the bundle identifier to distinguish between the various cryptography libraries.
+If so, have a look to how it is done in Java, where an abstract class [`JavaAbstractLibraryTranslator`](../java/src/main/java/com/ibm/plugin/translation/translator/contexts/JavaAbstractLibraryTranslator.java) implementing `IContextTranslation` is defined, and performs a switch on the library the detecting rule set declares in `@LibraryVersions` (`DetectionLocation.libraryIfAny()`) to distinguish between the various cryptography libraries.
 Then, the various classes in the `context` folder extend this abstract class, and implement library-specific translation functions.
 
 Then for each context, you want to map each detected value (often a string) to a "standard" representation of this asset.
@@ -653,19 +630,6 @@ If you have to write a lot of assert statements for a lot of detection rules, yo
 While we do not provide a generic methodology to do so, we have done it for Java (and Python), with [`GenerateAssertsHelper`](../java/src/test/java/com/ibm/plugin/utils/GenerateAssertsHelper.java) (documented in its file), which can easily be reused for another language, requiring only minor modifications.
 
 
-### Going further: using graph visualization to better understand dependent detection rules
+### Rule graph
 
-If you are adding support to a big cryptography library, you will probably need a lot a detection rules, possibly with a lot of dependent detection rules.
-Depending on how your cryptography library is structured, this may result in a large web of widely connected rules, which may make it hard to visualize and reason about.
-
-To make it easily visualizable, we provide a language-agnostic way to export all your detection rules to a simple JSON representation. This is done with the [`ExportRules`](../engine/src/main/java/com/ibm/engine/serializer/ExportRules.java) class, that you can extend with a unit test to automatically generate this JSON export each time you run the test ([`ExportJavaRulesToJsonTest`](../java/src/test/java/com/ibm/plugin/ExportJavaRulesToJsonTest.java) in Java). 
-It will be exported to `target/rules.json` in your language module.
-
-You can then build whatever representation you like from this JSON export.
-In Java, we provide a graph representation using the `pyvis` Python library.
-The file [`parse.py`](../java/rule-graph/parse.py) (which you can execute with the right requirements using [`build-graph.sh`](../java/rule-graph/build-graph.sh) if you have `pip` and `python3` installed) is a Python script parsing the JSON and building a graph, that gets exported into an [HTML file](../docs/index.html) that you can visualize in your browser.
-This script can be reused in to create the same graph for the language of your choice, provided that you have exported the rules to the same JSON format.
-
-| ![example graph](./images/graph.png) | 
-|:--:| 
-| *What the Java graph looks like at the time of writing this section. Red nodes are entry-point rules (rules that are directly checked when scanning code), blue nodes are dependent-only nodes (rules that are only checked when another rule has matched), and green nodes are interfaces. An arrow from node A to node B means that B is a dependent detection rule of rule A. Notice that there are two main connected parts: most JCA rules are in the top connected component, and most BouncyCastle rules are in the main big connected component. Also notice that some rules are completely disconnected: it just means that they do not have dependent detection rules.* |
+![Java detection rule graph](./images/graph.png)

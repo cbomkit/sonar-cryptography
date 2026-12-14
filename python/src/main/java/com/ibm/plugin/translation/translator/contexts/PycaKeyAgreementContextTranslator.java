@@ -24,7 +24,6 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.INode;
@@ -42,46 +41,40 @@ public class PycaKeyAgreementContextTranslator implements IContextTranslation<Tr
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
         if (value instanceof ValueAction<Tree> || value instanceof Algorithm<Tree>) {
             return Optional.of(value.asString().toUpperCase().trim())
-                    .map(
-                            algo ->
-                                    switch (algo) {
-                                        case "ECDH" -> new ECDH(detectionLocation);
-                                        case "EC" ->
-                                                new EllipticCurveAlgorithm(
-                                                        KeyAgreement.class,
-                                                        new EllipticCurveAlgorithm(
-                                                                detectionLocation));
-                                        case "X25519" -> new X25519(detectionLocation);
-                                        case "X448" -> new X448(detectionLocation);
-                                        default -> null;
-                                    })
-                    .map(
-                            ka -> {
-                                ka.put(new KeyGeneration(detectionLocation));
-                                return ka;
-                            });
+                    .map(algo ->
+                            switch (algo) {
+                                case "ECDH" -> new ECDH(detectionLocation);
+                                case "EC" ->
+                                        new EllipticCurveAlgorithm(
+                                                KeyAgreement.class,
+                                                new EllipticCurveAlgorithm(detectionLocation));
+                                case "X25519" -> new X25519(detectionLocation);
+                                case "X448" -> new X448(detectionLocation);
+                                default -> null;
+                            })
+                    .map(ka -> {
+                        ka.put(new KeyGeneration(detectionLocation));
+                        return ka;
+                    });
         } else if (value instanceof KeyAction<Tree>) {
             // key action is always "generate"
             return detectionContext
                     .get("algorithm")
-                    .map(
-                            algo ->
-                                    switch (algo.toUpperCase().trim()) {
-                                        case "X25519" -> new X25519(detectionLocation);
-                                        case "X448" -> new X448(detectionLocation);
-                                        default -> null;
-                                    })
-                    .map(
-                            ka -> {
-                                ka.put(new KeyGeneration(detectionLocation));
-                                return ka;
-                            });
+                    .map(algo ->
+                            switch (algo.toUpperCase().trim()) {
+                                case "X25519" -> new X25519(detectionLocation);
+                                case "X448" -> new X448(detectionLocation);
+                                default -> null;
+                            })
+                    .map(ka -> {
+                        ka.put(new KeyGeneration(detectionLocation));
+                        return ka;
+                    });
         }
         return Optional.empty();
     }

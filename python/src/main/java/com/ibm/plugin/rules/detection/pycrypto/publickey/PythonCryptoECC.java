@@ -30,6 +30,7 @@ import com.ibm.engine.model.factory.KeyActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -39,6 +40,7 @@ import org.sonar.plugins.python.api.tree.Tree;
 // that use them as a parameter. In order the detect the key object in the context of
 // these higher-level methods the corresponding rules are used as dependent rules.
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
 
     private PythonCryptoECC() {
@@ -58,7 +60,6 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // ECC key construction
@@ -77,7 +78,6 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("point_x", "int")
                     .withOptionalNamedMethodParameter("point_y", "int")
                     .buildForContext(new KeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // ECC import
@@ -89,7 +89,6 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // EccKey public_key -> public key
@@ -102,7 +101,6 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
                     .withoutParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

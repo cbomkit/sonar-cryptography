@@ -1,0 +1,31 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "Npgsql transport security configuration",
+  "reviewedVersions": ["10.0.0", "11.0.0"],
+  "library": "npgsql",
+  "language": "csharp",
+  "artifact": {
+    "ecosystem": "nuget",
+    "coordinates": "Npgsql"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "Npgsql", "recursive": false}
+  ],
+  "families": {
+    "TLS": ["Npgsql.NpgsqlConnectionStringBuilder"]
+  },
+  "explicitTypes": {
+    "Npgsql.NpgsqlConnectionStringBuilder": {"family": "TLS", "methodsOnly": true, "methods": ["set_SslMode", "set_SslNegotiation", "set_RootCertificate", "set_SslCertificate", "set_SslKey", "set_SslPassword"], "reason": "Connection string transport security properties"},
+    "Npgsql.NpgsqlDataSourceBuilder": {"family": "TLS", "methodsOnly": true, "methods": ["UseSslClientAuthenticationOptionsCallback", "UseUserCertificateValidationCallback", "UseClientCertificate", "UseClientCertificates", "UseRootCertificate", "UseRootCertificateCallback"], "reason": "Data source TLS configuration callbacks"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Each builder counts once; its transport security setters and configuration methods are its entry points.",
+    "The detector currently models the SslMode property; the other entry points are listed to expose remaining TLS configuration gaps.",
+    "Methods that a release does not declare are absent from the inventory and do not enter the denominator."
+  ]
+}

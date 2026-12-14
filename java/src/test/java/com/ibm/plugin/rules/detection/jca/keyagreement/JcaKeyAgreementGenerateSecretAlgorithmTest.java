@@ -81,7 +81,7 @@ class JcaKeyAgreementGenerateSecretAlgorithmTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
         assertThat(node).isNotNull();
-        assertThat(node.asString()).isEqualTo("FFDH-3072");
+        assertThat(node.asString()).isEqualTo("FFDH");
         assertThat(node.is(PublicKeyEncryption.class)).isTrue();
 
         INode oid = node.getChildren().get(Oid.class);
@@ -89,8 +89,7 @@ class JcaKeyAgreementGenerateSecretAlgorithmTest extends TestBase {
         assertThat(oid.asString()).isEqualTo("1.2.840.113549.1.3.1");
 
         INode keyLength = node.getChildren().get(KeyLength.class);
-        assertThat(keyLength).isNotNull();
-        assertThat(keyLength.asString()).isEqualTo("3072");
+        assertThat(keyLength).isNull();
 
         INode aesKey = node.getChildren().get(SecretKey.class);
         assertThat(aesKey).isNotNull();
@@ -98,7 +97,7 @@ class JcaKeyAgreementGenerateSecretAlgorithmTest extends TestBase {
 
         INode blockCipher = aesKey.getChildren().get(BlockCipher.class);
         assertThat(blockCipher).isNotNull();
-        assertThat(blockCipher.asString()).isEqualTo("AES-128");
+        assertThat(blockCipher.asString()).isEqualTo("AES");
 
         oid = blockCipher.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();
@@ -109,7 +108,6 @@ class JcaKeyAgreementGenerateSecretAlgorithmTest extends TestBase {
         assertThat(keyGen.asString()).isEqualTo("KEYGENERATION");
 
         keyLength = blockCipher.getChildren().get(KeyLength.class);
-        assertThat(keyLength).isNotNull();
-        assertThat(keyLength.asString()).isEqualTo("128");
+        assertThat(keyLength).isNull();
     }
 }

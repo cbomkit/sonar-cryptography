@@ -30,12 +30,14 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaDiffieHellman extends DetectionRuleSet<Tree> {
 
     private static final String TYPE = "cryptography.hazmat.primitives.asymmetric.dh";
@@ -51,7 +53,6 @@ public final class PycaDiffieHellman extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "DH")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> GENERATION_DH =
@@ -66,7 +67,6 @@ public final class PycaDiffieHellman extends DetectionRuleSet<Tree> {
                                     Map.of(
                                             "algorithm", "DH",
                                             "includePublicKey", "true")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(GENERATE_PARAMETERS_DH));
 
     private static final IDetectionRule<Tree> PUBLIC_NUMBERS_DH =
@@ -77,7 +77,6 @@ public final class PycaDiffieHellman extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "DH")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PRIVATE_NUMBERS_DH =
@@ -88,7 +87,6 @@ public final class PycaDiffieHellman extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "DH")))
-                    .inBundle(() -> "CryptographyDiffieHellman")
                     .withoutDependingDetectionRules();
 
     @Nonnull

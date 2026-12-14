@@ -77,7 +77,7 @@ class Issue214Test extends TestBase {
         // Signature
         INode signatureNode = nodes.get(0);
         assertThat(signatureNode.getKind()).isEqualTo(Signature.class);
-        assertThat(signatureNode.getChildren()).hasSize(3);
+        assertThat(signatureNode.getChildren()).hasSize(2);
         assertThat(signatureNode.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-1");
 
         // Oid under Signature
@@ -117,9 +117,6 @@ class Issue214Test extends TestBase {
         assertThat(oidNode.asString()).isEqualTo("1.3.14.3.2.26");
 
         // KeyLength under Signature
-        INode keyLengthNode = signatureNode.getChildren().get(KeyLength.class);
-        assertThat(keyLengthNode).isNotNull();
-        assertThat(keyLengthNode.getChildren()).isEmpty();
-        assertThat(keyLengthNode.asString()).isEqualTo("2048");
+        assertThat(signatureNode.hasChildOfType(KeyLength.class)).isEmpty();
     }
 }

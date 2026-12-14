@@ -91,6 +91,16 @@ class SizeFactoryStringInterpretationTest {
     }
 
     @Test
+    void rejectsNegativeLengthsWithoutTreatingByteContentAsANumber() {
+        assertThat(keyBits(resolved(-1), UnitType.BYTE, StringInterpretation.BYTE_LENGTH))
+                .isEmpty();
+        assertThat(keyBits(resolved("-1"), UnitType.BIT, StringInterpretation.NUMERIC_VALUE))
+                .isEmpty();
+        assertThat(keyBits(resolved("-1"), UnitType.BYTE, StringInterpretation.BYTE_LENGTH))
+                .contains(16);
+    }
+
+    @Test
     void numericValueReturnsEmptyOnStringOverflow() {
         assertThat(
                         digestBits(

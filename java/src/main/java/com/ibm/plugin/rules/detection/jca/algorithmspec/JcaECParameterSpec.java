@@ -28,12 +28,14 @@ import com.ibm.engine.model.factory.AlgorithmParameterFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaECParameterSpec extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> EC_FIELD_P =
@@ -44,7 +46,6 @@ public final class JcaECParameterSpec extends DetectionRuleSet<Tree> {
                     .withMethodParameter(BIGINTEGER_TYPE)
                     .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.P))
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> EC_FIELD_F2m_1 =
@@ -55,7 +56,6 @@ public final class JcaECParameterSpec extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.M))
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
     private static final IDetectionRule<Tree> EC_FIELD_F2m_2 =
             new DetectionRuleBuilder<Tree>()
@@ -66,7 +66,6 @@ public final class JcaECParameterSpec extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.M))
                     .withMethodParameter(BIGINTEGER_TYPE)
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> EC_FIELD_F2m_3 =
@@ -78,7 +77,6 @@ public final class JcaECParameterSpec extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.M))
                     .withMethodParameter("int[]")
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> EC_PARAMETER_SPEC =
@@ -110,7 +108,6 @@ public final class JcaECParameterSpec extends DetectionRuleSet<Tree> {
                                                             AlgorithmParameter.Kind.B))
                                             .buildForContext(
                                                     new PrivateKeyContext(Map.of("kind", "EC")))
-                                            .inBundle(() -> "Jca")
                                             .withoutDependingDetectionRules(),
                                     new DetectionRuleBuilder<Tree>()
                                             .createDetectionRule()
@@ -134,14 +131,12 @@ public final class JcaECParameterSpec extends DetectionRuleSet<Tree> {
                                             .withMethodParameter(BYTE_ARRAY_TYPE)
                                             .buildForContext(
                                                     new PrivateKeyContext(Map.of("kind", "EC")))
-                                            .inBundle(() -> "Jca")
                                             .withoutDependingDetectionRules()))
                     .withMethodParameter("java.security.spec.ECPoint")
                     .withMethodParameter(BIGINTEGER_TYPE)
                     .shouldBeDetectedAs(new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.N))
                     .withMethodParameter("int")
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

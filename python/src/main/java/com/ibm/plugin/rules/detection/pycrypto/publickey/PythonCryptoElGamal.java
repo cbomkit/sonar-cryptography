@@ -30,6 +30,7 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -39,6 +40,7 @@ import org.sonar.plugins.python.api.tree.Tree;
 // describes them as obsolete keys. Pycryptodome does not provide a higher-level method
 // (encryption, signature) based on ElGamal keys.
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoElGamal extends DetectionRuleSet<Tree> {
 
     private PythonCryptoElGamal() {
@@ -58,7 +60,6 @@ public final class PythonCryptoElGamal extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "ElGamal")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // ElGamal
@@ -70,7 +71,6 @@ public final class PythonCryptoElGamal extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
                     .buildForContext(new KeyContext(Map.of("algorithm", "ElGamal")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

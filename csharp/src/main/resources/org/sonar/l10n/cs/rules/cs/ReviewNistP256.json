@@ -1,0 +1,17 @@
+{
+  "title": "Review NIST P-256 use for post-quantum migration",
+  "type": "CODE_SMELL",
+  "code": {
+    "impacts": {
+      "SECURITY": "LOW"
+    },
+    "attribute": "TRUSTWORTHY"
+  },
+  "status": "ready",
+  "tags": [
+    "cryptography"
+  ],
+  "defaultSeverity": "Minor",
+  "scope": "Main",
+  "sqKey": "ReviewNistP256"
+}

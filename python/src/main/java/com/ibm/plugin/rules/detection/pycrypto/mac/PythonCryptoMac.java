@@ -21,20 +21,25 @@ package com.ibm.plugin.rules.detection.pycrypto.mac;
 
 import static com.ibm.engine.detection.MethodMatcher.ANY;
 
+import com.ibm.engine.language.python.PythonNamedArgumentBinder;
+import com.ibm.engine.model.IAction;
 import com.ibm.engine.model.context.MacContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import com.ibm.plugin.rules.detection.pycrypto.hash.PythonCryptoHash;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
 
     private PythonCryptoMac() {
@@ -56,16 +61,37 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("mac_len", "int")
                     .withOptionalNamedMethodParameter("update_after_digest", ANY)
                     .buildForContext(new MacContext(Map.of("kind", "cmac")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
-    // Report HMAC even when no digest is known. Only a resolved digestmod adds a digest child.
+    /** Preserve the request for a default independently of whether a digest can be resolved. */
+    public record HmacAction(@Nonnull Tree location, boolean usesDefaultDigest)
+            implements IAction<Tree> {
+        @Nonnull
+        @Override
+        public Tree getLocation() {
+            return location;
+        }
+
+        @Nonnull
+        @Override
+        public String asString() {
+            return "HMAC";
+        }
+    }
+
+    @Nonnull
+    private static Optional<IAction<Tree>> detectHmac(@Nonnull Tree call) {
+        // HMAC.new(key, msg=None, digestmod=None)
+        boolean usesDefault = PythonNamedArgumentBinder.isOmittedOrNone(call, "digestmod", 2);
+        return Optional.of(new HmacAction(call, usesDefault));
+    }
+
     private static final IDetectionRule<Tree> HMAC =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectExactTypes("Crypto.Hash.HMAC", "Cryptodome.Hash.HMAC")
                     .forMethods("new")
-                    .shouldBeDetectedAs(new ValueActionFactory<>("HMAC"))
+                    .shouldBeDetectedAs(PythonCryptoMac::detectHmac)
                     .withNamedMethodParameter("key", ANY)
                     .withOptionalNamedMethodParameter("msg", ANY)
                     .withOptionalNamedMethodParameter(
@@ -74,7 +100,6 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoHash.class))
                     .buildForContext(new MacContext(Map.of("kind", "pycrypto-hmac")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // The output length (mac_len) is not captured, as it cannot be exported to the CBOM.
@@ -96,7 +121,6 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("nonce", ANY)
                     .withOptionalNamedMethodParameter("data", ANY)
                     .buildForContext(new MacContext(Map.of("kind", "poly1305")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull
@@ -111,7 +135,6 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
                 .withOptionalNamedMethodParameter("mac_len", "int")
                 .withOptionalNamedMethodParameter("custom", ANY)
                 .buildForContext(new MacContext())
-                .inBundle(() -> "PyCrypto")
                 .withoutDependingDetectionRules();
     }
 

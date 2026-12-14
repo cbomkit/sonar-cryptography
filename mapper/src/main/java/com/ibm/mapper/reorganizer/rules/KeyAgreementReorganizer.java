@@ -51,23 +51,20 @@ public final class KeyAgreementReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule()
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node.hasChildOfType(PublicKeyEncryption.class).isPresent()
-                                            && node.hasChildOfType(KeyAgreement.class).isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                final Optional<INode> pke =
-                                        node.hasChildOfType(PublicKeyEncryption.class);
-                                final Optional<INode> ka = node.hasChildOfType(KeyAgreement.class);
-                                if (pke.isPresent() && ka.isPresent()) {
-                                    pke.get()
-                                            .hasChildOfType(EllipticCurve.class)
-                                            .ifPresent(e -> ka.get().put(e));
-                                    node.removeChildOfType(pke.get().getKind());
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(PublicKeyEncryption.class).isPresent()
+                                    && node.hasChildOfType(KeyAgreement.class).isPresent())
+                    .perform((node, parent, roots) -> {
+                        final Optional<INode> pke = node.hasChildOfType(PublicKeyEncryption.class);
+                        final Optional<INode> ka = node.hasChildOfType(KeyAgreement.class);
+                        if (pke.isPresent() && ka.isPresent()) {
+                            pke.get()
+                                    .hasChildOfType(EllipticCurve.class)
+                                    .ifPresent(e -> ka.get().put(e));
+                            node.removeChildOfType(pke.get().getKind());
+                        }
+                        return roots;
+                    });
 
     public static final IReorganizerRule REPLACE_ECDH_WITH_X25519_WHEN_CURVE25519 =
             replaceEcdhWithXdh(Curve25519.class, X25519::new);
@@ -93,17 +90,15 @@ public final class KeyAgreementReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule("REPLACE_ECDH_WITH_XDH_WHEN_" + curveKind.getSimpleName())
                 .forNodeKind(KeyAgreement.class)
-                .withDetectionCondition(
-                        (node, parent, roots) ->
-                                node instanceof ECDH
-                                        && hasCurveInKey(node, PrivateKey.class, curveKind)
-                                        && hasCurveInKey(node, PublicKey.class, curveKind))
-                .perform(
-                        (node, parent, roots) -> {
-                            Algorithm xdh = xdhSupplier.apply(((ECDH) node).getDetectionContext());
-                            transferChildren(node, xdh);
-                            return replaceRoot(roots, node, xdh);
-                        });
+                .withDetectionCondition((node, parent, roots) ->
+                        node instanceof ECDH
+                                && hasCurveInKey(node, PrivateKey.class, curveKind)
+                                && hasCurveInKey(node, PublicKey.class, curveKind))
+                .perform((node, parent, roots) -> {
+                    Algorithm xdh = xdhSupplier.apply(((ECDH) node).getDetectionContext());
+                    transferChildren(node, xdh);
+                    return replaceRoot(roots, node, xdh);
+                });
     }
 
     // ── helpers ──────────────────────────────────────────────────────────────
@@ -119,10 +114,9 @@ public final class KeyAgreementReorganizer {
             @Nonnull Class<? extends INode> keyKind,
             @Nonnull Class<? extends EllipticCurve> curveKind) {
         return ecdh.hasChildOfType(keyKind)
-                .filter(
-                        key ->
-                                hasCurveUnder(key, PublicKeyEncryption.class, curveKind)
-                                        || hasCurveUnder(key, KeyAgreement.class, curveKind))
+                .filter(key ->
+                        hasCurveUnder(key, PublicKeyEncryption.class, curveKind)
+                                || hasCurveUnder(key, KeyAgreement.class, curveKind))
                 .isPresent();
     }
 

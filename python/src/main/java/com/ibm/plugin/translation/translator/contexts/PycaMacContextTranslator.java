@@ -23,7 +23,6 @@ import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.pyca.PycaCipherMapper;
 import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
@@ -33,6 +32,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.CMAC;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.rules.detection.pycrypto.mac.PythonCryptoMac.HmacAction;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
@@ -42,7 +42,6 @@ public final class PycaMacContextTranslator implements IContextTranslation<Tree>
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -57,13 +56,12 @@ public final class PycaMacContextTranslator implements IContextTranslation<Tree>
                         final PycaCipherMapper cipherMapper = new PycaCipherMapper();
                         yield cipherMapper
                                 .parse(algorithm.asString(), detectionLocation)
-                                .map(
-                                        c -> {
-                                            if (c instanceof Cipher cipher) {
-                                                return new CMAC(cipher);
-                                            }
-                                            return null;
-                                        });
+                                .map(c -> {
+                                    if (c instanceof Cipher cipher) {
+                                        return new CMAC(cipher);
+                                    }
+                                    return null;
+                                });
                     }
                     case "hmac" -> {
                         final PycaDigestMapper digestMapper = new PycaDigestMapper();
@@ -91,10 +89,9 @@ public final class PycaMacContextTranslator implements IContextTranslation<Tree>
                     default -> Optional.empty();
                 };
             }
+        } else if (value instanceof HmacAction hmac) {
+            return Optional.of(new HMAC(detectionLocation, hmac.usesDefaultDigest()));
         } else if (value instanceof ValueAction<Tree> action) {
-            if (detectionContext.get("kind").filter("pycrypto-hmac"::equals).isPresent()) {
-                return Optional.of(new HMAC(detectionLocation));
-            }
             final PycaMacMapper macMapper = new PycaMacMapper();
             return macMapper.parse(action.asString(), detectionLocation).map(n -> n);
         }

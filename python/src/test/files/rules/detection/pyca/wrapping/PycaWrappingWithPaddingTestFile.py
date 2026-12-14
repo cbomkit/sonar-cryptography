@@ -6,10 +6,10 @@ def aes_key_wrap_example():
     key_to_wrap = b'Sixteen byte key'
 
     # Generate wrapping key (must be 128, 192, or 256 bits long)
-    wrapping_key = b'ABCDEFGHIJKLMNOP'
+    wrapping_key = b'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef'
 
     # Wrap the key
-    wrapped_key = aes_key_wrap_with_padding(wrapping_key, key_to_wrap, default_backend()) # Noncompliant {{(KeyWrap) AES-128}}
+    wrapped_key = aes_key_wrap_with_padding(key_to_wrap=key_to_wrap, wrapping_key=wrapping_key) # Noncompliant {{(KeyWrap) AES-256}}
 
     print("Wrapped Key:", wrapped_key.hex())
 

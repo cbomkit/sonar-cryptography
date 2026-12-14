@@ -24,7 +24,6 @@ import com.ibm.engine.model.DigestSize;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
 import com.ibm.mapper.model.INode;
@@ -40,7 +39,6 @@ public final class PycaDigestContextTranslator implements IContextTranslation<Tr
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -61,11 +59,10 @@ public final class PycaDigestContextTranslator implements IContextTranslation<Tr
             final PycaDigestMapper pycaDigestMapper = new PycaDigestMapper();
             return pycaDigestMapper
                     .parse(value.asString(), detectionLocation)
-                    .map(
-                            hash -> {
-                                hash.put(new Digest(detectionLocation));
-                                return hash;
-                            });
+                    .map(hash -> {
+                        hash.put(new Digest(detectionLocation));
+                        return hash;
+                    });
         }
         return Optional.empty();
     }

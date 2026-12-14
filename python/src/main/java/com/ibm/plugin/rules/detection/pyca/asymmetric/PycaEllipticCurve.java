@@ -35,6 +35,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pyca.hash.PycaHash;
 import java.util.List;
 import java.util.Map;
@@ -42,6 +43,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
 
     private static final String TYPE = "cryptography.hazmat.primitives.asymmetric.ec";
@@ -63,7 +65,6 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     // immediate
                     // hash, or a hash enclosed in the pre-hash function
                     .buildForContext(new SignatureContext(Map.of("algorithm", "ECDSA")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     public static final IDetectionRule<Tree> KEY_EXCHANGE_EC =
@@ -75,7 +76,6 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(ANY)
                     .buildForContext(new KeyAgreementContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SIGN_EC =
@@ -89,7 +89,6 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .addDependingDetectionRules(List.of(ECDSA_EC))
                     .buildForContext(new SignatureContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> GENERATION_EC =
@@ -100,7 +99,6 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .shouldBeDetectedAs(new CurveFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_EC, KEY_EXCHANGE_EC));
 
     private static final IDetectionRule<Tree> DERIVATION_EC =
@@ -112,7 +110,6 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .shouldBeDetectedAs(new CurveFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(SIGN_EC, KEY_EXCHANGE_EC));
 
     // Private numbers relies on information (the curve) given by the public key
@@ -126,7 +123,6 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .withMethodParameter(ANY)
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PUBLIC_NUMBERS_EC =
@@ -139,7 +135,6 @@ public final class PycaEllipticCurve extends DetectionRuleSet<Tree> {
                     .withMethodParameter(ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "EC")))
-                    .inBundle(() -> "Pyca")
                     .withDependingDetectionRules(List.of(PRIVATE_NUMBERS_EC));
 
     @Nonnull

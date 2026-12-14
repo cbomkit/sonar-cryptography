@@ -22,42 +22,34 @@ package com.ibm.plugin.rules.detection.pyca.wrapping;
 import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.factory.CipherActionFactory;
+import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
-@SuppressWarnings("java:S1192")
+@LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaWrapping extends DetectionRuleSet<Tree> {
 
-    private static final IDetectionRule<Tree> AES_KEY_WRAP =
+    private static final IDetectionRule<Tree> AES_KEY_WRAPPING =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectTypes("cryptography.hazmat.primitives.keywrap")
-                    .forMethods("aes_key_wrap")
+                    .forMethods("aes_key_wrap", "aes_key_wrap_with_padding")
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.WRAP))
-                    .withAnyParameters()
+                    .withOptionalNamedMethodParameter("wrapping_key", "bytes")
+                    .shouldBeDetectedAs(new KeySizeFactory<>())
+                    .asChildOfParameterWithId(-1)
                     .buildForContext(new CipherContext(Map.of("algorithm", "AES")))
-                    .inBundle(() -> "Pyca")
-                    .withoutDependingDetectionRules();
-
-    private static final IDetectionRule<Tree> AES_KEY_WRAP_WITH_PADDING =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("cryptography.hazmat.primitives.keywrap")
-                    .forMethods("aes_key_wrap_with_padding")
-                    .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.WRAP))
-                    .withAnyParameters()
-                    .buildForContext(new CipherContext(Map.of("algorithm", "AES")))
-                    .inBundle(() -> "Pyca")
                     .withoutDependingDetectionRules();
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(AES_KEY_WRAP, AES_KEY_WRAP_WITH_PADDING);
+        return List.of(AES_KEY_WRAPPING);
     }
 }

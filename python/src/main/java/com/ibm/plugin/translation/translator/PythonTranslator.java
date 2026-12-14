@@ -32,7 +32,6 @@ import com.ibm.engine.model.context.PrivateKeyContext;
 import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.ITranslator;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -67,13 +66,11 @@ public class PythonTranslator extends ITranslator<PythonCheck, Tree, Symbol, Pyt
 
     @Nonnull
     @Override
-    public Optional<INode> translate(
-            @Nonnull final IBundle bundleIdentifier,
+    protected Optional<INode> translate(
             @Nonnull final IValue<Tree> value,
             @Nonnull final DetectionContext detectionValueContext,
             @Nonnull final String filePath) {
-        DetectionLocation detectionLocation =
-                getDetectionContextFrom(value.getLocation(), bundleIdentifier, filePath);
+        DetectionLocation detectionLocation = locationOf(value.getLocation(), filePath);
         if (detectionLocation == null) {
             return Optional.empty();
         }
@@ -82,57 +79,57 @@ public class PythonTranslator extends ITranslator<PythonCheck, Tree, Symbol, Pyt
             final PycaKeyAgreementContextTranslator pycaKeyAgreementContextTranslator =
                     new PycaKeyAgreementContextTranslator();
             return pycaKeyAgreementContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(KeyDerivationFunctionContext.class)) {
             final PycaKeyDerivationContextTranslator pycaKeyDerivationContextTranslator =
                     new PycaKeyDerivationContextTranslator();
             return pycaKeyDerivationContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(PrivateKeyContext.class)) {
             final PycaPrivateKeyContextTranslator pycaPrivateKeyContextTranslator =
                     new PycaPrivateKeyContextTranslator();
             return pycaPrivateKeyContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(SecretKeyContext.class)) {
             final PycaSecretKeyContextTranslator pycaSecretKeyContextTranslator =
                     new PycaSecretKeyContextTranslator();
             return pycaSecretKeyContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(PublicKeyContext.class)) {
             final PycaPublicKeyContextTranslator pycaPublicKeyContextTranslator =
                     new PycaPublicKeyContextTranslator();
             return pycaPublicKeyContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(KeyContext.class)) {
             final PycaKeyContextTranslator pycaKeyContextTranslator =
                     new PycaKeyContextTranslator();
             return pycaKeyContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(DigestContext.class)) {
             final PycaDigestContextTranslator pycaDigestContextTranslator =
                     new PycaDigestContextTranslator();
             return pycaDigestContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(SignatureContext.class)) {
             final PycaSignatureContextTranslator pycaSignatureContextTranslator =
                     new PycaSignatureContextTranslator();
             return pycaSignatureContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(CipherContext.class)) {
             final PycaCipherContextTranslator pycaCipherContextTranslator =
                     new PycaCipherContextTranslator();
             return pycaCipherContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(MacContext.class)) {
             final PycaMacContextTranslator pycaMacContextTranslator =
                     new PycaMacContextTranslator();
             return pycaMacContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(PRNGContext.class)) {
             final PycaRandomContextTranslator pycaRandomContextTranslator =
                     new PycaRandomContextTranslator();
             return pycaRandomContextTranslator.translate(
-                    bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    value, detectionValueContext, detectionLocation);
         }
         return Optional.empty();
     }
@@ -147,7 +144,7 @@ public class PythonTranslator extends ITranslator<PythonCheck, Tree, Symbol, Pyt
      */
     @Override
     protected @Nullable DetectionLocation getDetectionContextFrom(
-            @Nonnull Tree location, @Nonnull IBundle bundle, @Nonnull String filePath) {
+            @Nonnull Tree location, @Nullable String library, @Nonnull String filePath) {
         Token firstToken = location.firstToken();
         Token lastToken = location.lastToken();
         if (firstToken != null && lastToken != null) {
@@ -163,7 +160,7 @@ public class PythonTranslator extends ITranslator<PythonCheck, Tree, Symbol, Pyt
                     keywords = List.of(nameTree.name());
                 }
             }
-            return new DetectionLocation(filePath, lineNumber, offset, keywords, bundle);
+            return new DetectionLocation(filePath, lineNumber, offset, keywords, library);
         }
         return null;
     }

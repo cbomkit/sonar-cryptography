@@ -102,13 +102,13 @@ class PyCryptoResolutionTest extends TestBase {
     }
 
     @Test
-    void hmacOnlyIncludesExplicitlyResolvedDigests() {
+    void hmacDistinguishesDefaultExplicitAndUnknownDigests() {
         verify("mac/DigestArguments");
         assertThat(findings)
                 .extracting(INode::asString)
                 .containsExactly(
                         "HMAC",
-                        "HMAC",
+                        "HMAC-MD5",
                         "HMAC-MD5",
                         "HMAC-SHA-256",
                         "HMAC-SHA-1",
@@ -116,9 +116,19 @@ class PyCryptoResolutionTest extends TestBase {
                         "SHA-256",
                         "HMAC",
                         "SHA-512/256",
-                        "HMAC-SHA-512/256");
-        for (int index : List.of(0, 1, 7)) {
+                        "HMAC-SHA-512/256",
+                        "HMAC-MD5",
+                        "HMAC-MD5",
+                        "HMAC");
+        for (int index : List.of(0, 7, 12)) {
             assertThat(findings.get(index).getChildren()).doesNotContainKey(MessageDigest.class);
+        }
+        for (int index : List.of(1, 10, 11)) {
+            assertThat(
+                            findings.get(index)
+                                    .hasChildOfType(MessageDigest.class)
+                                    .map(INode::getOrigin))
+                    .contains(NodeOrigin.DEFAULT);
         }
         assertThat(findings.get(2).getChildren().get(MessageDigest.class).getOrigin())
                 .isEqualTo(NodeOrigin.DETECTED);

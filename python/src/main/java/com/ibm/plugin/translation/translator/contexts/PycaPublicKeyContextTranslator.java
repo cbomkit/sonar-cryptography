@@ -23,7 +23,6 @@ import com.ibm.engine.model.Curve;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.pyca.PycaCurveMapper;
 import com.ibm.mapper.mapper.pyca.PycaKeyBasedAlgorithmMapper;
@@ -44,7 +43,6 @@ public final class PycaPublicKeyContextTranslator implements IContextTranslation
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -54,28 +52,26 @@ public final class PycaPublicKeyContextTranslator implements IContextTranslation
                     .get("algorithm")
                     .flatMap(str -> mapper.parse(str, detectionLocation))
                     .map(algorithm -> new PublicKey(new Key(algorithm)))
-                    .map(
-                            publicKey -> {
-                                publicKey.put(new KeyGeneration(detectionLocation));
-                                return publicKey;
-                            });
+                    .map(publicKey -> {
+                        publicKey.put(new KeyGeneration(detectionLocation));
+                        return publicKey;
+                    });
         } else if (value instanceof Curve) {
             final PycaCurveMapper mapper = new PycaCurveMapper();
             return mapper.parse(value.asString(), detectionLocation)
-                    .map(
-                            algo -> {
-                                // currently only GENERATE is used as key action in this context
-                                PublicKey publicKey;
-                                if (algo instanceof Signature sig) {
-                                    publicKey = new PublicKey(sig);
-                                } else if (algo instanceof KeyAgreement ka) {
-                                    publicKey = new PublicKey(ka);
-                                } else {
-                                    publicKey = new PublicKey((PublicKeyEncryption) algo);
-                                }
-                                publicKey.put(new KeyGeneration(detectionLocation));
-                                return publicKey;
-                            });
+                    .map(algo -> {
+                        // currently only GENERATE is used as key action in this context
+                        PublicKey publicKey;
+                        if (algo instanceof Signature sig) {
+                            publicKey = new PublicKey(sig);
+                        } else if (algo instanceof KeyAgreement ka) {
+                            publicKey = new PublicKey(ka);
+                        } else {
+                            publicKey = new PublicKey((PublicKeyEncryption) algo);
+                        }
+                        publicKey.put(new KeyGeneration(detectionLocation));
+                        return publicKey;
+                    });
         }
         return Optional.empty();
     }

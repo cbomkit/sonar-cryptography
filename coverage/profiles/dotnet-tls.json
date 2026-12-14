@@ -1,0 +1,38 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": ".NET TLS protocol configuration",
+  "reviewedVersions": ["8.0.0", "9.0.0", "10.0.0", "11.0.0"],
+  "library": "dotnet",
+  "language": "csharp",
+  "artifact": {
+    "ecosystem": "nuget",
+    "coordinates": "Microsoft.NETCore.App.Ref"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "System.Net", "recursive": false},
+    {"name": "System.Net.Http", "recursive": false},
+    {"name": "System.Net.Security", "recursive": false}
+  ],
+  "families": {
+    "TLS": ["System.Net.Security.SslStream"]
+  },
+  "explicitTypes": {
+    "System.Net.Security.SslStream": {"family": "TLS", "methodsOnly": true, "methods": ["AuthenticateAsClient", "AuthenticateAsClientAsync", "AuthenticateAsServer", "AuthenticateAsServerAsync"], "reason": "TLS handshake with protocol selection"},
+    "System.Net.Security.SslClientAuthenticationOptions": {"family": "TLS", "methodsOnly": true, "methods": ["set_EnabledSslProtocols", "set_CipherSuitesPolicy"], "reason": "Client TLS protocol and cipher suite options"},
+    "System.Net.Security.SslServerAuthenticationOptions": {"family": "TLS", "methodsOnly": true, "methods": ["set_EnabledSslProtocols", "set_CipherSuitesPolicy"], "reason": "Server TLS protocol and cipher suite options"},
+    "System.Net.Security.CipherSuitesPolicy": {"family": "TLS", "reason": "Explicit TLS cipher suite policy"},
+    "System.Net.Http.HttpClientHandler": {"family": "TLS", "methodsOnly": true, "methods": ["set_SslProtocols"], "reason": "HTTP client TLS protocol selection"},
+    "System.Net.Http.SocketsHttpHandler": {"family": "TLS", "methodsOnly": true, "methods": ["set_SslOptions"], "reason": "HTTP handler TLS options"},
+    "System.Net.ServicePointManager": {"family": "TLS", "methodsOnly": true, "methods": ["set_SecurityProtocol"], "reason": "Legacy process-wide TLS protocol selection"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Each listed type counts once through its TLS configuration members.",
+    "The detector also matches set_Protocols and set_Version on any receiver; HTTP message versions are HTTP, not TLS, and are deliberately not listed.",
+    "ASP.NET Core's UseHttps extension ships outside the reference pack and needs a separate profile."
+  ]
+}

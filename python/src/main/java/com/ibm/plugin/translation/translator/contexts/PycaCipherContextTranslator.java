@@ -26,7 +26,6 @@ import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.Mode;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.pyca.PycaCipherMapper;
 import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
@@ -69,7 +68,6 @@ public final class PycaCipherContextTranslator implements IContextTranslation<Tr
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -154,22 +152,15 @@ public final class PycaCipherContextTranslator implements IContextTranslation<Tr
                 case WRAP ->
                         detectionContext
                                 .get("algorithm")
-                                .map(
-                                        str ->
-                                                switch (str.toUpperCase().trim()) {
-                                                    case "AES" ->
-                                                            new AES(
-                                                                    KeyWrap.class,
-                                                                    new AES(
-                                                                            128,
-                                                                            detectionLocation));
-                                                    default -> null;
-                                                })
-                                .map(
-                                        algo -> {
-                                            algo.put(new Encapsulate(detectionLocation));
-                                            return algo;
-                                        });
+                                .map(str ->
+                                        switch (str.toUpperCase().trim()) {
+                                            case "AES" -> new AES(KeyWrap.class, detectionLocation);
+                                            default -> null;
+                                        })
+                                .map(algo -> {
+                                    algo.put(new Encapsulate(detectionLocation));
+                                    return algo;
+                                });
                 default -> Optional.empty();
             };
         } else if (value instanceof com.ibm.engine.model.BlockSize<Tree> blockSize) {

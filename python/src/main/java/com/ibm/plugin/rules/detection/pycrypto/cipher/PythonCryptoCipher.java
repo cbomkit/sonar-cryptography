@@ -30,6 +30,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import com.ibm.plugin.rules.detection.pycrypto.publickey.PythonCryptoRSA;
 import java.util.List;
@@ -38,6 +39,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
 
     private PythonCryptoCipher() {
@@ -52,7 +54,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> DECRYPT =
@@ -63,7 +64,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> AES =
@@ -87,7 +87,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("counter", ANY)
                     .withOptionalNamedMethodParameter("use_aesni", ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> DES =
@@ -107,7 +106,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("mac_len", "int")
                     .withOptionalNamedMethodParameter("initial_value", "int")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> DES3 =
@@ -127,7 +125,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("mac_len", "int")
                     .withOptionalNamedMethodParameter("initial_value", "int")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> BLOWFISH =
@@ -147,7 +144,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("mac_len", "int")
                     .withOptionalNamedMethodParameter("initial_value", "int")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> CAST =
@@ -167,7 +163,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("mac_len", "int")
                     .withOptionalNamedMethodParameter("initial_value", "int")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> ARC2 =
@@ -188,7 +183,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("mac_len", "int")
                     .withOptionalNamedMethodParameter("initial_value", "int")
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> ARC4 =
@@ -199,7 +193,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("RC4"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext(Map.of("algorithm", "RC4")))
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> CHACHA20 =
@@ -210,7 +203,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ChaCha20"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> CHACHA20_POLY1305 =
@@ -223,7 +215,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ChaCha20Poly1305"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> SALSA20 =
@@ -234,7 +225,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("Salsa20"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> PKCS1_OAEP =
@@ -254,7 +244,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     // the kind lets the translator map hashAlgo through the digest mapper
                     .buildForContext(new CipherContext(Map.of("kind", "pycrypto-oaep")))
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     private static final IDetectionRule<Tree> PKCS1_V1_5 =
@@ -268,7 +257,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoRSA.class))
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "PyCrypto")
                     .withDependingDetectionRules(List.of(ENCRYPT, DECRYPT));
 
     @Nonnull

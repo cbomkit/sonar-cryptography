@@ -19,7 +19,9 @@
  */
 package com.ibm.mapper.model;
 
+import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public final class PrivateKey extends Key {
     public PrivateKey(@Nonnull PublicKeyEncryption publicKeyEncryption) {
@@ -36,5 +38,16 @@ public final class PrivateKey extends Key {
 
     public PrivateKey(@Nonnull Key key) {
         super(key, key.detectionLocation, PrivateKey.class);
+    }
+
+    public PrivateKey(@Nonnull DetectionLocation detectionLocation, @Nullable String keyFormat) {
+        this(detectionLocation, keyFormat, null);
+    }
+
+    public PrivateKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm) {
+        super(detectionLocation, keyFormat, algorithm, PrivateKey.class);
     }
 }

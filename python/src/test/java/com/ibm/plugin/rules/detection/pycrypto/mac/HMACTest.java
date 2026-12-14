@@ -24,7 +24,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
-import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.MacContext;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.DigestSize;
@@ -36,6 +35,7 @@ import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.MD5;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.plugin.TestBase;
+import com.ibm.plugin.rules.detection.pycrypto.mac.PythonCryptoMac.HmacAction;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -63,7 +63,10 @@ public class HMACTest extends TestBase {
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(MacContext.class);
         IValue<Tree> macValue = detectionStore.getDetectionValues().get(0);
-        assertThat(macValue).isInstanceOf(ValueAction.class);
+        assertThat(macValue)
+                .isInstanceOfSatisfying(
+                        HmacAction.class,
+                        action -> assertThat(action.usesDefaultDigest()).isFalse());
         assertThat(macValue.asString()).isEqualTo("HMAC");
 
         // the digestmod is detected as a child of the HMAC detection

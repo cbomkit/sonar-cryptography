@@ -31,6 +31,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.pycrypto.publickey.PythonCryptoECC;
 import java.util.List;
 import java.util.Map;
@@ -39,6 +40,7 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pycryptodome", note = "every release")
 public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
 
     private PythonCryptoKeyAgreement() {
@@ -54,7 +56,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "Curve25519")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> IMPORT_X25519_PRIVATE_KEY =
@@ -66,7 +67,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "Curve25519")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> IMPORT_X448_PUBLIC_KEY =
@@ -78,7 +78,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PublicKeyContext(Map.of("algorithm", "Curve448")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> IMPORT_X448_PRIVATE_KEY =
@@ -90,7 +89,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
                     .withAnyParameters()
                     .buildForContext(new PrivateKeyContext(Map.of("algorithm", "Curve448")))
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     // DH.key_agreement - module function call
@@ -142,7 +140,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                                                     IMPORT_X448_PUBLIC_KEY))
                                     .toList())
                     .buildForContext(new KeyAgreementContext())
-                    .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull
