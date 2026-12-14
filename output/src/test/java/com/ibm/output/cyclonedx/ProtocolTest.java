@@ -35,6 +35,7 @@ import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.collections.IdentifierCollection;
 import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.protocol.IPSec;
 import com.ibm.mapper.model.protocol.TLS;
 import java.util.List;
@@ -234,6 +235,64 @@ class ProtocolTest extends TestBase {
                             assertThat(cipherSuite.getIdentifiers()).contains("0x00", "0x6A");
                         }
                     }
+                });
+    }
+
+    @Test
+    void mergesTheCipherSuitesOfTwoDetectionsOfOneProtocol() {
+        this.assertsNodes(
+                () -> {
+                    final TLS first = new TLS(detectionLocation);
+                    first.put(
+                            new CipherSuiteCollection(
+                                    List.of(
+                                            new CipherSuite(
+                                                    "TLS_AES_128_GCM_SHA256",
+                                                    new AssetCollection(
+                                                            List.of(
+                                                                    new AES(
+                                                                            128,
+                                                                            new GCM(
+                                                                                    detectionLocation),
+                                                                            detectionLocation))),
+                                                    detectionLocation))));
+                    final TLS second = new TLS(detectionLocation);
+                    second.put(
+                            new CipherSuiteCollection(
+                                    List.of(
+                                            new CipherSuite(
+                                                    "TLS_RSA_WITH_AES_256_CBC_SHA",
+                                                    new AssetCollection(
+                                                            List.of(new RSA(detectionLocation))),
+                                                    detectionLocation))));
+                    return List.of(first, second);
+                },
+                bom -> {
+                    final Component tls =
+                            bom.getComponents().stream()
+                                    .filter(component -> component.getName().equals("TLS"))
+                                    .findFirst()
+                                    .orElseThrow();
+                    final ProtocolProperties properties =
+                            tls.getCryptoProperties().getProtocolProperties();
+                    assertThat(properties.getCipherSuites())
+                            .extracting(org.cyclonedx.model.component.crypto.CipherSuite::getName)
+                            .containsExactly(
+                                    "TLS_AES_128_GCM_SHA256", "TLS_RSA_WITH_AES_256_CBC_SHA");
+
+                    // Both suites' algorithms are in the report and depend on the kept protocol.
+                    final List<String> refs =
+                            bom.getComponents().stream().map(Component::getBomRef).toList();
+                    assertThat(refs)
+                            .containsAll(properties.getCryptoRefArray())
+                            .containsAll(
+                                    properties.getCipherSuites().stream()
+                                            .flatMap(suite -> suite.getAlgorithms().stream())
+                                            .toList());
+                    assertThat(properties.getCryptoRefArray()).hasSize(2);
+                    assertThat(bom.getDependencies())
+                            .extracting(org.cyclonedx.model.Dependency::getRef)
+                            .isSubsetOf(refs);
                 });
     }
 
