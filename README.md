@@ -64,7 +64,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
 
-[^go-build]: The default plugin includes Java, Python, and C#. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
+[^go-build]: The default plugin includes Java, Python, C#, and C/C++. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
 
 <details>
 <summary>Coverage by release</summary>
@@ -212,9 +212,9 @@ SonarQube ([more](https://docs.sonarqube.org/latest/setup-and-upgrade/install-a-
 
 The plugin provides new rules regarding the use of cryptography for the languages included in its build.
 The default JAR provides the **Sonar Cryptography** rule repositories for Java
-(`sonar-java-crypto`), Python (`sonar-python-crypto`), and C# (`sonar-cs-crypto`).
-A build with Go support includes the `sonar-go-crypto` repository, and a build
-with C/C++ support the `sonar-cxx-crypto` repository.
+(`sonar-java-crypto`), Python (`sonar-python-crypto`), C# (`sonar-cs-crypto`),
+and C/C++ (`sonar-cxx-crypto`). A build with Go support includes the
+`sonar-go-crypto` repository.
 
 ### Add Cryptography Rules to your Quality Profile
 
@@ -470,9 +470,9 @@ mvn spotless:apply
 mvn spotless:check
 ```
 
-The default build includes Java, Python, and C#. To choose the languages or
-include Go or C/C++, activate `assemble` with one or more of the `java`,
-`python`, `csharp`, `go`, and `cpp` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
+The default build includes Java, Python, C#, and C/C++. To choose the languages
+or include Go, activate `assemble` with one or more of the `java`, `python`,
+`csharp`, `cpp`, and `go` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
 
 ```bash
 mvn clean package -Passemble,go,csharp
@@ -483,7 +483,8 @@ language IDs in alphabetical order, so this build produces
 `sonar-cryptography-plugin-<version>-csharp-go.jar`. Install one plugin JAR per
 SonarQube instance.
 
-The `cpp` profile bundles the [C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx),
+Builds with C/C++ (the default build and the `cpp` profile) bundle the
+[C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx),
 which provides the C/C++ language, so do not install sonar-cxx on the same
 SonarQube instance. Set `sonar.cxx.file.suffixes` (for example
 `.c,.h,.cpp,.hpp`) in the project, because sonar-cxx analyses no files until
@@ -524,7 +525,7 @@ These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of
 any adapted implementation code still require review before release.
 
-Builds with the `cpp` profile bundle [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx)
+The default plugin and builds with the `cpp` profile bundle [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx)
 under the [GNU Lesser General Public License v3.0](https://www.gnu.org/licenses/lgpl-3.0.html),
 unmodified and not minimized. These JARs list sonar-cxx and the libraries it
 uses in `META-INF/THIRD-PARTY-NOTICES.txt`. They include the LGPL and GPL texts

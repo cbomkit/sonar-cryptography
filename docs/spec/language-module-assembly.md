@@ -10,7 +10,8 @@ also name the languages directly. A single build-time selection should control
 which modules the JAR contains, which checks SonarQube registers, and which
 findings reach the cryptography bill of materials (CBOM).
 
-The default plugin and the standalone library support Java, Python, and C#.
+The default plugin supports Java, Python, C#, and C/C++, and the standalone
+library supports Java, Python, and C#.
 Both offer a source build that explicitly selects Go. The standalone
 `sonar-cryptography-lib` replaces `cbomkit-lib`.
 
@@ -28,9 +29,9 @@ Move the four language dependencies from the top-level `<dependencies>` into
 
 | Profile | What it contributes |
 | --- | --- |
-| `plugin` | Active by default. Declares `com.ibm:java`, `com.ibm:python`, and `com.ibm:csharp` as direct dependencies. |
+| `plugin` | Active by default. Declares `com.ibm:java`, `com.ibm:python`, `com.ibm:csharp`, and `com.ibm:cpp` as direct dependencies. |
 | `assemble` | Explicitly requests a custom build. Starts with zero languages so the caller can choose the whole set. |
-| `java`, `python`, `go`, `csharp` | Each profile adds its language module as a direct dependency. |
+| `java`, `python`, `go`, `csharp`, `cpp` | Each profile adds its language module as a direct dependency. |
 
 From the repository root, run `mvn clean package` for the default plugin or
 `mvn clean package -Passemble,<profiles>` with a comma-separated list of language
@@ -309,12 +310,15 @@ reads the properties the script sets.
 Language profiles in the plugin POM select dependencies. When the `go` profile
 is active, the Go module prepares the analyzer's source archives and notices in
 an attached redistribution JAR. The Go profile includes that JAR alongside the
-detector, and Shade combines them into the plugin JAR. The `cpp` profile works
-the same way for sonar-cxx, and also turns off Shade's minimization: sonar-cxx
-and its libraries load classes by name. It also bundles JSR 305, which the root
-POM provides only at compile time. SonarQube's container needs its `@Nullable`
-to choose the `CxxSquidSensor` constructor that takes the custom rule
-repositories; without it, the sensor runs without the cryptography checks.
+detector, and Shade combines them into the plugin JAR. C/C++ works the same way
+for sonar-cxx, except that the default plugin bundles it. So the `cpp` module
+attaches its redistribution JAR in every build, and both the `plugin` and `cpp`
+profiles include it. Both profiles also set `shade.minimizeJar` to `false`,
+because sonar-cxx and its libraries load classes by name. They also bundle JSR
+305, which the root POM provides only at compile time. SonarQube's container
+needs its `@Nullable` to choose the `CxxSquidSensor` constructor that takes the
+custom rule repositories; without it, the sensor runs without the cryptography
+checks.
 
 SonarQube has no C/C++ analyzer of its own, so the C/C++ module also bundles the
 analyzer plugin it runs in. Its `language.properties` names that plugin's class
