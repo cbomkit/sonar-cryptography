@@ -66,9 +66,9 @@
         <!-- sonar-cxx is not published to Maven Central. JitPack builds this upstream
              pre-release tag; the cpp module declares the repository. -->
         <sonar.cxx.version>cxx-2.4.0-beta.1</sonar.cxx.version>
-        <!-- The commit of that tag, for the cpp module's third-party notice. JitPack's
-             sonar-cxx-plugin JAR records it as its Implementation-Build. -->
-        <sonar.cxx.source.revision>4d3b01d807dac4b487ca7bbe0fb7ab067eba45f3</sonar.cxx.source.revision>
+        <!-- The sonar-cxx release a C/C++ plugin requires on the server: 2.4.0 added the symbol
+             table and the custom rule repositories the C/C++ checks use. -->
+        <sonar.cxx.plugin.version>2.4.0</sonar.cxx.plugin.version>
 
         <google-java-format.version>2.0.0</google-java-format.version>
     </properties>

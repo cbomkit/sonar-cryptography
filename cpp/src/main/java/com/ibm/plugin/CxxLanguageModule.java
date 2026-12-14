@@ -20,6 +20,7 @@
 package com.ibm.plugin;
 
 import com.ibm.engine.callstack.CallContextStats;
+import com.ibm.engine.language.ScannerAnalyzers;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.rules.detection.CxxDetectionRules;
@@ -28,8 +29,8 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
- * Registers C and C++ detection. The checks run in the sonar-cxx sensor, which loads them through
- * {@link CxxCheckRegistrar}.
+ * Registers C and C++ detection. The checks run in the sensor of the sonar-cxx plugin installed on
+ * the server, which loads them through {@link CxxCheckRegistrar}.
  */
 public final class CxxLanguageModule {
 
@@ -39,7 +40,9 @@ public final class CxxLanguageModule {
     }
 
     public boolean isScannerAvailable() {
-        return true;
+        return ScannerAnalyzers.isLoadable(
+                "org.sonar.cxx.squidbridge.api.CxxCustomRuleRepository",
+                CxxLanguageModule.class.getClassLoader());
     }
 
     @Nonnull

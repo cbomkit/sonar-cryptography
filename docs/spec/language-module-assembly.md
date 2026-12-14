@@ -10,8 +10,7 @@ also name the languages directly. A single build-time selection should control
 which modules the JAR contains, which checks SonarQube registers, and which
 findings reach the cryptography bill of materials (CBOM).
 
-The default plugin supports Java, Python, C#, and C/C++, and the standalone
-library supports Java, Python, and C#.
+The default plugin and the standalone library support Java, Python, and C#.
 Both offer a source build that explicitly selects Go. The standalone
 `sonar-cryptography-lib` replaces `cbomkit-lib`.
 
@@ -29,7 +28,7 @@ Move the four language dependencies from the top-level `<dependencies>` into
 
 | Profile | What it contributes |
 | --- | --- |
-| `plugin` | Active by default. Declares `com.ibm:java`, `com.ibm:python`, `com.ibm:csharp`, and `com.ibm:cpp` as direct dependencies. |
+| `plugin` | Active by default. Declares `com.ibm:java`, `com.ibm:python`, and `com.ibm:csharp` as direct dependencies. |
 | `assemble` | Explicitly requests a custom build. Starts with zero languages so the caller can choose the whole set. |
 | `java`, `python`, `go`, `csharp`, `cpp` | Each profile adds its language module as a direct dependency. |
 
@@ -133,6 +132,7 @@ where it is used.
 | `python` | `sonar-python-plugin` | `provided`, supplied by SonarQube |
 | `go` | `sonar-go-plugin` | `compile`, bundled when a plugin build selects Go |
 | `csharp` | `cbomkit-csharp-parser` and `antlr4-runtime` | `compile`, bundled when C# is selected |
+| `cpp` | `cxx-squid`, `cxx-squid-bridge`, and `sslr-core` from sonar-cxx | `provided`, supplied by the sonar-cxx plugin installed in SonarQube |
 
 Move the Python, Go, and C# detectors out of `engine` in the same changes that
 move their dependencies. The shared modules should compile without any
@@ -198,6 +198,17 @@ and adds the comma-separated `sonarLanguageKeys` to the plugin manifest.
 The plugin key and version property determine the server installation
 requirement. Python declares `python` and `sonar.python.version` for these two
 fields. Go and C# omit them because the plugin bundles their parsers.
+
+C/C++ declares `cxx` and `sonar.cxx.plugin.version`, the first sonar-cxx release
+with the API its checks use, and also `basePlugin=cxx`. Java and Python checks
+use only their analyzer's exported `api` package. The C/C++ checks use
+sonar-cxx's parser, symbol table, and check classes, which SonarQube shares
+only with a plugin that names sonar-cxx as its base plugin. The script sets
+`sonar.basePlugin`, so the manifest records `Plugin-Base: cxx`, and SonarQube
+loads the plugin in sonar-cxx's classloader. SonarQube then ignores the whole
+plugin while sonar-cxx is not installed, so the default `plugin` profile does
+not select C/C++. The script rejects a `basePlugin` that is not also the
+required plugin, and a selection that names two base plugins.
 
 `JavaLanguageModule` supplies the Java rule definition separately from
 `JavaCheckRegistrar` and `JavaDetachedIssueSensor`. The sensor reports
@@ -310,22 +321,7 @@ reads the properties the script sets.
 Language profiles in the plugin POM select dependencies. When the `go` profile
 is active, the Go module prepares the analyzer's source archives and notices in
 an attached redistribution JAR. The Go profile includes that JAR alongside the
-detector, and Shade combines them into the plugin JAR. C/C++ works the same way
-for sonar-cxx, except that the default plugin bundles it. So the `cpp` module
-attaches its redistribution JAR in every build, and both the `plugin` and `cpp`
-profiles include it. Both profiles also set `shade.minimizeJar` to `false`,
-because sonar-cxx and its libraries load classes by name. They also bundle JSR
-305, which the root POM provides only at compile time. SonarQube's container
-needs its `@Nullable` to choose the `CxxSquidSensor` constructor that takes the
-custom rule repositories; without it, the sensor runs without the cryptography
-checks.
-
-SonarQube has no C/C++ analyzer of its own, so the C/C++ module also bundles the
-analyzer plugin it runs in. Its `language.properties` names that plugin's class
-in `bundledPluginClass`. The assembly script then generates
-`GeneratedLanguageModules.defineBundledPlugins`, which `CryptographyPlugin`
-calls first, so the bundled plugin registers its language, sensor and
-properties.
+detector, and Shade combines them into the plugin JAR.
 
 Keep each language's third-party notices in its own artifact at
 `META-INF/THIRD-PARTY-NOTICES.txt`. Store supporting license files under
@@ -342,11 +338,12 @@ assemble-languages.groovy (sonar-cryptography-plugin/src/build/assemble-language
     fail if language.properties is missing or lacks id, registrationClass or sonarLanguageKeys
     fail on a duplicate language ID
     require the server plugin key and version property together and fail if the Maven version property is missing or empty
-    if bundledPluginClass is set: fail unless it is a valid class name, and add a call to its define(context) to defineBundledPlugins
+    if basePlugin is set: fail unless it is the module's required plugin, or if the selection has another base plugin
     emit a LanguageRegistration with rule definitions and a lazy supplier that calls isScannerAvailable before creating the scanner registration
   write GeneratedLanguageModules.java and add its source root to the Maven project
   set project property sonar.requiredForLanguages to the distinct SonarQube keys, joined with commas
   set project property sonar.requirePlugins to the selected server analyzer key:version pairs, joined with commas
+  set project property sonar.basePlugin to the selected base plugin, if any
 ```
 
 ### Files that consume the generated list
@@ -356,7 +353,6 @@ These files are under `sonar-cryptography-plugin/src/main/java/com/ibm/plugin/`.
 ```text
 CryptographyPlugin (CryptographyPlugin.java)
   define(context):
-    GeneratedLanguageModules.defineBundledPlugins(context)   // e.g. sonar-cxx's CxxPlugin for C/C++
     context.addExtensions(Configuration.getPropertyDefinitions())
     for each registration in GeneratedLanguageModules.MODULES:
       context.addExtensions(registration.ruleDefinitions())

@@ -43,6 +43,7 @@ if (languageDependencies.isEmpty()) {
 def languageIds = new LinkedHashSet<String>()
 def sonarLanguageKeys = new LinkedHashSet<String>()
 def requiredPlugins = new LinkedHashMap<String, String>()
+def basePlugins = new LinkedHashSet<String>()
 def serverRequirementFields = ['requiredPluginKey', 'requiredPluginVersionProperty']
 String resourcePath = 'META-INF/cryptography/language.properties'
 def sourceBuilder = new GeneratedLanguageModulesBuilder()
@@ -87,13 +88,15 @@ for (def dependency : languageDependencies) {
         throw new IllegalStateException("${coordinates}: Invalid registration class '${registrationClass}'")
     }
 
-    // A module bundles the analyzer plugin it runs in when SonarQube provides none for its language.
-    String bundledPluginClass = descriptor.getProperty('bundledPluginClass')?.trim()
-    if (bundledPluginClass) {
-        if (!SourceVersion.isName(bundledPluginClass)) {
-            throw new IllegalStateException("${coordinates}: Invalid bundled plugin class '${bundledPluginClass}'")
+    // A module that loads the analyzer's classes, rather than only its API, runs in that plugin.
+    String basePlugin = descriptor.getProperty('basePlugin')?.trim()
+    if (basePlugin) {
+        if (!requiredPlugins.containsKey(basePlugin)) {
+            throw new IllegalStateException("${coordinates}: Base plugin '${basePlugin}' must also be the required plugin")
         }
-        sourceBuilder.addBundledPlugin(bundledPluginClass)
+        if (basePlugins.add(basePlugin) && basePlugins.size() > 1) {
+            throw new IllegalStateException("${coordinates}: A plugin has one base plugin, but the selection names ${basePlugins}")
+        }
     }
     sonarLanguageKeys.addAll(languageKeys.split(',').collect { it.trim() })
     sourceBuilder.addLanguage(registrationClass)
@@ -105,19 +108,15 @@ if (languageIds.contains('go')) {
             + 'See META-INF/THIRD-PARTY-NOTICES.txt in the plugin JAR.')
 }
 
-// A bundled analyzer registers its languages, so the server must not have the analyzer installed too.
-if (languageIds.contains('cpp')) {
-    log.warn('This build bundles sonar-cxx under the GNU Lesser General Public License v3.0. '
-            + 'See META-INF/THIRD-PARTY-NOTICES.txt in the plugin JAR. '
-            + 'Do not install the sonar-cxx plugin on the same SonarQube server.')
-}
-
 // Pass the selected language keys and server requirements to Sonar packaging.
 project.properties.setProperty('sonar.requiredForLanguages', sonarLanguageKeys.join(','))
 if (!requiredPlugins.isEmpty()) {
     project.properties.setProperty('sonar.requirePlugins', requiredPlugins.collect { key, version ->
         "${key}:${version}"
     }.join(','))
+}
+if (!basePlugins.isEmpty()) {
+    project.properties.setProperty('sonar.basePlugin', basePlugins.first())
 }
 
 // Give a custom selection a predictable name while retaining the default artifact name.
@@ -178,20 +177,14 @@ package com.ibm.plugin;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
-import org.sonar.api.Plugin;
 
 final class GeneratedLanguageModules {
     static final List<LanguageRegistration> MODULES =
             List.of(
 '''
 
-    private final List<String> bundledPlugins = []
     private final List<String> moduleEntries = []
     private final List<String> registrationMethods = []
-
-    void addBundledPlugin(String pluginClass) {
-        bundledPlugins.add("        new ${pluginClass}().define(context);".toString())
-    }
 
     void addLanguage(String registrationClass) {
         moduleEntries.add("                    register(new ${registrationClass}())".toString())
@@ -203,9 +196,6 @@ final class GeneratedLanguageModules {
                 .append(moduleEntries.join(',\n'))
                 .append(');\n\n')
                 .append('    private GeneratedLanguageModules() {}\n\n')
-                .append('    static void defineBundledPlugins(@Nonnull Plugin.Context context) {\n')
-                .append(bundledPlugins.collect { it + '\n' }.join(''))
-                .append('    }\n\n')
                 .append(registrationMethods.join('\n'))
                 .append('}\n')
                 .toString()
