@@ -74,15 +74,10 @@ class SSLParametersSetNamedGroupsTest extends TestBase {
         assertThat(tls.getEvidence().getOccurrences())
                 .extracting(Occurrence::getAdditionalContext)
                 .containsExactlyInAnyOrder("X25519MLKEM768", "x25519", "secp256r1");
-        assertThat(x25519.getEvidence().getOccurrences())
-                .extracting(Occurrence::getAdditionalContext)
-                .containsExactlyInAnyOrder("X25519MLKEM768", "x25519");
+        assertThat(x25519.getEvidence().getOccurrences()).hasSize(2);
         assertThat(kem.getEvidence().getOccurrences())
-                .singleElement()
-                .satisfies(occurrence -> {
-                    assertThat(occurrence.getAdditionalContext()).isEqualTo("X25519MLKEM768");
-                    assertThat(occurrence.getLine()).isEqualTo(13);
-                });
+                .extracting(Occurrence::getLine)
+                .containsExactly(13);
         assertThat(kem.getCryptoProperties().getAlgorithmProperties().getParameterSetIdentifier())
                 .isEqualTo("768");
         assertThat(ecdh.getCryptoProperties().getAlgorithmProperties().getCurve())

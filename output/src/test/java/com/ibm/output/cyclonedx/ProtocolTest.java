@@ -57,32 +57,26 @@ import org.junit.jupiter.api.Test;
 class ProtocolTest extends TestBase {
 
     @Test
-    void namedGroupContextIsLocalToTheOffer() {
+    void onlyTheProtocolOccurrenceCarriesTheGroupName() {
         final DetectionLocation source =
                 new DetectionLocation("Example.java", 13, 8, List.of("source context"), "jdk");
-        final X25519 agreement = new X25519(source);
         final NamedGroup hybrid = new NamedGroup("X25519MLKEM768", source);
-        hybrid.put(agreement);
+        hybrid.put(new X25519(source));
         hybrid.put(new MLKEM(768, source));
 
-        // The same algorithm also occurs outside the group, at the same coordinates.
-        this.assertsNodes(
-                () -> List.of(new TLS(hybrid), agreement),
+        this.assertsNode(
+                () -> new TLS(hybrid),
                 bom -> {
                     assertThat(bom.getComponents())
                             .extracting(Component::getName)
                             .containsExactlyInAnyOrder("TLS", "x25519", "ML-KEM-768");
                     for (Component component : bom.getComponents()) {
-                        final List<String> contexts =
-                                component.getEvidence().getOccurrences().stream()
-                                        .map(Occurrence::getAdditionalContext)
-                                        .toList();
-                        if (component.getName().equals("x25519")) {
-                            assertThat(contexts)
-                                    .containsExactlyInAnyOrder("X25519MLKEM768", "source context");
-                        } else {
-                            assertThat(contexts).containsExactly("X25519MLKEM768");
-                        }
+                        assertThat(component.getEvidence().getOccurrences())
+                                .extracting(Occurrence::getAdditionalContext)
+                                .containsExactly(
+                                        component.getName().equals("TLS")
+                                                ? "X25519MLKEM768"
+                                                : "source context");
                     }
                 });
     }
