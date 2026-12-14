@@ -72,6 +72,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -96,6 +97,7 @@ import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
+import org.cyclonedx.model.component.crypto.ProtocolProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.evidence.Occurrence;
@@ -235,9 +237,14 @@ public class CBOMOutputFile implements IOutputFile {
     }
 
     private void createProtocolComponent(@Nullable String parentBomRef, @Nonnull Protocol node) {
+        // A protocol merges into the one already reported under its name, so its suites'
+        // algorithms belong under that component's reference rather than a discarded one.
+        final Component reported = this.components.get(node.asString());
         Map<Class<? extends INode>, INode> children = node.getChildren();
         Component protocol =
-                ProtocolComponentBuilder.create(this::createAlgorithmComponent)
+                ProtocolComponentBuilder.create((ref, algorithm) ->
+                                createAlgorithmComponent(
+                                        reported == null ? ref : reported.getBomRef(), algorithm))
                         .name(node)
                         .type(node)
                         .version(children.get(com.ibm.mapper.model.Version.class))
@@ -250,30 +257,20 @@ public class CBOMOutputFile implements IOutputFile {
         }
         addComponentAndDependencies(protocol, optionalId.get(), parentBomRef, node);
 
-        Dependency protocolDependency = dependencies.get(protocol.getBomRef());
+        final Component kept = this.components.get(optionalId.get());
+        Dependency protocolDependency = dependencies.get(kept.getBomRef());
         if (protocolDependency != null) {
             List<String> cryptoRefs =
                     protocolDependency.getDependencies().stream().map(Dependency::getRef).toList();
-            protocol.getCryptoProperties().getProtocolProperties().setCryptoRefArray(cryptoRefs);
+            kept.getCryptoProperties().getProtocolProperties().setCryptoRefArray(cryptoRefs);
         }
     }
 
     private void createCipherSuiteComponent(
             @Nullable String parentBomRef, @Nonnull CipherSuite node) {
         final TLS tls = new TLS(node.getDetectionContext());
-        Component protocol =
-                ProtocolComponentBuilder.create(this::createAlgorithmComponent)
-                        .name(tls)
-                        .type(tls)
-                        .version(null)
-                        .cipherSuites(new CipherSuiteCollection(List.of(node)))
-                        .occurrences(createOccurrenceForm(node.getDetectionContext()))
-                        .build();
-        final Optional<String> optionalId = getIdentifierFunction().apply(protocol);
-        if (optionalId.isEmpty()) {
-            return;
-        }
-        addComponentAndDependencies(protocol, optionalId.get(), parentBomRef, node);
+        tls.put(new CipherSuiteCollection(List.of(node)));
+        createProtocolComponent(parentBomRef, tls);
     }
 
     @Nullable private String createRelatedCryptoMaterialComponent(
@@ -307,9 +304,10 @@ public class CBOMOutputFile implements IOutputFile {
      * Merges the crypto properties of {@code incoming} into {@code kept}, which share a name.
      *
      * <p>{@code cryptoFunctions} become the union, since together the occurrences perform every
-     * function any of them performs. A single-valued property is kept only if both state the same
-     * value and is cleared otherwise. A cleared value never comes back, so the result does not
-     * depend on the order of the detections. Nothing is shared with {@code incoming}.
+     * function any of them performs, and so do a protocol's cipher suites and crypto references. A
+     * single-valued property is kept only if both state the same value and is cleared otherwise. A
+     * cleared value never comes back, so the result does not depend on the order of the detections.
+     * Nothing is shared with {@code incoming}.
      */
     static void mergeCryptoProperties(@Nonnull Component kept, @Nonnull Component incoming) {
         final CryptoProperties from = incoming.getCryptoProperties();
@@ -323,6 +321,10 @@ public class CBOMOutputFile implements IOutputFile {
             kept.setCryptoProperties(into);
         } else if (from != null && from.getAssetType() != into.getAssetType()) {
             // different kinds of asset under one name: nothing to compare
+            return;
+        }
+        if (into.getAssetType() == AssetType.PROTOCOL) {
+            mergeProtocolProperties(into, from);
             return;
         }
         if (into.getAssetType() != AssetType.ALGORITHM) {
@@ -375,6 +377,62 @@ public class CBOMOutputFile implements IOutputFile {
         }
         final T value = property.apply(target);
         return Objects.equals(value, property.apply(source)) ? value : null;
+    }
+
+    private static void mergeProtocolProperties(
+            @Nonnull CryptoProperties into, @Nullable CryptoProperties from) {
+        final ProtocolProperties source = from == null ? null : from.getProtocolProperties();
+        ProtocolProperties target = into.getProtocolProperties();
+        if (target == null) {
+            // every single-valued property is cleared, so only the lists are left
+            target = new ProtocolProperties();
+            into.setProtocolProperties(target);
+        } else if (source == null) {
+            target.setType(null);
+            target.setVersion(null);
+        } else {
+            target.setType(
+                    Objects.equals(target.getType(), source.getType()) ? target.getType() : null);
+            target.setVersion(
+                    Objects.equals(target.getVersion(), source.getVersion())
+                            ? target.getVersion()
+                            : null);
+        }
+        target.setCipherSuites(
+                unionCipherSuites(
+                        target.getCipherSuites(),
+                        source == null ? null : source.getCipherSuites()));
+        target.setCryptoRefArray(
+                union(
+                        target.getCryptoRefArray(),
+                        source == null ? null : source.getCryptoRefArray()));
+    }
+
+    /** Cipher suites by name in order of first appearance, each with the union of its lists. */
+    @Nullable private static List<org.cyclonedx.model.component.crypto.CipherSuite> unionCipherSuites(
+            @Nullable List<org.cyclonedx.model.component.crypto.CipherSuite> first,
+            @Nullable List<org.cyclonedx.model.component.crypto.CipherSuite> second) {
+        final Map<String, org.cyclonedx.model.component.crypto.CipherSuite> byName =
+                new LinkedHashMap<>();
+        Stream.concat(
+                        first == null ? Stream.empty() : first.stream(),
+                        second == null ? Stream.empty() : second.stream())
+                .forEach(suite -> {
+                    final org.cyclonedx.model.component.crypto.CipherSuite merged =
+                            byName.computeIfAbsent(
+                                    suite.getName(),
+                                    name -> {
+                                        final org.cyclonedx.model.component.crypto.CipherSuite
+                                                copy =
+                                                        new org.cyclonedx.model.component.crypto
+                                                                .CipherSuite();
+                                        copy.setName(name);
+                                        return copy;
+                                    });
+                    merged.setAlgorithms(union(merged.getAlgorithms(), suite.getAlgorithms()));
+                    merged.setIdentifiers(union(merged.getIdentifiers(), suite.getIdentifiers()));
+                });
+        return byName.isEmpty() ? null : new ArrayList<>(byName.values());
     }
 
     /** Union in order of first appearance; {@code null} if empty, so the field stays absent. */
