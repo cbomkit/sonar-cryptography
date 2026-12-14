@@ -4,17 +4,17 @@ import javax.crypto.KeyGenerator;
 
 class InlineReceiverTestFile {
     void oneExplicitSize() throws GeneralSecurityException {
-        KeyGenerator.getInstance("HmacSHA256").init(384); // Noncompliant {{(Key) HMAC}}
+        KeyGenerator.getInstance("HmacSHA256").init(384); // Noncompliant {{(SecretKey) HMAC}}
         KeyGenerator.getInstance("AES").generateKey(); // Noncompliant {{(SecretKey) AES}}
     }
 
     void twoExplicitSizes() throws GeneralSecurityException {
         KeyGenerator.getInstance("AES").init(128); // Noncompliant {{(SecretKey) AES}}
-        KeyGenerator.getInstance("HmacSHA256").init(256); // Noncompliant {{(Key) HMAC}}
+        KeyGenerator.getInstance("HmacSHA256").init(256); // Noncompliant {{(SecretKey) HMAC}}
     }
 
     void separateVariables() throws GeneralSecurityException {
-        KeyGenerator mac = KeyGenerator.getInstance("HmacSHA256"); // Noncompliant {{(Key) HMAC}}
+        KeyGenerator mac = KeyGenerator.getInstance("HmacSHA256"); // Noncompliant {{(SecretKey) HMAC}}
         mac.init(384);
         KeyGenerator aes = KeyGenerator.getInstance("AES"); // Noncompliant {{(SecretKey) AES}}
         aes.generateKey();
