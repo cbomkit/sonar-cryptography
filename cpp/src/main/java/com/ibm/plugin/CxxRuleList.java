@@ -20,6 +20,7 @@
 package com.ibm.plugin;
 
 import com.ibm.plugin.rules.CxxInventoryRule;
+import com.ibm.plugin.rules.CxxNoMD5UseRule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -38,7 +39,7 @@ public final class CxxRuleList {
 
     /** These rules are going to target MAIN code only */
     public static @Nonnull List<Class<?>> getCxxChecks() {
-        return List.of(CxxInventoryRule.class);
+        return List.of(CxxInventoryRule.class, CxxNoMD5UseRule.class);
     }
 
     /** These rules are going to target TEST code only */
