@@ -48,11 +48,10 @@ public final class SSLSetParameters extends DetectionRuleSet<Tree> {
                     .withMethodParameter("javax.net.ssl.SSLParameters")
                     .addDependingDetectionRules(
                             Stream.of(
-                                            RuleSets.rulesOf(SSLParametersSetProtocols.class)
-                                                    .stream(),
-                                            RuleSets.rulesOf(SSLParametersSetCipherSuites.class)
-                                                    .stream())
-                                    .flatMap(i -> i)
+                                            RuleSets.rulesOf(SSLParametersSetProtocols.class),
+                                            RuleSets.rulesOf(SSLParametersSetCipherSuites.class),
+                                            RuleSets.rulesOf(SSLParametersSetNamedGroups.class))
+                                    .flatMap(List::stream)
                                     .toList())
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
                     .withoutDependingDetectionRules();

@@ -46,8 +46,8 @@ import org.sonar.plugins.java.api.tree.Tree;
  *
  * <p>The {@code SSLParameters} constructors are read here as well. They take the suites and the
  * versions directly, which makes them a complete statement on their own -- unlike {@code
- * setProtocols} and {@code setCipherSuites}, which are read only once the parameters object reaches
- * {@code setSSLParameters} (see {@link SSLSetParameters}).
+ * setProtocols}, {@code setCipherSuites} and {@code setNamedGroups}, which are read only once the
+ * parameters object reaches {@code setSSLParameters} (see {@link SSLSetParameters}).
  *
  * <p>Both setters take a real {@code String[]} rather than varargs, so one rule covers every call
  * -- no rule per argument count, as dcm4che's varargs setters need.
