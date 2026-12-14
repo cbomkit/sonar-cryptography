@@ -28,7 +28,10 @@ import com.ibm.mapper.mapper.pyca.PycaCipherMapper;
 import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
 import com.ibm.mapper.mapper.pyca.PycaMacMapper;
 import com.ibm.mapper.model.Cipher;
+import com.ibm.mapper.model.EnrichmentHints;
+import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.algorithms.CMAC;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -89,8 +92,12 @@ public final class PycaMacContextTranslator implements IContextTranslation<Tree>
                     default -> Optional.empty();
                 };
             }
-        } else if (value instanceof HmacAction hmac) {
-            return Optional.of(new HMAC(detectionLocation, hmac.usesDefaultDigest()));
+        } else if (value instanceof HmacAction action) {
+            final HMAC hmac = new HMAC(detectionLocation);
+            if (action.usesDefaultDigest()) {
+                EnrichmentHints.add(hmac, new DefaultRequested(MessageDigest.class));
+            }
+            return Optional.of(hmac);
         } else if (value instanceof ValueAction<Tree> action) {
             final PycaMacMapper macMapper = new PycaMacMapper();
             return macMapper.parse(action.asString(), detectionLocation).map(n -> n);

@@ -34,6 +34,7 @@ import com.ibm.enricher.algorithm.TagOrDigestEnricher;
 import com.ibm.enricher.algorithm.pyca.PycaAesXtsEnricher;
 import com.ibm.enricher.algorithm.pycryptodome.PyCryptodomeHmacEnricher;
 import com.ibm.enricher.key.SecretKeyEnricher;
+import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.INode;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -128,6 +129,8 @@ public final class Enricher {
         for (final IEnricher enricher : SHARED_ENRICHERS) {
             node = enricher.enrich(node);
         }
+        // Hints describe this call only. Discard even those no rule recognized before descending.
+        node.removeChildOfType(EnrichmentHints.class);
         return node;
     }
 }

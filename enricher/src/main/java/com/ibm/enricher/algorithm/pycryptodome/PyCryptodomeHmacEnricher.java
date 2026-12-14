@@ -20,6 +20,8 @@
 package com.ibm.enricher.algorithm.pycryptodome;
 
 import com.ibm.enricher.IEnricher;
+import com.ibm.mapper.model.EnrichmentHints;
+import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
@@ -33,8 +35,8 @@ public final class PyCryptodomeHmacEnricher implements IEnricher {
     @Nonnull
     public INode enrich(@Nonnull INode node) {
         if (node instanceof HMAC hmac
-                && hmac.usesDefaultDigest()
-                && hmac.hasChildOfType(MessageDigest.class).isEmpty()) {
+                && hmac.hasChildOfType(MessageDigest.class).isEmpty()
+                && EnrichmentHints.has(hmac, new DefaultRequested(MessageDigest.class))) {
             hmac.put(new MD5(MessageDigest.class, hmac.getDetectionContext(), NodeOrigin.DEFAULT));
         }
         return node;

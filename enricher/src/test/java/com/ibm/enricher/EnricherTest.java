@@ -21,6 +21,8 @@ package com.ibm.enricher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.model.EnrichmentHints;
+import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
@@ -138,21 +140,33 @@ class EnricherTest {
     @Test
     void onlyDefaultsHmacForPyCryptodomeCallsThatRequestIt() {
         final DetectionLocation location = location("pycryptodome");
-        final HMAC omitted = new HMAC(location, true);
+        final HMAC omitted = new HMAC(location);
         final HMAC unknown = new HMAC(location);
-        final HMAC otherLibrary = new HMAC(location("cryptography"), true);
-        final HMAC resolved = new HMAC(location, true);
+        final HMAC otherParameter = new HMAC(location);
+        final HMAC otherLibrary = new HMAC(location("cryptography"));
+        final HMAC resolved = new HMAC(location);
+        for (HMAC hmac : List.of(omitted, otherLibrary, resolved)) {
+            EnrichmentHints.add(hmac, new DefaultRequested(MessageDigest.class));
+        }
+        EnrichmentHints.add(otherParameter, new DefaultRequested(KeyLength.class));
         resolved.put(new SHA2(256, location));
         final Enricher enricher = new Enricher();
 
-        enricher.enrich(location.libraryIfAny(), List.of(omitted, unknown, otherLibrary, resolved));
+        final List<INode> enriched =
+                enricher.enrich(
+                        location.libraryIfAny(),
+                        List.of(omitted, unknown, otherParameter, otherLibrary, resolved));
 
         assertThat(omitted.asString()).isEqualTo("HMAC-MD5");
         assertThat(omitted.hasChildOfType(MessageDigest.class).map(INode::getOrigin))
                 .contains(NodeOrigin.DEFAULT);
         assertThat(unknown.hasChildOfType(MessageDigest.class)).isEmpty();
+        assertThat(otherParameter.hasChildOfType(MessageDigest.class)).isEmpty();
         assertThat(otherLibrary.hasChildOfType(MessageDigest.class)).isEmpty();
         assertThat(resolved.asString()).isEqualTo("HMAC-SHA-256");
+        assertThat(enriched)
+                .allSatisfy(
+                        node -> assertThat(node.hasChildOfType(EnrichmentHints.class)).isEmpty());
     }
 
     @Test

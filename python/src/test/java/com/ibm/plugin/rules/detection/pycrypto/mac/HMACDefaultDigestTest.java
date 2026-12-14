@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.MacContext;
+import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
@@ -68,6 +69,7 @@ class HMACDefaultDigestTest extends TestBase {
         INode mac = nodes.get(0);
         assertThat(mac.getKind()).isEqualTo(Mac.class);
         assertThat(mac.asString()).isEqualTo("HMAC-MD5");
+        assertThat(mac.hasChildOfType(EnrichmentHints.class)).isEmpty();
         assertThat(mac.hasChildOfType(MessageDigest.class).map(INode::getOrigin))
                 .contains(NodeOrigin.DEFAULT);
     }

@@ -137,6 +137,19 @@ Indeed, we can get additional information from the documentation of a cryptograp
 Maybe our algorithm has a default mode when no mode is specified in the code, in such case we can "enrich" the translated tree with this default mode.
 Additionally, we can enrich most cryptography assets with an [object identifier](https://en.wikipedia.org/wiki/Object_identifier) (OID) that uniquely identifies an algorithm and plays an important role in a CBOM.
 
+When enrichment depends on how a call was written, pass that fact from translation using
+[`EnrichmentHints`](../mapper/src/main/java/com/ibm/mapper/model/EnrichmentHints.java).
+For example, PyCryptodome's `HMAC.new(key)` and `HMAC.new(key, digestmod=None)` request a default
+digest. `HMAC.new(key, digestmod=unknown)` also has no resolved digest, but the caller supplied one.
+Only the first two calls get `EnrichmentHints.add(hmac, new DefaultRequested(MessageDigest.class))`.
+The [library enricher](../enricher/src/main/java/com/ibm/enricher/algorithm/pycryptodome/PyCryptodomeHmacEnricher.java)
+checks that hint and supplies MD5 with `NodeOrigin.DEFAULT` if no digest is already present.
+
+Use the child kind as the parameter for other defaults, such as `KeyLength.class` or `Mode.class`.
+For other conditions, define an immutable record or enum implementing `EnrichmentHints.Hint`.
+Several hints can coexist on one node. The enricher removes them after processing that node, even
+when no rule applies.
+
 > [!TIP]  
 > The process of translation is also explained with more details in [*Writing new detection rules for the Sonar Cryptography Plugin*](./DETECTION_RULE_STRUCTURE.md).
 
