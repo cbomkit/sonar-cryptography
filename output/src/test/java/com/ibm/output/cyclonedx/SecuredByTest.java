@@ -1,0 +1,312 @@
+/*
+ * Sonar Cryptography Plugin
+ * Copyright (C) 2026 PQCA
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.output.cyclonedx;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.PasswordBasedEncryption;
+import com.ibm.mapper.model.PrivateKey;
+import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.SecuredBy;
+import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.HMAC;
+import com.ibm.mapper.model.algorithms.PBES2;
+import com.ibm.mapper.model.algorithms.PBKDF2;
+import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOutputFile;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
+import org.cyclonedx.Version;
+import org.cyclonedx.generators.BomGeneratorFactory;
+import org.cyclonedx.parsers.JsonParser;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Covers the algorithm that protects an encrypted private key, reported as {@code securedBy}.
+ *
+ * <p>The fixture is a PKCS#8 {@code EncryptedPrivateKeyInfo} protected by PBES2 with
+ * PBKDF2-HMAC-SHA-256 and AES-256-CBC, as in cbomkit-theia's {@code encrypted_key/dir/pbes2.pem}.
+ */
+class SecuredByTest {
+    private static final DetectionLocation KEY_LOCATION =
+            new DetectionLocation("keys/pbes2.pem", 1, 0);
+    private static final DetectionLocation ALGORITHM_LOCATION =
+            new DetectionLocation("algorithms.txt");
+    private static final String PBES2_NAME = "PBES2-AES-256-CBC";
+    private static final String PBES2_OID = "1.2.840.113549.1.5";
+
+    private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void referencesTheEmittedPbes2ComponentWithItsKdfAndCipher() throws Exception {
+        // The key algorithm is unknown; only the envelope's scheme is reported.
+        PrivateKey key = new PrivateKey(KEY_LOCATION, "PKCS#8", null, new SecuredBy(pbes2()));
+        JsonNode document = document(key);
+
+        // The scheme is a component of its own, and securedBy resolves to it.
+        JsonNode properties = rcm(key(document, "private-key"));
+        JsonNode scheme = named(document, PBES2_NAME);
+        assertThat(scheme.at("/cryptoProperties/oid").asText()).isEqualTo(PBES2_OID);
+        assertThat(properties.at("/securedBy/algorithmRef").asText())
+                .isEqualTo(scheme.required("bom-ref").asText());
+        assertThat(properties.has("algorithmRef")).isFalse();
+        assertThat(properties.required("format").asText()).isEqualTo("PKCS#8");
+
+        // The scheme keeps its KDF and cipher, which keep their own parameters.
+        JsonNode kdf = named(document, "PBKDF2-HMAC-SHA-256");
+        JsonNode cipher = named(document, "AES-256-CBC");
+        assertThat(dependsOn(document, scheme))
+                .containsExactlyInAnyOrder(
+                        kdf.required("bom-ref").asText(), cipher.required("bom-ref").asText());
+        assertThat(cipher.at("/cryptoProperties/algorithmProperties/mode").asText())
+                .isEqualTo("cbc");
+        JsonNode hmac = named(document, "HMAC-SHA-256");
+        assertThat(dependsOn(document, kdf)).containsExactly(hmac.required("bom-ref").asText());
+        assertThat(dependsOn(document, hmac))
+                .containsExactly(named(document, "SHA-256").required("bom-ref").asText());
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void keepsTheKeyAlgorithmAndTheProtectingAlgorithmApart() throws Exception {
+        // An RSA key exported inside a PBES2 envelope.
+        PrivateKey key =
+                new PrivateKey(
+                        KEY_LOCATION,
+                        "PKCS#8",
+                        new RSA(2048, KEY_LOCATION),
+                        new SecuredBy(pbes2()));
+        JsonNode document = document(key);
+
+        // Each reference names exactly one algorithm, and neither names the other.
+        JsonNode properties = rcm(key(document, "private-key"));
+        String rsa = named(document, "RSA-2048").required("bom-ref").asText();
+        String scheme = named(document, PBES2_NAME).required("bom-ref").asText();
+        assertThat(rsa).isNotEqualTo(scheme);
+        assertThat(properties.required("algorithmRef").asText()).isEqualTo(rsa);
+        assertThat(properties.at("/securedBy/algorithmRef").asText()).isEqualTo(scheme);
+
+        // The key depends on both, while neither algorithm depends on the other.
+        assertThat(dependsOn(document, key(document, "private-key")))
+                .containsExactlyInAnyOrder(rsa, scheme);
+        assertThat(dependsOn(document, named(document, PBES2_NAME))).doesNotContain(rsa);
+        assertThat(dependsOn(document, named(document, "RSA-2048"))).doesNotContain(scheme);
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void omitsSecuredByWhenNoProtectingAlgorithmIsKnown() throws Exception {
+        // A plain key and a key with an unknown algorithm are both left unprotected.
+        JsonNode document =
+                document(
+                        new PrivateKey(KEY_LOCATION, "PEM", new RSA(2048, ALGORITHM_LOCATION)),
+                        new PublicKey(KEY_LOCATION, "PEM"));
+
+        // No protection is invented from the key's format or its own algorithm.
+        for (String type : List.of("private-key", "public-key")) {
+            assertThat(rcm(key(document, type)).has("securedBy")).isFalse();
+        }
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void writesTheMechanismOnlyWhenTheCallerSuppliesOne() throws Exception {
+        // Two keys in the same scheme, only one with a stated mechanism.
+        PrivateKey without = new PrivateKey(KEY_LOCATION, "PKCS#8", null, new SecuredBy(pbes2()));
+        PrivateKey with =
+                new PrivateKey(KEY_LOCATION, "PKCS#8", null, new SecuredBy(pbes2(), "Software"));
+        JsonNode document = document(without, with);
+
+        // The mechanism is copied verbatim, never defaulted.
+        JsonNode withoutSecuredBy = rcm(component(document, without)).required("securedBy");
+        JsonNode withSecuredBy = rcm(component(document, with)).required("securedBy");
+        assertThat(withoutSecuredBy.has("mechanism")).isFalse();
+        assertThat(withSecuredBy.required("mechanism").asText()).isEqualTo("Software");
+
+        // Both refer to the one scheme component that the identical schemes merge into.
+        String scheme = named(document, PBES2_NAME).required("bom-ref").asText();
+        assertThat(withoutSecuredBy.required("algorithmRef").asText()).isEqualTo(scheme);
+        assertThat(withSecuredBy.required("algorithmRef").asText()).isEqualTo(scheme);
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void copiesAndRecastsReportTheSameProtection() throws Exception {
+        // A copy and a recast to another key kind must both keep the protecting scheme.
+        PrivateKey key =
+                new PrivateKey(KEY_LOCATION, "PKCS#8", null, new SecuredBy(pbes2(), "Software"));
+        SecretKey recast = new SecretKey(key);
+        JsonNode document = document(key.deepCopy(), recast);
+
+        // The copy merges into the original's component; the recast has its own.
+        String scheme = named(document, PBES2_NAME).required("bom-ref").asText();
+        for (Key input : List.of(key, recast)) {
+            JsonNode securedBy = rcm(component(document, input)).required("securedBy");
+            assertThat(securedBy.required("algorithmRef").asText()).isEqualTo(scheme);
+            assertThat(securedBy.required("mechanism").asText()).isEqualTo("Software");
+        }
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void addingTheSameKeyTwiceProducesOneDependencyOnTheScheme() throws Exception {
+        // The original and its copy describe the same key and its one envelope.
+        PrivateKey key =
+                new PrivateKey(
+                        KEY_LOCATION,
+                        "PKCS#8",
+                        new RSA(2048, KEY_LOCATION),
+                        new SecuredBy(pbes2()));
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(key));
+        output.add(List.of(key.deepCopy()));
+        JsonNode document = serialize(output);
+
+        // The key has one entry in the graph, listing each algorithm once.
+        JsonNode emittedKey = key(document, "private-key");
+        String scheme = named(document, PBES2_NAME).required("bom-ref").asText();
+        List<JsonNode> entries = dependencies(document, emittedKey);
+        assertThat(entries).hasSize(1);
+        assertThat(dependsOn(document, emittedKey))
+                .containsOnlyOnce(scheme)
+                .containsExactlyInAnyOrder(
+                        scheme, named(document, "RSA-2048").required("bom-ref").asText());
+        assertThat(rcm(emittedKey).at("/securedBy/algorithmRef").asText()).isEqualTo(scheme);
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void omitsSecuredByWhenItsAlgorithmWasRemoved() throws Exception {
+        // A mechanism without an algorithm would describe protection by nothing.
+        PrivateKey key =
+                new PrivateKey(KEY_LOCATION, "PKCS#8", null, new SecuredBy(pbes2(), "Software"));
+        key.getSecuredBy().orElseThrow().removeChildOfType(PasswordBasedEncryption.class);
+        JsonNode document = document(key);
+
+        // Nothing is reported or referenced for the missing algorithm.
+        assertThat(rcm(key(document, "private-key")).has("securedBy")).isFalse();
+        assertThat(document.required("components").size()).isEqualTo(1);
+        assertReferencesResolve(document);
+    }
+
+    private static PBES2 pbes2() {
+        // PBES2 with PBKDF2-HMAC-SHA-256 and AES-256-CBC, each with its own detection location.
+        PBES2 scheme = new PBES2(KEY_LOCATION);
+        scheme.put(new PBKDF2(new HMAC(new SHA2(256, KEY_LOCATION))));
+        scheme.put(new AES(256, new CBC(KEY_LOCATION), KEY_LOCATION));
+        return scheme;
+    }
+
+    private JsonNode document(INode... nodes) throws Exception {
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(nodes));
+        return serialize(output);
+    }
+
+    private JsonNode serialize(CBOMOutputFile output) throws Exception {
+        // Validate the actual serialized report rather than only its Java model.
+        String serialized =
+                BomGeneratorFactory.createJson(Version.VERSION_16, output.getBom()).toJsonString();
+        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        return json.readTree(serialized);
+    }
+
+    private Stream<JsonNode> components(JsonNode document) {
+        return StreamSupport.stream(document.required("components").spliterator(), false);
+    }
+
+    private JsonNode named(JsonNode document, String name) {
+        return components(document)
+                .filter(component -> name.equals(component.path("name").asText()))
+                .reduce((first, second) -> {
+                    throw new AssertionError("More than one component named " + name);
+                })
+                .orElseThrow(() -> new AssertionError("No component named " + name));
+    }
+
+    private JsonNode key(JsonNode document, String type) {
+        return components(document)
+                .filter(component -> type.equals(rcm(component).path("type").asText()))
+                .reduce((first, second) -> {
+                    throw new AssertionError("More than one " + type);
+                })
+                .orElseThrow(() -> new AssertionError("No " + type));
+    }
+
+    private JsonNode component(JsonNode document, Key key) {
+        return components(document)
+                .filter(component ->
+                        key.getUuid().toString().equals(component.path("bom-ref").asText()))
+                .findFirst()
+                .orElseThrow();
+    }
+
+    private static JsonNode rcm(JsonNode component) {
+        return component.at("/cryptoProperties/relatedCryptoMaterialProperties");
+    }
+
+    private List<JsonNode> dependencies(JsonNode document, JsonNode component) {
+        return StreamSupport.stream(document.path("dependencies").spliterator(), false)
+                .filter(dependency -> dependency.path("ref").equals(component.required("bom-ref")))
+                .toList();
+    }
+
+    private List<String> dependsOn(JsonNode document, JsonNode component) {
+        return dependencies(document, component).stream()
+                .flatMap(dependency ->
+                        StreamSupport.stream(dependency.path("dependsOn").spliterator(), false))
+                .map(JsonNode::asText)
+                .toList();
+    }
+
+    private void assertReferencesResolve(JsonNode document) {
+        // Every securedBy, algorithmRef and dependency reference names an emitted component.
+        Set<String> refs = new HashSet<>();
+        components(document).forEach(component -> refs.add(component.required("bom-ref").asText()));
+        assertThat(refs).hasSize(document.required("components").size());
+        components(document)
+                .forEach(component -> {
+                    JsonNode properties = rcm(component);
+                    for (String pointer : List.of("/algorithmRef", "/securedBy/algorithmRef")) {
+                        JsonNode ref = properties.at(pointer);
+                        if (!ref.isMissingNode()) {
+                            assertThat(refs).contains(ref.asText());
+                        }
+                    }
+                });
+        for (JsonNode dependency : document.path("dependencies")) {
+            assertThat(refs).contains(dependency.required("ref").asText());
+            for (JsonNode target : dependency.path("dependsOn")) {
+                assertThat(refs).contains(target.asText());
+            }
+        }
+    }
+}

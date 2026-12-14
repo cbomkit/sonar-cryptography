@@ -21,6 +21,9 @@ package com.ibm.enricher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.AuthenticatedEncryption;
+import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
@@ -32,6 +35,8 @@ import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.PublicKeyEncryption;
+import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
@@ -45,6 +50,7 @@ import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.mode.XTS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
@@ -252,6 +258,47 @@ class EnricherTest {
         assertThat(enriched.getFirst().asString()).isEqualTo("AES-CBC");
         assertThat(enriched.getFirst().hasChildOfType(Oid.class).orElseThrow().asString())
                 .isEqualTo("2.16.840.1.101.3.4.1");
+    }
+
+    @Test
+    void leavesAKeyProtectedByABlockCipherPrivateAndEnrichesTheCipher() {
+        // A legacy PEM key with a DEK-Info header is protected by a bare AES-256-CBC.
+        final DetectionLocation location = location("jdk");
+        final AES cipher = new AES(256, new CBC(location), location);
+        final PrivateKey key =
+                new PrivateKey(location, "PEM", new RSA(location), new SecuredBy(cipher));
+
+        // The protecting cipher must not make the key a secret key of that cipher.
+        final INode enriched = new Enricher().enrich(Optional.of("jdk"), List.of(key)).getFirst();
+        assertThat(enriched).isInstanceOf(PrivateKey.class);
+        assertThat(enriched.hasChildOfType(BlockCipher.class)).isEmpty();
+        assertThat(enriched.hasChildOfType(PublicKeyEncryption.class)).isPresent();
+
+        // Enrichment still reaches the wrapped cipher.
+        final Algorithm protecting =
+                ((PrivateKey) enriched).getSecuredBy().orElseThrow().getAlgorithm().orElseThrow();
+        assertThat(protecting.hasChildOfType(Oid.class).map(INode::asString))
+                .contains("2.16.840.1.101.3.4.1.42");
+    }
+
+    @Test
+    void replacesAProtectingCipherWhoseKindChangesDuringEnrichment() {
+        // An OpenSSH container encrypted with aes256-gcm@openssh.com.
+        final DetectionLocation location = location("jdk");
+        final AES cipher = new AES(256, new GCM(location), location);
+        final PrivateKey key = new PrivateKey(location, "OpenSSH", null, new SecuredBy(cipher));
+
+        // AES-GCM becomes an authenticated encryption, and only that one remains.
+        new Enricher().enrich(Optional.of("jdk"), List.of(key));
+        final SecuredBy securedBy = key.getSecuredBy().orElseThrow();
+        assertThat(securedBy.getChildren().values())
+                .filteredOn(Algorithm.class::isInstance)
+                .singleElement()
+                .satisfies(algorithm -> {
+                    assertThat(algorithm.getKind()).isEqualTo(AuthenticatedEncryption.class);
+                    assertThat(algorithm.asString()).isEqualTo("AES-256-GCM");
+                });
+        assertThat(key.hasChildOfType(AuthenticatedEncryption.class)).isEmpty();
     }
 
     private DetectionLocation location(String library) {

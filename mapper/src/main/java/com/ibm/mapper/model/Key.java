@@ -74,6 +74,15 @@ public class Key implements IAsset, Cloneable {
             @Nullable String keyFormat,
             @Nullable IAlgorithm algorithm,
             @Nonnull Class<? extends Key> asKind) {
+        this(detectionLocation, keyFormat, algorithm, null, asKind);
+    }
+
+    protected Key(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm,
+            @Nullable SecuredBy securedBy,
+            @Nonnull Class<? extends Key> asKind) {
         // Give keys a stable identity even when their algorithm is unknown.
         this.uuid = UUID.randomUUID();
         if (algorithm == null) {
@@ -88,15 +97,23 @@ public class Key implements IAsset, Cloneable {
         this.detectionLocation = detectionLocation;
         this.keyFormat = keyFormat;
 
-        // Only the supplied key algorithm belongs here, never its envelope's encryption algorithm.
+        // Only the supplied key algorithm belongs here; the envelope's algorithm stays wrapped.
         if (algorithm != null) {
             this.children.put(algorithm.getKind(), algorithm);
+        }
+        if (securedBy != null) {
+            this.children.put(securedBy.getKind(), securedBy);
         }
     }
 
     @Nonnull
     public Optional<String> getKeyFormat() {
         return Optional.ofNullable(keyFormat);
+    }
+
+    @Nonnull
+    public Optional<SecuredBy> getSecuredBy() {
+        return hasChildOfType(SecuredBy.class).map(SecuredBy.class::cast);
     }
 
     @Nonnull
