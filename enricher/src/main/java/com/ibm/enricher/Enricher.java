@@ -32,7 +32,10 @@ import com.ibm.enricher.algorithm.SHA3Enricher;
 import com.ibm.enricher.algorithm.SignatureEnricher;
 import com.ibm.enricher.algorithm.TagOrDigestEnricher;
 import com.ibm.enricher.algorithm.pyca.PycaAesXtsEnricher;
+import com.ibm.enricher.algorithm.pycryptodome.PyCryptodomeHmacEnricher;
+import com.ibm.enricher.algorithm.pycryptodome.PyCryptodomeKeyAgreementEnricher;
 import com.ibm.enricher.key.SecretKeyEnricher;
+import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.INode;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -46,7 +49,12 @@ public final class Enricher {
     /** Keyed by the library id a rule set declares in {@code @LibraryVersions}. */
     @Nonnull
     private static final Map<String, List<IEnricher>> LIBRARY_ENRICHERS =
-            Map.of("cryptography", List.of(new PycaAesXtsEnricher()));
+            Map.of(
+                    "cryptography", List.of(new PycaAesXtsEnricher()),
+                    "pycryptodome",
+                            List.of(
+                                    new PyCryptodomeHmacEnricher(),
+                                    new PyCryptodomeKeyAgreementEnricher()));
 
     @Nonnull
     private static final List<IEnricher> SHARED_ENRICHERS =
@@ -125,6 +133,8 @@ public final class Enricher {
         for (final IEnricher enricher : SHARED_ENRICHERS) {
             node = enricher.enrich(node);
         }
+        // Hints describe this call only. Discard even those no rule recognized before descending.
+        node.removeChildOfType(EnrichmentHints.class);
         return node;
     }
 }

@@ -32,9 +32,6 @@ import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.junit.Before;
-import org.slf4j.event.Level;
-import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.symbols.Symbol;
@@ -62,12 +59,6 @@ public abstract class TestBase extends PythonInventoryRule {
 
     public static boolean usesPinnedLgplAnalyzer() {
         return PINNED_LGPL;
-    }
-
-    @Before
-    public void debug() {
-        LogTesterJUnit5 logTesterJUnit5 = new LogTesterJUnit5();
-        logTesterJUnit5.setLevel(Level.DEBUG);
     }
 
     @Override
@@ -114,7 +105,8 @@ public abstract class TestBase extends PythonInventoryRule {
                         .orElse(null));
     }
 
-    @Nullable public List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
+    @Nonnull
+    public List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
             getStoresOfValueType(
                     @Nonnull final Class<? extends IValue> valueType,
                     @Nonnull
@@ -125,5 +117,13 @@ public abstract class TestBase extends PythonInventoryRule {
                         store.getDetectionValues().stream()
                                 .anyMatch(value -> value.getClass().equals(valueType)))
                 .toList();
+    }
+
+    /** {@code true} when {@code node} or any of its descendants is of {@code kind}. */
+    public static boolean containsNodeOfKind(
+            @Nonnull INode node, @Nonnull Class<? extends INode> kind) {
+        return kind.isInstance(node)
+                || node.getChildren().values().stream()
+                        .anyMatch(child -> containsNodeOfKind(child, kind));
     }
 }

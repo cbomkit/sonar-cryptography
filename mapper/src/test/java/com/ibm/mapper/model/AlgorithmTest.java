@@ -21,6 +21,7 @@ package com.ibm.mapper.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
@@ -77,6 +78,20 @@ class AlgorithmTest {
         assertThat(copy.getKind()).isEqualTo(original.getKind());
         assertThat(copy.getDetectionContext()).isSameAs(original.getDetectionContext());
         assertThat(copy.getOrigin()).isEqualTo(NodeOrigin.DEFAULT);
+    }
+
+    @Test
+    void copiedBranchesCanRequestDifferentDefaultsForSeveralParameters() {
+        final AES original = new AES(LOCATION);
+        EnrichmentHints.add(original, new DefaultRequested(KeyLength.class));
+
+        final AES branch = (AES) original.deepCopy();
+        EnrichmentHints.add(branch, new DefaultRequested(Mode.class));
+
+        assertThat(EnrichmentHints.has(branch, new DefaultRequested(KeyLength.class))).isTrue();
+        assertThat(EnrichmentHints.has(branch, new DefaultRequested(Mode.class))).isTrue();
+        assertThat(EnrichmentHints.has(original, new DefaultRequested(Mode.class))).isFalse();
+        assertThat(branch.getChildren()).doesNotContainKeys(KeyLength.class, Mode.class);
     }
 
     @Test

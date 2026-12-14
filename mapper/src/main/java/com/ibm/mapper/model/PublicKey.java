@@ -36,6 +36,10 @@ public final class PublicKey extends Key {
         this(signature.getDetectionContext(), null, signature);
     }
 
+    public PublicKey(@Nonnull KeyAgreement keyAgreement) {
+        this(keyAgreement.getDetectionContext(), null, keyAgreement);
+    }
+
     public PublicKey(@Nonnull Key key) {
         super(key, key.detectionLocation, PublicKey.class);
         if (key instanceof PublicKey publicKey) {

@@ -51,7 +51,10 @@ import org.junit.jupiter.api.Test;
 class PythonLibraryTagsTest {
 
     private static final Map<String, String> LIBRARY_BY_PACKAGE =
-            Map.of("cryptography.", "cryptography");
+            Map.of(
+                    "cryptography.", "cryptography",
+                    "Crypto.", "pycryptodome",
+                    "Cryptodome.", "pycryptodome");
 
     private static final List<String> PLATFORM_PACKAGES = List.of();
 

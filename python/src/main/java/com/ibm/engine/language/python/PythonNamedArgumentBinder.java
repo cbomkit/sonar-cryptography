@@ -19,11 +19,11 @@
  */
 package com.ibm.engine.language.python;
 
-import com.ibm.engine.detection.IType;
 import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.language.IArgumentBinder;
 import com.ibm.engine.rule.DetectionRule;
 import com.ibm.engine.rule.Parameter;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -31,12 +31,19 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.tree.Argument;
+import org.sonar.plugins.python.api.tree.BinaryExpression;
 import org.sonar.plugins.python.api.tree.CallExpression;
+import org.sonar.plugins.python.api.tree.Expression;
+import org.sonar.plugins.python.api.tree.FunctionDef;
+import org.sonar.plugins.python.api.tree.Name;
+import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.Tree;
+import org.sonar.plugins.python.api.tree.UnaryExpression;
 
-final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
+public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
 
     @Nonnull
     @Override
@@ -76,24 +83,121 @@ final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
                 return Optional.empty();
             }
 
-            Tree argument = ((RegularArgument) arguments.get(argumentIndex)).expression();
-            if (!parameter.getParameterType().equals(MethodMatcher.ANY)) {
-                Optional<IType> resolvedType = PythonSemantic.resolveTreeType(argument);
-                if (resolvedType.isPresent()
-                        && !resolvedType.get().is(parameter.getParameterType())) {
-                    if (parameter.isKeywordOptional()) {
-                        continue;
-                    }
-                    return Optional.empty();
+            Expression argument = ((RegularArgument) arguments.get(argumentIndex)).expression();
+            if (!matchesType(rule, parameter, argument)) {
+                if (parameter.isKeywordOptional()) {
+                    continue;
                 }
+                return Optional.empty();
             }
             bindings.put(parameter.getIndex(), argument);
         }
         return Optional.of(Map.copyOf(bindings));
     }
 
+    private static boolean matchesType(
+            @Nonnull DetectionRule<Tree> rule,
+            @Nonnull Parameter<Tree> parameter,
+            @Nonnull Expression argument) {
+        String type = parameter.getParameterType();
+        if (type.equals(MethodMatcher.ANY)) {
+            return true;
+        }
+        if (rule.shouldMatchExactTypes()) {
+            if (type.contains(".")) {
+                // A wildcard type cannot disambiguate overloads selected by a key's module.
+                return PythonExpressionResolver.traceVariable(argument)
+                        .filter(CallExpression.class::isInstance)
+                        .map(CallExpression.class::cast)
+                        .flatMap(PythonExpressionResolver::getReceiverModule)
+                        .filter(type::equals)
+                        .isPresent();
+            }
+            if (type.equals("int")) {
+                // A qualified name or an operand's type is not the type of the result.
+                // Validate known literals here and leave computation to the integer evaluator.
+                Expression source = PythonExpressionResolver.traceVariable(argument).orElse(null);
+                if (source == null
+                        || source instanceof QualifiedExpression
+                        || source instanceof Name
+                        || source instanceof CallExpression
+                        || source instanceof BinaryExpression
+                        || source instanceof UnaryExpression) {
+                    return true;
+                }
+                return PythonSemantic.resolveTreeType(source)
+                        .map(actual -> actual.is(type))
+                        .orElse(true);
+            }
+        }
+        return PythonSemantic.resolveTreeType(argument).map(actual -> actual.is(type)).orElse(true);
+    }
+
     @Nonnull
-    static Optional<Argument> findArgumentByKeyword(
+    static Optional<Argument> extractArgumentFromMethodCaller(
+            @Nonnull FunctionDef function, @Nonnull CallExpression call, @Nonnull String name) {
+        var parameterList = function.parameters();
+        if (parameterList == null
+                || call.arguments().stream().anyMatch(arg -> !(arg instanceof RegularArgument))) {
+            return Optional.empty();
+        }
+        var parameters = parameterList.nonTuple();
+        if (parameters.size() != parameterList.all().size()) {
+            return Optional.empty();
+        }
+        List<String> names = new ArrayList<>(parameters.size());
+        int positionalLimit = parameters.size();
+        for (var parameter : parameters) {
+            Name parameterName = parameter.name();
+            if (parameterName == null && parameter.firstToken().value().equals("*")) {
+                positionalLimit = names.size();
+                continue;
+            }
+            if (parameterName == null || parameter.starToken() != null) {
+                return Optional.empty();
+            }
+            names.add(parameterName.name());
+        }
+        Set<String> unbound = new HashSet<>(names);
+        Argument result = null;
+        int position = 0;
+        for (Argument argument : call.arguments()) {
+            String keyword = keywordName(argument);
+            if (keyword == null) {
+                if (position >= positionalLimit) {
+                    return Optional.empty();
+                }
+                keyword = names.get(position++);
+            }
+            // Reject unknown and duplicate arguments instead of reading a neighbour.
+            if (!unbound.remove(keyword)) {
+                return Optional.empty();
+            }
+            if (keyword.equals(name)) {
+                result = argument;
+            }
+        }
+        return Optional.ofNullable(result);
+    }
+
+    /**
+     * Checks the call as written, before value resolution. An unresolved name is still an explicit
+     * argument. With {@code *args} or {@code **kwargs} we cannot prove omission.
+     */
+    public static boolean isOmittedOrNone(
+            @Nonnull Tree tree, @Nonnull String name, int positionalIndex) {
+        if (!(tree instanceof CallExpression call)
+                || call.arguments().stream().anyMatch(arg -> !(arg instanceof RegularArgument))) {
+            return false;
+        }
+        return findArgumentByKeyword(name, positionalIndex, call.arguments())
+                .map(argument -> ((RegularArgument) argument).expression().is(Tree.Kind.NONE))
+                .orElse(true);
+    }
+
+    /** Finds the explicit keyword or its positional argument, even when its value is unknown. */
+    @Nonnull
+    public static Optional<Argument> findArgumentByKeyword(
             @Nonnull String name, int positionalIndex, @Nonnull List<Argument> arguments) {
         int index = findArgumentIndex(name, positionalIndex, arguments);
         return index < 0 ? Optional.empty() : Optional.of(arguments.get(index));
@@ -114,11 +218,9 @@ final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
         return -1;
     }
 
-    private static String keywordName(Argument argument) {
-        if (argument instanceof RegularArgument regularArgument
-                && regularArgument.keywordArgument() != null) {
-            return regularArgument.keywordArgument().name();
-        }
-        return null;
+    @Nullable private static String keywordName(@Nonnull Argument argument) {
+        Name keyword =
+                argument instanceof RegularArgument regular ? regular.keywordArgument() : null;
+        return keyword == null ? null : keyword.name();
     }
 }

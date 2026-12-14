@@ -111,6 +111,7 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `ssl.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `random.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.0 to 51.0.0 |
+| `pycryptodome.json` | python | `pycryptodome` | PyPI `pycryptodome` | 3.10.1 to 4.8.0 |
 | `go-std-crypto.json` | go | `go` | Go standard library | 1.24.0 to 1.27.0 |
 | `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 to v0.61.0 |
 | `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
@@ -129,6 +130,30 @@ The `jca`, `ssl`, and `random` profiles select the same platform rules and diffe
 only in scope, as do `dotnet-crypto` and `dotnet-tls`. The C# OpenSSL and
 Schannel rules detect native APIs called through P/Invoke, which have no managed
 artifact to inspect, so they have no profile.
+
+### PyCryptodome
+
+The [profile](profiles/pycryptodome.json) measures the `Crypto` API of
+`pycryptodome`. The same rules also cover `Cryptodome` from `pycryptodomex`.
+Use the [upstream changelog](https://github.com/Legrandin/pycryptodome/blob/v4.8.0/Changelog.rst)
+and release sources to check `@LibraryVersions` bounds. The measured API can
+differ from the runtime API:
+
+- The first automatically inspectable release is 3.10.1. For earlier lines,
+  cribrate selects source archives it cannot read ([cribrate#4](https://github.com/cbomkit/cribrate/issues/4)).
+- `Crypto.Random.get_random_bytes` is an alias of `os.urandom`. It is missing
+  from the inventory. The reviewed 3.x stubs omit `pss.MGF1`, and the 4.x
+  `Crypto.Hash.__all__` omits `new`. The profile scores those two functions
+  only where visible ([cribrate#5](https://github.com/cbomkit/cribrate/issues/5)).
+- Some `**kwargs` signatures appear to take no arguments. This understates
+  coverage of `ECC` and 3.x `DH.key_agreement` and its key imports
+  ([cribrate#6](https://github.com/cbomkit/cribrate/issues/6)).
+- `DSS.new` and its DSA key factories stay in review because the detector
+  identifies keys by their factory module, while the annotations name key
+  classes. In 4.x the inventory also loses the string types of `Literal`
+  options ([cribrate#7](https://github.com/cbomkit/cribrate/issues/7)).
+  The 3.15 and 3.16 EdDSA stubs declare `mode` as `bytes`, although the
+  implementation expects the string `"rfc8032"`.
 
 ### Review a new library release
 

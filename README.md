@@ -54,6 +54,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | JJWT | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
 | | Nimbus JOSE + JWT | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
 | Python | pyca/cryptography | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
+| | PyCryptodome | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.10.1 to 4.8.0 | 61.24% |
 | Go[^go-build] | Go standard library | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
 | | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 to v0.61.0 | 16.44% |
 | C# | .NET | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
@@ -65,6 +66,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
 
 [^go-build]: The default plugin includes Java, Python, and C#. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
+
+[^pycryptodome]: Detection covers `Crypto.*` and `Cryptodome.*`; the profile measures `Crypto.*` once. See [measurement limits](coverage/README.md#pycryptodome). RSA, DSA and ECC keys are detected as dependencies of supported operations. Standalone key calls are covered for ElGamal only. A generated peer's `public_key()` may be reported as generic ECDH instead of X25519 or X448. Cipher and signature actions require an unambiguous assigned receiver. bcrypt and HPKE are not covered.
 
 <details>
 <summary>Coverage by release</summary>
@@ -81,6 +84,30 @@ newer release can measure lower because it adds API the rules do not cover yet.
 | | | 1.85 | 80.32% |
 | | | 1.86 | 78.74% |
 | | | 1.87 | 78.47% |
+| PyCryptodome | [Cryptographic primitives](coverage/profiles/pycryptodome.json) | 3.10.1 | 78.13% |
+| | | 3.11.0 | 78.79% |
+| | | 3.12.0 | 80.28% |
+| | | 3.13.0 | 80.28% |
+| | | 3.14.0 | 80.28% |
+| | | 3.15.0 | 77.03% |
+| | | 3.16.0 | 77.03% |
+| | | 3.17 | 83.75% |
+| | | 3.18.0 | 83.75% |
+| | | 3.19.0 | 82.72% |
+| | | 3.20.0 | 79.76% |
+| | | 3.21.0 | 76.14% |
+| | | 3.22.0 | 75.28% |
+| | | 3.23.0 | 75.28% |
+| | | 3.24.0 | 75.28% |
+| | | 4.0.0 | 81.91% |
+| | | 4.1.0 | 72.64% |
+| | | 4.2.0 | 70% |
+| | | 4.3.0 | 70% |
+| | | 4.4.0 | 70% |
+| | | 4.5.0 | 70.54% |
+| | | 4.6.0 | 67.52% |
+| | | 4.7.0 | 65.29% |
+| | | 4.8.0 | 61.24% |
 | Go standard library | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 | 79.61% |
 | | | 1.25.0 | 78.1% |
 | | | 1.26.0 | 66.13% |
@@ -287,6 +314,7 @@ the component too, it also lists `*`.
 | Java | Nimbus OAuth 2.0 / OpenID Connect SDK | `oauth2-oidc-sdk` |
 | Java | OpenSAML | `opensaml` |
 | Python | pyca/cryptography | `cryptography` |
+| Python | PyCryptodome (`Crypto.*` and `Cryptodome.*`) | `pycryptodome` |
 | Go | golang.org/x/crypto | `golang.org/x/crypto` |
 | C# | fo-dicom | `fo-dicom` |
 | C# | MailKit | `mailkit` |

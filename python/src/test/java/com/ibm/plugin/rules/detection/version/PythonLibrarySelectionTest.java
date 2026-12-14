@@ -44,11 +44,11 @@ import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
-/** pyca's rules run only when a selection lists {@code cryptography}. */
+/** Python library selection separates PyCA from both PyCryptodome namespaces. */
 class PythonLibrarySelectionTest extends TestBase {
 
     private static final String FILE =
-            "src/test/files/rules/detection/version/PycaLibrarySelectionTestFile.py";
+            "src/test/files/rules/detection/version/PythonLibrarySelectionTestFile.py";
 
     @LibraryVersions(library = "other", note = "test")
     static final class Other extends DetectionRuleSet<Tree> {
@@ -69,11 +69,17 @@ class PythonLibrarySelectionTest extends TestBase {
     @Test
     void runsTheRulesWhenCryptographyIsListed() {
         scan("cryptography@44.0.0");
-        assertThat(found).containsExactly("4:cryptography@*");
+        assertThat(found).containsExactly("6:cryptography@*");
     }
 
     @Test
-    void skipsTheRulesWhenCryptographyIsNotListed() {
+    void selectsBothPyCryptodomeNamespacesWithoutPyca() {
+        scan("pycryptodome@3.23.0");
+        assertThat(found).containsExactlyInAnyOrder("9:pycryptodome@*", "10:pycryptodome@*");
+    }
+
+    @Test
+    void skipsBothLibrariesWhenNeitherIsListed() {
         // an id only this test declares stands in for a library of another language
         RuleSets.rulesOf(Other.class);
         scan("other@1.0");

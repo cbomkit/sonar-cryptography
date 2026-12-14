@@ -39,15 +39,16 @@ public class PythonBaseMethodVisitor extends BaseTreeVisitor implements IBaseMet
     }
 
     @Override
-    public void visitMethodDefinition(Tree method) {
-        if (method instanceof FunctionDef || method instanceof FileInput) {
+    public void visitMethodDefinition(@Nonnull Tree method) {
+        if (!traceSymbol.is(TraceSymbol.State.DIFFERENT)
+                && (method instanceof FunctionDef || method instanceof FileInput)) {
             method.accept(this);
         }
     }
 
     @Override
-    public void visitCallExpression(@Nonnull CallExpression callExpression) {
-        detectionEngine.run(traceSymbol, callExpression);
-        super.visitCallExpression(callExpression);
+    public void visitCallExpression(@Nonnull CallExpression tree) {
+        detectionEngine.run(traceSymbol, tree);
+        super.visitCallExpression(tree);
     }
 }
