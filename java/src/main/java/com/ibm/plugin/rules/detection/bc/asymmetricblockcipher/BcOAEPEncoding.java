@@ -30,6 +30,7 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.digest.BcDigests;
 import java.util.LinkedList;
 import java.util.List;
@@ -38,6 +39,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcOAEPEncoding
         extends ContextualDetectionRuleSet<Tree, AsymmetricCipherOverrides> {
 
@@ -61,7 +63,6 @@ public final class BcOAEPEncoding
                                 RuleSet.of(BcAsymCipherEngine.class)
                                         .withOverrides(engineDetectionValueContext))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -77,7 +78,6 @@ public final class BcOAEPEncoding
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -94,7 +94,6 @@ public final class BcOAEPEncoding
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .withMethodParameter(BYTE_ARRAY_TYPE)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         constructorsList.add(
@@ -115,7 +114,6 @@ public final class BcOAEPEncoding
                                         .withOverrides(new DigestContext(Map.of("kind", "MGF1"))))
                         .withMethodParameter(BYTE_ARRAY_TYPE)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcAsymCipherInit.class)));
 
         return constructorsList;

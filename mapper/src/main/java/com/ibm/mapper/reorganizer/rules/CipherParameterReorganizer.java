@@ -48,20 +48,19 @@ public final class CipherParameterReorganizer {
                                             .createReorganizerRule()
                                             .forNodeKind(KeyLength.class)
                                             .noAction()))
-                    .perform(
-                            (node, parent, roots) -> {
-                                INode keyLengthChild = node.getChildren().get(KeyLength.class);
-                                if (parent == null) {
-                                    // Do nothing
-                                    return roots;
-                                } else {
-                                    // Append the KeyLength to the parent and remove it from the
-                                    // TagLength node
-                                    parent.put(keyLengthChild);
-                                    node.removeChildOfType(KeyLength.class);
-                                    return roots;
-                                }
-                            });
+                    .perform((node, parent, roots) -> {
+                        INode keyLengthChild = node.getChildren().get(KeyLength.class);
+                        if (parent == null) {
+                            // Do nothing
+                            return roots;
+                        } else {
+                            // Append the KeyLength to the parent and remove it from the
+                            // TagLength node
+                            parent.put(keyLengthChild);
+                            node.removeChildOfType(KeyLength.class);
+                            return roots;
+                        }
+                    });
 
     @Nonnull
     public static final IReorganizerRule MOVE_NODES_UNDER_ENCRYPT_UP =

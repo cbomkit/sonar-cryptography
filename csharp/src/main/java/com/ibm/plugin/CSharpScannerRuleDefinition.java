@@ -19,12 +19,11 @@
  */
 package com.ibm.plugin;
 
+import com.ibm.rules.SonarRuleMetadata;
 import java.util.Collections;
 import java.util.Objects;
 import java.util.Set;
-import org.sonar.api.SonarRuntime;
 import org.sonar.api.server.rule.RulesDefinition;
-import org.sonarsource.analyzer.commons.RuleMetadataLoader;
 
 /** SonarQube rule repository definition for C# cryptographic rules. */
 public class CSharpScannerRuleDefinition implements RulesDefinition {
@@ -35,20 +34,12 @@ public class CSharpScannerRuleDefinition implements RulesDefinition {
     private static final Set<String> RULE_TEMPLATES_KEY = Collections.emptySet();
     private static final String RESOURCE_BASE_PATH = "/org/sonar/l10n/cs/rules/cs";
 
-    private final SonarRuntime sonarRuntime;
-
-    public CSharpScannerRuleDefinition(SonarRuntime sonarRuntime) {
-        this.sonarRuntime = sonarRuntime;
-    }
-
     @Override
     public void define(Context context) {
+        // Add the annotated checks and their metadata to the language repository.
         NewRepository repository =
                 context.createRepository(REPOSITORY_KEY, "cs").setName(REPOSITORY_NAME);
-
-        RuleMetadataLoader ruleMetadataLoader =
-                new RuleMetadataLoader(RESOURCE_BASE_PATH, sonarRuntime);
-        ruleMetadataLoader.addRulesByAnnotatedClass(repository, CSharpRuleList.getChecks());
+        SonarRuleMetadata.load(repository, CSharpRuleList.getChecks(), RESOURCE_BASE_PATH);
         setTemplates(repository);
 
         repository.done();

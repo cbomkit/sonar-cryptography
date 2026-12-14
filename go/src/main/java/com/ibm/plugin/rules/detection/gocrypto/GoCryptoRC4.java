@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
@@ -43,6 +44,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoRC4 extends DetectionRuleSet<Tree> {
 
     // (*rc4.Cipher).XORKeyStream(dst, src []byte)
@@ -56,7 +58,6 @@ public final class GoCryptoRC4 extends DetectionRuleSet<Tree> {
                     .withMethodParameter("[]byte") // dst
                     .withMethodParameter("[]byte") // src
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rc4.NewCipher(key []byte) (*Cipher, error)
@@ -71,7 +72,6 @@ public final class GoCryptoRC4 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(XOR_KEY_STREAM));
 
     @Nonnull

@@ -27,7 +27,6 @@ import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.SaltSize;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoCurveMapper;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoDSAParameterMapper;
@@ -60,7 +59,6 @@ public final class GoKeyContextTranslator implements IContextTranslation<Tree> {
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

@@ -19,6 +19,7 @@
  */
 package com.ibm.output.cyclondx.builder;
 
+import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.Key;
@@ -34,6 +35,7 @@ import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.TagLength;
+import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -86,6 +88,19 @@ public class RelatedCryptoMaterialComponentBuilder
                     component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
         }
 
+        // Name a credential by its type, so occurrences of the same type share one component.
+        if (name instanceof Credential credential) {
+            this.component.setName("credential@" + credential.asString());
+            return new RelatedCryptoMaterialComponentBuilder(
+                    component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
+        }
+
+        // Reuse the key's identity so model copies and serialized components stay aligned.
+        if (name instanceof Key key) {
+            this.uuid = key.getUuid();
+        }
+
+        // Keep the material's type visible in its output name.
         final StringBuilder stringBuilder = new StringBuilder();
         if (name instanceof SaltLength) {
             stringBuilder.append("salt");
@@ -144,6 +159,8 @@ public class RelatedCryptoMaterialComponentBuilder
             types = RelatedCryptoMaterialType.INITIALIZATION_VECTOR;
         } else if (type instanceof TagLength) {
             types = RelatedCryptoMaterialType.TAG;
+        } else if (type instanceof Credential) {
+            types = RelatedCryptoMaterialType.CREDENTIAL;
         }
 
         if (types != null) {
@@ -174,6 +191,27 @@ public class RelatedCryptoMaterialComponentBuilder
             this.relatedCryptoMaterialProperties.setSize(initializationVectorLength.getValue());
         } else if (size instanceof TagLength tagLength) {
             this.relatedCryptoMaterialProperties.setSize(tagLength.getValue());
+        }
+
+        return new RelatedCryptoMaterialComponentBuilder(
+                component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
+    }
+
+    @Override
+    public @Nonnull IRelatedCryptoMaterialComponentBuilder keyMetadata(@Nullable INode node) {
+        // Preserve the detector's format label and clear any previously supplied public content.
+        if (node instanceof Key key) {
+            this.relatedCryptoMaterialProperties.setFormat(key.getKeyFormat().orElse(null));
+            this.relatedCryptoMaterialProperties.setValue(null);
+        }
+
+        // Base64 transports the public bytes; the scanner's format describes those decoded bytes.
+        if (node instanceof PublicKey publicKey) {
+            publicKey
+                    .getPublicKeyContent()
+                    .ifPresent(content ->
+                            this.relatedCryptoMaterialProperties.setValue(
+                                    Base64.getEncoder().encodeToString(content)));
         }
 
         return new RelatedCryptoMaterialComponentBuilder(

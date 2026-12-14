@@ -25,6 +25,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.BouncyCastleInfoMap;
 import com.ibm.plugin.rules.detection.bc.blockcipher.BcBlockCipherAndEngines;
 import com.ibm.plugin.rules.detection.bc.blockcipherpadding.BcBlockCipherPadding;
@@ -35,6 +36,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
 
     private static BouncyCastleInfoMap infoMap = new BouncyCastleInfoMap();
@@ -65,7 +67,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                                     RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                             .buildForContext(
                                     new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(
                                     RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
         }
@@ -85,7 +86,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                         .buildForContext(new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(
                                 RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
 
@@ -101,7 +101,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherAndEngines.class))
                         .buildForContext(new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(
                                 RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
 
@@ -117,7 +116,6 @@ public final class BcBufferedBlockCipher extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.paddings.BlockCipherPadding")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherPadding.class))
                         .buildForContext(new CipherContext(Map.of("kind", "BUFFERED_BLOCK_CIPHER")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(
                                 RuleSets.rulesOf(BcBufferedBlockCipherInit.class)));
 

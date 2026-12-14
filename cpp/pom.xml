@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.ibm</groupId>
+        <artifactId>sonar-cryptography</artifactId>
+        <version>2.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>cpp</artifactId>
+
+    <properties>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <redistribution.directory>${project.build.directory}/redistribution</redistribution.directory>
+    </properties>
+
+    <!-- Only this module needs sonar-cxx, which is published through JitPack alone. Maven
+         Central comes first, so that only sonar-cxx itself is fetched from JitPack. -->
+    <repositories>
+        <repository>
+            <id>central</id>
+            <url>https://repo.maven.apache.org/maven2</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.ibm</groupId>
+            <artifactId>engine</artifactId>
+            <version>2.0.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.ibm</groupId>
+            <artifactId>output</artifactId>
+            <version>2.0.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.ibm</groupId>
+            <artifactId>enricher</artifactId>
+            <version>2.0.0-SNAPSHOT</version>
+        </dependency>
+        <dependency>
+            <groupId>com.ibm</groupId>
+            <artifactId>rules</artifactId>
+            <version>2.0.0-SNAPSHOT</version>
+            <scope>compile</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+            <artifactId>cxx-squid</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+            <artifactId>cxx-squid-bridge</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+            <artifactId>sslr-core</artifactId>
+        </dependency>
+        <!-- SonarQube has no C/C++ analyzer of its own, so the plugin bundles sonar-cxx and defines
+             it; see bundledPluginClass in language.properties. -->
+        <dependency>
+            <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+            <artifactId>sonar-cxx-plugin</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.sonarsource.analyzer-commons</groupId>
+            <artifactId>sonar-analyzer-test-commons</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.sonarsource.scanner.engine</groupId>
+            <artifactId>sensor-test-fixtures</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <!-- The default plugin bundles sonar-cxx, so every build attaches its notices, licences and
+         sources as a redistribution JAR, as the go profile does in go/pom.xml. -->
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-dependency-plugin</artifactId>
+                <version>3.11.0</version>
+                <executions>
+                    <execution>
+                        <id>preserve-library-notices</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>unpack-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <!-- The libraries sonar-cxx adds to the plugin. The plugin's other
+                                 dependencies are bundled with every language selection. -->
+                            <includeGroupIds>com.fasterxml.staxmate,com.google.guava,com.google.j2objc,com.googlecode.plist,commons-lang,io.github.hakky54,jaxen,org.apache.ant,org.jdom,org.jspecify,org.ow2.asm</includeGroupIds>
+                            <includeScope>runtime</includeScope>
+                            <!-- Keep each artifact's files separate: Shade otherwise keeps only
+                                 one copy of shared paths such as META-INF/LICENSE. -->
+                            <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
+                            <includes>**/*LICENSE*,**/*NOTICE*,**/*license*,**/*notice*</includes>
+                            <excludes>**/*.class</excludes>
+                            <outputDirectory>${redistribution.directory}/META-INF/third-party/sonar-cxx/libraries</outputDirectory>
+                        </configuration>
+                    </execution>
+                    <execution>
+                        <id>include-sonar-cxx-sources</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>copy-dependencies</goal>
+                        </goals>
+                        <configuration>
+                            <includeGroupIds>com.github.SonarOpenCommunity.sonar-cxx</includeGroupIds>
+                            <includeScope>runtime</includeScope>
+                            <classifier>sources</classifier>
+                            <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
+                            <outputDirectory>${redistribution.directory}/META-INF/third-party/sonar-cxx/sources</outputDirectory>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.5.0</version>
+                <executions>
+                    <execution>
+                        <id>copy-redistribution-notice</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${redistribution.directory}</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main/redistribution</directory>
+                                    <filtering>true</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.5.1</version>
+                <executions>
+                    <execution>
+                        <id>attach-redistribution-resources</id>
+                        <!-- The reactor also resolves dependencies during compile and test. -->
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>jar</goal>
+                        </goals>
+                        <configuration>
+                            <classifier>redistribution</classifier>
+                            <classesDirectory>${redistribution.directory}</classesDirectory>
+                            <archive>
+                                <addMavenDescriptor>false</addMavenDescriptor>
+                            </archive>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+        </plugins>
+    </build>
+</project>

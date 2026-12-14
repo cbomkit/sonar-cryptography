@@ -25,8 +25,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>ChaCha20-Poly1305</h2>
  *
  * <p>

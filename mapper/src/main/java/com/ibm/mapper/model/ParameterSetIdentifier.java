@@ -32,11 +32,20 @@ public final class ParameterSetIdentifier extends Property {
         this.value = value;
     }
 
+    public ParameterSetIdentifier(
+            @Nonnull String value,
+            @Nonnull DetectionLocation detectionLocation,
+            @Nonnull NodeOrigin origin) {
+        super(ParameterSetIdentifier.class, detectionLocation, origin);
+        this.value = value;
+    }
+
     private ParameterSetIdentifier(@Nonnull ParameterSetIdentifier parameterSetIdentifier) {
         super(
                 parameterSetIdentifier.type,
                 parameterSetIdentifier.detectionLocation,
-                parameterSetIdentifier.children);
+                parameterSetIdentifier.children,
+                parameterSetIdentifier.origin);
         this.value = parameterSetIdentifier.value;
     }
 

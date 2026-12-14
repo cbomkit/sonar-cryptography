@@ -24,11 +24,13 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.cipherparameters.BcCipherParameters;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcGenerateEncapsulatedSecret extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> GENERATE_ENCAPSULATED_RULE =
@@ -39,7 +41,6 @@ public final class BcGenerateEncapsulatedSecret extends DetectionRuleSet<Tree> {
                     .withMethodParameter("org.bouncycastle.crypto.params.AsymmetricKeyParameter")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     @Nonnull

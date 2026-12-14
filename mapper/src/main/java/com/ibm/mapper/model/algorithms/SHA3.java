@@ -27,8 +27,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>SHA-3 (Secure Hash Algorithm 3)</h2>
  *
  * <p>

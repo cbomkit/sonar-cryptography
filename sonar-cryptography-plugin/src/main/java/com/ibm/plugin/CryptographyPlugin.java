@@ -19,6 +19,7 @@
  */
 package com.ibm.plugin;
 
+import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.Plugin;
@@ -31,27 +32,24 @@ public class CryptographyPlugin implements Plugin {
     private static final Logger LOGGER = LoggerFactory.getLogger(CryptographyPlugin.class);
 
     @Override
-    public void define(Context context) {
+    public void define(@Nonnull Context context) {
         SonarRuntime runtime = context.getRuntime();
         SonarProduct product = runtime.getProduct();
 
         LOGGER.info("Sonar Cryptography initialized in context (" + product + ")");
 
-        context.addExtensions(Configuration.getPropertyDefinitions()); // add configuration
-        context.addExtensions(
-                // java
-                JavaScannerRuleDefinition.class, // Define Rules
-                JavaCheckRegistrar.class, // Register Java rules by sonar-java sensor
-                // python
-                PythonScannerRuleDefinition.class, // Define Rules
-                PythonCheckRegistrar.class, // Register Python rules by sonar-python sensor
-                // golang
-                GoScannerRuleDefinition.class, // Define Go rules
-                CryptoGoSensor.class, // Custom sensor (sonar-go has no CheckRegistrar API)
-                // csharp
-                CSharpScannerRuleDefinition.class, // Define C# rules
-                CryptoCSharpSensor.class, // Custom sensor (sonar-csharp has no CheckRegistrar API)
-                // general
-                OutputFileJob.class);
+        // Define the analyzers the selected languages bundle before the checks that run in them.
+        GeneratedLanguageModules.defineBundledPlugins(context);
+
+        // Register rule definitions for the selected languages and scanner extensions as available.
+        context.addExtensions(Configuration.getPropertyDefinitions());
+        for (LanguageRegistration language : GeneratedLanguageModules.MODULES) {
+            context.addExtensions(language.ruleDefinitions());
+            language.scannerIfAvailable()
+                    .get()
+                    .ifPresent(scanner -> context.addExtensions(scanner.extensions()));
+        }
+        context.addExtension(LibrarySelectionInitializer.class);
+        context.addExtension(OutputFileJob.class);
     }
 }

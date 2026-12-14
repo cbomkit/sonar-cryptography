@@ -12,10 +12,113 @@
   <artifactId>go</artifactId>
 
   <properties>
-      <maven.compiler.source>17</maven.compiler.source>
-      <maven.compiler.target>17</maven.compiler.target>
       <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+      <!-- The Go release whose api/ files the platform range test reads; see go-api.properties -->
+      <go.api.tag>go1.27.5</go.api.tag>
   </properties>
+
+  <build>
+      <plugins>
+          <plugin>
+              <!-- Go's API files, which GoPlatformRangeTest checks the go rule sets' ranges against.
+                   None is checked in: each is pinned by SHA-256 in
+                   src/test/resources/go-api.properties, cached in the local Maven repository under
+                   golang/go-api/<tag>/ and copied from there into target/go-api, as java/pom.xml
+                   does for its test jars. It is downloaded only when the cached copy is missing or
+                   does not match its pin, through a .part file moved into the cache only once its
+                   digest matches. After one online build, offline builds (-o) need no network. -->
+              <groupId>org.apache.maven.plugins</groupId>
+              <artifactId>maven-antrun-plugin</artifactId>
+              <version>3.2.0</version>
+              <executions>
+                  <execution>
+                      <id>fetch-go-api</id>
+                      <phase>generate-test-resources</phase>
+                      <goals>
+                          <goal>run</goal>
+                      </goals>
+                      <configuration>
+                          <target xmlns:if="ant:if" xmlns:unless="ant:unless">
+                              <loadproperties srcFile="${project.basedir}/src/test/resources/go-api.properties"
+                                              prefix="go-api.sha256."/>
+                              <mkdir dir="${project.build.directory}/go-api"/>
+                              <macrodef name="go-api">
+                                  <attribute name="file"/>
+                                  <sequential>
+                                      <local name="ga.dir"/>
+                                      <local name="ga.path"/>
+                                      <local name="ga.cached"/>
+                                      <local name="ga.fetched"/>
+                                      <property name="ga.dir"
+                                                value="${settings.localRepository}/golang/go-api/${go.api.tag}"/>
+                                      <property name="ga.path" value="${ga.dir}/@{file}"/>
+                                      <condition property="ga.cached">
+                                          <and>
+                                              <available file="${ga.path}"/>
+                                              <checksum file="${ga.path}" algorithm="SHA-256"
+                                                        property="${go-api.sha256.@{file}}"/>
+                                          </and>
+                                      </condition>
+                                      <sequential unless:set="ga.cached">
+                                          <mkdir dir="${ga.dir}"/>
+                                          <delete file="${ga.path}.part" quiet="true"/>
+                                          <get src="https://raw.githubusercontent.com/golang/go/${go.api.tag}/api/@{file}"
+                                               dest="${ga.path}.part"
+                                               ignoreerrors="true" maxtime="120" retries="3"/>
+                                          <condition property="ga.fetched">
+                                              <and>
+                                                  <available file="${ga.path}.part"/>
+                                                  <checksum file="${ga.path}.part" algorithm="SHA-256"
+                                                            property="${go-api.sha256.@{file}}"/>
+                                              </and>
+                                          </condition>
+                                          <move file="${ga.path}.part" tofile="${ga.path}"
+                                                overwrite="true" if:set="ga.fetched"/>
+                                          <delete file="${ga.path}.part" quiet="true"/>
+                                          <fail unless:set="ga.fetched"
+                                                message="api/@{file} of ${go.api.tag} is not in the local Maven repository and could not be fetched, or did not match its SHA-256 in src/test/resources/go-api.properties. Build once with network access."/>
+                                      </sequential>
+                                      <copy todir="${project.build.directory}/go-api"
+                                            file="${ga.path}" preservelastmodified="true"/>
+                                  </sequential>
+                              </macrodef>
+
+                              <!-- every file go-api.properties pins; GoApiManifestTest keeps the two in step -->
+                              <go-api file="go1.txt"/>
+                              <go-api file="go1.1.txt"/>
+                              <go-api file="go1.2.txt"/>
+                              <go-api file="go1.3.txt"/>
+                              <go-api file="go1.4.txt"/>
+                              <go-api file="go1.5.txt"/>
+                              <go-api file="go1.6.txt"/>
+                              <go-api file="go1.7.txt"/>
+                              <go-api file="go1.8.txt"/>
+                              <go-api file="go1.9.txt"/>
+                              <go-api file="go1.10.txt"/>
+                              <go-api file="go1.11.txt"/>
+                              <go-api file="go1.12.txt"/>
+                              <go-api file="go1.13.txt"/>
+                              <go-api file="go1.14.txt"/>
+                              <go-api file="go1.15.txt"/>
+                              <go-api file="go1.16.txt"/>
+                              <go-api file="go1.17.txt"/>
+                              <go-api file="go1.18.txt"/>
+                              <go-api file="go1.19.txt"/>
+                              <go-api file="go1.20.txt"/>
+                              <go-api file="go1.21.txt"/>
+                              <go-api file="go1.22.txt"/>
+                              <go-api file="go1.23.txt"/>
+                              <go-api file="go1.24.txt"/>
+                              <go-api file="go1.25.txt"/>
+                              <go-api file="go1.26.txt"/>
+                              <go-api file="go1.27.txt"/>
+                          </target>
+                      </configuration>
+                  </execution>
+              </executions>
+          </plugin>
+      </plugins>
+  </build>
 
   <dependencies>
         <dependency>
@@ -40,10 +143,137 @@
           <scope>compile</scope>
       </dependency>
       <dependency>
+          <groupId>org.sonarsource.go</groupId>
+          <artifactId>sonar-go-plugin</artifactId>
+      </dependency>
+      <dependency>
           <groupId>org.sonarsource.analyzer-commons</groupId>
           <artifactId>sonar-analyzer-test-commons</artifactId>
           <scope>test</scope>
       </dependency>
+      <dependency>
+          <groupId>org.sonarsource.scanner.engine</groupId>
+          <artifactId>sensor-test-fixtures</artifactId>
+          <scope>test</scope>
+      </dependency>
   </dependencies>
 
+  <profiles>
+      <profile>
+          <id>go</id>
+          <properties>
+              <redistribution.directory>${project.build.directory}/redistribution</redistribution.directory>
+          </properties>
+          <build>
+              <plugins>
+                  <plugin>
+                      <groupId>org.apache.maven.plugins</groupId>
+                      <artifactId>maven-dependency-plugin</artifactId>
+                      <version>3.11.0</version>
+                      <executions>
+                          <execution>
+                              <id>preserve-analyzer-notices</id>
+                              <phase>generate-resources</phase>
+                              <goals>
+                                  <goal>unpack-dependencies</goal>
+                              </goals>
+                              <configuration>
+                                  <includeGroupIds>org.sonarsource.go</includeGroupIds>
+                                  <includeScope>runtime</includeScope>
+                                  <!-- Keep each artifact's files separate: Shade otherwise keeps only
+                                       one copy of shared paths such as licenses/LICENSE.txt. -->
+                                  <useSubDirectoryPerArtifact>true</useSubDirectoryPerArtifact>
+                                  <includes>**/*LICENSE*,**/*NOTICE*,**/*license*,**/*notice*,**/license/**,**/licenses/**,about_files/**</includes>
+                                  <outputDirectory>${redistribution.directory}/META-INF/third-party/analyzers</outputDirectory>
+                              </configuration>
+                          </execution>
+                          <execution>
+                              <id>include-analyzer-sources</id>
+                              <phase>generate-resources</phase>
+                              <goals>
+                                  <goal>copy-dependencies</goal>
+                              </goals>
+                              <configuration>
+                                  <includeGroupIds>org.sonarsource.go</includeGroupIds>
+                                  <includeScope>runtime</includeScope>
+                                  <classifier>sources</classifier>
+                                  <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
+                                  <outputDirectory>${redistribution.directory}/META-INF/third-party/analyzer-sources</outputDirectory>
+                              </configuration>
+                          </execution>
+                      </executions>
+                  </plugin>
+                  <plugin>
+                      <groupId>org.apache.maven.plugins</groupId>
+                      <artifactId>maven-antrun-plugin</artifactId>
+                      <version>3.2.0</version>
+                      <executions>
+                          <execution>
+                              <id>include-go-release-source</id>
+                              <phase>generate-resources</phase>
+                              <goals>
+                                  <goal>run</goal>
+                              </goals>
+                              <configuration>
+                                  <target>
+                                      <!-- The Maven Go sources omit the native bridge and shaded
+                                           modules. Include the verified public source tree. -->
+                                      <mkdir dir="${redistribution.directory}/META-INF/third-party/analyzer-sources"/>
+                                      <get src="https://codeload.github.com/SonarSource/sonar-go/zip/${sonar.go.source.revision}"
+                                           dest="${redistribution.directory}/META-INF/third-party/analyzer-sources/sonar-go-${sonar.go.version}-${sonar.go.source.revision}-source.zip"
+                                           skipexisting="true" maxtime="60" retries="3"/>
+                                  </target>
+                              </configuration>
+                          </execution>
+                      </executions>
+                  </plugin>
+                  <plugin>
+                      <groupId>org.apache.maven.plugins</groupId>
+                      <artifactId>maven-resources-plugin</artifactId>
+                      <version>3.5.0</version>
+                      <executions>
+                          <execution>
+                              <id>copy-redistribution-notice</id>
+                              <phase>generate-resources</phase>
+                              <goals>
+                                  <goal>copy-resources</goal>
+                              </goals>
+                              <configuration>
+                                  <outputDirectory>${redistribution.directory}</outputDirectory>
+                                  <resources>
+                                      <resource>
+                                          <directory>src/main/redistribution</directory>
+                                          <filtering>true</filtering>
+                                      </resource>
+                                  </resources>
+                              </configuration>
+                          </execution>
+                      </executions>
+                  </plugin>
+                  <plugin>
+                      <groupId>org.apache.maven.plugins</groupId>
+                      <artifactId>maven-jar-plugin</artifactId>
+                      <version>3.5.1</version>
+                      <executions>
+                          <execution>
+                              <id>attach-redistribution-resources</id>
+                              <!-- The reactor also resolves dependencies during compile and test. -->
+                              <phase>process-resources</phase>
+                              <goals>
+                                  <goal>jar</goal>
+                              </goals>
+                              <configuration>
+                                  <classifier>redistribution</classifier>
+                                  <classesDirectory>${redistribution.directory}</classesDirectory>
+                                  <archive>
+                                      <addMavenDescriptor>false</addMavenDescriptor>
+                                  </archive>
+                              </configuration>
+                          </execution>
+                      </executions>
+                  </plugin>
+              </plugins>
+          </build>
+      </profile>
+  </profiles>
 </project>

@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +107,7 @@ import javax.annotation.Nonnull;
  * TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384} through that path, and the TLS 1.3 suites OpenSSL names
  * ({@code TLS_AES_256_GCM_SHA384} and friends) are IANA names already.
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
 
     /** Marks a call that proves a TLS endpoint without naming a version. */
@@ -133,7 +135,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(TLS))
                     .withAnyParameters()
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -163,7 +164,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(function))
                             .withoutParameters()
                             .buildForContext(context())
-                            .inBundle(() -> "OpenSsl")
                             .withoutDependingDetectionRules());
         }
         return List.copyOf(rules);
@@ -195,7 +195,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("int") // version
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -219,7 +218,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("string") // str
                     .shouldBeDetectedAs(new CipherSuiteFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -236,7 +234,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(TLS))
                     .withAnyParameters()
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

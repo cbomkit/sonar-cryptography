@@ -31,8 +31,20 @@ public final class DigestSize extends Property {
         this.value = value;
     }
 
+    public DigestSize(
+            @Nonnull Integer value,
+            @Nonnull DetectionLocation detectionLocation,
+            @Nonnull NodeOrigin origin) {
+        super(DigestSize.class, detectionLocation, origin);
+        this.value = value;
+    }
+
     private DigestSize(@Nonnull DigestSize digestSize) {
-        super(digestSize.type, digestSize.detectionLocation, digestSize.children);
+        super(
+                digestSize.type,
+                digestSize.detectionLocation,
+                digestSize.children,
+                digestSize.origin);
         this.value = digestSize.value;
     }
 

@@ -43,7 +43,6 @@ public final class ResolveValuesWithHooks {
                     .withMethodParameter(ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveValuesWithHooks")
                     .withoutDependingDetectionRules();
 
     private ResolveValuesWithHooks() {

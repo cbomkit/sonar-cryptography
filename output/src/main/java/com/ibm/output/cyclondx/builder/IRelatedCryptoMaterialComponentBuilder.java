@@ -36,6 +36,9 @@ public interface IRelatedCryptoMaterialComponentBuilder {
     IRelatedCryptoMaterialComponentBuilder size(@Nullable INode size);
 
     @Nonnull
+    IRelatedCryptoMaterialComponentBuilder keyMetadata(@Nullable INode key);
+
+    @Nonnull
     IRelatedCryptoMaterialComponentBuilder occurrences(@Nullable Occurrence... occurrences);
 
     @Nonnull

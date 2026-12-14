@@ -19,7 +19,6 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.go.GoScanContext;
@@ -46,10 +45,7 @@ import org.sonar.plugins.go.api.checks.InitContext;
  * Base detection rule for Go cryptographic patterns. Uses the Go registration-based pattern via
  * GoCheck.initialize(InitContext) to register handlers for function invocations.
  */
-public abstract class GoBaseDetectionRule
-        implements GoCheck,
-                IObserver<Finding<GoCheck, Tree, Symbol, GoScanContext>>,
-                IReportableDetectionRule<Tree> {
+public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetectionRule<Tree> {
 
     private final boolean isInventory;
     @Nonnull protected final GoTranslationProcess goTranslationProcess;
@@ -77,15 +73,19 @@ public abstract class GoBaseDetectionRule
     }
 
     private void analyzeFunction(@Nonnull CheckContext ctx, @Nonnull Tree tree) {
+        // Share the scan context across the rules for this function.
         GoScanContext scanContext = new GoScanContext(ctx);
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<GoCheck, Tree, Symbol, GoScanContext> detectionExecutive =
-                            GoAggregator.getLanguageSupport()
-                                    .createDetectionExecutive(tree, rule, scanContext);
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
+
+        detectionRules.forEach(rule -> {
+            // Give each rule its own detection store.
+            DetectionExecutive<GoCheck, Tree, Symbol, GoScanContext> detectionExecutive =
+                    GoAggregator.getLanguageSupport()
+                            .createDetectionExecutive(tree, rule, scanContext);
+
+            // Attach the finding callback before starting the rule.
+            detectionExecutive.subscribe(this::update);
+            detectionExecutive.start();
+        });
     }
 
     /**
@@ -93,7 +93,6 @@ public abstract class GoBaseDetectionRule
      *
      * @param finding A finding containing detection store information.
      */
-    @Override
     public void update(@Nonnull Finding<GoCheck, Tree, Symbol, GoScanContext> finding) {
         List<INode> nodes = goTranslationProcess.initiate(finding.detectionStore());
         if (isInventory) {
@@ -101,11 +100,10 @@ public abstract class GoBaseDetectionRule
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

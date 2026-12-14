@@ -41,7 +41,6 @@ public final class ResolveAliasImport {
                     .withMethodParameter("cryptography.hazmat.primitives.asymmetric.ec.*")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveAliasImport")
                     .withoutDependingDetectionRules();
 
     private ResolveAliasImport() {

@@ -35,6 +35,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -60,6 +61,7 @@ import javax.annotation.Nonnull;
  * every matching method call, regardless of the concrete Aes subclass.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -75,7 +77,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.KeySize = 256  →  synthetic set_KeySize(256)
@@ -87,7 +88,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.Padding = PaddingMode.PKCS7  →  synthetic set_Padding(PaddingMode.PKCS7)
@@ -99,7 +99,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.FeedbackSize = 128  →  synthetic set_FeedbackSize(128)
@@ -111,7 +110,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> PROPERTY_SETTER_RULES =
@@ -130,7 +128,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.CreateEncryptor(byte[] key, byte[] iv)
@@ -143,7 +140,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // key bytes
                     .withMethodParameter(MethodMatcher.ANY) // iv bytes
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.CreateDecryptor()
@@ -155,7 +151,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.CreateDecryptor(byte[] key, byte[] iv)
@@ -168,7 +163,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // key bytes
                     .withMethodParameter(MethodMatcher.ANY) // iv bytes
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -189,7 +183,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCbc(plaintext, iv, destination, padding)  [output-buffer overload]
@@ -205,7 +198,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCbc(ciphertext, iv, padding)
@@ -220,7 +212,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCbc(ciphertext, iv, destination, padding)
@@ -236,7 +227,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -256,7 +246,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptEcb(plaintext, destination, padding)
@@ -271,7 +260,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptEcb(ciphertext, padding)
@@ -285,7 +273,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptEcb(ciphertext, destination, padding)
@@ -300,7 +287,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -322,7 +308,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCfb(plaintext, iv, destination, padding, feedbackSize)
@@ -339,7 +324,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCfb(ciphertext, iv, padding, feedbackSize)
@@ -355,7 +339,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCfb(ciphertext, iv, destination, padding, feedbackSize)
@@ -372,7 +355,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -400,7 +382,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptCbc(ciphertext, iv, destination, out bytesWritten, padding)
@@ -417,7 +398,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryEncryptEcb(plaintext, destination, padding, out bytesWritten)
@@ -433,7 +413,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // out bytesWritten
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptEcb(ciphertext, destination, padding, out bytesWritten)
@@ -449,7 +428,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // out bytesWritten
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryEncryptCfb(plaintext, iv, destination, out bytesWritten, padding, feedbackSize)
@@ -467,7 +445,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptCfb(ciphertext, iv, destination, out bytesWritten, padding, feedbackSize)
@@ -485,7 +462,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -518,7 +494,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withMethodParameter(MethodMatcher.ANY) // plaintext
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.EncryptKeyWrapPadded(plaintext, destination)
@@ -531,7 +506,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // plaintext
                     .withMethodParameter(MethodMatcher.ANY) // destination buffer
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.DecryptKeyWrapPadded(ciphertext)
@@ -543,7 +517,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withMethodParameter(MethodMatcher.ANY) // ciphertext
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.DecryptKeyWrapPadded(ciphertext, destination)
@@ -556,7 +529,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // ciphertext
                     .withMethodParameter(MethodMatcher.ANY) // destination buffer
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.TryDecryptKeyWrapPadded(ciphertext, destination, out bytesWritten)
@@ -570,7 +542,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // destination buffer
                     .withMethodParameter(MethodMatcher.ANY) // out bytesWritten
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -586,7 +557,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GenerateKey"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aes.GenerateIV() — generates a new random initialization vector
@@ -598,7 +568,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GenerateIV"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -667,7 +636,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("associatedData", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aesGcm.Decrypt(nonce, ciphertext, tag, plaintext [, aad])
@@ -687,7 +655,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("plaintext", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("associatedData", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> GCM_OP_RULES =
@@ -710,7 +677,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("associatedData", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // aesCcm.Decrypt(nonce, ciphertext, tag, plaintext [, aad])
@@ -730,7 +696,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("plaintext", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("associatedData", MethodMatcher.ANY)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> CCM_OP_RULES =
@@ -749,7 +714,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(AES_DEPENDING_RULES);
 
     // Aes.Create("AES") — named factory (obsolete in .NET 7, still detectable)
@@ -761,7 +725,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(AES_DEPENDING_RULES);
 
     // new AesManaged() — pure-managed implementation
@@ -773,7 +736,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(AES_DEPENDING_RULES);
 
     /**
@@ -791,7 +753,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(AES_DEPENDING_RULES);
 
     private static final IDetectionRule<CSharpTree> RIJNDAEL_MANAGED =
@@ -802,7 +763,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(AES_DEPENDING_RULES);
 
     // new AesCng() / new AesCng("keyName") / new AesCng("keyName", provider) / ...
@@ -817,7 +777,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(AES_DEPENDING_RULES);
 
     // new AesCryptoServiceProvider() — legacy CAPI implementation
@@ -829,7 +788,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(AES_DEPENDING_RULES);
 
     // new AesGcm(key) — GCM authenticated encryption (byte[] or ReadOnlySpan<Byte>, 1 param)
@@ -846,7 +804,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new TagSizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(GCM_OP_RULES);
 
     // new AesCcm(key) — CCM authenticated encryption (byte[] or ReadOnlySpan<Byte>, 1 param)
@@ -860,7 +817,6 @@ public final class DotNetAES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(CCM_OP_RULES);
 
     @Nonnull

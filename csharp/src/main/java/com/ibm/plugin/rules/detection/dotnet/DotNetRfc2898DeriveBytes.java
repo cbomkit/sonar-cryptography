@@ -31,6 +31,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -91,6 +92,7 @@ import javax.annotation.Nonnull;
  * constructor, so their values attach to the {@code PBKDF2} node the constructor produced.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetRfc2898DeriveBytes extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -108,7 +110,6 @@ public final class DotNetRfc2898DeriveBytes extends DetectionRuleSet<CSharpTree>
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_RFC2898_GET_BYTES")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // instance.CryptDeriveKey(algname, algHashName, keySize, rgbIV)
@@ -127,7 +128,6 @@ public final class DotNetRfc2898DeriveBytes extends DetectionRuleSet<CSharpTree>
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("rgbIV", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF_RFC2898_CRYPT_DERIVE_KEY")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> RFC2898_DEPENDING_RULES =
@@ -155,7 +155,6 @@ public final class DotNetRfc2898DeriveBytes extends DetectionRuleSet<CSharpTree>
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(RFC2898_DEPENDING_RULES);
 
     // Rfc2898DeriveBytes.Pbkdf2(...) — static one-shot, both five-parameter layouts
@@ -179,7 +178,6 @@ public final class DotNetRfc2898DeriveBytes extends DetectionRuleSet<CSharpTree>
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -75,12 +75,10 @@ public final class CSharpReorganizerRules {
                         PrivateKey.class,
                         PublicKey.class,
                         SecretKey.class)
-                .flatMap(
-                        holder ->
-                                Stream.of(Encrypt.class, Decrypt.class, Sign.class, Verify.class)
-                                        .map(
-                                                functionality ->
-                                                        PaddingReorganizer.movePaddingToAlgorithm(
-                                                                holder, functionality)));
+                .flatMap(holder ->
+                        Stream.of(Encrypt.class, Decrypt.class, Sign.class, Verify.class)
+                                .map(functionality ->
+                                        PaddingReorganizer.movePaddingToAlgorithm(
+                                                holder, functionality)));
     }
 }

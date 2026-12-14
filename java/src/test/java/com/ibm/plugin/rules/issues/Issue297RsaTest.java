@@ -30,6 +30,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKeyEncryption;
+import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.plugin.TestBase;
 import com.ibm.plugin.rules.detection.bc.BouncyCastleJars;
 import java.util.List;
@@ -82,8 +83,14 @@ class Issue297RsaTest extends TestBase {
         // PublicKeyEncryption
         INode publicKeyEncryptionNode = nodes.get(0);
         assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
-        assertThat(publicKeyEncryptionNode.getChildren()).hasSize(2);
+        assertThat(publicKeyEncryptionNode.getChildren()).hasSize(3);
         assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-2048");
+
+        // KeyGeneration under PublicKeyEncryption
+        INode keyGenerationNode = publicKeyEncryptionNode.getChildren().get(KeyGeneration.class);
+        assertThat(keyGenerationNode).isNotNull();
+        assertThat(keyGenerationNode.getChildren()).isEmpty();
+        assertThat(keyGenerationNode.asString()).isEqualTo("KEYGENERATION");
 
         // KeyLength under PublicKeyEncryption
         INode keyLengthNode = publicKeyEncryptionNode.getChildren().get(KeyLength.class);

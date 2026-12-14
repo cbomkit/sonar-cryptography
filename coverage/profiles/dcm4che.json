@@ -1,0 +1,33 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "dcm4che DICOM network TLS configuration",
+  "reviewedVersions": ["5.36.0"],
+  "library": "dcm4che",
+  "language": "java",
+  "artifact": {
+    "ecosystem": "maven",
+    "coordinates": "org.dcm4che:dcm4che-net",
+    "repository": "https://www.dcm4che.org/maven2",
+    "dependencies": ["org.dcm4che:dcm4che-core@5.36.0", "org.slf4j:slf4j-api@2.0.17"]
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "org.dcm4che3.net", "recursive": false}
+  ],
+  "families": {
+    "TLS": ["org.dcm4che3.net.Connection"]
+  },
+  "explicitTypes": {
+    "org.dcm4che3.net.Connection": {"family": "TLS", "methodsOnly": true, "methods": ["setTlsProtocols", "setTlsCipherSuites", "setProtocol", "setTlsNeedClientAuth", "setTlsEndpointIdentificationAlgorithm"], "reason": "Network connection TLS protocol and cipher suite configuration"},
+    "org.dcm4che3.net.ApplicationEntity": {"family": "TLS", "methods": ["connect"], "reason": "Application entity association over configured connections"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "dcm4che artifacts are published to the dcm4che repository, not Maven Central. Keep dcm4che-core aligned with the measured dcm4che-net release.",
+    "Connection counts through its TLS setters; ApplicationEntity through its constructors and connect overloads.",
+    "Setters a release does not declare are absent from the inventory and do not enter the denominator."
+  ]
+}

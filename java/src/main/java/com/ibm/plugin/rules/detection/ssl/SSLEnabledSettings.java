@@ -25,6 +25,7 @@ import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -51,6 +52,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * <p>Both setters take a real {@code String[]} rather than varargs, so one rule covers every call
  * -- no rule per argument count, as dcm4che's varargs setters need.
  */
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class SSLEnabledSettings extends DetectionRuleSet<Tree> {
 
     private static final String SSL_SOCKET = "javax.net.ssl.SSLSocket";
@@ -58,7 +60,6 @@ public final class SSLEnabledSettings extends DetectionRuleSet<Tree> {
     private static final String SSL_PARAMETERS = "javax.net.ssl.SSLParameters";
     private static final String STRING_ARRAY = "java.lang.String[]";
     private static final String TLS = "TLS";
-    private static final String BUNDLE = "SSL";
 
     @Nonnull
     private static IDetectionRule<Tree> protocols(@Nonnull String objectType) {
@@ -69,7 +70,6 @@ public final class SSLEnabledSettings extends DetectionRuleSet<Tree> {
                 .withMethodParameter(STRING_ARRAY)
                 .shouldBeDetectedAs(new ProtocolFactory<>())
                 .buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                .inBundle(() -> BUNDLE)
                 .withoutDependingDetectionRules();
     }
 
@@ -82,7 +82,6 @@ public final class SSLEnabledSettings extends DetectionRuleSet<Tree> {
                 .withMethodParameter(STRING_ARRAY)
                 .shouldBeDetectedAs(new CipherSuiteFactory<>())
                 .buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                .inBundle(() -> BUNDLE)
                 .withoutDependingDetectionRules();
     }
 
@@ -95,7 +94,6 @@ public final class SSLEnabledSettings extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_ARRAY)
                     .shouldBeDetectedAs(new CipherSuiteFactory<>())
                     .buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                    .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
     /** {@code new SSLParameters(cipherSuites, protocols)}. */
@@ -109,7 +107,6 @@ public final class SSLEnabledSettings extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_ARRAY)
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                    .inBundle(() -> BUNDLE)
                     .withoutDependingDetectionRules();
 
     @Nonnull

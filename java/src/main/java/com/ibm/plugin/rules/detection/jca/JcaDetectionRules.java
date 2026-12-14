@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection.jca;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.jca.algorithmparametergenerator.JcaAlgorithmParameterGeneratorGetInstance;
 import com.ibm.plugin.rules.detection.jca.cipher.JcaCipherGetInstance;
 import com.ibm.plugin.rules.detection.jca.digest.JcaDigest;
@@ -38,6 +39,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaDetectionRules extends DetectionRuleSet<Tree> {
 
     @Nonnull

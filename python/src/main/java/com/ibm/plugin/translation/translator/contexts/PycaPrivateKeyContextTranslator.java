@@ -24,37 +24,16 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
-import com.ibm.mapper.model.EllipticCurveAlgorithm;
+import com.ibm.mapper.mapper.pyca.PycaCurveMapper;
+import com.ibm.mapper.mapper.pyca.PycaKeyBasedAlgorithmMapper;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
-import com.ibm.mapper.model.algorithms.DH;
-import com.ibm.mapper.model.algorithms.DSA;
-import com.ibm.mapper.model.algorithms.Ed25519;
-import com.ibm.mapper.model.algorithms.Ed448;
-import com.ibm.mapper.model.algorithms.RSA;
-import com.ibm.mapper.model.curves.Brainpoolp256r1;
-import com.ibm.mapper.model.curves.Brainpoolp384r1;
-import com.ibm.mapper.model.curves.Brainpoolp512r1;
-import com.ibm.mapper.model.curves.Secp192r1;
-import com.ibm.mapper.model.curves.Secp224r1;
-import com.ibm.mapper.model.curves.Secp256k1;
-import com.ibm.mapper.model.curves.Secp256r1;
-import com.ibm.mapper.model.curves.Secp384r1;
-import com.ibm.mapper.model.curves.Secp521r1;
-import com.ibm.mapper.model.curves.Sect163k1;
-import com.ibm.mapper.model.curves.Sect163r2;
-import com.ibm.mapper.model.curves.Sect233k1;
-import com.ibm.mapper.model.curves.Sect233r1;
-import com.ibm.mapper.model.curves.Sect283k1;
-import com.ibm.mapper.model.curves.Sect283r1;
-import com.ibm.mapper.model.curves.Sect409k1;
-import com.ibm.mapper.model.curves.Sect409r1;
-import com.ibm.mapper.model.curves.Sect571k1;
-import com.ibm.mapper.model.curves.Sect571r1;
+import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
@@ -67,7 +46,6 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -83,45 +61,21 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
                         .get("algorithm")
                         .map(a -> a.equalsIgnoreCase("EC"))
                         .orElse(false)) {
-            return Optional.of(curve.asString())
-                    .map(
-                            str ->
-                                    switch (str.toUpperCase().trim()) {
-                                        case "SECP256R1" -> new Secp256r1(detectionLocation);
-                                        case "SECP384R1" -> new Secp384r1(detectionLocation);
-                                        case "SECP521R1" -> new Secp521r1(detectionLocation);
-                                        case "SECP224R1" -> new Secp224r1(detectionLocation);
-                                        case "SECP192R1" -> new Secp192r1(detectionLocation);
-                                        case "SECP256K1" -> new Secp256k1(detectionLocation);
-                                        case "BRAINPOOLP256R1" ->
-                                                new Brainpoolp256r1(detectionLocation);
-                                        case "BRAINPOOLP384R1" ->
-                                                new Brainpoolp384r1(detectionLocation);
-                                        case "BRAINPOOLP512R1" ->
-                                                new Brainpoolp512r1(detectionLocation);
-                                        case "SECT571K1" -> new Sect571k1(detectionLocation);
-                                        case "SECT409K1" -> new Sect409k1(detectionLocation);
-                                        case "SECT283K1" -> new Sect283k1(detectionLocation);
-                                        case "SECT233K1" -> new Sect233k1(detectionLocation);
-                                        case "SECT163K1" -> new Sect163k1(detectionLocation);
-                                        case "SECT571R1" -> new Sect571r1(detectionLocation);
-                                        case "SECT409R1" -> new Sect409r1(detectionLocation);
-                                        case "SECT283R1" -> new Sect283r1(detectionLocation);
-                                        case "SECT233R1" -> new Sect233r1(detectionLocation);
-                                        case "SECT163R2" -> new Sect163r2(detectionLocation);
-                                        default -> null;
-                                    })
-                    .map(EllipticCurveAlgorithm::new)
-                    .map(
-                            ec -> {
-                                PrivateKey privateKey = new PrivateKey((PublicKeyEncryption) ec);
-                                privateKey.put(
-                                        new KeyGeneration(
-                                                detectionLocation)); // currently only GENERATE is
-                                // used as key action is this
-                                // context
-                                return privateKey;
-                            });
+            final PycaCurveMapper mapper = new PycaCurveMapper();
+            return mapper.parse(curve.asString(), detectionLocation)
+                    .map(ec -> {
+                        // currently only GENERATE is used as key action in this context
+                        PrivateKey privateKey;
+                        if (ec instanceof Signature sig) {
+                            privateKey = new PrivateKey(sig);
+                        } else if (ec instanceof KeyAgreement ka) {
+                            privateKey = new PrivateKey(ka);
+                        } else {
+                            privateKey = new PrivateKey((PublicKeyEncryption) ec);
+                        }
+                        privateKey.put(new KeyGeneration(detectionLocation));
+                        return privateKey;
+                    });
         }
         return Optional.empty();
     }
@@ -130,35 +84,20 @@ public final class PycaPrivateKeyContextTranslator implements IContextTranslatio
             @Nonnull DetectionContext detectionContext,
             @Nullable Integer keySize,
             @Nonnull DetectionLocation detectionLocation) {
+        final PycaKeyBasedAlgorithmMapper mapper = new PycaKeyBasedAlgorithmMapper();
         return detectionContext
                 .get("algorithm")
-                .map(
-                        str ->
-                                switch (str.toUpperCase().trim()) {
-                                    case "DH" -> new DH(detectionLocation);
-                                    case "RSA" -> new RSA(detectionLocation);
-                                    case "DSA" -> new DSA(detectionLocation);
-                                    case "EC" -> new EllipticCurveAlgorithm(detectionLocation);
-                                    case "ED25519" -> new Ed25519(detectionLocation);
-                                    case "ED448" -> new Ed448(detectionLocation);
-                                    default -> null;
-                                })
-                .map(
-                        algorithm -> {
-                            PrivateKey privateKey = new PrivateKey(algorithm);
-                            privateKey.put(
-                                    new KeyGeneration(
-                                            detectionLocation)); // currently only GENERATE is
-                            // used as key action is this
-                            // context
-                            return privateKey;
-                        })
-                .map(
-                        key -> {
-                            if (keySize != null) {
-                                key.put(new KeyLength(keySize, detectionLocation));
-                            }
-                            return key;
-                        });
+                .flatMap(str -> mapper.parse(str, detectionLocation))
+                .map(algorithm -> new PrivateKey(new Key(algorithm)))
+                .map(privateKey -> {
+                    privateKey.put(new KeyGeneration(detectionLocation));
+                    return privateKey;
+                })
+                .map(key -> {
+                    if (keySize != null) {
+                        key.put(new KeyLength(keySize, detectionLocation));
+                    }
+                    return key;
+                });
     }
 }

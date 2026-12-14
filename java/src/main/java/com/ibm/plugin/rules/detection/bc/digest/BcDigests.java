@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.ContextualDetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.BouncyCastleInfoMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -36,6 +37,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionContext> {
 
     private static final BouncyCastleInfoMap infoMap = new BouncyCastleInfoMap();
@@ -49,7 +51,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                 // The $ indicates a nested class
                 .putType("org.bouncycastle.crypto.digests.Kangaroo$");
         infoMap.putKey("KMAC").putType("org.bouncycastle.crypto.macs.");
-        infoMap.putKey("LMSContext").putType("org.bouncycastle.pqc.crypto.lms.");
 
         /*
          * Digests with standard type (in `org.bouncycastle.crypto.digests`):
@@ -123,7 +124,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                             // We want to capture all possible constructors (some have arguments)
                             .withAnyParameters()
                             .buildForContext(context)
-                            .inBundle(() -> "Bc")
                             .withoutDependingDetectionRules());
         }
         return constructorsList;
@@ -144,7 +144,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(regularConstructors(detectionValueContext))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         constructorsList.add(
@@ -157,7 +156,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .withMethodParameter("int")
                         .shouldBeDetectedAs(new DigestSizeFactory<>(Size.UnitType.BYTE))
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         // add custom constructors for SHAKE to get the digest size
@@ -169,7 +167,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .shouldBeDetectedAs(new ValueActionFactory<>("SHAKEDigest"))
                         .withoutParameters()
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         constructorsList.add(
@@ -182,7 +179,6 @@ public final class BcDigests extends ContextualDetectionRuleSet<Tree, DetectionC
                         .shouldBeDetectedAs(new DigestSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(context)
-                        .inBundle(() -> "Bc")
                         .withoutDependingDetectionRules());
 
         return constructorsList;

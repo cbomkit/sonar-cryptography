@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -49,6 +50,7 @@ import javax.annotation.Nonnull;
  * cryptographic information beyond the algorithm already captured here, so they get no rules — the
  * algorithm and its kind are fully determined at the factory call.
  */
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetIncrementalHash extends DetectionRuleSet<CSharpTree> {
 
     // IncrementalHash.CreateHash(HashAlgorithmName hashAlgorithm)
@@ -60,7 +62,6 @@ public final class DotNetIncrementalHash extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // IncrementalHash.CreateHMAC(HashAlgorithmName hashAlgorithm, byte[] key)
@@ -74,7 +75,6 @@ public final class DotNetIncrementalHash extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // key
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

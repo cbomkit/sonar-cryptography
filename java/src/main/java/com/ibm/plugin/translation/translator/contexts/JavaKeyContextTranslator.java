@@ -26,6 +26,8 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.OperationMode;
+import com.ibm.engine.model.ParameterIdentifier;
+import com.ibm.engine.model.SaltSize;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
@@ -34,9 +36,10 @@ import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.mapper.mapper.bc.BcAgreementMapper;
 import com.ibm.mapper.mapper.bc.BcDerivationFunctionMapper;
 import com.ibm.mapper.mapper.bc.BcKemMapper;
+import com.ibm.mapper.mapper.bc.BcKeyPairGeneratorMapper;
 import com.ibm.mapper.mapper.bc.BcOperationModeKDFMapper;
 import com.ibm.mapper.mapper.bc.BcParameterMapper;
-import com.ibm.mapper.mapper.bc.BcPublicKeyEncryptionMapper;
+import com.ibm.mapper.mapper.bc.BcPasswordHashMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaCurveMapper;
 import com.ibm.mapper.model.IAlgorithm;
@@ -44,8 +47,10 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyDerivationFunction;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.functionality.KeyDerivation;
 import com.ibm.mapper.model.functionality.KeyGeneration;
@@ -65,25 +70,24 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
             JcaAlgorithmMapper jcaAlgorithmMapper = new JcaAlgorithmMapper();
             return jcaAlgorithmMapper
                     .parse(algorithm.asString(), detectionLocation)
-                    .map(
-                            algo -> {
-                                // Add appropriate functionality based on algorithm type
-                                if (algo instanceof KeyDerivationFunction) {
-                                    algo.put(new KeyDerivation(detectionLocation));
-                                } else {
-                                    algo.put(new KeyGeneration(detectionLocation));
-                                }
-                                // put key
-                                final Key key = new Key((IAlgorithm) algo);
-                                if (detectionContext.is(PrivateKeyContext.class)) {
-                                    return new PrivateKey(key);
-                                } else if (detectionContext.is(PublicKeyContext.class)) {
-                                    return new PublicKey(key);
-                                } else if (detectionContext.is(SecretKeyContext.class)) {
-                                    return new SecretKey(key);
-                                }
-                                return key;
-                            });
+                    .map(algo -> {
+                        // Add appropriate functionality based on algorithm type
+                        if (algo instanceof KeyDerivationFunction) {
+                            algo.put(new KeyDerivation(detectionLocation));
+                        } else {
+                            algo.put(new KeyGeneration(detectionLocation));
+                        }
+                        // put key
+                        final Key key = new Key((IAlgorithm) algo);
+                        if (detectionContext.is(PrivateKeyContext.class)) {
+                            return new PrivateKey(key);
+                        } else if (detectionContext.is(PublicKeyContext.class)) {
+                            return new PublicKey(key);
+                        } else if (detectionContext.is(SecretKeyContext.class)) {
+                            return new SecretKey(key);
+                        }
+                        return key;
+                    });
         } else if (value instanceof KeySize<Tree> keySize) {
             final KeyLength keyLength = new KeyLength(keySize.getValue(), detectionLocation);
             return Optional.of(keyLength);
@@ -91,12 +95,11 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
             final JcaCurveMapper jcaCurveMapper = new JcaCurveMapper();
             return jcaCurveMapper
                     .parse(curve.asString(), detectionLocation)
-                    .map(
-                            algo -> {
-                                // key gen
-                                algo.put(new KeyGeneration(detectionLocation));
-                                return algo;
-                            });
+                    .map(algo -> {
+                        // key gen
+                        algo.put(new KeyGeneration(detectionLocation));
+                        return algo;
+                    });
         } else if (value instanceof KeyAction<Tree> keyAction) {
             return switch (keyAction.getAction()) {
                 case PRIVATE_KEY_GENERATION ->
@@ -140,10 +143,19 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
                 case "KEM":
                     BcKemMapper bcKEMMapper = new BcKemMapper();
                     return bcKEMMapper.parse(valueAction.asString(), detectionLocation).map(f -> f);
-                case "PKE":
-                    BcPublicKeyEncryptionMapper bcPublicKeyEncryptionMapper =
-                            new BcPublicKeyEncryptionMapper();
-                    return bcPublicKeyEncryptionMapper
+                case "KEY_PAIR_GENERATOR":
+                    BcKeyPairGeneratorMapper bcKeyPairGeneratorMapper =
+                            new BcKeyPairGeneratorMapper();
+                    return bcKeyPairGeneratorMapper
+                            .parse(valueAction.asString(), detectionLocation)
+                            .map(algorithm -> {
+                                final INode node = algorithm;
+                                node.put(new KeyGeneration(detectionLocation));
+                                return node;
+                            });
+                case "PASSWORD_HASH", "ARGON2":
+                    BcPasswordHashMapper bcPasswordHashMapper = new BcPasswordHashMapper();
+                    return bcPasswordHashMapper
                             .parse(valueAction.asString(), detectionLocation)
                             .map(f -> f);
                 default:
@@ -152,6 +164,11 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
         } else if (value instanceof KeySize<Tree> keySize) {
             KeyLength keyLength = new KeyLength(keySize.getValue(), detectionLocation);
             return Optional.of(keyLength);
+        } else if (value instanceof SaltSize<Tree> saltSize) {
+            return Optional.of(new SaltLength(saltSize.getValue(), detectionLocation));
+        } else if (value instanceof ParameterIdentifier<Tree> parameterIdentifier) {
+            return translatePasswordHashParameter(
+                    parameterIdentifier, detectionContext, detectionLocation);
         } else if (value instanceof OperationMode<Tree> operationMode) {
             final BcOperationModeKDFMapper bcOperationModeKDFMapper =
                     new BcOperationModeKDFMapper();
@@ -165,5 +182,26 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
                     .map(f -> f);
         }
         return Optional.empty();
+    }
+
+    /**
+     * Translates the parameter of a password hash: the type constant of {@code
+     * Argon2Parameters.Builder}, which names the Argon2 variant, or the cost of a bcrypt call.
+     */
+    @Nonnull
+    private static Optional<INode> translatePasswordHashParameter(
+            @Nonnull ParameterIdentifier<Tree> parameterIdentifier,
+            @Nonnull DetectionContext detectionContext,
+            @Nonnull DetectionLocation detectionLocation) {
+        return switch (detectionContext.get("kind").orElse("")) {
+            case "ARGON2" ->
+                    BcPasswordHashMapper.mapArgon2Variant(parameterIdentifier.asString())
+                            .map(variant -> new ParameterSetIdentifier(variant, detectionLocation));
+            case "PASSWORD_HASH" ->
+                    Optional.of(
+                            new ParameterSetIdentifier(
+                                    parameterIdentifier.asString(), detectionLocation));
+            default -> Optional.empty();
+        };
     }
 }

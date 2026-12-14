@@ -29,6 +29,7 @@ import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -44,6 +45,7 @@ import javax.annotation.Nonnull;
  * by type.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetCose extends DetectionRuleSet<CSharpTree> {
 
     // new CoseSigner(key, signaturePadding, hashAlgorithm [, protectedHeaders [,
@@ -65,7 +67,6 @@ public final class DotNetCose extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("protectedHeaders", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("unprotectedHeaders", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -23,8 +23,11 @@ import com.ibm.engine.model.context.AuthContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -39,7 +42,6 @@ public final class JwtAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWT"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.JWT))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> NIMBUS_SIGNED_JWT =
@@ -50,7 +52,6 @@ public final class JwtAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWT"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.JWT))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> AUTH0_JWT_VERIFIER =
@@ -61,12 +62,40 @@ public final class JwtAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWT"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.JWT))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
+
+    @LibraryVersions(library = "jjwt", note = "every release")
+    static final class Jjwt extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(JJWT_PARSE_SIGNED);
+        }
+    }
+
+    @LibraryVersions(library = "nimbus-jose-jwt", note = "every release")
+    static final class NimbusJoseJwt extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(NIMBUS_SIGNED_JWT);
+        }
+    }
+
+    @LibraryVersions(library = "java-jwt", note = "every release")
+    static final class JavaJwt extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(AUTH0_JWT_VERIFIER);
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(JJWT_PARSE_SIGNED, NIMBUS_SIGNED_JWT, AUTH0_JWT_VERIFIER);
+        return Stream.of(Jjwt.class, NimbusJoseJwt.class, JavaJwt.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

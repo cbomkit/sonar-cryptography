@@ -27,6 +27,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
@@ -41,6 +42,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoAES extends DetectionRuleSet<Tree> {
 
     // aes.NewCipher(key []byte) (cipher.Block, error)
@@ -56,7 +58,6 @@ public final class GoCryptoAES extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(RuleSets.rulesOf(GoCryptoCipherModes.class));
 
     @Nonnull

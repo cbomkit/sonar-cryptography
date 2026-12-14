@@ -19,7 +19,6 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.python.PythonScanContext;
@@ -43,8 +42,7 @@ import org.sonar.plugins.python.api.tree.CallExpression;
 import org.sonar.plugins.python.api.tree.Tree;
 
 public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
-        implements IObserver<Finding<PythonCheck, Tree, Symbol, PythonVisitorContext>>,
-                IReportableDetectionRule<Tree> {
+        implements IReportableDetectionRule<Tree> {
 
     private final boolean isInventory;
     @Nonnull protected final PythonTranslationProcess pythonTranslationProcess;
@@ -68,19 +66,20 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
 
     @Override
     public void visitCallExpression(@Nonnull CallExpression tree) {
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<PythonCheck, Tree, Symbol, PythonVisitorContext>
-                            detectionExecutive =
-                                    PythonAggregator.getLanguageSupport()
-                                            .createDetectionExecutive(
-                                                    tree,
-                                                    rule,
-                                                    new PythonScanContext(this.getContext()));
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
-        super.visitCallExpression(tree); // Necessary to visit children nodes of this CallExpression
+        detectionRules.forEach(rule -> {
+            // Give each rule its own detection store for this expression.
+            DetectionExecutive<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionExecutive =
+                    PythonAggregator.getLanguageSupport()
+                            .createDetectionExecutive(
+                                    tree, rule, new PythonScanContext(this.getContext()));
+
+            // Attach the finding callback before starting the rule.
+            detectionExecutive.subscribe(this::update);
+            detectionExecutive.start();
+        });
+
+        // Continue traversal into child expressions.
+        super.visitCallExpression(tree);
     }
 
     /**
@@ -88,7 +87,6 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
      *
      * @param finding A finding containing detection store information.
      */
-    @Override
     public void update(@Nonnull Finding<PythonCheck, Tree, Symbol, PythonVisitorContext> finding) {
         List<INode> nodes = pythonTranslationProcess.initiate(finding.detectionStore());
         if (isInventory) {
@@ -96,11 +94,10 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

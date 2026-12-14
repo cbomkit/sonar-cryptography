@@ -37,8 +37,9 @@ public class JcaKemMapper implements IMapper {
         }
 
         return switch (str.toUpperCase().trim()) {
-            case "ML-KEM", "ML-KEM-768" -> Optional.of(new MLKEM(768, detectionLocation));
+            case "ML-KEM" -> Optional.of(new MLKEM(detectionLocation));
             case "ML-KEM-512" -> Optional.of(new MLKEM(512, detectionLocation));
+            case "ML-KEM-768" -> Optional.of(new MLKEM(768, detectionLocation));
             case "ML-KEM-1024" -> Optional.of(new MLKEM(1024, detectionLocation));
             default -> Optional.empty();
         };

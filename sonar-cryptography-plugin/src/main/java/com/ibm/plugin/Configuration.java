@@ -48,6 +48,17 @@ public final class Configuration {
                                         + "and may change in future versions.")
                         .type(PropertyType.BOOLEAN)
                         .defaultValue("false")
+                        .build(),
+                PropertyDefinition.builder(Constants.LIBRARIES)
+                        .onConfigScopes(ConfigScope.PROJECT)
+                        .subCategory(Constants.SUB_CATEGORY_GENERAL)
+                        .name("Library releases")
+                        .description(
+                                "Library releases the project uses, as library@version, comma"
+                                        + " separated, e.g. bcprov@1.81. Only the rules for these"
+                                        + " releases run, plus the platform rules (e.g. JCA); list"
+                                        + " a platform too, e.g. jdk@17, to skip its rules for"
+                                        + " other releases. Leave empty to run every rule.")
                         .build());
     }
 }

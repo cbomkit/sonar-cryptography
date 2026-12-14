@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +91,7 @@ import javax.annotation.Nonnull;
  *       nothing.
  * </ul>
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
 
     /** Marks the action of a cipher-returning {@code EVP_*} function. See {@link OpenSslApi}. */
@@ -120,7 +122,6 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(function))
                             .withoutParameters()
                             .buildForContext(context())
-                            .inBundle(() -> "OpenSsl")
                             .withoutDependingDetectionRules());
         }
         return List.copyOf(rules);
@@ -144,7 +145,6 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // properties
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_get_cipherbyname(const char *name)} -- the pre-3.0 lookup by name. */
@@ -156,7 +156,6 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("string")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

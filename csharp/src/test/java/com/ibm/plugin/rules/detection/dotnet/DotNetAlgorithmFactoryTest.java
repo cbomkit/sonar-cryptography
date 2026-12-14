@@ -146,14 +146,13 @@ class DotNetAlgorithmFactoryTest extends TestBase {
                 assertThat(populatedChildren).hasSize(2);
                 Set<String> childActions =
                         populatedChildren.stream()
-                                .map(
-                                        child -> {
-                                            assertThat(child.getDetectionValues()).hasSize(1);
-                                            IValue<CSharpTree> childValue =
-                                                    child.getDetectionValues().get(0);
-                                            assertThat(childValue).isInstanceOf(CipherAction.class);
-                                            return childValue.asString();
-                                        })
+                                .map(child -> {
+                                    assertThat(child.getDetectionValues()).hasSize(1);
+                                    IValue<CSharpTree> childValue =
+                                            child.getDetectionValues().get(0);
+                                    assertThat(childValue).isInstanceOf(CipherAction.class);
+                                    return childValue.asString();
+                                })
                                 .collect(Collectors.toSet());
                 assertThat(childActions).containsExactlyInAnyOrder("ENCRYPT", "DECRYPT");
             }

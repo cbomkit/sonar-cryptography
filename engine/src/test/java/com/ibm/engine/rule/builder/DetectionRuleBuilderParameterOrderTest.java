@@ -82,7 +82,6 @@ class DetectionRuleBuilderParameterOrderTest {
                 .withNamedMethodParameter("first", ANY)
                 .withOptionalNamedMethodParameter("second", ANY)
                 .buildForContext(new PRNGContext())
-                .inBundle(() -> "Test")
                 .withoutDependingDetectionRules();
         // no exception → pass
     }
@@ -105,7 +104,6 @@ class DetectionRuleBuilderParameterOrderTest {
                         .withNamedMethodParameter("data", ANY)
                         .addDependingDetectionRules(List.of())
                         .buildForContext(new PRNGContext())
-                        .inBundle(() -> "Test")
                         .withoutDependingDetectionRules();
 
         List<Parameter<Object>> params =

@@ -44,12 +44,12 @@ import org.junit.jupiter.api.Test;
  * rather than in the function name alone.
  *
  * <p>Three kinds of assertion carry the weight here. The key sizes and curves prove that the value
- * beside the algorithm is read -- {@code RSA-4096}, {@code EC-prime256v1} from a numeric NID,
- * {@code EC-secp384r1} from a NID member name, {@code EC-secp521r1} from a group-name string. The
- * paddings prove that all six {@code RSA_*_PADDING} constants resolve, including {@code
- * RSA_NO_PADDING}, which is recorded rather than dropped because raw RSA is a finding. And the
- * PBKDF2 assertions prove the three numbers an auditor reads such a call site for: 600000
- * iterations, a 16-byte salt and a 32-byte derived key, reported in bits.
+ * beside the algorithm is read -- {@code RSA-4096}, {@code EC-secp256r1} from a numeric NID, {@code
+ * EC-secp384r1} from a NID member name, {@code EC-secp521r1} from a group-name string. The paddings
+ * prove that all six {@code RSA_*_PADDING} constants resolve, including {@code RSA_NO_PADDING},
+ * which is recorded rather than dropped because raw RSA is a finding. And the PBKDF2 assertions
+ * prove the three numbers an auditor reads such a call site for: 600000 iterations, a 16-byte salt
+ * and a 32-byte derived key, reported in bits.
  *
  * <p>The counter-checks assert absence of a size that arrives in a parameter, of an iteration count
  * that does, of a NID that is not a curve, of a group name that is not one, and of a padding
@@ -74,7 +74,7 @@ class OpenSslKeyTest extends TestBase {
                         "RSA-3072", // EVP_PKEY_CTX_set_rsa_keygen_bits
                         "DSA-2048",
                         "FFDH-2048", // EVP_PKEY_CTX_set_dh_paramgen_prime_len
-                        "EC-prime256v1", // NID by numeric value
+                        "EC-secp256r1", // NID by numeric value
                         "EC-secp384r1", // NID by member name
                         "EC-secp521r1", // group name "P-521"
                         "RSA-4096", // EVP_PKEY_Q_keygen(.., "RSA", 4096)
@@ -113,7 +113,7 @@ class OpenSslKeyTest extends TestBase {
         nodes.forEach(node -> found.add(node.asString()));
         switch (findingId) {
             case 0 -> assertChild(nodes.get(0), KeyLength.class, 4096);
-            case 8 -> assertChild(nodes.get(0), EllipticCurve.class, "prime256v1");
+            case 8 -> assertChild(nodes.get(0), EllipticCurve.class, "secp256r1");
             case 11 -> assertChild(nodes.get(0), KeyLength.class, 4096);
             // The EC shorthand: the type string is the component and the curve is its child, so
             // the curve has to be there although the component's name does not spell it.

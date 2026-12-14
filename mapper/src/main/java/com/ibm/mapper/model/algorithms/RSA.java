@@ -35,8 +35,6 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>

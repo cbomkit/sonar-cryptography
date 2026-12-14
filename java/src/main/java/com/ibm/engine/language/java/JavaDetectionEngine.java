@@ -22,7 +22,6 @@ package com.ibm.engine.language.java;
 import com.ibm.engine.callstack.ArgSnapshot;
 import com.ibm.engine.callstack.DetachedCall;
 import com.ibm.engine.callstack.DetachedScanContext;
-import com.ibm.engine.callstack.RetainedCall;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.DetectionStoreWithHook;
 import com.ibm.engine.detection.Handler;
@@ -59,7 +58,7 @@ import javax.annotation.Nullable;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.sonar.java.model.ExpressionUtils;
+import org.sonar.api.batch.fs.InputFile;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
 import org.sonar.plugins.java.api.location.Position;
@@ -123,7 +122,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             }
         } else if (tree.is(Tree.Kind.ENUM)) {
             ClassTree enumClass = (ClassTree) tree;
-            handler.addCallToCallStack(enumClass, detectionStore.getScanContext());
+            handler.addCallToCallStack(enumClass, detectionStore.getScanContext(), null);
         }
     }
 
@@ -135,19 +134,21 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
      */
     private void recordCall(@Nonnull MethodInvocationTree invocation) {
         final IScanContext<JavaCheck, Tree> scanContext = detectionStore.getScanContext();
-        // Record retained (with the live tree) so same-file hook detections resolve and report
-        // through the live context. If detachable, pre-build the tree-free form now, while the file
-        // is live; CallStackAgent swaps to it at leaveFile so the AST can be collected.
-        DetachedCall<JavaCheck, Tree> detachedForm = null;
-        if (handler.getLanguageSupport().isDetachableCall(invocation)) {
-            detachedForm = buildDetachedCall(invocation, scanContext);
-        }
-        handler.addRecordedCall(new RetainedCall<>(invocation, scanContext, detachedForm));
+        handler.addCallToCallStack(
+                invocation,
+                scanContext,
+                callTargetNames -> buildDetachedCall(invocation, scanContext, callTargetNames));
     }
 
     @Nullable private DetachedCall<JavaCheck, Tree> buildDetachedCall(
             @Nonnull MethodInvocationTree invocation,
-            @Nonnull IScanContext<JavaCheck, Tree> scanContext) {
+            @Nonnull IScanContext<JavaCheck, Tree> scanContext,
+            @Nonnull List<String> callTargetNames) {
+        // Calls with arguments that cannot be detached keep the live tree for replay.
+        if (!handler.getLanguageSupport().isDetachableCall(invocation)) {
+            return null;
+        }
+
         // A detached call is only ever matched in hook context (MethodMatcher.matchKeys), so its
         // type keys must be snapshotted with hook-context semantics (exact type matching) to
         // reproduce the live retained-call path, which matches via the hook's isHookContext=true
@@ -157,8 +158,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         final ILanguageTranslation<Tree> translation = handler.getLanguageSupport().translation();
         final Optional<IType> invokedType =
                 translation.getInvokedObjectTypeString(matchContext, invocation);
-        final Optional<String> name = translation.getMethodName(matchContext, invocation);
-        if (invokedType.isEmpty() || name.isEmpty()) {
+        if (invokedType.isEmpty()) {
             return null;
         }
         final List<IType> parameterTypes =
@@ -183,15 +183,15 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             arguments.add(new ArgSnapshot<>(i, snapshots));
         }
 
-        final JavaDetachedIssueReporter issueReporter =
-                scanContext instanceof JavaScanContext javaScanContext
-                        ? JavaDetachedIssueReporter.create(javaScanContext.javaFileScannerContext())
-                        : null;
+        // Detached matches are reported on their original file after the Java analyzer finishes.
+        final InputFile inputFile = scanContext.getInputFile();
         final DetachedScanContext<JavaCheck, Tree> detachedScanContext =
                 new DetachedScanContext<>(
-                        scanContext.getInputFile(), scanContext.getFilePath(), issueReporter);
+                        inputFile,
+                        scanContext.getFilePath(),
+                        new JavaDetachedIssueReporter(inputFile));
         return new DetachedCall<>(
-                invokedType.get(), name.get(), parameterTypes, arguments, detachedScanContext);
+                invokedType.get(), callTargetNames, parameterTypes, arguments, detachedScanContext);
     }
 
     /**
@@ -531,7 +531,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
     public void resolveValuesInOuterScope(
             @Nonnull final Tree expression, @Nonnull final Parameter<Tree> parameter) {
         if (expression instanceof ExpressionTree expressionTree) {
-            MethodTree methodTree = ExpressionUtils.getEnclosingMethod(expressionTree);
+            MethodTree methodTree = JavaTreeUtils.getEnclosingMethod(expressionTree);
             if (methodTree == null) {
                 return;
             }
@@ -592,13 +592,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                             DetectableParameter<Tree> detectableParameter =
                                     (DetectableParameter<Tree>) parameter;
                             resolvedValues.stream()
-                                    .map(
-                                            resolvedValue ->
-                                                    new ValueDetection<>(
-                                                            resolvedValue,
-                                                            detectableParameter,
-                                                            initTree,
-                                                            initTree))
+                                    .map(resolvedValue ->
+                                            new ValueDetection<>(
+                                                    resolvedValue,
+                                                    detectableParameter,
+                                                    initTree,
+                                                    initTree))
                                     .forEach(detectionStore::onReceivingNewDetection);
                         }
                     }
@@ -705,13 +704,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                                             detectableParameter.getiValueFactory());
                             if (!resolvedValues.isEmpty()) {
                                 resolvedValues.stream()
-                                        .map(
-                                                resolvedValue ->
-                                                        new ValueDetection<>(
-                                                                resolvedValue,
-                                                                detectableParameter,
-                                                                expressionTree,
-                                                                expressionTree))
+                                        .map(resolvedValue ->
+                                                new ValueDetection<>(
+                                                        resolvedValue,
+                                                        detectableParameter,
+                                                        expressionTree,
+                                                        expressionTree))
                                         .forEach(detectionStore::onReceivingNewDetection);
                                 return;
                             }
@@ -835,7 +833,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
     public Optional<TraceSymbol<Symbol>> getAssignedSymbol(@Nonnull Tree expression) {
         if (expression instanceof ExpressionTree expressionTree) {
             // try to get the variable symbol
-            return ExpressionUtils.getAssignedSymbol(expressionTree).map(TraceSymbol::createFrom);
+            return JavaTreeUtils.getAssignedSymbol(expressionTree).map(TraceSymbol::createFrom);
         }
         return Optional.empty();
     }
@@ -874,7 +872,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             }
 
             Optional<Symbol> symbolOptional =
-                    ExpressionUtils.extractIdentifierSymbol(
+                    JavaTreeUtils.extractIdentifierSymbol(
                             ((MemberSelectExpressionTree) methodSelect).expression());
             if (symbolOptional.isEmpty()) {
                 return false;
@@ -897,7 +895,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             }
 
             Symbol variable = variableSymbol.getSymbol();
-            Optional<Symbol> symbolOptional = ExpressionUtils.getAssignedSymbol(newClassTree);
+            Optional<Symbol> symbolOptional = JavaTreeUtils.getAssignedSymbol(newClassTree);
             if (symbolOptional.isEmpty()) {
                 return false;
             }
@@ -961,7 +959,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             return;
         }
 
-        Optional<Symbol> assignedSymbol = ExpressionUtils.getAssignedSymbol(expressionTree);
+        Optional<Symbol> assignedSymbol = JavaTreeUtils.getAssignedSymbol(expressionTree);
         // Check if the variable symbols for the method (if applicable) are connected
         if (traceSymbol.is(TraceSymbol.State.DIFFERENT)
                 ||
@@ -1029,13 +1027,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                     resolveValuesInOuterScope(expression, detectableParameter);
                 } else {
                     resolvedValues.stream()
-                            .map(
-                                    resolvedValue ->
-                                            new ValueDetection<>(
-                                                    resolvedValue,
-                                                    detectableParameter,
-                                                    expressionTree,
-                                                    expressionTree))
+                            .map(resolvedValue ->
+                                    new ValueDetection<>(
+                                            resolvedValue,
+                                            detectableParameter,
+                                            expressionTree,
+                                            expressionTree))
                             .forEach(detectionStore::onReceivingNewDetection);
                 }
             } else if (!parameter.getDetectionRules().isEmpty()) {

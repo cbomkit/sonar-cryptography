@@ -25,10 +25,12 @@ import com.ibm.engine.model.factory.InitializationVectorSizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaIvParameterSpec extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> IV_PARAMETER_SPEC1 =
@@ -39,7 +41,6 @@ public final class JcaIvParameterSpec extends DetectionRuleSet<Tree> {
                     .withMethodParameter("byte[]")
                     .shouldBeDetectedAs(new InitializationVectorSizeFactory<>(Size.UnitType.BYTE))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> IV_PARAMETER_SPEC2 =
@@ -52,7 +53,6 @@ public final class JcaIvParameterSpec extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .withMethodParameter("int")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -32,6 +32,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -100,6 +101,7 @@ import javax.annotation.Nonnull;
  * NumberOfIterations} is not what {@code N} is, and a work factor written into the wrong field is
  * worse than one left out.
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
 
     public static final String RSA = "RSA";
@@ -140,7 +142,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // e
                     .withMethodParameter(MethodMatcher.ANY) // cb
                     .buildForContext(context(KEYGEN))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -161,7 +162,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // e
                     .withMethodParameter(MethodMatcher.ANY) // cb
                     .buildForContext(context(KEYGEN))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code RSA_generate_key(int bits, unsigned long e, callback, void *cb_arg)}. */
@@ -178,7 +178,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // callback
                     .withMethodParameter(MethodMatcher.ANY) // cb_arg
                     .buildForContext(context(KEYGEN))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_RSA_gen(unsigned int bits)} -- the 3.0 one-liner. */
@@ -192,7 +191,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(context(KEYGEN))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_PKEY_CTX_set_rsa_keygen_bits(EVP_PKEY_CTX *ctx, int mbits)}. */
@@ -207,7 +205,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(context(KEYGEN))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_PKEY_CTX_set_dsa_paramgen_bits(EVP_PKEY_CTX *ctx, int nbits)}. */
@@ -222,7 +219,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(context(KEYGEN))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_PKEY_CTX_set_dh_paramgen_prime_len(EVP_PKEY_CTX *ctx, int len)}. */
@@ -237,7 +233,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(context(KEYGEN))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -255,7 +250,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("int") // nid
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .buildForContext(context("EC_CURVE_NID"))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_PKEY_CTX_set_group_name(EVP_PKEY_CTX *ctx, const char *name)}. */
@@ -268,7 +262,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("string") // name
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .buildForContext(context("EC_CURVE_NAME"))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -294,7 +287,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(2)
                     .buildForContext(context("PKEY_Q_KEYGEN"))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     // =====================================================================
@@ -313,7 +305,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(context(PADDING))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull
@@ -332,7 +323,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                 .asChildOfParameterWithId(-1)
                 .buildForContext(context(PADDING))
-                .inBundle(() -> "OpenSsl")
                 .withoutDependingDetectionRules();
     }
 
@@ -367,7 +357,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // out
                     .buildForContext(context(KDF))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code PKCS5_PBKDF2_HMAC_SHA1(pass, passlen, salt, saltlen, iter, keylen, out)}. */
@@ -391,7 +380,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withMethodParameter(MethodMatcher.ANY) // out
                     .buildForContext(context(KDF))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -421,7 +409,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(context(KDF))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -451,7 +438,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // ctx
                     .withMethodParameter(MethodMatcher.ANY) // propq
                     .buildForContext(context(KDF))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /** {@code EVP_KDF_fetch(OSSL_LIB_CTX *libctx, const char *algorithm, const char *props)}. */
@@ -465,7 +451,6 @@ public final class OpenSslKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // properties
                     .buildForContext(context("KDF_FETCH"))
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

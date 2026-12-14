@@ -22,7 +22,6 @@ package com.ibm.plugin.translation.translator.contexts;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.AuthContext;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.INode;
@@ -36,7 +35,6 @@ public final class JavaAuthContextTranslator implements IContextTranslation<Tree
     @Nonnull
     @Override
     public Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

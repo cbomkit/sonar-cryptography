@@ -57,11 +57,10 @@ public class JcaModeMapper implements IMapper {
         // remove numeric values
         String modeString = str.replaceAll("\\d", "");
         return map(modeString, detectionLocation)
-                .map(
-                        mode -> {
-                            optionalBlockSize.ifPresent(mode::put);
-                            return mode;
-                        });
+                .map(mode -> {
+                    optionalBlockSize.ifPresent(mode::put);
+                    return mode;
+                });
     }
 
     @Nonnull

@@ -23,6 +23,7 @@ import com.ibm.engine.language.csharp.tree.CSharpTree;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -43,6 +44,7 @@ import javax.annotation.Nonnull;
  * interpret, and so that a reader of {@code CSharpTranslator} sees one line for all of OpenSSL
  * instead of a case added to each of six context translators.
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslDetectionRules extends DetectionRuleSet<CSharpTree> {
 
     /**

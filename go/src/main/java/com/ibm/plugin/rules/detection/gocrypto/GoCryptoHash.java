@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection.gocrypto;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -39,6 +40,7 @@ import org.sonar.plugins.go.api.Tree;
  *   <li>crypto/sha512 - SHA-384 and SHA-512 hash functions
  * </ul>
  */
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoHash extends DetectionRuleSet<Tree> {
 
     @Nonnull

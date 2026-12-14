@@ -19,13 +19,109 @@
  */
 package com.ibm.mapper.utils;
 
-import com.ibm.engine.rule.IBundle;
+import com.ibm.engine.rule.version.LibraryRange;
+import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
+/**
+ * A detection's file path, optional source coordinates, and any evidence from a source rule.
+ *
+ * <p>{@code library} is the library or platform of the detecting rule set, as it declares in
+ * {@code @LibraryVersions}; enrichers dispatch on it. {@code libraryRange} is that set's range, if
+ * it is a library's. The range takes no part in {@link #equals}, so nodes found at the same place
+ * still merge.
+ */
 public record DetectionLocation(
         @Nonnull String filePath,
-        @Nonnull Integer lineNumber,
-        @Nonnull Integer offSet,
+        @Nullable Integer lineNumber,
+        @Nullable Integer offSet,
         @Nonnull List<String> keywords,
-        @Nonnull IBundle bundle) {}
+        @Nullable String library,
+        @Nullable LibraryRange libraryRange) {
+
+    /** Preserves the file path supplied by a source scanner. */
+    public DetectionLocation {
+        // Both source and file evidence require a path and use an empty list for missing keywords.
+        Objects.requireNonNull(filePath, "filePath");
+        Objects.requireNonNull(keywords, "keywords");
+
+        // Columns start at zero and only identify a position when a line is known.
+        if (lineNumber != null && lineNumber < 1) {
+            throw new IllegalArgumentException("Line numbers start at 1");
+        }
+        if (offSet != null && (lineNumber == null || offSet < 0)) {
+            throw new IllegalArgumentException(
+                    "An offset requires a line and must be non-negative");
+        }
+    }
+
+    public DetectionLocation(
+            @Nonnull String filePath,
+            @Nullable Integer lineNumber,
+            @Nullable Integer offSet,
+            @Nonnull List<String> keywords,
+            @Nullable String library) {
+        this(filePath, lineNumber, offSet, keywords, library, null);
+    }
+
+    /** Records a file using its path relative to the scan root. */
+    public DetectionLocation(@Nonnull String relativePath) {
+        this(scanRelativePath(relativePath), null, null, List.of(), null);
+    }
+
+    /** Records the one-based line where the evidence begins. */
+    public DetectionLocation(@Nonnull String relativePath, int lineNumber) {
+        this(scanRelativePath(relativePath), lineNumber, null, List.of(), null);
+    }
+
+    /** Records the one-based line and zero-based column where the evidence begins. */
+    public DetectionLocation(@Nonnull String relativePath, int lineNumber, int offSet) {
+        this(scanRelativePath(relativePath), lineNumber, offSet, List.of(), null);
+    }
+
+    @Nonnull
+    public Optional<String> libraryIfAny() {
+        return Optional.ofNullable(library);
+    }
+
+    @Nonnull
+    public Optional<LibraryRange> libraryRangeIfAny() {
+        return Optional.ofNullable(libraryRange);
+    }
+
+    @Nonnull
+    public DetectionLocation withLibraryRange(@Nonnull LibraryRange range) {
+        return new DetectionLocation(filePath, lineNumber, offSet, keywords, library, range);
+    }
+
+    private static String scanRelativePath(@Nonnull String relativePath) {
+        // Keep file evidence inside the logical scan root without accessing the filesystem.
+        Path path = Path.of(relativePath).normalize();
+        if (path.getRoot() != null || path.startsWith("..") || path.toString().isBlank()) {
+            throw new IllegalArgumentException("Expected a file path relative to the scan root");
+        }
+
+        // Use forward slashes for recorded paths on every platform.
+        return path.toString().replace(File.separatorChar, '/');
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof DetectionLocation location
+                && filePath.equals(location.filePath)
+                && Objects.equals(lineNumber, location.lineNumber)
+                && Objects.equals(offSet, location.offSet)
+                && keywords.equals(location.keywords)
+                && Objects.equals(library, location.library);
+    }
+
+    @Override
+    public int hashCode() {
+        return Objects.hash(filePath, lineNumber, offSet, keywords, library);
+    }
+}

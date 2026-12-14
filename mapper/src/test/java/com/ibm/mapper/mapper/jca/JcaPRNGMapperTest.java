@@ -32,7 +32,7 @@ class JcaPRNGMapperTest {
     @Test
     void base() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaPRNGMapper jcaPRNGMapper = new JcaPRNGMapper();
         Optional<? extends PseudorandomNumberGenerator> prngOptional =
@@ -46,7 +46,7 @@ class JcaPRNGMapperTest {
     @Test
     void sha1prng() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaPRNGMapper jcaPRNGMapper = new JcaPRNGMapper();
         Optional<? extends PseudorandomNumberGenerator> prngOptional =
