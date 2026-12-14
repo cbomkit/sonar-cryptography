@@ -30,6 +30,7 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.sonar.go.utils.ExpressionUtils;
 import org.sonar.plugins.go.api.CompositeLiteralTree;
 import org.sonar.plugins.go.api.FunctionInvocationTree;
 import org.sonar.plugins.go.api.IdentifierTree;
@@ -104,7 +105,7 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
             @Nonnull Tree memberSelect, @Nonnull MatchContext matchContext) {
         if (memberSelect instanceof MemberSelectTree memberSelectTree) {
             // Get the receiver/package expression
-            Tree expression = memberSelectTree.expression();
+            Tree expression = ExpressionUtils.skipParentheses(memberSelectTree.expression());
             if (expression instanceof IdentifierTree identifierTree) {
                 // Could be package name or variable name
                 String name = identifierTree.name();

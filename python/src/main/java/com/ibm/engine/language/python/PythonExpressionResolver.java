@@ -24,11 +24,13 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.symbols.Usage;
+import org.sonar.plugins.python.api.tree.ArgList;
 import org.sonar.plugins.python.api.tree.AssignmentStatement;
 import org.sonar.plugins.python.api.tree.CallExpression;
 import org.sonar.plugins.python.api.tree.Expression;
 import org.sonar.plugins.python.api.tree.ExpressionList;
 import org.sonar.plugins.python.api.tree.FunctionDef;
+import org.sonar.plugins.python.api.tree.ListLiteral;
 import org.sonar.plugins.python.api.tree.Name;
 import org.sonar.plugins.python.api.tree.Parameter;
 import org.sonar.plugins.python.api.tree.ParameterList;
@@ -39,7 +41,7 @@ import org.sonar.plugins.python.api.tree.Token;
 import org.sonar.plugins.python.api.tree.Tree;
 
 /**
- * Traces Python expressions and identifies their modules for rules that require an exact match.
+ * Traces Python expressions and identifies their modules and receivers.
  *
  * <p>For {@code cipher = AES.new(key, mode)}, the engine's {@link
  * com.ibm.engine.detection.TraceSymbol} carries the symbol for {@code cipher} forward to the {@code
@@ -169,6 +171,55 @@ final class PythonExpressionResolver {
             match = usage;
         }
         return match;
+    }
+
+    @Nonnull
+    static Expression skipEnclosingParentheses(@Nonnull Expression expression) {
+        while (expression.parent() instanceof ParenthesizedExpression parens) {
+            expression = parens;
+        }
+        return expression;
+    }
+
+    /** A generated key reaches C(key), but not a call that merely takes it as data. */
+    @Nonnull
+    static Optional<CallExpression> cipherForKey(
+            @Nonnull CallExpression source, @Nonnull Expression use) {
+        return argumentOf(use, "key")
+                .filter(call -> {
+                    String generator = getQualifiedName(source).orElse("");
+                    return getQualifiedName(call)
+                            .map(type -> generator.equals(type + ".generate_key"))
+                            .orElse(false);
+                });
+    }
+
+    @Nonnull
+    static Optional<CallExpression> multiFernetFor(@Nonnull Expression instance) {
+        if (instance.parent() instanceof ExpressionList elements
+                && elements.parent() instanceof ListLiteral list) {
+            return argumentOf(list, "fernets")
+                    .filter(call ->
+                            "cryptography.fernet.MultiFernet"
+                                    .equals(getQualifiedName(call).orElse(null)));
+        }
+        return Optional.empty();
+    }
+
+    @Nonnull
+    private static Optional<CallExpression> argumentOf(
+            @Nonnull Expression use, @Nonnull String parameter) {
+        Expression value = skipEnclosingParentheses(use);
+        if (value.parent() instanceof RegularArgument argument
+                && argument.expression() == value
+                && argument.parent() instanceof ArgList args
+                && args.parent() instanceof CallExpression call
+                && PythonNamedArgumentBinder.findArgumentByKeyword(parameter, 0, call.arguments())
+                                .orElse(null)
+                        == argument) {
+            return Optional.of(call);
+        }
+        return Optional.empty();
     }
 
     /**
