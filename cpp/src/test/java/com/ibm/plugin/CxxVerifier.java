@@ -56,6 +56,18 @@ public final class CxxVerifier {
 
     /** Verifies that the check reports exactly the issues the fixture's comments expect. */
     public static void verify(@Nonnull String fileName, @Nonnull SquidAstVisitor<Grammar> check) {
+        scan(fileName, check).assertOneOrMoreIssues();
+    }
+
+    /** Verifies that the check reports no issue in the fixture. */
+    public static void verifyNoIssue(
+            @Nonnull String fileName, @Nonnull SquidAstVisitor<Grammar> check) {
+        scan(fileName, check).assertNoIssues();
+    }
+
+    @Nonnull
+    private static SingleFileVerifier scan(
+            @Nonnull String fileName, @Nonnull SquidAstVisitor<Grammar> check) {
         final Path path = BASE_DIR.resolve(fileName);
         final String content = read(path);
         final InputFile inputFile =
@@ -70,7 +82,7 @@ public final class CxxVerifier {
         for (CheckMessage message : sourceFile.getCheckMessages()) {
             verifier.reportIssue(message.getText(Locale.ENGLISH)).onLine(message.getLine());
         }
-        verifier.assertOneOrMoreIssues();
+        return verifier;
     }
 
     @Nonnull
