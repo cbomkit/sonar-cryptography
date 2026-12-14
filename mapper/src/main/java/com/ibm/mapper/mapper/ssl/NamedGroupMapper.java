@@ -33,6 +33,7 @@ import com.ibm.mapper.model.curves.Secp384r1;
 import com.ibm.mapper.model.curves.Secp521r1;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -40,15 +41,38 @@ import javax.annotation.Nullable;
 /** Maps a TLS supported group to the key exchange algorithms that it specifies. */
 public final class NamedGroupMapper implements IMapper {
 
+    private static final Map<String, String> OPENSSL_ALIASES =
+            Map.of(
+                    "P-256", "SECP256R1",
+                    "PRIME256V1", "SECP256R1",
+                    "P-384", "SECP384R1",
+                    "P-521", "SECP521R1");
+
     @Nonnull
     @Override
     public Optional<NamedGroup> parse(@Nullable String name, @Nonnull DetectionLocation location) {
+        return parse(name, location, Map.of());
+    }
+
+    /** Resolve OpenSSL curve aliases while keeping the spelling used to name the group. */
+    @Nonnull
+    public Optional<NamedGroup> parseOpenSsl(
+            @Nullable String name, @Nonnull DetectionLocation location) {
+        return parse(name, location, OPENSSL_ALIASES);
+    }
+
+    @Nonnull
+    private static Optional<NamedGroup> parse(
+            @Nullable String name,
+            @Nonnull DetectionLocation location,
+            @Nonnull Map<String, String> aliases) {
         if (name == null) {
             return Optional.empty();
         }
 
         final NamedGroup group = new NamedGroup(name, location);
-        switch (name.toUpperCase(Locale.ROOT)) {
+        final String key = name.toUpperCase(Locale.ROOT);
+        switch (aliases.getOrDefault(key, key)) {
             case "X25519MLKEM768" -> {
                 group.put(new X25519(location));
                 group.put(new MLKEM(768, location));

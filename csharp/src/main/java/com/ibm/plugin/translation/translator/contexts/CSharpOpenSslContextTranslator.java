@@ -31,7 +31,7 @@ import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.csharp.CSharpCurveMapper;
-import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
+import com.ibm.mapper.mapper.openssl.OpenSslTlsMapper;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
@@ -96,7 +96,6 @@ import com.ibm.mapper.model.algorithms.blake.BLAKE2b;
 import com.ibm.mapper.model.algorithms.blake.BLAKE2s;
 import com.ibm.mapper.model.algorithms.cast.CAST128;
 import com.ibm.mapper.model.algorithms.shake.SHAKE;
-import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.Sign;
@@ -122,8 +121,6 @@ import com.ibm.plugin.rules.detection.openssl.OpenSslDigest;
 import com.ibm.plugin.rules.detection.openssl.OpenSslKey;
 import com.ibm.plugin.rules.detection.openssl.OpenSslRandom;
 import com.ibm.plugin.rules.detection.openssl.OpenSslTls;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -139,11 +136,10 @@ import javax.annotation.Nullable;
  *
  * <p>All OpenSSL rules match on an {@code ANY} receiver, since a {@code static extern} call has no
  * type to match on, so the guard that keeps them honest is not in the rule but here: a name that is
- * not in {@link OpenSslApi}'s tables, or a cipher-suite token that {@code
- * CipherSuiteMapper.findCipherSuite} does not know, yields {@code Optional.empty()} and the
- * detection contributes nothing. That is the same mechanism {@code
- * CSharpProtocolContextTranslator#dotNetProtocol} uses for the .NET protocol enums, and it is what
- * makes it safe to read a value out of a call that could belong to anybody.
+ * not in {@link OpenSslApi}'s tables, or a cipher list with no suite that {@link OpenSslTlsMapper}
+ * recognizes, yields {@code Optional.empty()} and the detection contributes nothing. That is the
+ * same mechanism {@code CSharpProtocolContextTranslator#dotNetProtocol} uses for the .NET protocol
+ * enums, and it is what makes it safe to read a value out of a call that could belong to anybody.
  *
  * <p>Two shapes are refused on purpose rather than by accident, and they are worth naming because
  * they look like losses:
@@ -178,6 +174,7 @@ import javax.annotation.Nullable;
 public final class CSharpOpenSslContextTranslator implements IContextTranslation<CSharpTree> {
 
     private static final CSharpCurveMapper CURVE_MAPPER = new CSharpCurveMapper();
+    private static final OpenSslTlsMapper TLS_MAPPER = new OpenSslTlsMapper();
 
     @Override
     public @Nonnull Optional<INode> translate(
@@ -196,7 +193,17 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
             return translateParameter(kind, parameter.asString(), detectionLocation);
         }
         if (value instanceof CipherSuite<?> cipherSuite) {
-            return cipherSuites(cipherSuite.asString(), detectionLocation);
+            return switch (kind) {
+                case OpenSslTls.CIPHER_LIST ->
+                        TLS_MAPPER
+                                .cipherString(cipherSuite.asString(), detectionLocation)
+                                .map(tls -> tls);
+                case OpenSslTls.CIPHERSUITES ->
+                        TLS_MAPPER
+                                .cipherSuites(cipherSuite.asString(), detectionLocation)
+                                .map(tls -> tls);
+                default -> Optional.empty();
+            };
         }
         if (value instanceof IterationCount<?> iterationCount) {
             return Optional.of(
@@ -420,39 +427,6 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
         final String name =
                 spec.version() == null ? spec.protocol() : spec.protocol() + "v" + spec.version();
         return Optional.of(new Protocol(name, detectionLocation));
-    }
-
-    /**
-     * The suites a cipher-selection string names.
-     *
-     * <p>Split on {@code :}, every token checked against the shared suite table, and only the ones
-     * that are real suites kept -- the table already carries OpenSSL's own spellings, so {@code
-     * ECDHE-RSA-AES256-GCM-SHA384} resolves through it. The result is a {@code TLS} node carrying a
-     * {@code CipherSuiteCollection}, which is the shape the CBOM writer expects for a protocol's
-     * suites. A string with no recognisable suite in it -- a list expression such as {@code
-     * "HIGH:!aNULL"}, or an alias such as {@code "DEFAULT"} -- yields nothing.
-     */
-    @Nonnull
-    private static Optional<INode> cipherSuites(
-            @Nonnull String selection, @Nonnull DetectionLocation detectionLocation) {
-        final List<com.ibm.mapper.model.CipherSuite> suites = new ArrayList<>();
-        for (String token : selection.split(":")) {
-            final String name = token.trim();
-            if (name.isEmpty() || CipherSuiteMapper.findCipherSuite(name).isEmpty()) {
-                continue;
-            }
-            new CipherSuiteMapper()
-                    .parse(name, detectionLocation)
-                    .filter(com.ibm.mapper.model.CipherSuite.class::isInstance)
-                    .map(com.ibm.mapper.model.CipherSuite.class::cast)
-                    .ifPresent(suites::add);
-        }
-        if (suites.isEmpty()) {
-            return Optional.empty();
-        }
-        final TLS tls = new TLS(detectionLocation);
-        tls.put(new CipherSuiteCollection(suites));
-        return Optional.of(tls);
     }
 
     // =====================================================================

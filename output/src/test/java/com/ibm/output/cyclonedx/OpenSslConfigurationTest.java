@@ -23,19 +23,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.mapper.mapper.openssl.OpenSslTlsMapper;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
-import com.ibm.mapper.mapper.ssl.SSLVersionMapper;
-import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.Configuration;
 import com.ibm.mapper.model.Configuration.Setting;
-import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.KeyAgreement;
-import com.ibm.mapper.model.Version;
-import com.ibm.mapper.model.algorithms.X25519;
-import com.ibm.mapper.model.collections.CipherSuiteCollection;
-import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import java.nio.file.Files;
@@ -73,33 +65,7 @@ class OpenSslConfigurationTest {
 
     @Test
     void preservesTheSectionScopedSettingsOfTheFixture() throws Exception {
-        // The scanner reads the TLS settings of the fixture, each at its line.
-        List<Setting> settings = fixtureSettings();
-        Setting min = setting(settings, "MinProtocol");
-        Setting max = setting(settings, "MaxProtocol");
-        Setting cipherString = setting(settings, "CipherString");
-        Setting ciphersuites = setting(settings, "Ciphersuites");
-        Setting groups = setting(settings, "Groups");
-
-        // It resolves what it recognizes and skips the hybrid group it cannot map.
-        DetectionLocation groupsAt = groups.locationIn(PATH);
-        List<INode> assets =
-                List.of(
-                        tls(min, "TLSv1.2"),
-                        tls(max, "TLSv1.3"),
-                        tls(
-                                new TLS(cipherString.locationIn(PATH)),
-                                cipherString,
-                                "TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384",
-                                "TLS_DHE_RSA_WITH_AES_256_GCM_SHA384"),
-                        tls(
-                                new TLS(new Version("1.3", ciphersuites.locationIn(PATH))),
-                                ciphersuites,
-                                "TLS_AES_128_GCM_SHA256",
-                                "TLS_CHACHA20_POLY1305_SHA256"),
-                        new X25519(groupsAt),
-                        ecdh("secp256r1", groupsAt));
-        JsonNode report = report(new Configuration("openssl", PATH, settings, assets));
+        JsonNode report = report(resolve(fixtureSettings()));
 
         // The configuration is one data component at its logical path.
         JsonNode configuration = configuration(report);
@@ -154,15 +120,31 @@ class OpenSslConfigurationTest {
         assertThat(suitesOf(protocol(report, "TLSv1.3")))
                 .containsExactly("TLS_AES_128_GCM_SHA256", "TLS_CHACHA20_POLY1305_SHA256");
 
-        // The resolved groups record the Groups line, and the hybrid group stays a value only.
+        // The hybrid and the standalone X25519 share an algorithm at the same setting.
         JsonNode x25519 = named(report, "x25519");
+        JsonNode kem = named(report, "ML-KEM-768");
         JsonNode p256 = named(report, "ECDH-secp256r1");
-        for (JsonNode group : List.of(x25519, p256)) {
+        for (JsonNode group : List.of(x25519, kem, p256)) {
+            assertThat(group.at("/evidence/occurrences").size()).isEqualTo(1);
             assertThat(group.at("/evidence/occurrences/0/additionalContext").asText())
                     .isEqualTo("system_default_sect:Groups");
             assertThat(group.at("/evidence/occurrences/0/line").asInt()).isEqualTo(17);
         }
-        assertThat(names(report)).noneMatch(name -> name.toUpperCase().contains("MLKEM"));
+        assertThat(kem.at("/cryptoProperties/algorithmProperties/parameterSetIdentifier").asText())
+                .isEqualTo("768");
+        assertThat(p256.at("/cryptoProperties/algorithmProperties/curve").asText())
+                .isEqualTo("secp256r1");
+
+        // The ECDHE cipher suite names no curve and must reference the generic ECDH component.
+        JsonNode ecdh = named(report, "ECDH");
+        assertThat(ecdh.at("/cryptoProperties/algorithmProperties/curve").isMissingNode()).isTrue();
+        assertThat(
+                        protocol(report, "TLS")
+                                .at(
+                                        "/cryptoProperties/protocolProperties/cipherSuites/0/algorithms"))
+                .extracting(JsonNode::asText)
+                .contains(ref(ecdh))
+                .doesNotContain(ref(p256));
 
         // The configuration depends on every asset it configures.
         assertThat(dependsOn(report, configuration))
@@ -171,6 +153,7 @@ class OpenSslConfigurationTest {
                         ref(protocol(report, "TLSv1.3")),
                         ref(protocol(report, "TLS")),
                         ref(x25519),
+                        ref(kem),
                         ref(p256));
         assertAllReferencesResolve(report);
     }
@@ -207,13 +190,7 @@ class OpenSslConfigurationTest {
         Setting modern = new Setting(List.of(SECTION), "MinProtocol", "TLSv1.2");
         Setting legacy = new Setting(List.of("legacy_sect"), "MinProtocol", "TLSv1");
         Setting none = new Setting(List.of("legacy_sect"), "MaxProtocol", "None");
-        JsonNode report =
-                report(
-                        new Configuration(
-                                "openssl",
-                                PATH,
-                                List.of(modern, legacy, none),
-                                List.of(tls(modern, "TLSv1.2"), tls(legacy, "TLSv1"))));
+        JsonNode report = report(resolve(List.of(modern, legacy, none)));
 
         // Both sections keep their own minimum, and None stays a value without a protocol.
         JsonNode configuration = configuration(report);
@@ -248,22 +225,12 @@ class OpenSslConfigurationTest {
                         "ECDHE-RSA-AES256-GCM-SHA384:!AES128-SHA");
         Setting legacy = new Setting(List.of("legacy_sect"), "CipherString", "AES128-SHA:HIGH");
         CBOMOutputFile output = new CBOMOutputFile();
-        output.add(List.of(suite("TLS_RSA_WITH_AES_128_CBC_SHA", source)));
         output.add(
                 List.of(
-                        new Configuration(
-                                "openssl",
-                                PATH,
-                                List.of(modern, legacy),
-                                List.of(
-                                        tls(
-                                                new TLS(modern.locationIn(PATH)),
-                                                modern,
-                                                "TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384"),
-                                        tls(
-                                                new TLS(legacy.locationIn(PATH)),
-                                                legacy,
-                                                "TLS_RSA_WITH_AES_128_CBC_SHA")))));
+                        new CipherSuiteMapper()
+                                .parse("TLS_RSA_WITH_AES_128_CBC_SHA", source)
+                                .orElseThrow()));
+        output.add(List.of(resolve(List.of(modern, legacy))));
         JsonNode report = document(output);
 
         // The protocol lists every suite once, and every algorithm it names is in the report.
@@ -281,19 +248,7 @@ class OpenSslConfigurationTest {
 
     @Test
     void reportsTheSameSettingsOnceWhenAddedTwice() throws Exception {
-        List<Setting> settings = fixtureSettings();
-        Setting ciphersuites = setting(settings, "Ciphersuites");
-        Configuration configuration =
-                new Configuration(
-                        "openssl",
-                        PATH,
-                        settings,
-                        List.of(
-                                tls(
-                                        new TLS(new Version("1.3", ciphersuites.locationIn(PATH))),
-                                        ciphersuites,
-                                        "TLS_AES_128_GCM_SHA256",
-                                        "TLS_CHACHA20_POLY1305_SHA256")));
+        Configuration configuration = resolve(fixtureSettings());
         CBOMOutputFile output = new CBOMOutputFile();
         output.add(List.of(configuration));
         output.add(List.of(configuration.deepCopy()));
@@ -347,34 +302,22 @@ class OpenSslConfigurationTest {
         return settings;
     }
 
-    private static Setting setting(List<Setting> settings, String key) {
-        return settings.stream().filter(s -> s.key().equals(key)).findFirst().orElseThrow();
-    }
-
-    /** The protocol version a bound names, located at the bound's setting. */
-    private static TLS tls(Setting bound, String version) {
-        return new TLS(new SSLVersionMapper().parse(version, bound.locationIn(PATH)).orElseThrow());
-    }
-
-    /** The protocol with the named suites, each located at the setting that lists it. */
-    private static TLS tls(TLS tls, Setting setting, String... suites) {
-        tls.put(
-                new CipherSuiteCollection(
-                        Stream.of(suites)
-                                .map(name -> suite(name, setting.locationIn(PATH)))
-                                .toList()));
-        return tls;
-    }
-
-    private static CipherSuite suite(String name, DetectionLocation location) {
-        return (CipherSuite) new CipherSuiteMapper().parse(name, location).orElseThrow();
-    }
-
-    /** ECDH over the curve, as a group names it. */
-    private static Algorithm ecdh(String curve, DetectionLocation location) {
-        Algorithm ecdh = new Algorithm("ECDH-" + curve, KeyAgreement.class, location);
-        ecdh.put(new EllipticCurve(curve, location));
-        return ecdh;
+    private static Configuration resolve(List<Setting> settings) {
+        OpenSslTlsMapper mapper = new OpenSslTlsMapper();
+        List<INode> assets = new ArrayList<>();
+        for (Setting setting : settings) {
+            DetectionLocation location = setting.locationIn(PATH);
+            String value = setting.value();
+            switch (setting.key()) {
+                case "MinProtocol", "MaxProtocol" ->
+                        mapper.protocolBound(value, location).ifPresent(assets::add);
+                case "CipherString" -> mapper.cipherString(value, location).ifPresent(assets::add);
+                case "Ciphersuites" -> mapper.cipherSuites(value, location).ifPresent(assets::add);
+                case "Groups" -> assets.addAll(mapper.groups(value, location));
+                default -> throw new AssertionError(setting.key());
+            }
+        }
+        return new Configuration("openssl", PATH, settings, assets);
     }
 
     private JsonNode report(Configuration configuration) throws Exception {

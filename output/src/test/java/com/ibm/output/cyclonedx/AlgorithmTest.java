@@ -398,7 +398,7 @@ class AlgorithmTest extends TestBase {
                 bom -> {
                     assertThat(bom.getComponents()).hasSize(1);
                     Component component = bom.getComponents().get(0);
-                    assertThat(component.getName()).isEqualTo("ECDH");
+                    assertThat(component.getName()).isEqualTo("ECDH-secp384r1");
 
                     CryptoProperties cryptoProperties = component.getCryptoProperties();
                     assertThat(cryptoProperties.getAssetType()).isEqualTo(AssetType.ALGORITHM);

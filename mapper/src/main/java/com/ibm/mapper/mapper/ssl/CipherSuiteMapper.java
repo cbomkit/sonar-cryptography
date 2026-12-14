@@ -52,8 +52,27 @@ public final class CipherSuiteMapper implements IMapper {
             // return a 'simple' cipher object
             return Optional.of(new CipherSuite(str, detectionLocation));
         }
-        final JsonCipherSuite jsonCipherSuite = possibleJsonCipherSuite.get();
+        return Optional.of(toCipherSuite(possibleJsonCipherSuite.get(), detectionLocation));
+    }
 
+    /** Accept only a registered IANA or OpenSSL name, never a cipher-list expression. */
+    @Nonnull
+    public Optional<CipherSuite> parseOpenSsl(
+            @Nullable String name, @Nonnull DetectionLocation location) {
+        if (name == null) {
+            return Optional.empty();
+        }
+        return findCipherSuite(name)
+                .filter(suite ->
+                        name.equals(suite.getIanaName())
+                                || name.equals(suite.getOpensslName().orElse(null)))
+                .map(suite -> toCipherSuite(suite, location));
+    }
+
+    @Nonnull
+    private static CipherSuite toCipherSuite(
+            @Nonnull JsonCipherSuite jsonCipherSuite,
+            @Nonnull DetectionLocation detectionLocation) {
         List<INode> assets = new ArrayList<>();
         // key agreement
         jsonCipherSuite
@@ -114,7 +133,7 @@ public final class CipherSuiteMapper implements IMapper {
                 .map(identifierStream -> new IdentifierCollection(identifierStream.toList()))
                 .ifPresent(cipherSuite::put);
 
-        return Optional.of(cipherSuite);
+        return cipherSuite;
     }
 
     /**

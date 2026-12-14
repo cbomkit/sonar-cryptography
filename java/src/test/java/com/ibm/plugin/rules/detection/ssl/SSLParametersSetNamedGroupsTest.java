@@ -61,11 +61,11 @@ class SSLParametersSetNamedGroupsTest extends TestBase {
         final Map<String, Component> components =
                 bom.getComponents().stream()
                         .collect(Collectors.toMap(Component::getName, Function.identity()));
-        assertThat(components).containsOnlyKeys("TLS", "x25519", "ML-KEM-768", "ECDH");
+        assertThat(components).containsOnlyKeys("TLS", "x25519", "ML-KEM-768", "ECDH-secp256r1");
         final Component tls = components.get("TLS");
         final Component x25519 = components.get("x25519");
         final Component kem = components.get("ML-KEM-768");
-        final Component ecdh = components.get("ECDH");
+        final Component ecdh = components.get("ECDH-secp256r1");
         final ProtocolProperties protocol = tls.getCryptoProperties().getProtocolProperties();
         assertThat(protocol.getVersion()).isNull();
         assertThat(protocol.getCipherSuites()).isNull();

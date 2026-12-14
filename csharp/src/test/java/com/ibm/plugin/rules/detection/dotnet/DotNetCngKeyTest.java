@@ -47,7 +47,7 @@ class DotNetCngKeyTest extends TestBase {
                 .contains(
                         "RSA", // CngAlgorithm.Rsa
                         "ECDSA-secp384r1", // CngAlgorithm.ECDsaP384 — the spelling names the curve
-                        "ECDH"); // CngAlgorithm.ECDiffieHellmanP256
+                        "ECDH-secp256r1"); // CngAlgorithm.ECDiffieHellmanP256
     }
 
     @Override

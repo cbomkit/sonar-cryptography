@@ -108,7 +108,7 @@ class PycaEllipticCurveKeyExchangeTest extends TestBase {
             INode keyAgreementNode = privateKeyNode.getChildren().get(KeyAgreement.class);
             assertThat(keyAgreementNode).isNotNull();
             assertThat(keyAgreementNode.getChildren()).hasSize(3);
-            assertThat(keyAgreementNode.asString()).isEqualTo("ECDH");
+            assertThat(keyAgreementNode.asString()).isEqualTo("ECDH-secp384r1");
 
             // EllipticCurve under KeyAgreement under PrivateKey
             INode ellipticCurveNode = keyAgreementNode.getChildren().get(EllipticCurve.class);
