@@ -54,4 +54,12 @@ public final class ECDH extends Algorithm implements KeyAgreement {
         this(ellipticCurve.getDetectionContext());
         this.put(ellipticCurve);
     }
+
+    @Nonnull
+    @Override
+    public String asString() {
+        return hasChildOfType(EllipticCurve.class)
+                .map(curve -> NAME + "-" + curve.asString())
+                .orElse(NAME);
+    }
 }

@@ -14,7 +14,7 @@ MinProtocol = TLSv1.2
 MaxProtocol = TLSv1.3
 CipherString = ECDHE-ECDSA-AES256-GCM-SHA384:DHE-RSA-AES256-GCM-SHA384
 Ciphersuites = TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256
-Groups = X25519MLKEM768:X25519:P-256
+Groups = *X25519MLKEM768:X25519/P-256
 Options = ServerPreference,PrioritizeChaCha
 
 # Default CA section

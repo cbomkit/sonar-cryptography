@@ -92,7 +92,7 @@ class GoCryptoECDHNewPublicKeyTest extends TestBase {
         INode keyAgreementNode = nodes.get(0);
         assertThat(keyAgreementNode.getKind()).isEqualTo(KeyAgreement.class);
         assertThat(keyAgreementNode.getChildren()).hasSize(4);
-        assertThat(keyAgreementNode.asString()).isEqualTo("ECDH");
+        assertThat(keyAgreementNode.asString()).isEqualTo("x25519");
 
         // Generate under KeyAgreement
         INode generateNode = keyAgreementNode.getChildren().get(Generate.class);
@@ -116,6 +116,6 @@ class GoCryptoECDHNewPublicKeyTest extends TestBase {
         INode oidNode = keyAgreementNode.getChildren().get(Oid.class);
         assertThat(oidNode).isNotNull();
         assertThat(oidNode.getChildren()).isEmpty();
-        assertThat(oidNode.asString()).isEqualTo("1.3.132.1.12");
+        assertThat(oidNode.asString()).isEqualTo("1.3.101.110");
     }
 }

@@ -80,7 +80,13 @@ class DotNetECDiffieHellmanTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
         assertThat(node.getKind()).isEqualTo(KeyAgreement.class);
-        assertThat(node.asString()).isEqualTo("ECDH");
+        assertThat(node.asString())
+                .isEqualTo(
+                        switch (findingId) {
+                            case 1 -> "ECDH-secp256r1";
+                            case 13, 15 -> "ECDH-secp384r1";
+                            default -> "ECDH";
+                        });
 
         INode oid = node.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();

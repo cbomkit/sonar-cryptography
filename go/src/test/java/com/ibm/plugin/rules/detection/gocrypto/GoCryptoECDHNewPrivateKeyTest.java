@@ -92,7 +92,7 @@ class GoCryptoECDHNewPrivateKeyTest extends TestBase {
         INode keyAgreementNode = nodes.get(0);
         assertThat(keyAgreementNode.getKind()).isEqualTo(KeyAgreement.class);
         assertThat(keyAgreementNode.getChildren()).hasSize(4);
-        assertThat(keyAgreementNode.asString()).isEqualTo("ECDH");
+        assertThat(keyAgreementNode.asString()).isEqualTo("ECDH-secp256r1");
 
         // EllipticCurve under KeyAgreement
         INode ellipticCurveNode = keyAgreementNode.getChildren().get(EllipticCurve.class);

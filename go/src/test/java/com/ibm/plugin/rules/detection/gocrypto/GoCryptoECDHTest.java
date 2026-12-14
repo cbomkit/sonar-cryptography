@@ -97,7 +97,7 @@ class GoCryptoECDHTest extends TestBase {
         INode keyAgreementNode = nodes.get(0);
         assertThat(keyAgreementNode.getKind()).isEqualTo(KeyAgreement.class);
         assertThat(keyAgreementNode.getChildren()).hasSize(3);
-        assertThat(keyAgreementNode.asString()).isEqualTo("ECDH");
+        assertThat(keyAgreementNode.asString()).isEqualTo("ECDH-secp256r1");
 
         // Oid under KeyAgreement
         INode oidNode = keyAgreementNode.getChildren().get(Oid.class);
