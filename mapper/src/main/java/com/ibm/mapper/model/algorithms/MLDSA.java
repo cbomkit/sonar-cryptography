@@ -24,6 +24,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Arrays;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
@@ -75,5 +76,51 @@ public class MLDSA extends Algorithm implements Signature {
         this.put(
                 new ParameterSetIdentifier(
                         String.valueOf(parameterSetIdentifier), detectionLocation));
+    }
+
+    /**
+     * The FIPS 204 parameter sets, with their OIDs for ML-DSA and for HashML-DSA. HashML-DSA has
+     * OIDs only for SHA-512.
+     */
+    public enum ParameterSet {
+        ML_DSA_44(44, 17, 32),
+        ML_DSA_65(65, 18, 33),
+        ML_DSA_87(87, 19, 34);
+
+        private static final String NIST_SIGNATURE_ARC = "2.16.840.1.101.3.4.3.";
+
+        private final int identifier;
+        private final int arc;
+        private final int hashArc;
+
+        ParameterSet(int identifier, int arc, int hashArc) {
+            this.identifier = identifier;
+            this.arc = arc;
+            this.hashArc = hashArc;
+        }
+
+        public int identifier() {
+            return identifier;
+        }
+
+        @Nonnull
+        public String oid() {
+            return NIST_SIGNATURE_ARC + arc;
+        }
+
+        /** Returns the OID of HashML-DSA with SHA-512 for this parameter set. */
+        @Nonnull
+        public String hashOid() {
+            return NIST_SIGNATURE_ARC + hashArc;
+        }
+
+        /** Returns the parameter set with this identifier, such as {@code 44}, if any. */
+        @Nonnull
+        public static Optional<ParameterSet> of(@Nonnull String identifier) {
+            return Arrays.stream(values())
+                    .filter(parameterSet ->
+                            String.valueOf(parameterSet.identifier).equals(identifier))
+                    .findFirst();
+        }
     }
 }
