@@ -79,10 +79,10 @@ public class PKCS1OAEPTest extends TestBase {
         // the fixtures never call encrypt/decrypt
         assertThat(getStoreOfValueType(CipherAction.class, detectionStore.getChildren())).isNull();
 
-        // the key argument (RSA.import_key) and the hashAlgo argument (SHA256)
+        // The key comes from its own rule; only hashAlgo is a digest module.
         List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>> algorithmStores =
                 getStoresOfValueType(Algorithm.class, detectionStore.getChildren());
-        assertThat(algorithmStores).hasSize(2);
+        assertThat(algorithmStores).hasSize(1);
         assertThat(algorithmStores)
                 .allSatisfy(
                         store -> {
@@ -94,7 +94,7 @@ public class PKCS1OAEPTest extends TestBase {
                         });
         assertThat(algorithmStores)
                 .extracting(store -> store.getDetectionValues().get(0).asString())
-                .containsExactlyInAnyOrder("import_key", "SHA256");
+                .containsExactly("SHA256");
 
         assertThat(nodes).hasSize(1);
         INode cipher = nodes.get(0);

@@ -25,7 +25,6 @@ import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.context.KeyAgreementContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
 import com.ibm.engine.model.context.PublicKeyContext;
-import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.KeyActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
@@ -49,7 +48,7 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> IMPORT_X25519_PUBLIC_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
+                    .forObjectExactTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
                     .forMethods("import_x25519_public_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
@@ -61,7 +60,7 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> IMPORT_X25519_PRIVATE_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
+                    .forObjectExactTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
                     .forMethods("import_x25519_private_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
@@ -73,7 +72,7 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> IMPORT_X448_PUBLIC_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
+                    .forObjectExactTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
                     .forMethods("import_x448_public_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
@@ -85,7 +84,7 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> IMPORT_X448_PRIVATE_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
+                    .forObjectExactTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
                     .forMethods("import_x448_private_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
@@ -98,15 +97,13 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> DH_KEY_AGREEMENT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
+                    .forObjectExactTypes("Crypto.Protocol.DH", "Cryptodome.Protocol.DH")
                     .forMethods("key_agreement")
                     .shouldBeDetectedAs(new ValueActionFactory<>("ECDH"))
                     .withNamedMethodParameter("kdf", ANY) // kdf
                     .withOptionalNamedMethodParameter(
                             "static_priv",
                             ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(PythonCryptoECC.class).stream(),
@@ -117,8 +114,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter(
                             "static_pub",
                             ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(PythonCryptoECC.class).stream(),
@@ -129,8 +124,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter(
                             "eph_priv",
                             ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(PythonCryptoECC.class).stream(),
@@ -141,8 +134,6 @@ public final class PythonCryptoKeyAgreement extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter(
                             "eph_pub",
                             ANY) // Crypto.PublicKey.ECC.ECCKey or Cryptodome.PublicKey.ECC.ECCKey
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(PythonCryptoECC.class).stream(),

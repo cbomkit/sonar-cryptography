@@ -63,7 +63,7 @@ import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.plugins.python.api.tree.Tuple;
 
 public final class PythonSemantic {
-    private static final Logger LOGGER = LoggerFactory.getLogger(PythonSemantic.class);
+    @Nonnull private static final Logger LOGGER = LoggerFactory.getLogger(PythonSemantic.class);
 
     private PythonSemantic() {
         // private
@@ -73,10 +73,12 @@ public final class PythonSemantic {
     public static <O> List<ResolvedValue<O, Tree>> resolveValues(
             @Nonnull Class<O> clazz,
             @Nonnull Tree tree,
-            List<Map<org.sonar.plugins.python.api.tree.Parameter, Argument>> argsMappingList,
-            Object subscriptionIndex,
+            @Nonnull
+                    List<Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>
+                            argsMappingList,
+            @Nullable Object subscriptionIndex,
             boolean returnEnclosingParam,
-            PythonDetectionEngine detectionEngine) {
+            @Nullable PythonDetectionEngine detectionEngine) {
         return resolveValues(
                 clazz,
                 tree,
@@ -170,28 +172,8 @@ public final class PythonSemantic {
                         typesList.add((String string) -> true);
                     }
                     break;
-                case STRING_LITERAL:
-                    StringLiteral stringLiteralTree = (StringLiteral) resultTree;
-                    typesList.add(
-                            (String string) -> stringLiteralTree.type().canBeOrExtend(string));
-                    break;
-                case NUMERIC_LITERAL:
-                    NumericLiteral numberLiteralTree = (NumericLiteral) resultTree;
-                    typesList.add(
-                            (String string) -> numberLiteralTree.type().canBeOrExtend(string));
-                    break;
-                case LIST_LITERAL:
-                    ListLiteral listLiteralTree = (ListLiteral) resultTree;
-                    typesList.add((String string) -> listLiteralTree.type().canBeOrExtend(string));
-                    break;
-                case DICTIONARY_LITERAL:
-                    DictionaryLiteral dictionaryLiteral = (DictionaryLiteral) resultTree;
-                    typesList.add(
-                            (String string) -> dictionaryLiteral.type().canBeOrExtend(string));
-                    break;
-                case SET_LITERAL:
-                    SetLiteral setLiteral = (SetLiteral) resultTree;
-                    typesList.add((String string) -> setLiteral.type().canBeOrExtend(string));
+                case STRING_LITERAL, NUMERIC_LITERAL, LIST_LITERAL, DICTIONARY_LITERAL, SET_LITERAL:
+                    typesList.add(literalType((Expression) resultTree));
                     break;
                 case NONE:
                     typesList.add((String string) -> string.equals("None"));
@@ -208,6 +190,11 @@ public final class PythonSemantic {
         // If typesList contains more than one type, we return an IType that "accepts" any type that
         // is part of the list
         return Optional.of((String string) -> resolveMultipleTypes(string, typesList));
+    }
+
+    @Nonnull
+    static IType literalType(@Nonnull Expression literal) {
+        return type -> literal.type().canBeOrExtend(type);
     }
 
     /**
@@ -237,8 +224,6 @@ public final class PythonSemantic {
      */
     private static boolean resolveFullyQualifiedNameStringType(
             @Nonnull String fullyQualifiedNameStringType, @Nonnull String wantedStringType) {
-        boolean result = false;
-
         // When defining a "type" in `forObjectTypes`, we never include the end (method or class
         // name). To detect `cryptography.hazmat.primitives.asymmetric.dsa.DSAPublicNumbers`, we use
         // `forObjectTypes("cryptography.hazmat.primitives.asymmetric.dsa")`
@@ -255,15 +240,11 @@ public final class PythonSemantic {
 
         if (wantedStringType.endsWith(".*")) {
             String prefix = wantedStringType.substring(0, wantedStringType.length() - 2);
-            result =
-                    fullyQualifiedNameStringType.startsWith(prefix)
-                            || shortenedFullyQualifiedNameStringType.startsWith(prefix);
-        } else {
-            result =
-                    fullyQualifiedNameStringType.equals(wantedStringType)
-                            || shortenedFullyQualifiedNameStringType.equals(wantedStringType);
+            return fullyQualifiedNameStringType.startsWith(prefix)
+                    || shortenedFullyQualifiedNameStringType.startsWith(prefix);
         }
-        return result;
+        return fullyQualifiedNameStringType.equals(wantedStringType)
+                || shortenedFullyQualifiedNameStringType.equals(wantedStringType);
     }
 
     /**
@@ -274,7 +255,8 @@ public final class PythonSemantic {
      * @param indexLiteralTree parsed NumericLiteral
      * @return Integer object for int values, String otherwise
      */
-    private static Object getNumericValue(NumericLiteral indexLiteralTree) {
+    @Nonnull
+    private static Object getNumericValue(@Nonnull NumericLiteral indexLiteralTree) {
         String value = indexLiteralTree.valueAsString();
         try {
             return Integer.valueOf(value);
@@ -318,12 +300,13 @@ public final class PythonSemantic {
             @Nonnull
                     LinkedList<Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>
                             argsMappingList,
-            Object subscriptionIndex,
+            @Nullable Object subscriptionIndex,
             boolean returnEnclosingParam,
             boolean isResolvingType,
-            PythonDetectionEngine detectionEngine,
-            List<Pair<Tree, Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>>
-                    alreadyResolvedTrees) {
+            @Nullable PythonDetectionEngine detectionEngine,
+            @Nonnull
+                    List<Pair<Tree, Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>>
+                            alreadyResolvedTrees) {
         // Checks is the tree to resolve has been previously resolved (and with the same set of
         // arguments)
         // If so, it will lead to an infinite loop, so we return an empty list of results.
@@ -661,13 +644,12 @@ public final class PythonSemantic {
             for (org.sonar.plugins.python.api.tree.Parameter parameter :
                     parameterList
                             .nonTuple()) { // TODO: Handle tuple case when using parameterList.all()
-                if (detectionEngine != null) {
-                    Argument argument =
-                            (Argument)
-                                    detectionEngine.extractArgumentFromMethodCaller(
-                                            methodDefinition,
-                                            callExpressionTree,
-                                            Objects.requireNonNull(parameter.name()));
+                Name parameterName = parameter.name();
+                if (detectionEngine != null
+                        && parameterName != null
+                        && detectionEngine.extractArgumentFromMethodCaller(
+                                        methodDefinition, callExpressionTree, parameterName)
+                                instanceof Argument argument) {
                     thisMapping.put(parameter, argument);
                 }
             }
@@ -754,7 +736,7 @@ public final class PythonSemantic {
                                         alreadyResolvedTrees));
                     } else if (resolvedSubscriptionIndex
                             instanceof StringLiteral indexLiteralTree) {
-                        String index = (String) (indexLiteralTree.trimmedQuotesValue());
+                        String index = indexLiteralTree.trimmedQuotesValue();
                         List<ResolvedValue<O, Tree>> resolveDictResult =
                                 resolveValues(
                                         clazz,
@@ -791,7 +773,7 @@ public final class PythonSemantic {
                                         resolvedSubscriptionIndex,
                                         argsMappingList,
                                         subscriptionIndex,
-                                        returnEnclosingParam,
+                                        true,
                                         isResolvingType,
                                         detectionEngine,
                                         alreadyResolvedTrees));
@@ -942,7 +924,7 @@ public final class PythonSemantic {
             // When this case is reached, the Tree *must* be a value. If a non-value tree goes
             // through this case, it will *not* recursively resolve this tree.
             Optional<O> value = resolveConstant(clazz, tree);
-            return value.map(t -> List.of(new ResolvedValue<>(t, (Tree) tree)))
+            return value.map(t -> List.of(new ResolvedValue<>(t, tree)))
                     .orElse(Collections.emptyList());
         }
     }
@@ -1002,7 +984,7 @@ public final class PythonSemantic {
      *     QualifiedExpression} representing a function call
      * @return A {@code FunctionDef} tree representing the method definition of the function call
      */
-    private static FunctionDef getMethodDefinition(@Nonnull final Tree tree) {
+    @Nullable private static FunctionDef getMethodDefinition(@Nonnull final Tree tree) {
         if (tree instanceof Name nameTree && nameTree.symbol() != null) {
             List<Usage> usages =
                     Optional.of(nameTree)

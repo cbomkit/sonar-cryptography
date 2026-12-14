@@ -22,11 +22,13 @@ package com.ibm.plugin.rules.detection.pycrypto.mac;
 import static com.ibm.engine.detection.MethodMatcher.ANY;
 
 import com.ibm.engine.model.context.MacContext;
-import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
+import com.ibm.plugin.rules.detection.pycrypto.hash.PythonCryptoHash;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -42,13 +44,13 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> CMAC =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Hash.CMAC", "Cryptodome.Hash.CMAC")
+                    .forObjectExactTypes("Crypto.Hash.CMAC", "Cryptodome.Hash.CMAC")
                     .forMethods("new")
                     .withNamedMethodParameter("key", ANY)
                     .withOptionalNamedMethodParameter("msg", ANY)
                     .withOptionalNamedMethodParameter(
                             "ciphermod", ANY) // Crypto.Cipher.* or Cryptodome.Cipher.*
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .shouldBeDetectedAs(PythonCryptoModuleFactory.CIPHER)
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("cipher_params", ANY)
                     .withOptionalNamedMethodParameter("mac_len", "int")
@@ -57,21 +59,20 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
                     .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
 
-    // The HMAC node is created for every call; digestmod is optional and defaults to MD5 in
-    // PyCryptodome (deprecated since 4.0, still applied with a DeprecationWarning). The default is
-    // applied in the translator when no digestmod is detected.
+    // Report HMAC even when no digest is known. Only a resolved digestmod adds a digest child.
     private static final IDetectionRule<Tree> HMAC =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Hash.HMAC", "Cryptodome.Hash.HMAC")
+                    .forObjectExactTypes("Crypto.Hash.HMAC", "Cryptodome.Hash.HMAC")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("HMAC"))
                     .withNamedMethodParameter("key", ANY)
                     .withOptionalNamedMethodParameter("msg", ANY)
                     .withOptionalNamedMethodParameter(
                             "digestmod", ANY) // Crypto.Hash.* or Cryptodome.Hash.*
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .shouldBeDetectedAs(PythonCryptoModuleFactory.HASH)
                     .asChildOfParameterWithId(-1)
+                    .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoHash.class))
                     .buildForContext(new MacContext(Map.of("kind", "pycrypto-hmac")))
                     .inBundle(() -> "PyCrypto")
                     .withoutDependingDetectionRules();
@@ -84,13 +85,13 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> POLY1305 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Hash.Poly1305", "Cryptodome.Hash.Poly1305")
+                    .forObjectExactTypes("Crypto.Hash.Poly1305", "Cryptodome.Hash.Poly1305")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("Poly1305"))
                     .withNamedMethodParameter("key", ANY)
                     .withOptionalNamedMethodParameter(
                             "cipher", ANY) // Crypto.Cipher.AES or Crypto.Cipher.ChaCha20
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .shouldBeDetectedAs(PythonCryptoModuleFactory.CIPHER)
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("nonce", ANY)
                     .withOptionalNamedMethodParameter("data", ANY)
@@ -102,7 +103,7 @@ public final class PythonCryptoMac extends DetectionRuleSet<Tree> {
     private static IDetectionRule<Tree> kmac(@Nonnull String name) {
         return new DetectionRuleBuilder<Tree>()
                 .createDetectionRule()
-                .forObjectTypes("Crypto.Hash." + name, "Cryptodome.Hash." + name)
+                .forObjectExactTypes("Crypto.Hash." + name, "Cryptodome.Hash." + name)
                 .forMethods("new")
                 .shouldBeDetectedAs(new ValueActionFactory<>(name))
                 .withNamedMethodParameter("key", ANY)

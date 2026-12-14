@@ -49,7 +49,7 @@ public final class PythonCryptoElGamal extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ELGAMAL_GENERATE =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.ElGamal", "Cryptodome.PublicKey.ElGamal")
+                    .forObjectExactTypes("Crypto.PublicKey.ElGamal", "Cryptodome.PublicKey.ElGamal")
                     .forMethods("generate")
                     //     .shouldBeDetectedAs(
                     //             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
@@ -65,7 +65,7 @@ public final class PythonCryptoElGamal extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ELGAMAL_CONSTRUCT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.ElGamal", "Cryptodome.PublicKey.ElGamal")
+                    .forObjectExactTypes("Crypto.PublicKey.ElGamal", "Cryptodome.PublicKey.ElGamal")
                     .forMethods("construct")
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()

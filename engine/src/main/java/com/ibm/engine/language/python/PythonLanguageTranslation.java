@@ -37,11 +37,26 @@ import org.sonar.plugins.python.api.tree.Tree;
 public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
 
     @Nonnull
+    private static final IType UNPACKED_ARGUMENT =
+            type -> type.equals("__PYTHON_VARARGS__") || type.equals("__PYTHON_KWARGS__");
+
+    @Nonnull
     @Override
     public Optional<String> getMethodName(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         if (methodInvocation instanceof CallExpression callExpression) {
-            // We use "name" and not "fullyQualifiedName" to make it like in the Java implementation
+            // Module functions can be imported under a local alias.
+            if (matchContext.objectShouldMatchExactTypes()) {
+                Optional<String> imported =
+                        PythonExpressionResolver.getQualifiedName(callExpression);
+                if (imported.isPresent()) {
+                    String name = imported.get();
+                    return Optional.of(name.substring(name.lastIndexOf('.') + 1));
+                }
+                if (callExpression.callee() instanceof QualifiedExpression member) {
+                    return Optional.of(member.name().name());
+                }
+            }
             Symbol methodInvocationSymbol = callExpression.calleeSymbol();
             if (methodInvocationSymbol != null) {
                 return Optional.of(methodInvocationSymbol.name());
@@ -63,6 +78,13 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
         // `cryptography.hazmat.primitives.asymmetric.X25519PrivateKey`, and for
         // `global_var.bit_count()`, it should return the type of `global_var`.
         if (methodInvocation instanceof CallExpression callExpression) {
+            if (matchContext.objectShouldMatchExactTypes()) {
+                // An unresolved receiver must not satisfy every concrete module rule.
+                // Explicit ANY rules are checked against the traced receiver instead.
+                Optional<String> module =
+                        PythonExpressionResolver.getReceiverModule(callExpression);
+                return Optional.of(type -> module.filter(type::equals).isPresent());
+            }
             // We will call `resolveTreeType`, that will return an IType accepting the function name
             // "type" (like `cryptography.hazmat.primitives.asymmetric.dsa.DSAPublicNumbers`) as
             // well as the "invoked object type" (`cryptography.hazmat.primitives.asymmetric.dsa`)
@@ -76,16 +98,18 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
         return Optional.empty();
     }
 
+    @Nonnull
     @Override
-    public @Nonnull Optional<IType> getMethodReturnTypeString(
+    public Optional<IType> getMethodReturnTypeString(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         // TODO: This does not take the subscriptionIndex into account, so it will return an IType
         // accepting the type of all
         return PythonSemantic.resolveTreeType(methodInvocation);
     }
 
+    @Nonnull
     @Override
-    public @Nonnull List<IType> getMethodParameterTypes(
+    public List<IType> getMethodParameterTypes(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         if (methodInvocation instanceof CallExpression callExpression) {
             List<Argument> arguments = callExpression.arguments();
@@ -93,56 +117,40 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
                 // Count ALL argument types including *args and **kwargs to prevent false matches
                 // when rules specify .withoutParameters()
                 return arguments.stream()
-                        .<Optional<IType>>map(
-                                argument -> {
-                                    if (argument instanceof RegularArgument regularArg) {
-                                        return PythonSemantic.resolveTreeType(
-                                                regularArg.expression());
-                                    } else {
-                                        // For non-regular arguments (*args, **kwargs), return a
-                                        // placeholder type
-                                        // that will never match any specific type in detection
-                                        // rules.
-                                        // This ensures they are counted as parameters without
-                                        // matching wildcards.
-                                        return Optional.<IType>of(
-                                                new IType() {
-                                                    @Override
-                                                    public boolean is(@Nonnull String type) {
-                                                        // Use unique markers that won't conflict
-                                                        // with actual types or wildcards
-                                                        return type.equals("__PYTHON_VARARGS__")
-                                                                || type.equals("__PYTHON_KWARGS__");
-                                                    }
-                                                });
-                                    }
-                                })
-                        .filter(Optional::isPresent)
-                        .map(Optional::get)
+                        .map(
+                                argument ->
+                                        argument instanceof RegularArgument regular
+                                                ? PythonSemantic.resolveTreeType(
+                                                        regular.expression())
+                                                : Optional.of(UNPACKED_ARGUMENT))
+                        .flatMap(Optional::stream)
                         .toList();
             }
         }
         return Collections.emptyList();
     }
 
+    @Nonnull
     @Override
-    public @Nonnull Optional<String> resolveIdentifierAsString(
-            @Nonnull MatchContext matchContext, @Nonnull Tree name) {
-        if (name instanceof Name nameTree) {
-            return Optional.of(nameTree.name());
+    public Optional<String> resolveIdentifierAsString(
+            @Nonnull MatchContext matchContext, @Nonnull Tree identifier) {
+        if (identifier instanceof Name identifierTree) {
+            return Optional.of(identifierTree.name());
         }
         return Optional.empty();
     }
 
+    @Nonnull
     @Override
-    public @Nonnull Optional<String> getEnumIdentifierName(
+    public Optional<String> getEnumIdentifierName(
             @Nonnull MatchContext matchContext, @Nonnull Tree enumIdentifier) {
         // TODO: Implement enums in the Python case?
         return Optional.empty();
     }
 
+    @Nonnull
     @Override
-    public @Nonnull Optional<String> getEnumClassName(
+    public Optional<String> getEnumClassName(
             @Nonnull MatchContext matchContext, @Nonnull Tree enumClass) {
         // TODO: Implement enums in the Python case?
         return Optional.empty();

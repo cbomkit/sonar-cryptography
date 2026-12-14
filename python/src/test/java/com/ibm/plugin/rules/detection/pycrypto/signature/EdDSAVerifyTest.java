@@ -29,15 +29,14 @@ import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Oid;
+import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Verify;
-import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -47,7 +46,7 @@ import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
-public class EdDSAVerifyTest extends TestBase {
+public class EdDSAVerifyTest extends SignatureTestBase {
 
     @Test
     void test() {
@@ -60,7 +59,7 @@ public class EdDSAVerifyTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        if (findingId == 2) {
+        if (isSignature(detectionStore.getDetectionValueContext())) {
             // detection store
             assertThat(detectionStore.getDetectionValues()).hasSize(1);
             assertThat(detectionStore.getDetectionValueContext())
@@ -85,7 +84,7 @@ public class EdDSAVerifyTest extends TestBase {
             assertThat(sig.getChildren()).hasSize(3);
             assertThat(sig.asString()).isEqualTo("EdDSA");
 
-            INode key = sig.getChildren().get(Key.class);
+            INode key = sig.getChildren().get(PublicKey.class);
             assertThat(key).isNotNull();
             assertThat(key.asString()).isEqualTo("EC");
             assertThat(key.getChildren()).hasSize(2);

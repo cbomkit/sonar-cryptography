@@ -28,7 +28,6 @@ import com.ibm.engine.model.context.MacContext;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
-import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -39,11 +38,10 @@ import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
-/** HMAC.new without digestmod: PyCryptodome defaults to MD5 (deprecated since 4.0). */
 class HMACDefaultDigestTest extends TestBase {
 
     @Test
-    void test() {
+    void omittedDigestmodReportsHmacWithoutAnInferredDigest() {
         PythonCheckVerifier.verify(
                 "src/test/files/rules/detection/pycrypto/mac/HMACDefaultDigestTestFile.py", this);
     }
@@ -65,11 +63,7 @@ class HMACDefaultDigestTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode mac = nodes.get(0);
         assertThat(mac.getKind()).isEqualTo(Mac.class);
-        assertThat(mac.asString()).isEqualTo("HMAC-MD5");
-
-        INode digest = mac.getChildren().get(MessageDigest.class);
-        assertThat(digest).isNotNull();
-        assertThat(digest.asString()).isEqualTo("MD5");
-        assertThat(digest.getOrigin()).isEqualTo(NodeOrigin.DEFAULT);
+        assertThat(mac.asString()).isEqualTo("HMAC");
+        assertThat(mac.getChildren()).doesNotContainKey(MessageDigest.class);
     }
 }

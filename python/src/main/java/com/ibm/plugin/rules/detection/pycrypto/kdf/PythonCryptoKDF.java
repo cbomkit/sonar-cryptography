@@ -21,16 +21,16 @@ package com.ibm.plugin.rules.detection.pycrypto.kdf;
 
 import static com.ibm.engine.detection.MethodMatcher.ANY;
 
-import com.ibm.engine.model.Size;
 import com.ibm.engine.model.Size.UnitType;
 import com.ibm.engine.model.context.KeyDerivationFunctionContext;
-import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.IterationCountFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
+import com.ibm.engine.model.factory.StringInterpretation;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -47,19 +47,20 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> PBKDF1 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
+                    .forObjectExactTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
                     .forMethods("PBKDF1")
                     .shouldBeDetectedAs(new ValueActionFactory<>("PBKDF1"))
                     .withNamedMethodParameter("password", ANY)
                     .withNamedMethodParameter("salt", ANY)
                     .withNamedMethodParameter("dkLen", "int")
-                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                    .shouldBeDetectedAs(
+                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("count", "int")
                     .shouldBeDetectedAs(new IterationCountFactory<>())
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("hashAlgo", ANY)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .shouldBeDetectedAs(PythonCryptoModuleFactory.HASH)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(
                             new KeyDerivationFunctionContext(Map.of("kind", "pycrypto-pbkdf1")))
@@ -70,20 +71,21 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> PBKDF2 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
+                    .forObjectExactTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
                     .forMethods("PBKDF2")
                     .shouldBeDetectedAs(new ValueActionFactory<>("PBKDF2"))
                     .withNamedMethodParameter("password", ANY)
                     .withNamedMethodParameter("salt", ANY)
                     .withOptionalNamedMethodParameter("dkLen", "int")
-                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                    .shouldBeDetectedAs(
+                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("count", "int")
                     .shouldBeDetectedAs(new IterationCountFactory<>())
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("prf", ANY)
                     .withOptionalNamedMethodParameter("hmac_hash_module", ANY)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .shouldBeDetectedAs(PythonCryptoModuleFactory.HASH)
                     .asChildOfParameterWithId(-1)
                     .buildForContext(
                             new KeyDerivationFunctionContext(Map.of("kind", "pycrypto-pbkdf2")))
@@ -94,13 +96,14 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> SCRYPT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
+                    .forObjectExactTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
                     .forMethods("scrypt")
                     .shouldBeDetectedAs(new ValueActionFactory<>("scrypt"))
                     .withNamedMethodParameter("password", ANY)
                     .withNamedMethodParameter("salt", ANY)
                     .withNamedMethodParameter("key_len", "int")
-                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                    .shouldBeDetectedAs(
+                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("N", "int")
                     .withNamedMethodParameter("r", "int")
@@ -113,17 +116,18 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> HKDF =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
+                    .forObjectExactTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
                     .forMethods("HKDF")
                     .shouldBeDetectedAs(new ValueActionFactory<>("HKDF"))
                     .withNamedMethodParameter("master", ANY)
                     .withNamedMethodParameter("key_len", "int")
-                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                    .shouldBeDetectedAs(
+                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("salt", ANY)
                     .withNamedMethodParameter(
                             "hashmod", ANY) // Crypto.Hash.* or Cryptodome.Hash.* (hash_mod)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .shouldBeDetectedAs(PythonCryptoModuleFactory.HASH)
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("num_keys", "int")
                     .withOptionalNamedMethodParameter("context", ANY)
@@ -136,12 +140,13 @@ public final class PythonCryptoKDF extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> SP800_108_COUNTER =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
+                    .forObjectExactTypes("Crypto.Protocol.KDF", "Cryptodome.Protocol.KDF")
                     .forMethods("SP800_108_Counter")
                     .shouldBeDetectedAs(new ValueActionFactory<>("SP800_108_Counter"))
                     .withNamedMethodParameter("master", ANY) // master
                     .withNamedMethodParameter("key_len", "int") // key_len
-                    .shouldBeDetectedAs(new KeySizeFactory<>(UnitType.BYTE))
+                    .shouldBeDetectedAs(
+                            new KeySizeFactory<>(UnitType.BYTE, StringInterpretation.NUMERIC_VALUE))
                     .asChildOfParameterWithId(-1)
                     .withNamedMethodParameter("prf", ANY)
                     .withOptionalNamedMethodParameter("num_keys", "int")

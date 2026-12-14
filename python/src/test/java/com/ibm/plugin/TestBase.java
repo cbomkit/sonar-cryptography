@@ -32,9 +32,6 @@ import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.junit.Before;
-import org.slf4j.event.Level;
-import org.sonar.api.testfixtures.log.LogTesterJUnit5;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.symbols.Symbol;
@@ -54,12 +51,6 @@ public abstract class TestBase extends PythonInventoryRule {
 
     public TestBase() {
         super(RuleSets.rulesOf(PythonDetectionRules.class));
-    }
-
-    @Before
-    public void debug() {
-        LogTesterJUnit5 logTesterJUnit5 = new LogTesterJUnit5();
-        logTesterJUnit5.setLevel(Level.DEBUG);
     }
 
     @Override
@@ -113,7 +104,8 @@ public abstract class TestBase extends PythonInventoryRule {
                                 .orElse(null));
     }
 
-    @Nullable public List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
+    @Nonnull
+    public List<DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext>>
             getStoresOfValueType(
                     @Nonnull final Class<? extends IValue> valueType,
                     @Nonnull

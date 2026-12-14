@@ -30,11 +30,8 @@ import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
 import com.ibm.mapper.mapper.pyca.PycaMacMapper;
 import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.MessageDigest;
-import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.algorithms.CMAC;
 import com.ibm.mapper.model.algorithms.HMAC;
-import com.ibm.mapper.model.algorithms.MD5;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -78,8 +75,9 @@ public final class PycaMacContextTranslator implements IContextTranslation<Tree>
                     // node
                     case "pycrypto-hmac" -> {
                         final PycaDigestMapper digestMapper = new PycaDigestMapper();
+                        String name = algorithm.asString();
                         yield digestMapper
-                                .parse(algorithm.asString(), detectionLocation)
+                                .parse("SHA".equals(name) ? "SHA1" : name, detectionLocation)
                                 .map(d -> d);
                     }
                     // the cipher used to derive the Poly1305 key pair; it is attached as a child
@@ -95,15 +93,7 @@ public final class PycaMacContextTranslator implements IContextTranslation<Tree>
             }
         } else if (value instanceof ValueAction<Tree> action) {
             if (detectionContext.get("kind").filter("pycrypto-hmac"::equals).isPresent()) {
-                // PyCryptodome defaults digestmod to MD5 (deprecated since 4.0); a detected
-                // digestmod replaces it
-                final HMAC hmac =
-                        new HMAC(
-                                new MD5(
-                                        MessageDigest.class,
-                                        detectionLocation,
-                                        NodeOrigin.DEFAULT));
-                return Optional.of(hmac);
+                return Optional.of(new HMAC(detectionLocation));
             }
             final PycaMacMapper macMapper = new PycaMacMapper();
             return macMapper.parse(action.asString(), detectionLocation).map(n -> n);

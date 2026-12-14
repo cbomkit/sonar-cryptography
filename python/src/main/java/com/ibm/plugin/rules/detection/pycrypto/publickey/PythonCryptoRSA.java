@@ -50,7 +50,7 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> RSA_GENERATE =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.RSA", "Cryptodome.PublicKey.RSA")
+                    .forObjectExactTypes("Crypto.PublicKey.RSA", "Cryptodome.PublicKey.RSA")
                     .forMethods("generate")
                     //     .shouldBeDetectedAs(
                     //             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
@@ -67,7 +67,7 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> RSA_CONSTRUCT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.RSA", "Cryptodome.PublicKey.RSA")
+                    .forObjectExactTypes("Crypto.PublicKey.RSA", "Cryptodome.PublicKey.RSA")
                     .forMethods("construct", "import_key")
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
@@ -79,8 +79,7 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> RSA_PUBLIC_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes(
-                            "Crypto.PublicKey.RSA.RsaKey", "Cryptodome.PublicKey.RSA.RsaKey")
+                    .forObjectExactTypes("Crypto.PublicKey.RSA", "Cryptodome.PublicKey.RSA")
                     .forMethods("public_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))

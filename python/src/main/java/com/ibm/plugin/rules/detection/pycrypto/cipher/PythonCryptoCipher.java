@@ -23,7 +23,6 @@ import static com.ibm.engine.detection.MethodMatcher.ANY;
 
 import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.context.CipherContext;
-import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.CipherActionFactory;
 import com.ibm.engine.model.factory.ModeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
@@ -31,6 +30,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.plugin.rules.detection.pycrypto.PythonCryptoModuleFactory;
 import com.ibm.plugin.rules.detection.pycrypto.publickey.PythonCryptoRSA;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +47,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ENCRYPT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes(ANY)
+                    .forObjectExactTypes(ANY)
                     .forMethods("encrypt", "encrypt_and_digest")
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withAnyParameters()
@@ -58,7 +58,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> DECRYPT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes(ANY)
+                    .forObjectExactTypes(ANY)
                     .forMethods("decrypt", "decrypt_and_verify")
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withAnyParameters()
@@ -69,7 +69,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> AES =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.AES", "Cryptodome.Cipher.AES")
+                    .forObjectExactTypes("Crypto.Cipher.AES", "Cryptodome.Cipher.AES")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("AES"))
                     .withNamedMethodParameter("key", ANY)
@@ -93,7 +93,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> DES =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.DES", "Cryptodome.Cipher.DES")
+                    .forObjectExactTypes("Crypto.Cipher.DES", "Cryptodome.Cipher.DES")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("DES"))
                     .withNamedMethodParameter("key", ANY)
@@ -113,7 +113,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> DES3 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.DES3", "Cryptodome.Cipher.DES3")
+                    .forObjectExactTypes("Crypto.Cipher.DES3", "Cryptodome.Cipher.DES3")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("3DES"))
                     .withNamedMethodParameter("key", ANY)
@@ -133,7 +133,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> BLOWFISH =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.Blowfish", "Cryptodome.Cipher.Blowfish")
+                    .forObjectExactTypes("Crypto.Cipher.Blowfish", "Cryptodome.Cipher.Blowfish")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("Blowfish"))
                     .withNamedMethodParameter("key", ANY)
@@ -153,7 +153,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> CAST =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.CAST", "Cryptodome.Cipher.CAST")
+                    .forObjectExactTypes("Crypto.Cipher.CAST", "Cryptodome.Cipher.CAST")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("CAST5"))
                     .withNamedMethodParameter("key", ANY)
@@ -173,7 +173,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ARC2 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.ARC2", "Cryptodome.Cipher.ARC2")
+                    .forObjectExactTypes("Crypto.Cipher.ARC2", "Cryptodome.Cipher.ARC2")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("RC2"))
                     .withNamedMethodParameter("key", ANY)
@@ -194,7 +194,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ARC4 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.ARC4", "Cryptodome.Cipher.ARC4")
+                    .forObjectExactTypes("Crypto.Cipher.ARC4", "Cryptodome.Cipher.ARC4")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("RC4"))
                     .withAnyParameters()
@@ -205,7 +205,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> CHACHA20 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.ChaCha20", "Cryptodome.Cipher.ChaCha20")
+                    .forObjectExactTypes("Crypto.Cipher.ChaCha20", "Cryptodome.Cipher.ChaCha20")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("ChaCha20"))
                     .withAnyParameters()
@@ -216,7 +216,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> CHACHA20_POLY1305 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes(
+                    .forObjectExactTypes(
                             "Crypto.Cipher.ChaCha20_Poly1305",
                             "Cryptodome.Cipher.ChaCha20_Poly1305")
                     .forMethods("new")
@@ -229,7 +229,7 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> SALSA20 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Cipher.Salsa20", "Cryptodome.Cipher.Salsa20")
+                    .forObjectExactTypes("Crypto.Cipher.Salsa20", "Cryptodome.Cipher.Salsa20")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("Salsa20"))
                     .withAnyParameters()
@@ -245,11 +245,9 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("PKCS1_OAEP"))
                     .withNamedMethodParameter(
                             "key", ANY) // Crypto.PublicKey.RSAkey or Cryptodome.PublicKey.RSAkey
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoRSA.class))
                     .withOptionalNamedMethodParameter("hashAlgo", ANY)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .shouldBeDetectedAs(PythonCryptoModuleFactory.HASH)
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("mgfunc", ANY)
                     .withOptionalNamedMethodParameter("label", ANY)
@@ -267,8 +265,6 @@ public final class PythonCryptoCipher extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("PKCS1_v1_5"))
                     .withNamedMethodParameter(
                             "key", ANY) // Crypto.PublicKey.RSAkey or Cryptodome.PublicKey.RSAkey
-                    .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(RuleSets.rulesOf(PythonCryptoRSA.class))
                     .withOptionalNamedMethodParameter("randfunc", ANY)
                     .buildForContext(new CipherContext())

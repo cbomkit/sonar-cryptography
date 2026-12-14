@@ -43,6 +43,7 @@ public final class PythonCryptoHash extends DetectionRuleSet<Tree> {
         // private
     }
 
+    @Nonnull
     public static final List<String> hashes =
             Arrays.asList(
                     "MD2",
@@ -72,7 +73,7 @@ public final class PythonCryptoHash extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> SHA512 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Hash.SHA512", "Cryptodome.Hash.SHA512")
+                    .forObjectExactTypes("Crypto.Hash.SHA512", "Cryptodome.Hash.SHA512")
                     .forMethods("new")
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA512"))
                     .withOptionalNamedMethodParameter("data", ANY)
@@ -96,7 +97,7 @@ public final class PythonCryptoHash extends DetectionRuleSet<Tree> {
             rules.add(
                     new DetectionRuleBuilder<Tree>()
                             .createDetectionRule()
-                            .forObjectTypes("Crypto.Hash." + hash, "Cryptodome.Hash." + hash)
+                            .forObjectExactTypes("Crypto.Hash." + hash, "Cryptodome.Hash." + hash)
                             .forMethods("new")
                             .shouldBeDetectedAs(new ValueActionFactory<>(hash))
                             .withAnyParameters()

@@ -50,7 +50,7 @@ public final class PythonCryptoDSA extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> DSA_GENERATE =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.DSA", "Cryptodome.PublicKey.DSA")
+                    .forObjectExactTypes("Crypto.PublicKey.DSA", "Cryptodome.PublicKey.DSA")
                     .forMethods("generate")
                     //     .shouldBeDetectedAs(
                     //             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
@@ -67,7 +67,7 @@ public final class PythonCryptoDSA extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> DSA_CONSTRUCT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.DSA", "Cryptodome.PublicKey.DSA")
+                    .forObjectExactTypes("Crypto.PublicKey.DSA", "Cryptodome.PublicKey.DSA")
                     .forMethods("construct", "import_key")
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
@@ -79,8 +79,7 @@ public final class PythonCryptoDSA extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> DSA_PUBLIC_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes(
-                            "Crypto.PublicKey.DSA.DsaKey", "Cryptodome.PublicKey.DSA.DsaKey")
+                    .forObjectExactTypes("Crypto.PublicKey.DSA", "Cryptodome.PublicKey.DSA")
                     .forMethods("public_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))

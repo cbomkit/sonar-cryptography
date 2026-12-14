@@ -67,9 +67,10 @@ public class HMACTest extends TestBase {
         assertThat(macValue.asString()).isEqualTo("HMAC");
 
         // the digestmod is detected as a child of the HMAC detection
-        assertThat(detectionStore.getChildren()).hasSize(1);
+        var algorithms = getStoresOfValueType(Algorithm.class, detectionStore.getChildren());
+        assertThat(algorithms).hasSize(1);
         DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> digestStore =
-                detectionStore.getChildren().get(0);
+                algorithms.get(0);
         assertThat(digestStore.getDetectionValues()).hasSize(1);
         IValue<Tree> value = digestStore.getDetectionValues().get(0);
         assertThat(value).isInstanceOf(Algorithm.class);
@@ -84,7 +85,6 @@ public class HMACTest extends TestBase {
         INode digest = mac.getChildren().get(MessageDigest.class);
         assertThat(digest).isNotNull();
         assertThat(digest.asString()).isEqualTo("SHA-256");
-        // the detected digestmod replaces the MD5 default of HMAC.new
         assertThat(digest).isNotInstanceOf(MD5.class);
         assertThat(digest.getOrigin()).isEqualTo(NodeOrigin.DETECTED);
         assertThat(containsNodeOfKind(mac, MD5.class)).isFalse();

@@ -19,27 +19,48 @@
  */
 package com.ibm.engine.language.python;
 
-import com.ibm.engine.detection.*;
+import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.detection.DetectionStoreWithHook;
+import com.ibm.engine.detection.Handler;
+import com.ibm.engine.detection.IDetectionEngine;
+import com.ibm.engine.detection.MatchContext;
+import com.ibm.engine.detection.MethodDetection;
+import com.ibm.engine.detection.ResolvedValue;
+import com.ibm.engine.detection.TraceSymbol;
+import com.ibm.engine.detection.ValueDetection;
 import com.ibm.engine.hooks.MethodInvocationHookWithParameterResolvement;
 import com.ibm.engine.hooks.MethodInvocationHookWithReturnResolvement;
+import com.ibm.engine.model.context.KeyDerivationFunctionContext;
+import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.IValueFactory;
-import com.ibm.engine.rule.*;
+import com.ibm.engine.rule.DetectableParameter;
+import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.symbols.Symbol;
-import org.sonar.plugins.python.api.tree.*;
+import org.sonar.plugins.python.api.tree.Argument;
+import org.sonar.plugins.python.api.tree.AssignmentStatement;
+import org.sonar.plugins.python.api.tree.CallExpression;
+import org.sonar.plugins.python.api.tree.Expression;
+import org.sonar.plugins.python.api.tree.ExpressionList;
+import org.sonar.plugins.python.api.tree.FunctionDef;
+import org.sonar.plugins.python.api.tree.Name;
+import org.sonar.plugins.python.api.tree.ParameterList;
+import org.sonar.plugins.python.api.tree.QualifiedExpression;
+import org.sonar.plugins.python.api.tree.RegularArgument;
+import org.sonar.plugins.python.api.tree.Tree;
 
-public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
+public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
     @Nonnull
     private final DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore;
@@ -60,94 +81,51 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
-        if (tree instanceof CallExpression callExpressionTree) {
-            handler.addCallToCallStack(callExpressionTree, detectionStore.getScanContext());
+        if (tree instanceof CallExpression methodInvocationTree) {
+            recordCall(methodInvocationTree);
             if (detectionStore
                     .getDetectionRule()
-                    .match(callExpressionTree, handler.getLanguageSupport().translation())) {
-                this.analyseExpression(traceSymbol, callExpressionTree);
+                    .match(methodInvocationTree, handler.getLanguageSupport().translation())) {
+                this.analyseExpression(traceSymbol, methodInvocationTree);
             }
         }
     }
 
-    // @SuppressWarnings("java:S3776")
+    private void recordCall(@Nonnull CallExpression invocation) {
+        handler.addCallToCallStack(invocation, detectionStore.getScanContext());
+    }
+
     @Nullable @Override
     public Tree extractArgumentFromMethodCaller(
             @Nonnull Tree methodDefinition,
             @Nonnull Tree methodInvocation,
             @Nonnull Tree methodParameterIdentifier) {
         if (methodDefinition instanceof FunctionDef methodTree
-                && methodInvocation instanceof CallExpression callExpression
-                && methodParameterIdentifier instanceof Name nameTree) {
-
-            // Check that we have the expected number of parameters
-            Optional<List<org.sonar.plugins.python.api.tree.Parameter>> parameters =
-                    Optional.ofNullable(methodTree)
-                            .map(FunctionDef::parameters)
-                            // TODO: We use `.nonTuple()` below -> use `all()` and add support for
-                            // tuple parameters
-                            .map(ParameterList::nonTuple)
-                            .filter(
-                                    parameterList ->
-                                            parameterList.size()
-                                                    == callExpression.arguments().size());
-            if (parameters.isEmpty()) {
-                return null;
-            }
-
-            // Check that the parameter identifier has a name
-            final MatchContext matchContext =
-                    MatchContext.build(false, this.detectionStore.getDetectionRule());
-            Optional<String> targetVarIdOptional =
-                    handler.getLanguageSupport()
-                            .translation()
-                            .resolveIdentifierAsString(matchContext, nameTree);
-            if (targetVarIdOptional.isEmpty()) {
-                return null;
-            }
-            final String targetVarId = targetVarIdOptional.get();
-
-            // Return the right argument
-            List<Argument> argsList = callExpression.arguments();
-            for (int i = 0; i < argsList.size(); i++) {
-                final int finalIndex = i;
-                Optional<String> name =
-                        parameters
-                                .filter(parameterList -> finalIndex < parameterList.size())
-                                .map(
-                                        parameterList ->
-                                                Optional.ofNullable(parameterList.get(finalIndex)))
-                                // .filter(Objects::nonNull)
-                                .map(Optional::get)
-                                .map(org.sonar.plugins.python.api.tree.Parameter::name)
-                                .map(Name::name);
-
-                if (name.isPresent() && name.get().equals(targetVarId)) {
-                    return argsList.get(i);
-                }
-            }
+                && methodInvocation instanceof CallExpression methodInvocationTree
+                && methodParameterIdentifier instanceof Name identifierTree) {
+            return PythonNamedArgumentBinder.extractArgumentFromMethodCaller(
+                            methodTree, methodInvocationTree, identifierTree.name())
+                    .orElse(null);
         }
         return null;
     }
 
-    @Override
     @Nonnull
+    @Override
     public <O> List<ResolvedValue<O, Tree>> resolveValuesInInnerScope(
             @Nonnull Class<O> clazz,
             @Nonnull Tree expression,
             @Nullable IValueFactory<Tree> valueFactory) {
         if (expression instanceof Expression expressionTree) {
-            return PythonSemantic.resolveValues(
-                    clazz, expressionTree, new LinkedList<>(), null, false, this);
+            return resolveValues(clazz, expressionTree, false);
         } else if (expression instanceof RegularArgument argument) {
-            return PythonSemantic.resolveValues(
-                    clazz, argument.expression(), new LinkedList<>(), null, false, this);
+            return resolveValues(clazz, argument.expression(), false);
         }
         return Collections.emptyList();
     }
 
-    @Override
     @Nonnull
+    @Override
     public <O> List<ResolvedValue<O, Tree>> resolveValuesInInnerScope(
             @Nonnull Class<O> clazz,
             @Nonnull Tree methodDefinition,
@@ -155,26 +133,25 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             @Nonnull Tree expression,
             @Nullable IValueFactory<Tree> valueFactory) {
         if (!(methodDefinition instanceof FunctionDef methodTree)
-                || !(methodInvocation instanceof CallExpression callExpression)
+                || !(methodInvocation instanceof CallExpression methodInvocationTree)
                 || !(expression instanceof Expression expressionTree)) {
             return Collections.emptyList();
         }
 
         ParameterList parameterList = methodTree.parameters();
         if (parameterList == null
-                || parameterList.nonTuple().size() != callExpression.arguments().size()) {
+                || parameterList.nonTuple().size() != methodInvocationTree.arguments().size()) {
             return Collections.emptyList();
         }
 
         Map<org.sonar.plugins.python.api.tree.Parameter, Argument> argsMapping = new HashMap<>();
         for (org.sonar.plugins.python.api.tree.Parameter parameter : parameterList.nonTuple()) {
-            Argument argument =
-                    (Argument)
-                            extractArgumentFromMethodCaller(
-                                    methodDefinition,
-                                    methodInvocation,
-                                    Objects.requireNonNull(parameter.name()));
-            if (argument != null) {
+            Name parameterName = parameter.name();
+            if (parameterName == null) {
+                continue;
+            }
+            if (extractArgumentFromMethodCaller(methodDefinition, methodInvocation, parameterName)
+                    instanceof Argument argument) {
                 argsMapping.put(parameter, argument);
             }
         }
@@ -186,14 +163,45 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 clazz, expressionTree, argsMappingList, null, false, this);
     }
 
+    @Nonnull
+    private <O> List<ResolvedValue<O, Tree>> resolveValues(
+            @Nonnull Class<O> clazz, @Nonnull Expression tree, boolean returnEnclosingParam) {
+        return PythonSemantic.resolveValues(
+                clazz, tree, new LinkedList<>(), null, returnEnclosingParam, this);
+    }
+
+    /** Exact rules accept only a single value at the traced argument's source. */
+    @Nonnull
+    private List<ResolvedValue<Object, Tree>> resolveVariableValues(
+            @Nonnull DetectableParameter<Tree> parameter, @Nonnull Expression tree) {
+        Optional<?> value;
+        if (parameter.getParameterType().equals("int")) {
+            boolean positive =
+                    detectionStore.getDetectionValueContext()
+                            instanceof KeyDerivationFunctionContext;
+            value = PythonInteger.evaluate(tree).filter(n -> positive ? n > 0 : n >= 0);
+        } else if (parameter.getiValueFactory() instanceof AlgorithmFactory<?>) {
+            // Preserve the full import path so the rule's factory can validate the package
+            // before interpreting the module name as an algorithm.
+            value = PythonExpressionResolver.getQualifiedName(tree);
+        } else {
+            List<ResolvedValue<Object, Tree>> resolvedValues =
+                    resolveValuesInInnerScope(Object.class, tree, parameter.getiValueFactory());
+            value =
+                    resolvedValues.size() == 1
+                            ? Optional.of(resolvedValues.get(0).value())
+                            : Optional.empty();
+        }
+        return value.map(v -> List.of(new ResolvedValue<Object, Tree>(v, tree)))
+                .orElse(Collections.emptyList());
+    }
+
     @Override
     public void resolveValuesInOuterScope(
-            @Nonnull final Tree tree, @Nonnull final Parameter<Tree> detectableParameter) {
-        Tree expression = tree;
-        if (expression instanceof RegularArgument argument) {
-            expression = argument.expression();
-        }
-        if (expression instanceof Expression expressionTree) {
+            @Nonnull final Tree expression, @Nonnull final Parameter<Tree> parameter) {
+        Tree tree =
+                expression instanceof RegularArgument argument ? argument.expression() : expression;
+        if (tree instanceof Expression expressionTree) {
             Optional<Tree> optionalMethodTree =
                     handler.getLanguageSupport().getEnclosingMethod(expressionTree);
             if (optionalMethodTree.isEmpty()) {
@@ -201,40 +209,24 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             }
             Tree methodTree = optionalMethodTree.get();
 
-            // If we cannot resolve the expression, it shoud be because it is an argument of the
-            // enclosing function. We therefore create a hook, but we need to get the argument to
-            // which `expressionTree` resolves to.
-            // To do so, we call `resolveValues` with the special parameter
-            // `returningEnclosingParam` set to true.
+            // Resolve the enclosing function parameter before registering its caller hook.
             List<ResolvedValue<Object, Tree>> resolvedValues =
-                    PythonSemantic.resolveValues(
-                            Object.class, expressionTree, new LinkedList<>(), null, true, this);
+                    resolveValues(Object.class, expressionTree, true);
 
             if (resolvedValues.size() != 1) {
                 return;
             }
             final Tree resolvedParameter = resolvedValues.get(0).tree();
 
-            createAMethodHook(methodTree, resolvedParameter, detectableParameter, expressionTree);
-            // Note that compared to the Java implementation, there is no case where we call
-            // `createAMethodHook` with `methodParameter == null`.
-            // This is because this case is used in Java to resolve return statements, but this
-            // resolution is already done in inner scope here.
+            createAMethodHook(methodTree, resolvedParameter, parameter, expressionTree);
         }
     }
 
     private void createAMethodHook(
             @Nonnull Tree methodTree,
             @Nullable Tree methodParameter,
-            @Nonnull Parameter<Tree> detectableParameter) {
-        createAMethodHook(methodTree, methodParameter, detectableParameter, null);
-    }
-
-    private void createAMethodHook(
-            @Nonnull Tree methodTree,
-            @Nullable Tree methodParameter,
-            @Nonnull Parameter<Tree> detectableParameter,
-            @Nullable Tree expressionToResolve) {
+            @Nonnull Parameter<Tree> parameter,
+            @Nonnull Tree expressionToResolve) {
         final MatchContext matchContext =
                 MatchContext.build(true, detectionStore.getDetectionRule());
         if (methodParameter == null) {
@@ -242,7 +234,7 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                             PythonCheck, Tree, Symbol, PythonVisitorContext>
                     methodInvocationHookWithReturnResolvement =
                             new MethodInvocationHookWithReturnResolvement<>(
-                                    methodTree, detectableParameter, matchContext);
+                                    methodTree, parameter, matchContext);
             if (this.detectionStore
                     instanceof
                     final DetectionStoreWithHook<PythonCheck, Tree, Symbol, PythonVisitorContext>
@@ -261,7 +253,7 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                         new MethodInvocationHookWithParameterResolvement<>(
                                 methodTree,
                                 methodParameter,
-                                detectableParameter,
+                                parameter,
                                 matchContext,
                                 expressionToResolve);
         if (this.detectionStore
@@ -279,28 +271,25 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     public <O> void resolveMethodReturnValues(
             @Nonnull final Class<O> clazz,
             @Nonnull final Tree methodDefinition,
-            @Nonnull final Parameter<Tree> detectableParameter) {
+            @Nonnull final Parameter<Tree> parameter) {
         // This method is not used in the Python implementation and does not need to be implemented
         throw new UnsupportedOperationException("Unimplemented method 'resolveMethodReturnValues'");
     }
 
-    @Override
+    @Nullable @Override
     public <O> ResolvedValue<O, Tree> resolveEnumValue(
-            Class<O> clazz, Tree enumClassDefinition, LinkedList<Tree> selections) {
-        // TODO: Enums are not a major part of Pythonm, it is left for later
+            @Nonnull Class<O> clazz,
+            @Nonnull Tree enumClassDefinition,
+            @Nonnull LinkedList<Tree> selections) {
+        // TODO: Implement Python enum resolution.
         // https://docs.python.org/3/library/enum.html
         throw new UnsupportedOperationException("Unimplemented method 'resolveEnumValue'");
     }
 
+    @Nonnull
     @Override
-    public Optional<TraceSymbol<Symbol>> getAssignedSymbol(Tree expression) {
-        // When the expression is an assignment like `43` in `global_var = 43`, it will return the
-        // symbol of the Name `global_var`.
-        // In Java, `getAssignedSymbol` seem to return the symbol of the *parent* of the expression.
-        // In unit tests (JcaSignatureActionVerifyTest), the parent expression seem to be a method
-        // invocation `Signature.getInstance("SHA384withDSA")`, and its parent is the full
-        // assignment `Signature signature = Signature.getInstance("SHA384withDSA");`
-
+    public Optional<TraceSymbol<Symbol>> getAssignedSymbol(@Nonnull Tree expression) {
+        // Trace a call's result only when the assignment has a single target.
         Tree parent = expression.parent();
         if (parent == null || !parent.is(Tree.Kind.ASSIGNMENT_STMT)) {
             return Optional.empty();
@@ -315,90 +304,54 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
         List<Expression> lhsExpressions = lhsExpressionList.expressions();
         if (lhsExpressions.size() != 1) {
-            throw new UnsupportedOperationException(
-                    "Unimplemented case when there are multiple expressions.");
+            return Optional.empty();
         }
 
         Expression lhsExpression = lhsExpressions.get(0);
-        if (lhsExpression.is(Tree.Kind.NAME)) {
-            Symbol symbol = ((Name) lhsExpression).symbol();
-            return Optional.of(TraceSymbol.createFrom(symbol));
-        } else if (lhsExpression.is(Tree.Kind.QUALIFIED_EXPR)) {
-            Symbol symbol = ((QualifiedExpression) lhsExpression).symbol();
-            return Optional.of(TraceSymbol.createFrom(symbol));
+        if (lhsExpression instanceof Name name) {
+            return Optional.ofNullable(name.symbol()).map(TraceSymbol::createFrom);
+        } else if (lhsExpression instanceof QualifiedExpression qualified) {
+            return Optional.ofNullable(qualified.symbol()).map(TraceSymbol::createFrom);
         }
 
-        throw new UnsupportedOperationException("Unimplemented case.");
-    }
-
-    @Override
-    public Optional<TraceSymbol<Symbol>> getMethodInvocationParameterSymbol(
-            Tree methodInvocationTree, Parameter<Tree> parameter) {
-        if (methodInvocationTree instanceof CallExpression callExpression) {
-            return getTraceSymbol(parameter, callExpression.arguments());
-        }
+        // A subscript or destructuring assignment has no single traceable result.
         return Optional.empty();
     }
 
+    @Nonnull
     @Override
-    public Optional<TraceSymbol<Symbol>> getNewClassParameterSymbol(
-            Tree newClass, Parameter<Tree> parameter) {
-        if (newClass instanceof CallExpression callExpression) {
-            return getTraceSymbol(parameter, callExpression.arguments());
+    public Optional<TraceSymbol<Symbol>> getMethodInvocationParameterSymbol(
+            @Nonnull Tree methodInvocation, @Nonnull Parameter<Tree> parameter) {
+        if (methodInvocation instanceof CallExpression methodInvocationTree) {
+            return getTraceSymbol(parameter, methodInvocationTree.arguments());
         }
         return Optional.empty();
     }
 
     @Nonnull
-    private Optional<TraceSymbol<Symbol>> getTraceSymbol(
-            @Nonnull Parameter<Tree> parameter, @Nonnull List<Argument> arguments) {
-        Optional<String> keywordName = parameter.getKeywordName();
-        if (keywordName.isPresent()) {
-            Optional<Argument> resolved =
-                    PythonNamedArgumentBinder.findArgumentByKeyword(
-                            keywordName.get(), parameter.getIndex(), arguments);
-            if (resolved.isEmpty()) {
-                return Optional.of(TraceSymbol.createWithStateDifferent());
-            }
-            Argument arg = resolved.get();
-            if (arg instanceof RegularArgument regularArg) {
-                Expression expressionArg = regularArg.expression();
-                if (expressionArg.is(Tree.Kind.NAME)) {
-                    Name nameArg = (Name) expressionArg;
-                    return Optional.of(TraceSymbol.createFrom(nameArg.symbol()));
-                }
-            }
-            return Optional.of(TraceSymbol.createWithStateNoSymbol());
+    @Override
+    public Optional<TraceSymbol<Symbol>> getNewClassParameterSymbol(
+            @Nonnull Tree newClass, @Nonnull Parameter<Tree> parameter) {
+        if (newClass instanceof CallExpression newClassTree) {
+            return getTraceSymbol(parameter, newClassTree.arguments());
         }
-
-        if (parameter.getIndex() >= arguments.size()) {
-            return Optional.of(TraceSymbol.createWithStateDifferent());
-        }
-        Argument arg = arguments.get(parameter.getIndex());
-        if (arg instanceof RegularArgument regularArg) {
-            Expression expressionArg = regularArg.expression();
-            if (expressionArg.is(Tree.Kind.NAME)) {
-                Name nameArg = (Name) expressionArg;
-                return Optional.of(TraceSymbol.createFrom(nameArg.symbol()));
-            }
-        }
-        return Optional.of(TraceSymbol.createWithStateNoSymbol());
+        return Optional.empty();
     }
 
     @Override
     public boolean isInvocationOnVariable(
-            Tree methodInvocation, TraceSymbol<Symbol> variableSymbol) {
-        if (methodInvocation instanceof CallExpression callExpression) {
+            @Nonnull Tree methodInvocation, @Nonnull TraceSymbol<Symbol> variableSymbol) {
+        if (methodInvocation instanceof CallExpression methodInvocationTree) {
             if (!variableSymbol.is(TraceSymbol.State.SYMBOL)) {
                 return false;
             }
             Symbol variable = variableSymbol.getSymbol();
-            Expression callee = callExpression.callee();
-            if (variable == null || !callee.is(Tree.Kind.QUALIFIED_EXPR)) {
+            Expression methodSelect = methodInvocationTree.callee();
+            if (variable == null || !methodSelect.is(Tree.Kind.QUALIFIED_EXPR)) {
                 return false;
             }
 
-            QualifiedExpression qualifiedExpression = (QualifiedExpression) callee;
+            QualifiedExpression qualifiedExpression = (QualifiedExpression) methodSelect;
             if (qualifiedExpression.qualifier() instanceof Name name) {
                 Optional<String> nameString = Optional.of(name).map(Name::symbol).map(Symbol::name);
                 return nameString.isPresent() && nameString.get().equals(variable.name());
@@ -409,8 +362,23 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         return false;
     }
 
+    // TraceSymbol identifies the variable, not the assignment. If it was reassigned, the
+    // receiver still matches by symbol but traceVariable cannot identify a unique constructor.
+    private static boolean isInvocationOnUniqueVariable(
+            @Nonnull CallExpression methodInvocationTree,
+            @Nonnull TraceSymbol<Symbol> variableSymbol) {
+        return variableSymbol.is(TraceSymbol.State.SYMBOL)
+                && variableSymbol.getSymbol() != null
+                && methodInvocationTree.callee() instanceof QualifiedExpression member
+                && member.qualifier() instanceof Name receiver
+                && receiver.symbol() == variableSymbol.getSymbol()
+                && PythonExpressionResolver.traceVariable(receiver).orElse(null)
+                        instanceof CallExpression;
+    }
+
     @Override
-    public boolean isInitForVariable(Tree newClass, TraceSymbol<Symbol> variableSymbol) {
+    public boolean isInitForVariable(
+            @Nonnull Tree newClass, @Nonnull TraceSymbol<Symbol> variableSymbol) {
         if (!variableSymbol.is(TraceSymbol.State.SYMBOL)) {
             return false;
         }
@@ -422,136 +390,150 @@ public class PythonDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
         TraceSymbol<Symbol> traceSymbol = symbolOptional.get();
         Symbol symbol = traceSymbol.getSymbol();
-        return symbol.name().equals(variable.name());
+        return variable != null && symbol.name().equals(variable.name());
+    }
+
+    @Nonnull
+    private Optional<TraceSymbol<Symbol>> getTraceSymbol(
+            @Nonnull Parameter<Tree> parameter, @Nonnull List<Argument> arguments) {
+        if (detectionStore.getDetectionRule().shouldMatchExactTypes()) {
+            // analyseExpression follows exact argument dependencies directly at their source.
+            // DIFFERENT prevents a second search through the enclosing method for this parameter.
+            // Receiver actions still use the constructor's assigned symbol via getAssignedSymbol.
+            return Optional.of(TraceSymbol.createWithStateDifferent());
+        }
+        Optional<String> keywordName = parameter.getKeywordName();
+        Argument argument;
+        if (keywordName.isPresent()) {
+            Optional<Argument> resolved =
+                    PythonNamedArgumentBinder.findArgumentByKeyword(
+                            keywordName.get(), parameter.getIndex(), arguments);
+            if (resolved.isEmpty()) {
+                return Optional.of(TraceSymbol.createWithStateDifferent());
+            }
+            argument = resolved.get();
+        } else if (parameter.getIndex() >= arguments.size()) {
+            return Optional.of(TraceSymbol.createWithStateDifferent());
+        } else {
+            argument = arguments.get(parameter.getIndex());
+        }
+        if (argument instanceof RegularArgument regular
+                && regular.expression() instanceof Name name) {
+            return Optional.of(TraceSymbol.createFrom(name.symbol()));
+        }
+        return Optional.of(TraceSymbol.createWithStateNoSymbol());
     }
 
     private void analyseExpression(
             @Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull CallExpression expressionTree) {
+        boolean exact = detectionStore.getDetectionRule().shouldMatchExactTypes();
+        if (exact
+                && !traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
+                && !isInvocationOnUniqueVariable(expressionTree, traceSymbol)) {
+            return;
+        }
         if (detectionStore.getDetectionRule().is(MethodDetectionRule.class)) {
-            MethodDetection<Tree> methodDetection = new MethodDetection<>(expressionTree, null);
+            MethodDetection<Tree> methodDetection =
+                    getMethodDetectionFromExpression(expressionTree);
             detectionStore.onReceivingNewDetection(methodDetection);
             return;
         }
 
         DetectionRule<Tree> detectionRule = (DetectionRule<Tree>) detectionStore.getDetectionRule();
-
-        List<Argument> arguments = expressionTree.arguments();
-        boolean isInvocation =
-                isInvocationOnVariable(expressionTree, traceSymbol)
-                        || isInitForVariable(expressionTree, traceSymbol);
-        // TODO: It would be better to have a case disjunction to use either
-        // isInvocationOnVariable or isInitForVariable, but it is difficult in Python
-
-        final Optional<Map<Integer, Tree>> bindings;
-        if (detectionRule.hasNamedMethodParameters()) {
-            bindings = detectionStore.bindNamedArguments(expressionTree);
-            if (bindings.isEmpty()) {
-                return;
-            }
-        } else {
-            bindings = Optional.empty();
+        Optional<Map<Integer, Tree>> bindings =
+                detectionRule.hasNamedMethodParameters()
+                        ? detectionStore.bindNamedArguments(expressionTree)
+                        : Optional.empty();
+        if (detectionRule.hasNamedMethodParameters() && bindings.isEmpty()) {
+            return;
         }
 
         if (detectionRule.actionFactory() != null) {
-            MethodDetection<Tree> methodDetection = new MethodDetection<>(expressionTree, null);
+            MethodDetection<Tree> methodDetection =
+                    getMethodDetectionFromExpression(expressionTree);
             detectionStore.onReceivingNewDetection(methodDetection);
         }
 
+        // Python uses CallExpression for both method invocations and constructors.
+        // For non-exact rules the trace constrains parameters, not the action above.
+        boolean isInvocation =
+                isInvocationOnVariable(expressionTree, traceSymbol)
+                        || isInitForVariable(expressionTree, traceSymbol);
+        Optional<Symbol> assignedSymbol =
+                getAssignedSymbol(expressionTree).map(TraceSymbol::getSymbol);
+        if (traceSymbol.is(TraceSymbol.State.DIFFERENT)
+                || (traceSymbol.is(TraceSymbol.State.SYMBOL) && !isInvocation)
+                || (traceSymbol.is(TraceSymbol.State.NO_SYMBOL) && assignedSymbol.isPresent())) {
+            return;
+        }
+
+        List<Argument> arguments = expressionTree.arguments();
         for (Parameter<Tree> parameter : detectionRule.parameters()) {
-            if (detectionRule.hasNamedMethodParameters()) {
-                Tree expression = bindings.orElseThrow().get(parameter.getIndex());
-                if (expression != null
-                        && checkSymbolTraceState(isInvocation, traceSymbol, expressionTree)) {
-                    processParameterExpression(parameter, expression, expressionTree);
-                }
-            } else {
-                if (!checkCurrentIndexState(
-                        parameter.getIndex(),
-                        arguments,
-                        isInvocation,
-                        traceSymbol,
-                        expressionTree)) {
+            boolean hasDependencies = !parameter.getDetectionRules().isEmpty();
+            if (!(parameter instanceof DetectableParameter<Tree>) && !hasDependencies) {
+                continue;
+            }
+            int index = parameter.getIndex();
+            Tree expression;
+            if (bindings.isPresent()) {
+                expression = bindings.get().get(index);
+                if (expression == null) {
                     continue;
                 }
-                Tree expression = arguments.get(parameter.getIndex());
+            } else {
+                if (arguments.size() <= index) {
+                    continue;
+                }
+                expression = arguments.get(index);
                 if (expression instanceof RegularArgument regularArgument) {
                     expression = regularArgument.expression();
                 }
+            }
+            // Exact dependencies must come from the call producing this argument.
+            Expression source = null;
+            if (exact && expression instanceof Expression argument) {
+                source = PythonExpressionResolver.traceVariable(argument).orElse(null);
+                if (source == null) {
+                    continue;
+                }
+                if (hasDependencies && source instanceof CallExpression) {
+                    detectionStore.onDetectedDependingParameter(
+                            parameter, source, DetectionStore.Scope.EXPRESSION);
+                    continue;
+                }
+            }
 
-                processParameterExpression(parameter, expression, expressionTree);
+            if (parameter instanceof DetectableParameter<Tree> detectableParameter) {
+                List<ResolvedValue<Object, Tree>> resolvedValues;
+                if (source != null) {
+                    resolvedValues = resolveVariableValues(detectableParameter, source);
+                } else {
+                    resolvedValues =
+                            resolveValuesInInnerScope(
+                                    Object.class,
+                                    expression,
+                                    detectableParameter.getiValueFactory());
+                    if (resolvedValues.isEmpty()) {
+                        resolveValuesInOuterScope(expression, detectableParameter);
+                    }
+                }
+                for (var resolvedValue : resolvedValues) {
+                    detectionStore.onReceivingNewDetection(
+                            new ValueDetection<>(
+                                    resolvedValue,
+                                    detectableParameter,
+                                    expressionTree,
+                                    expressionTree));
+                }
+            } else if (source == null) {
+                detectionStore.onDetectedDependingParameter(
+                        parameter, expression, DetectionStore.Scope.EXPRESSION);
             }
         }
     }
 
-    private void processParameterExpression(
-            @Nonnull Parameter<Tree> parameter,
-            @Nonnull Tree expression,
-            @Nonnull CallExpression expressionTree) {
-        if (parameter.is(DetectableParameter.class)) {
-            DetectableParameter<Tree> detectableParameter = (DetectableParameter<Tree>) parameter;
-            // try to resolve value in inner scope
-            List<ResolvedValue<Object, Tree>> resolvedValues =
-                    resolveValuesInInnerScope(
-                            Object.class, expression, detectableParameter.getiValueFactory());
-            if (resolvedValues.isEmpty()) {
-                // goto outer scope
-                resolveValuesInOuterScope(expression, detectableParameter);
-            } else {
-                resolvedValues.stream()
-                        .map(
-                                resolvedValue ->
-                                        new ValueDetection<>(
-                                                resolvedValue,
-                                                detectableParameter,
-                                                expressionTree,
-                                                expressionTree))
-                        .forEach(detectionStore::onReceivingNewDetection);
-            }
-        } else if (!parameter.getDetectionRules().isEmpty()) {
-            /*
-             * This case is reached when the parameter is not a DetectableParameter (the rule does not contains `.shouldBeDetectedAs`),
-             * but has depending detection rules (the rule contain `.addDependingDetectionRules`).
-             * This happens usually for parameters that are intermediary function, that we have to resolve but we don't want to capture their value.
-             * In this case, we resolve the parameter with the depending detection rule with an EXPRESSION scope,
-             * this way we ensure to only resolve the right parameter content and not similar calls in the same function scope.
-             */
-            detectionStore.onDetectedDependingParameter(
-                    parameter, expression, DetectionStore.Scope.EXPRESSION);
-        }
-    }
-
-    private boolean checkCurrentIndexState(
-            int index,
-            List<Argument> arguments,
-            boolean isInvocation,
-            @Nonnull TraceSymbol<Symbol> traceSymbol,
-            @Nonnull CallExpression expressionTree) {
-        /*
-         * Check if the matched method does have equal or less number of arguments compared to the index
-         * of interested defined in the detection rule.
-         * This will prevent an index out of bound
-         */
-        if (arguments.size() <= index) {
-            return false;
-        }
-        return checkSymbolTraceState(isInvocation, traceSymbol, expressionTree);
-    }
-
-    private boolean checkSymbolTraceState(
-            boolean isInvocation,
-            @Nonnull TraceSymbol<Symbol> traceSymbol,
-            @Nonnull CallExpression expressionTree) {
-        // Check if the variable symbols for the method (if applicable) are connected
-        Optional<Symbol> assignedSymbol =
-                getAssignedSymbol(expressionTree).map(TraceSymbol::getSymbol);
-
-        return !(traceSymbol.is(TraceSymbol.State.DIFFERENT)
-                ||
-                // checks if a symbol is set and therefore expected, then check if the symbols
-                // match.
-                (traceSymbol.is(TraceSymbol.State.SYMBOL) && !isInvocation)
-                ||
-                // checks if no symbol is expected, but the matched method has one.
-                (traceSymbol.is(TraceSymbol.State.NO_SYMBOL) && assignedSymbol.isPresent()));
+    @Nonnull
+    private MethodDetection<Tree> getMethodDetectionFromExpression(@Nonnull Tree expressionTree) {
+        return new MethodDetection<>(expressionTree, null);
     }
 }

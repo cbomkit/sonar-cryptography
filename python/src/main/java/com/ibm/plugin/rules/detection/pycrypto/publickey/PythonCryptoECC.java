@@ -49,7 +49,7 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ECC_GENERATE =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
+                    .forObjectExactTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
                     .forMethods("generate")
                     // .shouldBeDetectedAs(new
                     // KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
@@ -65,7 +65,7 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ECC_CONSTRUCT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
+                    .forObjectExactTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
                     .forMethods("construct")
                     //     .shouldBeDetectedAs(
                     //             new KeyActionFactory<>(KeyAction.Action.PRIVATE_KEY_GENERATION))
@@ -84,7 +84,7 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ECC_IMPORT =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
+                    .forObjectExactTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
                     .forMethods("import_key")
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
                     .withAnyParameters()
@@ -96,8 +96,7 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ECC_PUBLIC_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes(
-                            "Crypto.PublicKey.ECC.EccKey", "Cryptodome.PublicKey.ECC.EccKey")
+                    .forObjectExactTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
                     .forMethods("public_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))

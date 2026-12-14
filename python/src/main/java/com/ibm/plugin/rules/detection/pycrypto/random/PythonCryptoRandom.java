@@ -38,7 +38,7 @@ public final class PythonCryptoRandom extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> RANDOM_GET_BYTES =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Random", "Cryptodome.Random")
+                    .forObjectExactTypes("Crypto.Random", "Cryptodome.Random")
                     .forMethods("get_random_bytes")
                     .shouldBeDetectedAs(new ValueActionFactory<>("PRNG"))
                     .withNamedMethodParameter("N", "int")
@@ -49,7 +49,7 @@ public final class PythonCryptoRandom extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> RANDOM_FUNC =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("Crypto.Random.random", "Cryptodome.Random.random")
+                    .forObjectExactTypes("Crypto.Random.random", "Cryptodome.Random.random")
                     .forMethods(
                             "getrandbits", "randrange", "randint", "choice", "shuffle", "sample")
                     .shouldBeDetectedAs(new ValueActionFactory<>("PRNG"))

@@ -37,7 +37,6 @@ import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Sign;
-import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -47,7 +46,7 @@ import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
-public class EdDSASignTest extends TestBase {
+public class EdDSASignTest extends SignatureTestBase {
 
     @Test
     void test() {
@@ -60,7 +59,7 @@ public class EdDSASignTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        if (findingId == 2) {
+        if (isSignature(detectionStore.getDetectionValueContext())) {
             // detection store
             assertThat(detectionStore.getDetectionValues()).hasSize(1);
             assertThat(detectionStore.getDetectionValueContext())

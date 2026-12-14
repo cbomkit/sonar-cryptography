@@ -38,7 +38,6 @@ import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Sign;
-import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -48,7 +47,7 @@ import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
-public class PKCS1v15SignTest extends TestBase {
+public class PKCS1v15SignTest extends SignatureTestBase {
 
     @Test
     void test() {
@@ -61,14 +60,14 @@ public class PKCS1v15SignTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        if (findingId == 2) {
+        if (isSignature(detectionStore.getDetectionValueContext())) {
             // detection store
             assertThat(detectionStore.getDetectionValues()).hasSize(1);
             assertThat(detectionStore.getDetectionValueContext())
                     .isInstanceOf(SignatureContext.class);
             IValue<Tree> value = detectionStore.getDetectionValues().get(0);
             assertThat(value).isInstanceOf(ValueAction.class);
-            assertThat(value.asString()).isEqualTo("RSA");
+            assertThat(value.asString()).isEqualTo("RSA-PKCS1V15");
 
             DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> sigStore =
                     getStoreOfValueType(SignatureAction.class, detectionStore.getChildren());
@@ -83,7 +82,7 @@ public class PKCS1v15SignTest extends TestBase {
             assertThat(nodes).hasSize(1);
             INode sig = nodes.get(0);
             assertThat(sig.getKind()).isEqualTo(Signature.class);
-            assertThat(sig.getChildren()).hasSize(4);
+            assertThat(sig.getChildren()).hasSize(5);
             assertThat(sig.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
 
             INode oid = sig.getChildren().get(Oid.class);
