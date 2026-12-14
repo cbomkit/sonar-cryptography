@@ -22,6 +22,7 @@ package com.ibm.output.cyclondx;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
+import com.ibm.mapper.model.Configuration;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.DigestSize;
@@ -63,6 +64,7 @@ import com.ibm.output.IOutputFile;
 import com.ibm.output.behavior.BehaviorCollector;
 import com.ibm.output.cyclondx.builder.AlgorithmComponentBuilder;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
+import com.ibm.output.cyclondx.builder.ConfigurationComponentBuilder;
 import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import com.ibm.output.util.Utils;
@@ -93,6 +95,7 @@ import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
 import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.OrganizationalEntity;
+import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
@@ -100,6 +103,8 @@ import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.ProtocolProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
+import org.cyclonedx.model.component.data.ComponentData;
+import org.cyclonedx.model.component.data.Content;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.cyclonedx.model.metadata.ToolInformation;
 import org.slf4j.Logger;
@@ -144,6 +149,8 @@ public class CBOMOutputFile implements IOutputFile {
                 createProtocolComponent(parentBomRef, protocol);
             } else if (node instanceof CipherSuite cipherSuite) {
                 createCipherSuiteComponent(parentBomRef, cipherSuite);
+            } else if (node instanceof Configuration configuration) {
+                createConfigurationComponent(parentBomRef, configuration);
             } else if (node instanceof SaltLength
                     || node instanceof PasswordLength
                     || node instanceof InitializationVectorLength
@@ -271,6 +278,19 @@ public class CBOMOutputFile implements IOutputFile {
         final TLS tls = new TLS(node.getDetectionContext());
         tls.put(new CipherSuiteCollection(List.of(node)));
         createProtocolComponent(parentBomRef, tls);
+    }
+
+    private void createConfigurationComponent(
+            @Nullable String parentBomRef, @Nonnull Configuration node) {
+        Component configuration =
+                ConfigurationComponentBuilder.create()
+                        .configuration(node)
+                        .occurrences(createOccurrenceForm(node.getDetectionContext()))
+                        .build();
+
+        // Key the configuration by its path apart from asset names, which a path could equal.
+        addComponentAndDependencies(
+                configuration, "configuration:" + node.asString(), parentBomRef, node);
     }
 
     @Nullable private String createRelatedCryptoMaterialComponent(
@@ -435,6 +455,57 @@ public class CBOMOutputFile implements IOutputFile {
         return byName.isEmpty() ? null : new ArrayList<>(byName.values());
     }
 
+    /**
+     * Merges the configuration data of {@code incoming} into {@code kept}, which share a file.
+     *
+     * <p>An entry of the same format gains the settings it lacks, in order, and an entry of another
+     * format is added. Nothing is shared with {@code incoming}.
+     */
+    private static void mergeData(@Nonnull Component kept, @Nonnull Component incoming) {
+        if (incoming.getData() == null) {
+            return;
+        }
+        final List<ComponentData> merged =
+                kept.getData() == null ? new ArrayList<>() : new ArrayList<>(kept.getData());
+        for (ComponentData data : incoming.getData()) {
+            final ComponentData same =
+                    merged.stream()
+                            .filter(d -> Objects.equals(d.getType(), data.getType()))
+                            .filter(d -> Objects.equals(d.getName(), data.getName()))
+                            .findFirst()
+                            .orElse(null);
+            final List<Property> properties =
+                    data.getContents() == null ? null : data.getContents().getProperties();
+            if (same == null) {
+                final ComponentData copy = new ComponentData();
+                copy.setType(data.getType());
+                copy.setName(data.getName());
+                merged.add(copy);
+                setContentProperties(copy, union(null, properties));
+            } else {
+                setContentProperties(
+                        same,
+                        union(
+                                same.getContents() == null
+                                        ? null
+                                        : same.getContents().getProperties(),
+                                properties));
+            }
+        }
+        kept.setData(merged);
+    }
+
+    private static void setContentProperties(
+            @Nonnull ComponentData data, @Nullable List<Property> properties) {
+        if (properties == null) {
+            data.setContents(null);
+            return;
+        }
+        final Content contents = new Content();
+        contents.setProperties(properties);
+        data.setContents(contents);
+    }
+
     /** Union in order of first appearance; {@code null} if empty, so the field stays absent. */
     @Nullable private static <T> List<T> union(@Nullable List<T> first, @Nullable List<T> second) {
         final List<T> result = new ArrayList<>();
@@ -488,6 +559,7 @@ public class CBOMOutputFile implements IOutputFile {
                     (id, kept) -> {
                         mergeOccurrences(kept, component);
                         mergeCryptoProperties(kept, component);
+                        mergeData(kept, component);
                         return kept;
                     });
         }
@@ -513,6 +585,8 @@ public class CBOMOutputFile implements IOutputFile {
             addCertificateChildren(componentIdentify, certificate);
         } else if (node instanceof Key key) {
             addKeyChildren(componentIdentify, key);
+        } else if (node instanceof Configuration configuration) {
+            add(componentIdentify.getBomRef(), configuration.getAssets());
         } else if (node.hasChildren()) {
             add(componentIdentify.getBomRef(), node.getChildren().values().stream().toList());
         }
