@@ -17,7 +17,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.scanning.multilanguage;
+package org.pqca.scanning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -38,15 +38,14 @@ import org.pqca.indexing.ProjectModule;
 import org.pqca.indexing.csharp.CSharpIndexService;
 import org.pqca.indexing.java.JavaIndexService;
 import org.pqca.indexing.python.PythonIndexService;
-import org.pqca.scanning.CBOM;
-import org.pqca.scanning.ScanResultDTO;
-import org.pqca.scanning.ScannerService;
 import org.pqca.scanning.csharp.CSharpScannerService;
 import org.pqca.scanning.java.JavaScannerService;
 import org.pqca.scanning.python.PythonScannerService;
 import org.pqca.utils.AssertableCBOM;
+import org.pqca.utils.RequiresLanguages;
 
 /** Scanners for several languages send their findings to one collector supplied by the caller. */
+@RequiresLanguages({Language.JAVA, Language.PYTHON, Language.CSHARP})
 class SharedCollectorTest {
     /** A checkout with two Java modules, a Python file and a C# file. */
     private static final File CHECKOUT = new File("src/test/files/checkout");
