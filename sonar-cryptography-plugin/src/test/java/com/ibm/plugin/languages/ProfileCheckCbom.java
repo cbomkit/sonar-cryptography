@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.plugin.Constants;
 import com.ibm.plugin.OutputFileJob;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
@@ -99,12 +100,13 @@ public final class ProfileCheckCbom {
         PostJobContext context = settings::asConfig;
         new OutputFileJob(SensorContextTester.create(FIXTURES).fileSystem()).execute(context);
 
-        // The profile check evaluates valid CycloneDX 1.6 documents that hold the fixture's assets.
+        // The profile check evaluates valid CycloneDX documents that hold the fixture's assets.
         assertThat(file).as("CBOM written by the plugin for %s", language).exists();
+        Version version = CBOMOptions.DEFAULT.specVersion();
         String serialized = Files.readString(file);
-        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        assertThat(new JsonParser().validate(serialized, version)).isEmpty();
         JsonNode document = new ObjectMapper().readTree(serialized);
-        assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
+        assertThat(document.path("specVersion").asText()).isEqualTo(version.getVersionString());
         List<String> names = document.path("components").findValuesAsText("name");
         assertThat(names).contains(expectedAssets);
         assertThat(document.at("/metadata/component/purl").asText())

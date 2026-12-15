@@ -70,16 +70,17 @@ class ProfileCheckCbomTest {
                         .createOutputFormat(List.of());
         findings.forEach(finding -> output.add(List.of(finding)));
 
-        // Write the document as a user receives it and check it is valid CycloneDX 1.6.
+        // Validate the document as a user receives it with the default version.
         Files.createDirectories(OUTPUT.getParent());
         output.saveTo(OUTPUT.toFile());
         String serialized = Files.readString(OUTPUT);
-        assertThat(new JsonParser().validate(serialized, org.cyclonedx.Version.VERSION_16))
+        assertThat(new JsonParser().validate(serialized, CBOMOptions.DEFAULT.specVersion()))
                 .isEmpty();
 
         // The profile check evaluates the document only when it carries an inventory.
         JsonNode document = new ObjectMapper().readTree(serialized);
-        assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
+        assertThat(document.path("specVersion").asText())
+                .isEqualTo(CBOMOptions.DEFAULT.specVersion().getVersionString());
         assertThat(document.path("components").findValuesAsText("name"))
                 .contains("TLSv1.3", "AES-256-GCM", "SHA-256");
 

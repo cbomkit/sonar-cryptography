@@ -22,6 +22,7 @@ package org.pqca.scanning;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.output.cyclondx.CBOMOptions;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.FileWriter;
@@ -48,6 +49,9 @@ public record CBOM(@Nonnull Bom cycloneDXbom) {
     public void merge(@Nullable CBOM cbom) {
         // Merge the components and dependencies from an available scan.
         if (cycloneDXbom != null && cbom != null && cbom.cycloneDXbom() != null) {
+            if (specVersion() != cbom.specVersion()) {
+                throw new IllegalArgumentException("Cannot merge different CycloneDX versions");
+            }
             if (cbom.cycloneDXbom().getComponents() != null) {
                 if (cycloneDXbom.getComponents() != null) {
                     cycloneDXbom.getComponents().addAll(cbom.cycloneDXbom().getComponents());
@@ -76,11 +80,22 @@ public record CBOM(@Nonnull Bom cycloneDXbom) {
         }
     }
 
+    /** Caller-created documents without a schema use the same default as scanner output. */
+    private Version specVersion() {
+        final String version = cycloneDXbom.getSpecVersion();
+        if (version == null) {
+            return CBOMOptions.DEFAULT.specVersion();
+        }
+        return CBOMOptions.supportedVersion(version)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Unsupported CycloneDX version: " + version));
+    }
+
     public @Nonnull JsonNode toJSON() throws CBOMSerializationFailed {
         try {
             final ObjectMapper mapper = new ObjectMapper();
             final BomJsonGenerator bomGenerator =
-                    BomGeneratorFactory.createJson(Version.VERSION_16, cycloneDXbom);
+                    BomGeneratorFactory.createJson(specVersion(), cycloneDXbom);
             return mapper.readTree(bomGenerator.toJsonString());
         } catch (JsonProcessingException | GeneratorException e) {
             throw new CBOMSerializationFailed(e);
@@ -159,7 +174,7 @@ public record CBOM(@Nonnull Bom cycloneDXbom) {
 
     public void write(@Nonnull String fileName) throws CBOMSerializationFailed {
         final BomJsonGenerator bomGenerator =
-                BomGeneratorFactory.createJson(Version.VERSION_16, cycloneDXbom);
+                BomGeneratorFactory.createJson(specVersion(), cycloneDXbom);
 
         try {
             String bomString = bomGenerator.toJsonString();

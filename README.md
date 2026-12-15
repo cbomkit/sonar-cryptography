@@ -308,6 +308,7 @@ to start your first scan.
 | Property                   | Default | Scope   | Description                                                                   |
 |----------------------------|---------|---------|-------------------------------------------------------------------------------|
 | `sonar.cryptoScanner.cbom` | `cbom`  | Project | Filename (without extension) of the generated CBOM, written as `<name>.json`. |
+| `sonar.cryptoScanner.specVersion` | `1.7` | Project | CycloneDX version of the generated CBOM: `1.6` or `1.7`. |
 | `sonar.cryptoScanner.purl` | (empty) | Project | [Package URL](https://github.com/package-url/purl-spec) of the software the CBOM describes, e.g. `pkg:maven/com.example/app@1.0.0`. Unset, it is `pkg:generic/<sonar.projectKey>@<sonar.projectVersion>`. |
 | `sonar.cryptoScanner.behaviors` | `false` | Global / Project | Enable **Behaviors (experimental)**: security behavior annotations in the generated CBOM. |
 | `sonar.cryptoScanner.libraries` | (empty) | Project | Library releases the project uses, as `library@version`, comma separated, e.g. `bcprov@1.81`. Only the library rules for these releases run, plus the platform rules. |
@@ -317,6 +318,26 @@ scanner directly:
 
 ```bash
 sonar-scanner -Dsonar.cryptoScanner.cbom=my-cbom
+```
+
+The plugin and standalone library default to the latest supported CycloneDX version,
+currently **1.7**. If your pipeline requires **1.6**, select it under *CBOM specification
+version* in the project settings or run:
+
+```bash
+sonar-scanner -Dsonar.cryptoScanner.specVersion=1.6
+```
+
+Version 1.7 adds `algorithmFamily` and `ellipticCurve` when a registry identifier is known
+(for example, `ECDSA` and `nist/P-256`), the `key-wrap` primitive, and more specific protocol
+types such as `dtls`. Certificates, keys and protocols link to their assets through
+`relatedCryptographicAssets`. The 1.6 reference fields and free-text `curve` are also included
+for consumers that still read them.
+
+In the standalone library, pin the version before scanning:
+
+```java
+scanner.setOptions(CBOMOptions.builder().specVersion(org.cyclonedx.Version.VERSION_16).build());
 ```
 
 To opt in to experimental behavior annotations, enable *Behaviors (experimental)* in SonarQube's
@@ -404,7 +425,7 @@ It also allows you to explore precisely each cryptography asset and its detailed
 
 ## Example Output
 
-The plugin writes `cbom.json` in [CycloneDX 1.6 CBOM format](https://cyclonedx.org/capabilities/cbom/).
+By default, the plugin writes `cbom.json` in [CycloneDX 1.7 CBOM format](https://cyclonedx.org/capabilities/cbom/).
 This example comes from scanning a Java class that generates an AES-128 secret key
 using the JDK and an ML-DSA-44 signing key pair using Bouncy Castle 1.85.2. The scan
 has [experimental behavior annotations](#configuration) enabled.
@@ -412,7 +433,7 @@ has [experimental behavior annotations](#configuration) enabled.
 ```json
 {
   "bomFormat": "CycloneDX",
-  "specVersion": "1.6",
+  "specVersion": "1.7",
   "serialNumber": "urn:uuid:e847c095-a89a-4f3a-a9f5-7e6b37e0cd58",
   "version": 1,
   "metadata": {
@@ -457,6 +478,7 @@ has [experimental behavior annotations](#configuration) enabled.
         "assetType": "algorithm",
         "algorithmProperties": {
           "primitive": "block-cipher",
+          "algorithmFamily": "AES",
           "parameterSetIdentifier": "128",
           "cryptoFunctions": ["keygen"]
         },
@@ -484,6 +506,7 @@ has [experimental behavior annotations](#configuration) enabled.
         "assetType": "algorithm",
         "algorithmProperties": {
           "primitive": "signature",
+          "algorithmFamily": "ML-DSA",
           "parameterSetIdentifier": "44",
           "cryptoFunctions": ["keygen"]
         },
@@ -509,6 +532,9 @@ has [experimental behavior annotations](#configuration) enabled.
         "relatedCryptoMaterialProperties": {
           "type": "secret-key",
           "algorithmRef": "bc7027c4-5022-4a3d-92b1-86f020089c57",
+          "relatedCryptographicAssets": [
+            { "type": "algorithm", "ref": "bc7027c4-5022-4a3d-92b1-86f020089c57" }
+          ],
           "size": 128
         }
       }
@@ -524,7 +550,7 @@ has [experimental behavior annotations](#configuration) enabled.
 ```
 
 - `evidence.occurrences` identifies the source file, line, offset, and matched API signature.
-- The secret key's `algorithmRef` and its `dependsOn` entry both point to the AES-128 component's `bom-ref`.
+- The secret key links to AES-128 through `relatedCryptographicAssets`, the legacy `algorithmRef`, and the dependency graph.
 - `cbomkit:library` records the Bouncy Castle release range for the rule that matched ML-DSA-44. See [Library releases](#library-releases).
 - `cbomkit:behaviors` stores the inferred `generatesKey` behavior as a JSON string on the application metadata. This property requires [explicit opt-in](#configuration).
 

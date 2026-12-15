@@ -25,6 +25,8 @@ public final class Constants {
 
     public static final String CBOM_OUTPUT_NAME_DEFAULT = "cbom";
 
+    public static final String CBOM_SPEC_VERSION = "sonar.cryptoScanner.specVersion";
+
     public static final String CBOM_PURL = "sonar.cryptoScanner.purl";
 
     public static final String BEHAVIORS_ENABLED = "sonar.cryptoScanner.behaviors";

@@ -328,11 +328,11 @@ class OpenSslConfigurationTest {
     }
 
     private JsonNode document(CBOMOutputFile output) throws Exception {
-        // Validate the serialized report against the CycloneDX 1.6 schema.
+        // Validate the serialized report against its CycloneDX schema.
         String serialized =
-                BomGeneratorFactory.createJson(org.cyclonedx.Version.VERSION_16, output.getBom())
+                BomGeneratorFactory.createJson(output.getOptions().specVersion(), output.getBom())
                         .toJsonString();
-        assertThat(new JsonParser().validate(serialized, org.cyclonedx.Version.VERSION_16))
+        assertThat(new JsonParser().validate(serialized, output.getOptions().specVersion()))
                 .isEmpty();
         return json.readTree(serialized);
     }

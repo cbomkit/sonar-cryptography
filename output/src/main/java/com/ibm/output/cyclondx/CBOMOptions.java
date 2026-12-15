@@ -21,29 +21,58 @@ package com.ibm.output.cyclondx;
 
 import com.github.packageurl.PackageURL;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.cyclonedx.Version;
 
 /**
- * How a caller configures a CBOM, independent of the CycloneDX version it is written in. The caller
- * that creates the output file sets them, because only it knows what was scanned and where.
+ * Settings for one analysis, shared by all its CBOMs.
  *
  * @param projectDirectory the root evidence locations are made relative to, or {@code null} to keep
  *     the locations the scanners supply
  * @param subject the package URL of the software the CBOM describes, or {@code null} to name none
  * @param behaviorsEnabled whether to annotate the CBOM with the security behaviors of its findings,
  *     an experimental feature
+ * @param specVersion the CycloneDX specification used for mapping and serialization
  */
 public record CBOMOptions(
-        @Nullable Path projectDirectory, @Nullable PackageURL subject, boolean behaviorsEnabled) {
+        @Nullable Path projectDirectory,
+        @Nullable PackageURL subject,
+        boolean behaviorsEnabled,
+        @Nonnull Version specVersion) {
 
-    /** No project root, no subject and no behaviors. */
+    /** Oldest first. Only versions with a mapping can become the default. */
+    public static final List<Version> SUPPORTED_VERSIONS =
+            CBOMMapping.BY_VERSION.keySet().stream().sorted().toList();
+
+    /** Latest supported CycloneDX version, no project root, no subject and no behaviors. */
     public static final CBOMOptions DEFAULT = builder().build();
+
+    public CBOMOptions {
+        if (!SUPPORTED_VERSIONS.contains(specVersion)) {
+            throw new IllegalArgumentException("Unsupported CycloneDX version: " + specVersion);
+        }
+    }
+
+    public CBOMOptions(
+            @Nullable Path projectDirectory,
+            @Nullable PackageURL subject,
+            boolean behaviorsEnabled) {
+        this(projectDirectory, subject, behaviorsEnabled, DEFAULT.specVersion());
+    }
 
     @Nonnull
     public static Builder builder() {
         return new Builder();
+    }
+
+    @Nonnull
+    public static Optional<Version> supportedVersion(@Nullable String value) {
+        return SUPPORTED_VERSIONS.stream()
+                .filter(version -> version.getVersionString().equals(value))
+                .findFirst();
     }
 
     @Nonnull
@@ -62,13 +91,15 @@ public record CBOMOptions(
         return new Builder()
                 .projectDirectory(projectDirectory)
                 .subject(subject)
-                .behaviorsEnabled(behaviorsEnabled);
+                .behaviorsEnabled(behaviorsEnabled)
+                .specVersion(specVersion);
     }
 
     public static final class Builder {
         @Nullable private Path projectDirectory;
         @Nullable private PackageURL subject;
         private boolean behaviorsEnabled;
+        @Nonnull private Version specVersion = SUPPORTED_VERSIONS.getLast();
 
         private Builder() {}
 
@@ -91,8 +122,14 @@ public record CBOMOptions(
         }
 
         @Nonnull
+        public Builder specVersion(@Nonnull Version specVersion) {
+            this.specVersion = specVersion;
+            return this;
+        }
+
+        @Nonnull
         public CBOMOptions build() {
-            return new CBOMOptions(projectDirectory, subject, behaviorsEnabled);
+            return new CBOMOptions(projectDirectory, subject, behaviorsEnabled, specVersion);
         }
     }
 }

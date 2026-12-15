@@ -29,8 +29,6 @@ import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.Configuration;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.Credential;
-import com.ibm.mapper.model.DigestSize;
-import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
@@ -38,49 +36,29 @@ import com.ibm.mapper.model.IProperty;
 import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
-import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.NonceLength;
-import com.ibm.mapper.model.Oid;
-import com.ibm.mapper.model.Padding;
-import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordLength;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
-import com.ibm.mapper.model.functionality.Decapsulate;
-import com.ibm.mapper.model.functionality.Decrypt;
-import com.ibm.mapper.model.functionality.Digest;
-import com.ibm.mapper.model.functionality.Encapsulate;
-import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.Functionality;
-import com.ibm.mapper.model.functionality.Generate;
-import com.ibm.mapper.model.functionality.KeyDerivation;
-import com.ibm.mapper.model.functionality.KeyGeneration;
-import com.ibm.mapper.model.functionality.Sign;
-import com.ibm.mapper.model.functionality.Tag;
-import com.ibm.mapper.model.functionality.Verify;
-import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.behavior.CryptoBehavior;
-import com.ibm.output.cyclondx.builder.AlgorithmComponentBuilder;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.ConfigurationComponentBuilder;
-import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import com.ibm.output.util.Utils;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.cyclonedx.Version;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.BomReference;
 import org.cyclonedx.model.Component;
@@ -89,7 +67,10 @@ import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.evidence.Occurrence;
 
-/** A CBOM in CycloneDX 1.6, built from the detected nodes with the component builders. */
+/**
+ * All 1.x reports share the traversal, component identities, evidence and dependency graph. The
+ * selected {@link CBOMMapping} supplies the version-specific component properties.
+ */
 public class CBOMOutputFile extends AbstractCBOMOutputFile {
     public static final String BEHAVIOR_PROPERTY_NAME = "cbomkit:behaviors";
 
@@ -98,6 +79,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     private static final String SUBJECT_BOM_REF = "scanned-application";
 
     @Nonnull private final ComponentRegistry registry = new ComponentRegistry();
+    @Nonnull private final CBOMMapping mapping;
 
     /** An output file with {@link CBOMOptions#DEFAULT}; configure one with the factory. */
     public CBOMOutputFile() {
@@ -106,6 +88,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     CBOMOutputFile(@Nonnull CBOMOptions options) {
         super(options);
+        this.mapping = CBOMMapping.BY_VERSION.get(options.specVersion());
     }
 
     @Override
@@ -145,35 +128,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     private String createAlgorithmComponent(@Nullable String parentRef, @Nonnull Algorithm node) {
         // Observe every occurrence, including cipher-suite constituents, before merging.
         observeBehaviors(node);
-        final Map<Class<? extends INode>, INode> children = node.getChildren();
         final Component algorithm =
-                AlgorithmComponentBuilder.create()
-                        .algorithm(node)
-                        .mode(children.get(Mode.class))
-                        .curve(children.get(EllipticCurve.class))
-                        .parameterSetIdentifier(
-                                Utils.oneOf(
-                                        children.get(KeyLength.class),
-                                        children.get(DigestSize.class),
-                                        children.get(ParameterSetIdentifier.class)))
-                        .padding(Utils.oneOf(children.get(OAEP.class), children.get(Padding.class)))
-                        .cryptoFunctions(
-                                Utils.allExisting(
-                                        children.get(Decapsulate.class),
-                                        children.get(Decrypt.class),
-                                        children.get(Digest.class),
-                                        children.get(Encapsulate.class),
-                                        children.get(Encrypt.class),
-                                        children.get(Generate.class),
-                                        children.get(KeyDerivation.class),
-                                        children.get(KeyGeneration.class),
-                                        children.get(Sign.class),
-                                        children.get(Tag.class),
-                                        children.get(Verify.class)))
-                        .primitive(node)
-                        .occurrences(createOccurrence(node.getDetectionContext()))
-                        .oid(children.get(Oid.class))
-                        .build();
+                mapping.buildAlgorithm(node, createOccurrence(node.getDetectionContext()));
         final Component kept = registry.register(parentRef, node, algorithm);
         addChildren(kept.getBomRef(), node);
         return kept.getBomRef();
@@ -307,17 +263,13 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     }
 
     private void createProtocolComponent(@Nullable String parentRef, @Nonnull Protocol node) {
-        final Map<Class<? extends INode>, INode> children = node.getChildren();
         final Component protocol =
-                ProtocolComponentBuilder.create((ref, algorithm) ->
+                mapping.buildProtocol(
+                        node,
+                        createProtocolOccurrence(node),
+                        (ref, algorithm) ->
                                 createAlgorithmComponent(
-                                        registry.protocolRef(node.asString(), ref), algorithm))
-                        .name(node)
-                        .type(node)
-                        .version(children.get(com.ibm.mapper.model.Version.class))
-                        .cipherSuites(children.get(CipherSuiteCollection.class))
-                        .occurrences(createProtocolOccurrence(node))
-                        .build();
+                                        registry.protocolRef(node.asString(), ref), algorithm));
         final Component kept = registry.register(parentRef, node, protocol);
         addChildren(kept.getBomRef(), node);
         final List<String> refs = registry.dependencyRefs(kept);
@@ -346,7 +298,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     @Nonnull
     private Occurrence createProtocolOccurrence(@Nonnull Protocol protocol) {
         final Occurrence occurrence = createOccurrence(protocol.getDetectionContext());
-        // CycloneDX 1.6 has no named-group field. Preserve the offer on the TLS occurrence.
+        // Preserve the named-group offer on the TLS occurrence.
         protocol.hasChildOfType(NamedGroup.class)
                 .ifPresent(group -> occurrence.setAdditionalContext(group.asString()));
         return occurrence;
@@ -362,12 +314,6 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             occurrence.setAdditionalContext(detectionLocation.keywords().getFirst());
         }
         return occurrence;
-    }
-
-    @Nonnull
-    @Override
-    protected Version schemaVersion() {
-        return Version.VERSION_16;
     }
 
     /**
@@ -398,7 +344,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     @Override
     protected void writeFindings(@Nonnull Bom bom) {
-        registry.writeTo(bom);
+        mapping.writeFindings(registry, bom);
     }
 
     /**
@@ -440,7 +386,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                     instance.putArray("actors").add(actorRef);
                 });
 
-        // CycloneDX 1.6 property values must be strings.
+        // CycloneDX property values must be strings.
         return document.toString();
     }
 }

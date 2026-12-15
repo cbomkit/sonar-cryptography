@@ -20,16 +20,22 @@
 package org.pqca.scanning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
+import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
+import java.nio.file.Path;
 import java.util.Date;
 import java.util.List;
+import org.cyclonedx.Version;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
@@ -37,9 +43,65 @@ import org.cyclonedx.model.LifecycleChoice;
 import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
+import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 public class CBOMTest {
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void retainsTheSelectedSpecWhenSerializingParsingAndWriting(
+            Version version, @TempDir Path directory) throws Exception {
+        CBOMOptions options = CBOMOptions.builder().specVersion(version).build();
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(options.toBuilder().projectDirectory(directory).build())
+                        .createOutputFormat(
+                                List.of(
+                                        new AES(
+                                                KeyWrap.class,
+                                                new DetectionLocation("App.java", 1, 0))));
+        CBOM cbom = new CBOM(output.getBom());
+        JsonNode report = cbom.toJSON();
+        assertThat(report.path("specVersion").asText()).isEqualTo(version.getVersionString());
+        assertThat(report.findValuesAsText("primitive"))
+                .containsExactly(version == Version.VERSION_16 ? "other" : "key-wrap");
+
+        CBOM parsed = CBOM.formJSON(report);
+        Path file = directory.resolve("report.json");
+        parsed.write(file.toString());
+        JsonNode saved = new ObjectMapper().readTree(file.toFile());
+        assertThat(saved.path("specVersion").asText()).isEqualTo(version.getVersionString());
+        assertThat(saved.required("components")).isEqualTo(report.required("components"));
+        assertThat(new JsonParser().validate(saved, version)).isEmpty();
+    }
+
+    @Test
+    void doesNotRelabelAnUnsupportedDocumentWithTheDefaultVersion() throws Exception {
+        CBOM parsed =
+                CBOM.formJSON(new ObjectMapper().createObjectNode().put("specVersion", "1.5"));
+        assertThatThrownBy(parsed::toJSON)
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("1.5");
+    }
+
+    @Test
+    void refusesToMergeDifferentVersionsBeforeAddingComponents() throws Exception {
+        CBOM latest = new CBOM(new Bom());
+        CBOMOptions options = CBOMOptions.builder().specVersion(Version.VERSION_16).build();
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(options)
+                        .createOutputFormat(
+                                List.of(new AES(new DetectionLocation("App.java", 1, 0))));
+        CBOM legacy = new CBOM(output.getBom());
+        assertThatThrownBy(() -> latest.merge(legacy)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(latest.toJSON().path("specVersion").asText()).isEqualTo("1.7");
+        assertThat(latest.cycloneDXbom().getComponents()).isNull();
+    }
+
     @Test
     void testMergeAddMetadata() {
         Bom bom = new Bom();

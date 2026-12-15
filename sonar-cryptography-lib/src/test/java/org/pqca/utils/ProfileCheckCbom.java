@@ -60,7 +60,7 @@ public final class ProfileCheckCbom {
         return CBOMOptions.builder().subject(new PackageURL(PURL + "#" + language)).build();
     }
 
-    /** Writes the scan's CBOM and checks that it is valid CycloneDX 1.6 holding the assets. */
+    /** Writes the scan's CBOM and checks that it is valid CycloneDX holding the assets. */
     public static void write(
             @Nonnull String language,
             @Nonnull ScanResultDTO result,
@@ -74,11 +74,11 @@ public final class ProfileCheckCbom {
         Path file = OUTPUT.resolve("lib-" + language + ".cdx.json");
         cbom.write(file.toString());
 
-        // The profile check evaluates valid CycloneDX 1.6 documents that hold the fixture's assets.
+        Version version = CBOMOptions.DEFAULT.specVersion();
         String serialized = Files.readString(file);
-        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        assertThat(new JsonParser().validate(serialized, version)).isEmpty();
         JsonNode document = new ObjectMapper().readTree(serialized);
-        assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
+        assertThat(document.path("specVersion").asText()).isEqualTo(version.getVersionString());
         assertThat(document.path("components").findValuesAsText("name")).contains(expectedAssets);
         assertThat(document.at("/metadata/component/purl").asText())
                 .isEqualTo(PURL + "#" + language);

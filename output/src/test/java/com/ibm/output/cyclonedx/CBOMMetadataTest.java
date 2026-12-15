@@ -210,7 +210,7 @@ class CBOMMetadataTest {
     }
 
     @Test
-    void savesAsValidCycloneDx16() throws Exception {
+    void savesAsValidCycloneDxWithTheDefaultVersion() throws Exception {
         CBOMOutputFile output =
                 new CBOMOutputFileFactory(subject(new PackageURL("pkg:generic/checkout-api@1.4.0")))
                         .createOutputFormat(List.of());
@@ -218,12 +218,11 @@ class CBOMMetadataTest {
         Path file = tempDir.resolve("cbom.json");
         output.saveTo(file.toFile());
 
-        // The document is written in the subclass's schema version.
         String serialized = Files.readString(file);
-        assertThat(new JsonParser().validate(serialized, org.cyclonedx.Version.VERSION_16))
+        assertThat(new JsonParser().validate(serialized, CBOMOptions.DEFAULT.specVersion()))
                 .isEmpty();
         JsonNode document = new ObjectMapper().readTree(serialized);
-        assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
+        assertThat(document.path("specVersion").asText()).isEqualTo("1.7");
         assertThat(document.at("/metadata/lifecycles/0/phase").asText()).isEqualTo("build");
         assertThat(document.at("/metadata/component/purl").asText())
                 .isEqualTo("pkg:generic/checkout-api@1.4.0");

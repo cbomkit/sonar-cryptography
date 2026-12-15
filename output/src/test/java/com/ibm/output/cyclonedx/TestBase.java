@@ -92,7 +92,8 @@ public abstract class TestBase {
 
     private void printBom(@Nonnull Bom bom) {
         final BomJsonGenerator bomGenerator =
-                BomGeneratorFactory.createJson(Version.VERSION_16, bom);
+                BomGeneratorFactory.createJson(
+                        Version.fromVersionString(bom.getSpecVersion()), bom);
         try {
             final String bomString = bomGenerator.toJsonString();
             LOGGER.info(bomString);
