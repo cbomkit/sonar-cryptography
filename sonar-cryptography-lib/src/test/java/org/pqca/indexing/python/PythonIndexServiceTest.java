@@ -21,27 +21,32 @@ package org.pqca.indexing.python;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.ProjectModule;
+import org.sonar.api.batch.fs.InputFile;
 
 class PythonIndexServiceTest {
     @Test
-    void testDefaultExclusion() throws ClientDisconnected {
-        final PythonIndexService pythonIndexService = new PythonIndexService(new File("."));
-        final List<ProjectModule> projectModules = pythonIndexService.index(null);
-        assertThat(projectModules).hasSize(0);
-    }
+    void indexesAllLooseSourcesWhenExclusionsAreDisabled(@TempDir Path root)
+            throws IOException, ClientDisconnected {
+        Path tests = Files.createDirectories(root.resolve("src/test"));
+        Files.createFile(tests.resolve("example.py"));
+        Files.createFile(Files.createDirectory(tests.resolve("tools")).resolve("helper.py"));
+        PythonIndexService indexer = new PythonIndexService(root.toFile());
+        assertThat(indexer.index(null)).isEmpty();
 
-    @Test
-    void testNoExclusion() throws ClientDisconnected {
-        final PythonIndexService pythonIndexService = new PythonIndexService(new File("."));
-        pythonIndexService.setExcludePatterns(List.of());
-        final List<ProjectModule> projectModules = pythonIndexService.index(null);
-        assertThat(projectModules).hasSize(1);
-        final ProjectModule projectModule = projectModules.getFirst();
-        assertThat(projectModule.inputFileList()).hasSize(1);
+        indexer.setExcludePatterns(List.of());
+        List<ProjectModule> modules = indexer.index(null);
+        assertThat(indexer.getMainBuildType()).isEmpty();
+        assertThat(modules).extracting(ProjectModule::identifier).containsExactly("");
+        assertThat(modules.getFirst().inputFileList())
+                .extracting(InputFile::toString)
+                .containsExactlyInAnyOrder("src/test/example.py", "src/test/tools/helper.py");
     }
 }

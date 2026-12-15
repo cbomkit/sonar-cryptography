@@ -20,11 +20,13 @@
 package org.pqca.indexing.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertAll;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -68,6 +70,46 @@ class JavaIndexServiceTest {
                         assertThat(module.inputFileList())
                                 .extracting(InputFile::filename)
                                 .containsExactly("Source.java"));
+    }
+
+    @Test
+    void indexesLooseFilesWhetherTheyPrecedeOrFollowAModule(@TempDir Path root)
+            throws IOException, ClientDisconnected {
+        Path app = Files.createDirectory(root.resolve("app"));
+        Files.createFile(app.resolve("pom.xml"));
+        Files.createFile(Files.createDirectory(app.resolve("src")).resolve("Hash.java"));
+        Path rootFile = Files.createFile(root.resolve("Root.java"));
+        Path tools = Files.createDirectory(root.resolve("tools"));
+        Path otherTools = Files.createDirectory(root.resolve("zz-tools"));
+        Files.createFile(tools.resolve("Tool.java"));
+        Files.createFile(otherTools.resolve("Tool.java"));
+        Files.createFile(tools.resolve("ToolTest.java"));
+
+        assertAll(
+                () -> assertMixedCheckout(root, tools, otherTools, app, rootFile),
+                () -> assertMixedCheckout(root, rootFile, app, otherTools, tools));
+    }
+
+    private static void assertMixedCheckout(Path root, Path... entries) throws ClientDisconnected {
+        // File.listFiles() does not guarantee creation order.
+        File checkout =
+                new File(root.toString()) {
+                    @Override
+                    public File[] listFiles() {
+                        return Arrays.stream(entries).map(Path::toFile).toArray(File[]::new);
+                    }
+                };
+        JavaIndexService indexer = new JavaIndexService(checkout);
+        List<ProjectModule> modules = indexer.index(null);
+
+        assertThat(indexer.getMainBuildType()).contains(JavaBuildType.MAVEN);
+        assertThat(modules).extracting(ProjectModule::identifier).containsExactly("app", "");
+        assertThat(modules.getFirst().inputFileList())
+                .extracting(InputFile::toString)
+                .containsExactly("app/src/Hash.java");
+        assertThat(modules.getLast().inputFileList())
+                .extracting(InputFile::toString)
+                .containsExactly("Root.java", "tools/Tool.java", "zz-tools/Tool.java");
     }
 
     @Test

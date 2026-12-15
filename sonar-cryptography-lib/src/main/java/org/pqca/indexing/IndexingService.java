@@ -31,6 +31,7 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
@@ -89,52 +90,20 @@ public abstract class IndexingService {
         }
         LOGGER.info("Indexing projects ...");
 
-        // Collect the modules and their source files.
+        // The scan root owns every source that is not inside a build module.
         final List<ProjectModule> projectModules = new ArrayList<>();
-        detectModules(baseDirectory, projectModules);
+        if (baseDirectory.isDirectory() && !excludeFromIndexing(baseDirectory)) {
+            addProjectModuleFromDirectory(projectModules, baseDirectory);
+        }
         return projectModules;
     }
 
-    private void detectModules(
-            @Nonnull File projectDirectory, @Nonnull List<ProjectModule> projectModules)
-            throws ClientDisconnected {
-        // Skip files and directories that are outside the configured index.
-        if (projectDirectory.isFile() || excludeFromIndexing(projectDirectory)) {
-            return;
-        }
-
-        // A build marker identifies a module. Record the first module's build type.
-        if (isModule(projectDirectory)) {
-            if (this.mainBuildType == null) {
-                this.mainBuildType = this.getMainBuildTypeFromModuleDirectory(projectDirectory);
-            }
-            addProjectModuleFromDirectory(projectModules, projectDirectory);
-            return;
-        }
-
-        // Search child directories when this directory has no build marker.
-        final File[] children = projectDirectory.listFiles();
-        if (children == null) {
-            return;
-        }
-        for (File child : children) {
-            if (child.isDirectory() && !child.getName().equals(".git")) {
-                this.detectModules(child, projectModules);
-            }
-        }
-
-        // Index loose sources when the search yields no modules.
-        if (projectModules.isEmpty()) {
-            addProjectModuleFromDirectory(projectModules, projectDirectory);
-        }
-    }
-
-    void addProjectModuleFromDirectory(
+    private void addProjectModuleFromDirectory(
             @Nonnull List<ProjectModule> projectModules, @Nonnull File projectDirectory)
             throws ClientDisconnected {
-        // Collect source files and separate any nested modules.
-        if (excludeFromIndexing(projectDirectory)) {
-            return;
+        // Only a real build module can supply the build type, even at the scan root.
+        if (mainBuildType == null && isModule(projectDirectory)) {
+            mainBuildType = getMainBuildTypeFromModuleDirectory(projectDirectory);
         }
         final List<InputFile> files = new ArrayList<>();
         collectInputFiles(projectDirectory.listFiles(), projectDirectory, projectModules, files);
@@ -159,7 +128,7 @@ public abstract class IndexingService {
         projectModules.add(new ProjectModule(projectIdentifier, projectDirectory.toPath(), files));
     }
 
-    void collectInputFiles(
+    private void collectInputFiles(
             @Nullable File[] fileList,
             @Nonnull File projectDirectory,
             @Nonnull List<ProjectModule> projectModules,
@@ -169,9 +138,14 @@ public abstract class IndexingService {
         if (fileList == null) {
             return;
         }
+        // Keep the first build type and the order of modules and files independent of listFiles().
+        Arrays.sort(fileList);
         for (File file : fileList) {
             // Index nested build modules separately and traverse other directories.
-            if (file.isDirectory() && !file.getName().equals(".git")) {
+            if (file.isDirectory()) {
+                if (file.getName().equals(".git") || excludeFromIndexing(file)) {
+                    continue;
+                }
                 if (isModule(file)) {
                     addProjectModuleFromDirectory(projectModules, file);
                 } else {
