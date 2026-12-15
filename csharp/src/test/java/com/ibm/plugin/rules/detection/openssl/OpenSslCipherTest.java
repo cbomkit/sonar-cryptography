@@ -41,11 +41,11 @@ import org.junit.jupiter.api.Test;
  * one function name yields all three of algorithm, key length and mode.
  *
  * <p>The counter-checks are the half that matters. Every rule here matches on an {@code ANY}
- * receiver, so what keeps them quiet is that the method name must be in {@code OpenSslApi}'s table
- * and that a fetch name must resolve through it: a function OpenSSL does not have, an algorithm
- * string that is not a cipher, and a name built at run time all have to stay silent, and {@code
- * EVP_EncryptInit_ex} on a handle has to stay silent as well -- it names no algorithm, and a rule
- * there could only invent one.
+ * receiver, so what keeps them quiet is that the method name must be a function {@code
+ * OpenSslCipherMapper} knows and that a fetch name must be one OpenSSL registers: a function
+ * OpenSSL does not have, an algorithm string that is not a cipher, and a name built at run time all
+ * have to stay silent, and {@code EVP_EncryptInit_ex} on a handle has to stay silent as well -- it
+ * names no algorithm, and a rule there could only invent one.
  */
 class OpenSslCipherTest extends TestBase {
 
@@ -68,7 +68,11 @@ class OpenSslCipherTest extends TestBase {
                         "AES-256-WRAP", // key wrap
                         "DES-56-ECB", // the 56 bits are the mapper's, not the name's
                         "AES-256-GCM", // EVP_CIPHER_fetch("AES-256-GCM")
-                        "DESede168-CBC"); // EVP_get_cipherbyname("DES-EDE3-CBC")
+                        "DESede168-CBC", // EVP_get_cipherbyname("DES-EDE3-CBC")
+                        "AES-128-CBC", // EVP_CIPHER_fetch("aes128"), an alias OpenSSL registers
+                        "RC5-CBC", // RC5 takes a key of variable length
+                        "DESX-184-CBC", // DES-X, its own cipher
+                        "AES-256-CBC-HMAC-SHA1"); // the stitched cipher, AES-CBC with HMAC-SHA1
     }
 
     @Override

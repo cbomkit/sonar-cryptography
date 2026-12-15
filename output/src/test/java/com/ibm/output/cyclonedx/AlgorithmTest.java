@@ -32,6 +32,7 @@ import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDH;
+import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.KMAC;
 import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.algorithms.PBKDF2;
@@ -39,6 +40,7 @@ import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.algorithms.StitchedCipher;
 import com.ibm.mapper.model.algorithms.TupleHash;
 import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.curves.Secp384r1;
@@ -47,6 +49,7 @@ import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CFB;
 import com.ibm.mapper.model.mode.OFB;
 import com.ibm.mapper.model.padding.OAEP;
@@ -446,6 +449,47 @@ class AlgorithmTest extends TestBase {
                                 .isEqualTo(String.valueOf(strength));
                     });
         }
+    }
+
+    /**
+     * A stitched cipher, AES-CBC and its HMAC in one pass, is a component of its own that depends
+     * on both, so it is neither a plain AES-128-CBC nor only an HMAC, and the plain cipher of the
+     * same name is the one it depends on.
+     */
+    @Test
+    void aStitchedCipherDependsOnItsCipherAndItsMac() {
+        this.assertsNodes(
+                () -> {
+                    final StitchedCipher stitched =
+                            new StitchedCipher(
+                                    new AES(128, new CBC(detectionLocation), detectionLocation),
+                                    new HMAC(new SHA(detectionLocation)));
+                    final AES plain = new AES(128, new CBC(detectionLocation), detectionLocation);
+                    return List.of(stitched, plain);
+                },
+                bom -> {
+                    assertThat(bom.getComponents())
+                            .extracting(Component::getName)
+                            .containsExactlyInAnyOrder(
+                                    "AES-128-CBC-HMAC-SHA1", "AES-128-CBC", "HMAC-SHA-1", "SHA-1");
+                    final Component stitched = componentByName(bom, "AES-128-CBC-HMAC-SHA1");
+                    assertThat(
+                                    stitched.getCryptoProperties()
+                                            .getAlgorithmProperties()
+                                            .getPrimitive())
+                            .isEqualTo(Primitive.AE);
+                    assertThat(bom.getDependencies())
+                            .filteredOn(
+                                    dependency -> dependency.getRef().equals(stitched.getBomRef()))
+                            .singleElement()
+                            .satisfies(dependency ->
+                                    assertThat(dependency.getDependencies())
+                                            .extracting(org.cyclonedx.model.Dependency::getRef)
+                                            .containsExactlyInAnyOrder(
+                                                    componentByName(bom, "AES-128-CBC").getBomRef(),
+                                                    componentByName(bom, "HMAC-SHA-1")
+                                                            .getBomRef()));
+                });
     }
 
     /**
