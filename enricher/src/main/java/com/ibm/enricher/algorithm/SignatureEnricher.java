@@ -39,9 +39,6 @@ import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SHA3;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
-import com.ibm.mapper.model.algorithms.shake.SHAKE;
-import com.ibm.mapper.utils.DetectionLocation;
-import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
@@ -69,22 +66,6 @@ public class SignatureEnricher implements IEnricher {
         return node;
     }
 
-    /** FIPS 205 parameter sets, in the order of their OID arcs under 2.16.840.1.101.3.4.3. */
-    private static final List<String> SLH_DSA_PARAMETER_SETS =
-            List.of(
-                    "SHA2-128s",
-                    "SHA2-128f",
-                    "SHA2-192s",
-                    "SHA2-192f",
-                    "SHA2-256s",
-                    "SHA2-256f",
-                    "SHAKE-128s",
-                    "SHAKE-128f",
-                    "SHAKE-192s",
-                    "SHAKE-192f",
-                    "SHAKE-256s",
-                    "SHAKE-256f");
-
     /**
      * Adds the OID of an SLH-DSA parameter set: arcs 20 to 31 for pure SLH-DSA, and 35 to 46 for
      * HashSLH-DSA when its digest is the one FIPS 205 pairs with that parameter set.
@@ -92,57 +73,34 @@ public class SignatureEnricher implements IEnricher {
      * <p>Which of the two a node is depends only on its class. A digest under a pure SLH-DSA node
      * hashes the message before it is signed, which leaves the signature pure SLH-DSA. A
      * HashSLH-DSA node without a digest had a pure parameter set; Bouncy Castle's {@code
-     * HashSLHDSASigner} then uses the paired digest, which is added here.
+     * HashSLHDSASigner} then uses the paired digest, which is added here. It pre-hashes a pure
+     * parameter set with the same digest in every release.
      */
     @Nonnull
     private Signature enrichSLHDSA(@Nonnull SPHINCSPlus slhDsa) {
-        final Optional<INode> parameterSet = slhDsa.hasChildOfType(ParameterSetIdentifier.class);
+        final Optional<SPHINCSPlus.ParameterSet> parameterSet =
+                slhDsa.hasChildOfType(ParameterSetIdentifier.class)
+                        .flatMap(node -> SPHINCSPlus.ParameterSet.of(node.asString()));
         if (parameterSet.isEmpty()) {
             return slhDsa;
         }
-        final String name = parameterSet.get().asString();
-        final int index = SLH_DSA_PARAMETER_SETS.indexOf(name);
-        if (index < 0) {
-            return slhDsa;
-        }
-        final int arc;
+        final String oid;
         if (slhDsa instanceof HashSLHDSA hashSlhDsa) {
-            final MessageDigest paired = slhDsaPreHash(name, slhDsa.getDetectionContext());
+            final MessageDigest paired =
+                    parameterSet.get().preHash(slhDsa.getDetectionContext(), NodeOrigin.ENRICHED);
             final Optional<INode> preHash = hashSlhDsa.getPreHash();
             if (preHash.isEmpty()) {
                 hashSlhDsa.put(paired);
             } else if (!preHash.get().asString().equals(paired.asString())) {
                 return slhDsa;
             }
-            arc = 35 + index;
+            oid = parameterSet.get().hashOid();
         } else {
-            arc = 20 + index;
+            oid = parameterSet.get().oid();
         }
-        slhDsa.put(new Oid("2.16.840.1.101.3.4.3." + arc, slhDsa.getDetectionContext()));
+        slhDsa.put(new Oid(oid, slhDsa.getDetectionContext()));
         return slhDsa;
     }
-
-    /**
-     * Returns the digest that FIPS 205 pairs with a parameter set in the HashSLH-DSA OIDs: SHA-256
-     * for SHA2-128s and SHA2-128f, SHA-512 for the other SHA2 sets, SHAKE128 for SHAKE-128s and
-     * SHAKE-128f, and SHAKE256 for the other SHAKE sets. Bouncy Castle's {@code HashSLHDSASigner}
-     * pre-hashes a pure parameter set with the same digest in every release.
-     */
-    @Nonnull
-    private static MessageDigest slhDsaPreHash(
-            @Nonnull String parameterSet, @Nonnull DetectionLocation detectionLocation) {
-        if (parameterSet.startsWith("SHA2-128")) {
-            return new SHA2(256, detectionLocation, NodeOrigin.ENRICHED);
-        } else if (parameterSet.startsWith("SHA2-")) {
-            return new SHA2(512, detectionLocation, NodeOrigin.ENRICHED);
-        } else if (parameterSet.startsWith("SHAKE-128")) {
-            return new SHAKE(128, detectionLocation, NodeOrigin.ENRICHED);
-        }
-        return new SHAKE(256, detectionLocation, NodeOrigin.ENRICHED);
-    }
-
-    /** FIPS 204 parameter sets, in the order of their OID arcs under 2.16.840.1.101.3.4.3. */
-    private static final List<String> ML_DSA_PARAMETER_SETS = List.of("44", "65", "87");
 
     /**
      * Adds the OID of an ML-DSA parameter set: arcs 17 to 19 for pure ML-DSA, and 32 to 34 for
@@ -158,19 +116,21 @@ public class SignatureEnricher implements IEnricher {
      */
     @Nonnull
     private Signature enrichMLDSA(@Nonnull MLDSA mlDsa) {
-        final Optional<INode> parameterSet = mlDsa.hasChildOfType(ParameterSetIdentifier.class);
-        if (parameterSet.isEmpty()) {
+        final Optional<INode> parameterSetIdentifier =
+                mlDsa.hasChildOfType(ParameterSetIdentifier.class);
+        if (parameterSetIdentifier.isEmpty()) {
             return mlDsa;
         }
-        final int index = ML_DSA_PARAMETER_SETS.indexOf(parameterSet.get().asString());
-        if (index < 0) {
+        final Optional<MLDSA.ParameterSet> parameterSet =
+                MLDSA.ParameterSet.of(parameterSetIdentifier.get().asString());
+        if (parameterSet.isEmpty()) {
             if (!(mlDsa instanceof HashMLDSA)) {
                 // the base OID for NIST signatures
                 mlDsa.put(new Oid("2.16.840.1.101.3.4.3", mlDsa.getDetectionContext()));
             }
             return mlDsa;
         }
-        final int arc;
+        final String oid;
         if (mlDsa instanceof HashMLDSA hashMlDsa) {
             final Optional<INode> preHash = hashMlDsa.getPreHash();
             if (preHash.isEmpty()) {
@@ -178,11 +138,11 @@ public class SignatureEnricher implements IEnricher {
             } else if (!isSha512(preHash.get())) {
                 return mlDsa;
             }
-            arc = 32 + index;
+            oid = parameterSet.get().hashOid();
         } else {
-            arc = 17 + index;
+            oid = parameterSet.get().oid();
         }
-        mlDsa.put(new Oid("2.16.840.1.101.3.4.3." + arc, mlDsa.getDetectionContext()));
+        mlDsa.put(new Oid(oid, mlDsa.getDetectionContext()));
         return mlDsa;
     }
 

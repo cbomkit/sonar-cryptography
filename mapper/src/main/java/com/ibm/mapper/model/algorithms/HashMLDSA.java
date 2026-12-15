@@ -70,6 +70,12 @@ public final class HashMLDSA extends MLDSA {
         super(detectionLocation, NAME);
     }
 
+    /** Constructs a HashML-DSA node whose digest, but not parameter set, is known. */
+    public HashMLDSA(@Nonnull MessageDigest preHash) {
+        this(preHash.getDetectionContext());
+        this.put(preHash);
+    }
+
     public HashMLDSA(int parameterSetIdentifier, @Nonnull DetectionLocation detectionLocation) {
         this(detectionLocation);
         this.put(
