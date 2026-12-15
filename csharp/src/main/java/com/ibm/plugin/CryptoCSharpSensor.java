@@ -71,6 +71,8 @@ public class CryptoCSharpSensor implements Sensor {
 
     @Override
     public void execute(@Nonnull SensorContext context) {
+        // Let Sonar supply the project-relative path. The sensor's base directory
+        // can be a module directory, which would lose the module prefix.
         execute(context, checks, null);
     }
 
