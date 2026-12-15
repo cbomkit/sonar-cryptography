@@ -136,14 +136,14 @@ class CertificateTest {
     private Certificate certificate(DetectionLocation location, String identity) {
         return new Certificate(
                 location,
+                identity,
                 "CN=Subject",
                 "CN=Issuer",
                 Instant.parse("2026-01-01T00:00:00Z"),
                 Instant.parse("2027-01-01T00:00:00Z"),
                 "PEM",
                 new PublicKey(location, "DER", new ECDSA(location)),
-                new RSA(Signature.class, location),
-                identity);
+                new RSA(Signature.class, location));
     }
 
     @ParameterizedTest
@@ -180,6 +180,7 @@ class CertificateTest {
             Certificate certificate =
                     new Certificate(
                             location,
+                            null,
                             decoded.getSubjectX500Principal().getName(),
                             decoded.getIssuerX500Principal().getName(),
                             decoded.getNotBefore().toInstant(),
@@ -285,7 +286,7 @@ class CertificateTest {
         // Nearby keys and algorithms are context, not evidence of certificate relationships.
         DetectionLocation location = new DetectionLocation("certificates/unknown.der");
         Certificate certificate =
-                new Certificate(location, null, null, null, null, null, null, null);
+                new Certificate(location, null, null, null, null, null, null, null, null);
         CBOMOutputFile output = new CBOMOutputFile();
         output.add(
                 List.of(
