@@ -33,6 +33,7 @@ import javax.annotation.Nullable;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
+import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.crypto.CipherSuite;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.ProtocolProperties;
@@ -86,6 +87,20 @@ final class ComponentMerger {
             mergeProtocolProperties(into, from);
         } else if (into.getAssetType() == AssetType.ALGORITHM) {
             mergeAlgorithmProperties(into, from);
+        } else if (into.getAssetType() == AssetType.CERTIFICATE) {
+            mergeCertificateProperties(into, from);
+        }
+    }
+
+    /** The format describes the file encoding, which can vary for the same certificate. */
+    private static void mergeCertificateProperties(
+            @Nonnull CryptoProperties into, @Nullable CryptoProperties from) {
+        final CertificateProperties target = into.getCertificateProperties();
+        if (target != null) {
+            final CertificateProperties source =
+                    from == null ? null : from.getCertificateProperties();
+            target.setCertificateFormat(
+                    agreed(target, source, CertificateProperties::getCertificateFormat));
         }
     }
 
