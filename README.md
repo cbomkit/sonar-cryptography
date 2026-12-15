@@ -534,19 +534,6 @@ has [experimental behavior annotations](#configuration) enabled.
 - `cbomkit:library` records the Bouncy Castle release range for the rule that matched ML-DSA-44. See [Library releases](#library-releases).
 - `cbomkit:behaviors` stores the inferred `generatesKey` behavior as a JSON string on the application metadata. This property requires [explicit opt-in](#configuration).
 
-### Reading protected key relationships
-
-For an OpenSSH Ed25519 private key encrypted with AES-256-CTR using 16 rounds of `bcrypt_pbkdf`, the key's references resolve to:
-
-| Field | Target components |
-| --- | --- |
-| `algorithmRef` and, in CycloneDX 1.7, `relatedCryptographicAssets` | `Ed25519` |
-| `securedBy.algorithmRef` | `AES-256-CTR` |
-| `dependsOn` in the key's dependency entry | `Ed25519`, `AES-256-CTR`, `bcrypt_pbkdf-16` |
-
-The key depends directly on the key derivation function (KDF) so that keys sharing a cipher can have different round counts.
-The KDF's `parameterSetIdentifier` records the round count when known.
-
 ## Build
 
 Run Maven with JDK 21 or newer. Use `mvn -version` to check which JDK Maven is using.
