@@ -37,6 +37,7 @@ import javax.annotation.Nullable;
  */
 public final class Certificate implements IAsset {
     @Nonnull private final UUID uuid;
+    @Nullable private final String identity;
     @Nonnull private final DetectionLocation detectionLocation;
     @Nullable private final String subjectName;
     @Nullable private final String issuerName;
@@ -54,8 +55,37 @@ public final class Certificate implements IAsset {
             @Nullable String certificateFormat,
             @Nullable PublicKey subjectPublicKey,
             @Nullable Algorithm signatureAlgorithm) {
+        this(
+                detectionLocation,
+                subjectName,
+                issuerName,
+                notValidBefore,
+                notValidAfter,
+                certificateFormat,
+                subjectPublicKey,
+                signatureAlgorithm,
+                null);
+    }
+
+    /**
+     * @param identity a caller-supplied identifier for the certificate, e.g. the SHA-256
+     *     fingerprint of its DER encoding. Equal identifiers group occurrences in the report and
+     *     appear in the component name. A null or blank identifier leaves the occurrence identified
+     *     by its UUID.
+     */
+    public Certificate(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String subjectName,
+            @Nullable String issuerName,
+            @Nullable Instant notValidBefore,
+            @Nullable Instant notValidAfter,
+            @Nullable String certificateFormat,
+            @Nullable PublicKey subjectPublicKey,
+            @Nullable Algorithm signatureAlgorithm,
+            @Nullable String identity) {
         // Preserve decoded metadata independently of either algorithm family.
         this.uuid = UUID.randomUUID();
+        this.identity = identity == null || identity.isBlank() ? null : identity;
         this.detectionLocation = Objects.requireNonNull(detectionLocation, "detectionLocation");
         this.subjectName = subjectName;
         this.issuerName = issuerName;
@@ -78,6 +108,7 @@ public final class Certificate implements IAsset {
     private Certificate(@Nonnull Certificate certificate) {
         // Copies describe the same certificate occurrence and retain its output identity.
         this.uuid = certificate.uuid;
+        this.identity = certificate.identity;
         this.detectionLocation = certificate.detectionLocation;
         this.subjectName = certificate.subjectName;
         this.issuerName = certificate.issuerName;
@@ -94,6 +125,11 @@ public final class Certificate implements IAsset {
     @Nonnull
     public UUID getUuid() {
         return uuid;
+    }
+
+    @Nonnull
+    public Optional<String> getIdentity() {
+        return Optional.ofNullable(identity);
     }
 
     @Nonnull

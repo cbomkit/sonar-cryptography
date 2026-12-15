@@ -34,6 +34,21 @@ class CertificateTest {
             new DetectionLocation("certificates/leaf.der");
 
     @Test
+    void keepsOccurrenceUuidsSeparateFromCertificateIdentity() {
+        String fingerprint = "ab".repeat(32);
+        DetectionLocation bundle = new DetectionLocation("bundle.pem");
+        Certificate first =
+                new Certificate(LOCATION, null, null, null, null, null, null, null, fingerprint);
+        Certificate second =
+                new Certificate(bundle, null, null, null, null, null, null, null, fingerprint);
+
+        assertThat(first).isNotEqualTo(second);
+        assertThat(first.getUuid()).isNotEqualTo(second.getUuid());
+        assertThat(first.deepCopy().getIdentity()).contains(fingerprint);
+        assertThat(second.getIdentity()).isEqualTo(first.getIdentity());
+    }
+
+    @Test
     void copiesMetadataIdentityAndBothRelationshipSubtrees() {
         // Use signatures in both trees to exercise the same node kind in different roles.
         PublicKey key = new PublicKey(LOCATION, "DER", new ECDSA(LOCATION));
@@ -90,6 +105,7 @@ class CertificateTest {
         assertThat(first).isNotEqualTo(second);
         assertThat(first.getUuid()).isNotEqualTo(second.getUuid());
         assertThat(copy).isEqualTo(first);
+        assertThat(copy.getIdentity()).isEmpty();
         assertThat(copy.getSubjectName()).isEmpty();
         assertThat(copy.getIssuerName()).isEmpty();
         assertThat(copy.getNotValidBefore()).isEmpty();

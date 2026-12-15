@@ -27,7 +27,6 @@ import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.EllipticCurve;
-import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
@@ -146,7 +145,7 @@ public class CBOMOutputFile extends AbstractOutputFile {
             if (node instanceof Algorithm algorithm) {
                 createAlgorithmComponent(parentBomRef, algorithm);
             } else if (node instanceof Key key) {
-                createKeyComponent(parentBomRef, key);
+                createKeyComponent(parentBomRef, key, null);
             } else if (node instanceof Certificate certificate) {
                 createCertificateComponent(parentBomRef, certificate);
             } else if (node instanceof Protocol protocol) {
@@ -161,7 +160,8 @@ public class CBOMOutputFile extends AbstractOutputFile {
                     || node instanceof NonceLength
                     || node instanceof Credential) {
                 final IProperty property = (IProperty) node;
-                createRelatedCryptoMaterialComponent(parentBomRef, property);
+                final Component material = buildRelatedCryptoMaterial(property);
+                addComponentAndDependencies(material, material.getName(), parentBomRef, property);
             } else if (node instanceof ContextualEvidence evidence) {
                 if (behaviorsEnabled) {
                     this.behaviorCollector.observe(evidence);
@@ -217,7 +217,9 @@ public class CBOMOutputFile extends AbstractOutputFile {
         return this.components.get(optionalId.get()).getBomRef();
     }
 
-    @Nullable private String createKeyComponent(@Nullable String parentBomRef, @Nonnull Key node) {
+    @Nonnull
+    private String createKeyComponent(
+            @Nullable String parentBomRef, @Nonnull Key node, @Nullable String existingKeyRef) {
         // if functionality nodes are placed under the key node,
         // they will be moved under the corresponding primitive node.
         Utils.pushNodesDownToFirstMatch(node, IPrimitive.getKinds(), Functionality.getKinds());
@@ -227,7 +229,12 @@ public class CBOMOutputFile extends AbstractOutputFile {
         Utils.pushNodesDownToFirstMatch(
                 node, IPrimitive.getKinds(), List.of(KeyLength.class), false);
 
-        return createRelatedCryptoMaterialComponent(parentBomRef, node);
+        // Each detection of a certificate can supply a fresh key node. Merge its evidence and
+        // children into the key already referenced by the retained certificate.
+        final Component key = buildRelatedCryptoMaterial(node);
+        final String id = "key:" + Objects.requireNonNullElse(existingKeyRef, key.getBomRef());
+        addComponentAndDependencies(key, id, parentBomRef, node);
+        return components.get(id).getBomRef();
     }
 
     private void createCertificateComponent(
@@ -297,31 +304,16 @@ public class CBOMOutputFile extends AbstractOutputFile {
                 configuration, "configuration:" + node.asString(), parentBomRef, node);
     }
 
-    @Nullable private String createRelatedCryptoMaterialComponent(
-            @Nullable String parentBomRef, @Nonnull INode node) {
+    @Nonnull
+    private Component buildRelatedCryptoMaterial(@Nonnull ILocatedNode node) {
         Map<Class<? extends INode>, INode> children = node.getChildren();
-        final DetectionLocation detectionLocation;
-        if (node instanceof IProperty property) {
-            detectionLocation = property.getDetectionContext();
-        } else if (node instanceof IAsset iAsset) {
-            detectionLocation = iAsset.getDetectionContext();
-        } else {
-            return null;
-        }
-        Component rcm =
-                RelatedCryptoMaterialComponentBuilder.create()
-                        .name(node)
-                        .size(Utils.oneOf(children.get(KeyLength.class), node))
-                        .type(node)
-                        .keyMetadata(node)
-                        .occurrences(createOccurrenceForm(detectionLocation))
-                        .build();
-        final Optional<String> optionalId = getIdentifierFunction().apply(rcm);
-        if (optionalId.isEmpty()) {
-            return null;
-        }
-        addComponentAndDependencies(rcm, optionalId.get(), parentBomRef, node);
-        return this.components.get(optionalId.get()).getBomRef();
+        return RelatedCryptoMaterialComponentBuilder.create()
+                .name(node)
+                .size(Utils.oneOf(children.get(KeyLength.class), node))
+                .type(node)
+                .keyMetadata(node)
+                .occurrences(createOccurrenceForm(node.getDetectionContext()))
+                .build();
     }
 
     /**
@@ -597,18 +589,22 @@ public class CBOMOutputFile extends AbstractOutputFile {
     }
 
     private void addCertificateChildren(@Nonnull Component component, @Nonnull Certificate node) {
-        // Resolve the two roles independently against the components retained after merging.
         CertificateProperties properties =
                 component.getCryptoProperties().getCertificateProperties();
+
+        // Only an explicit identity links separate detections. A partial detection must not
+        // erase a relationship already reported for that certificate.
+        final boolean identified = node.getIdentity().isPresent();
+        final String keyRef = identified ? properties.getSubjectPublicKeyRef() : null;
         properties.setSubjectPublicKeyRef(
                 node.getSubjectPublicKey()
-                        .map(key -> createKeyComponent(component.getBomRef(), key))
-                        .orElse(null));
+                        .map(key -> createKeyComponent(component.getBomRef(), key, keyRef))
+                        .orElse(keyRef));
         properties.setSignatureAlgorithmRef(
                 node.getSignatureAlgorithm()
                         .map(algorithm ->
                                 createAlgorithmComponent(component.getBomRef(), algorithm))
-                        .orElse(null));
+                        .orElse(identified ? properties.getSignatureAlgorithmRef() : null));
 
         // Preserve other supplied evidence without emitting either relationship a second time.
         for (INode child : node.getChildren().values()) {

@@ -38,6 +38,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
@@ -52,6 +53,84 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class CertificateTest {
     private final ObjectMapper json = new ObjectMapper();
+
+    @Test
+    void mergesCertificateAndSubjectKeyOccurrencesByFingerprint() throws Exception {
+        String fingerprint = "ab".repeat(32);
+        Certificate bundled =
+                certificate(new DetectionLocation("ca-certificates.crt", 42, 0), fingerprint);
+        Certificate individual = certificate(new DetectionLocation("ca.pem"), fingerprint);
+        Certificate partial = bundled.deepCopy();
+        partial.getChildren().clear();
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(bundled));
+        output.add(List.of(individual.deepCopy(), partial));
+
+        JsonNode report = document(output);
+        assertThat(components(report)).hasSize(4);
+        JsonNode emitted = resolve(report, bundled.getUuid().toString());
+        assertThat(emitted.required("name").asText()).contains(fingerprint);
+        JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
+        JsonNode key = resolve(report, properties.required("subjectPublicKeyRef").asText());
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(material.required("type").asText()).isEqualTo("public-key");
+        JsonNode keyAlgorithm = resolve(report, material.required("algorithmRef").asText());
+        assertThat(keyAlgorithm.required("name").asText()).isEqualTo("ECDSA");
+        JsonNode signature = resolve(report, properties.required("signatureAlgorithmRef").asText());
+        assertThat(signature.required("name").asText()).isEqualTo("RSA-PKCS1-1.5");
+        assertThat(report.required("dependencies").size()).isEqualTo(2);
+        assertDependencies(report, emitted, key, signature);
+        assertDependencies(report, key, keyAlgorithm);
+
+        JsonNode bundle =
+                json.createObjectNode()
+                        .put("location", "ca-certificates.crt")
+                        .put("line", 42)
+                        .put("offset", 0);
+        JsonNode file = json.createObjectNode().put("location", "ca.pem");
+        for (JsonNode component : List.of(emitted, key, keyAlgorithm, signature)) {
+            assertThat(component.at("/evidence/occurrences").elements())
+                    .toIterable()
+                    .containsExactlyInAnyOrder(bundle, file);
+        }
+    }
+
+    @Test
+    void matchingMetadataDoesNotMergeDifferentOrMissingIdentities() throws Exception {
+        DetectionLocation location = new DetectionLocation("bundle.pem");
+        Certificate first = certificate(location, "ab".repeat(32));
+        Certificate second = certificate(location, "cd".repeat(32));
+        Certificate unidentified = certificate(location, null);
+        Certificate blank = certificate(location, " ");
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(first, second, unidentified, blank));
+
+        JsonNode report = document(output);
+        for (Certificate input : List.of(first, second, unidentified, blank)) {
+            JsonNode emitted = resolve(report, input.getUuid().toString());
+            JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
+            JsonNode key = resolve(report, properties.required("subjectPublicKeyRef").asText());
+            assertThat(key.required("bom-ref").asText())
+                    .isEqualTo(input.getSubjectPublicKey().orElseThrow().getUuid().toString());
+        }
+        for (Certificate input : List.of(unidentified, blank)) {
+            assertThat(resolve(report, input.getUuid().toString()).required("name").asText())
+                    .isEqualTo("certificate@" + input.getUuid());
+        }
+    }
+
+    private Certificate certificate(DetectionLocation location, String identity) {
+        return new Certificate(
+                location,
+                "CN=Subject",
+                "CN=Issuer",
+                Instant.parse("2026-01-01T00:00:00Z"),
+                Instant.parse("2027-01-01T00:00:00Z"),
+                "PEM",
+                new PublicKey(location, "DER", new ECDSA(location)),
+                new RSA(Signature.class, location),
+                identity);
+    }
 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
