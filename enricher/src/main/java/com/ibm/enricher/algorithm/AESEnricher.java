@@ -120,19 +120,15 @@ public class AESEnricher implements IEnricher {
     }
 
     /**
-     * Whether a mode is registered with its feedback, if it has one. OFB and CFB name their
-     * feedback, e.g. {@code CFB8}, or carry it as a block size; without either they use the block
-     * size of AES.
+     * Whether a mode is registered with its feedback, if it has one. OFB and CFB carry their
+     * feedback as their block size, e.g. 8 for {@code CFB8}; without one they use the block size of
+     * AES.
      */
     private static boolean hasRegisteredFeedback(@Nonnull Mode mode) {
         if (!(mode instanceof CFB || mode instanceof OFB)) {
             return true;
         }
-        final String feedback = mode.getName().replaceFirst("^(CFB|OFB)", "");
-        if (!feedback.isEmpty() && !feedback.equals(String.valueOf(REGISTERED_FEEDBACK))) {
-            return false;
-        }
-        final Optional<BlockSize> blockSize = mode.getBlockSize();
-        return blockSize.isEmpty() || blockSize.get().getValue() == REGISTERED_FEEDBACK;
+        final Optional<BlockSize> feedback = mode.getBlockSize();
+        return feedback.isEmpty() || feedback.get().getValue() == REGISTERED_FEEDBACK;
     }
 }

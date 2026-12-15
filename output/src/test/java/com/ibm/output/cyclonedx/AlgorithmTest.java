@@ -29,6 +29,7 @@ import com.ibm.mapper.model.PasswordLength;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SaltLength;
+import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.KMAC;
@@ -46,13 +47,17 @@ import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.mode.CFB;
+import com.ibm.mapper.model.mode.OFB;
 import com.ibm.mapper.model.padding.OAEP;
+import java.util.List;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
+import org.cyclonedx.model.component.crypto.enums.Mode;
 import org.cyclonedx.model.component.crypto.enums.Padding;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
@@ -441,6 +446,48 @@ class AlgorithmTest extends TestBase {
                                 .isEqualTo(String.valueOf(strength));
                     });
         }
+    }
+
+    /**
+     * Feedback widths name their own components (#705): CFB8 and CFB128 of the same key length are
+     * different ciphers, and merging them under one name cleared the OID of both.
+     */
+    @Test
+    void feedbackWidthsAreComponentsOfTheirOwn() {
+        this.assertsNodes(
+                () -> {
+                    final AES cfb8 = new AES(128, new CFB(8, detectionLocation), detectionLocation);
+                    cfb8.put(new Oid("2.16.840.1.101.3.4.1", detectionLocation));
+                    final AES cfb128 = new AES(128, new CFB(detectionLocation), detectionLocation);
+                    cfb128.put(new Oid("2.16.840.1.101.3.4.1.4", detectionLocation));
+                    final AES ofb64 =
+                            new AES(128, new OFB(64, detectionLocation), detectionLocation);
+                    ofb64.put(new Oid("2.16.840.1.101.3.4.1", detectionLocation));
+                    final AES ofb128 = new AES(128, new OFB(detectionLocation), detectionLocation);
+                    ofb128.put(new Oid("2.16.840.1.101.3.4.1.3", detectionLocation));
+                    return List.of(cfb8, cfb128, ofb64, ofb128);
+                },
+                bom -> {
+                    assertThat(bom.getComponents())
+                            .extracting(Component::getName)
+                            .containsExactlyInAnyOrder(
+                                    "AES-128-CFB8", "AES-128-CFB", "AES-128-OFB64", "AES-128-OFB");
+                    assertThat(componentByName(bom, "AES-128-CFB8").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1");
+                    assertThat(componentByName(bom, "AES-128-CFB").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1.4");
+                    assertThat(componentByName(bom, "AES-128-OFB64").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1");
+                    assertThat(componentByName(bom, "AES-128-OFB").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1.3");
+                    // the width does not change the mode CycloneDX records
+                    assertThat(
+                                    componentByName(bom, "AES-128-CFB8")
+                                            .getCryptoProperties()
+                                            .getAlgorithmProperties()
+                                            .getMode())
+                            .isEqualTo(Mode.CFB);
+                });
     }
 
     private static Component componentByName(final org.cyclonedx.model.Bom bom, final String name) {

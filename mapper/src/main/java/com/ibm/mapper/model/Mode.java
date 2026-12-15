@@ -20,11 +20,12 @@
 package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.HashMap;
 import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
-public class Mode extends Property {
+public class Mode extends Property implements Cloneable {
     @Nonnull private final String name;
 
     public Mode(@Nonnull String name, @Nonnull DetectionLocation detectionLocation) {
@@ -39,11 +40,6 @@ public class Mode extends Property {
         super(Mode.class, detectionLocation);
         this.name = name;
         this.put(blockSize);
-    }
-
-    private Mode(@Nonnull Mode mode) {
-        super(mode.type, mode.detectionLocation, mode.children);
-        this.name = mode.name;
     }
 
     @Nonnull
@@ -71,10 +67,20 @@ public class Mode extends Property {
         return name;
     }
 
+    /**
+     * Copies the mode and its children. The copy keeps the concrete mode, such as {@code GCM} or
+     * {@code CFB}, which enrichers read the mode by, and has children of its own.
+     */
     @Nonnull
     @Override
     public INode deepCopy() {
-        Mode copy = new Mode(this);
+        final Mode copy;
+        try {
+            copy = (Mode) super.clone();
+        } catch (CloneNotSupportedException exception) {
+            throw new AssertionError(exception);
+        }
+        copy.children = new HashMap<>();
         for (INode child : this.children.values()) {
             copy.children.put(child.getKind(), child.deepCopy());
         }
