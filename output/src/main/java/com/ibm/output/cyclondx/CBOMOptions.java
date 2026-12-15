@@ -20,12 +20,15 @@
 package com.ibm.output.cyclondx;
 
 import com.github.packageurl.PackageURL;
+import com.ibm.output.Constants;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.Version;
+import org.cyclonedx.model.LifecycleChoice;
 
 /**
  * Settings for one analysis, shared by all its CBOMs.
@@ -35,32 +38,67 @@ import org.cyclonedx.Version;
  * @param subject the package URL of the software the CBOM describes, or {@code null} to name none
  * @param behaviorsEnabled whether to annotate the CBOM with the security behaviors of its findings,
  *     an experimental feature
+ * @param phase the single lifecycle phase the findings describe
+ * @param tool the tool that produced the CBOM
  * @param specVersion the CycloneDX specification used for mapping and serialization
  */
 public record CBOMOptions(
         @Nullable Path projectDirectory,
         @Nullable PackageURL subject,
         boolean behaviorsEnabled,
+        @Nonnull LifecycleChoice.Phase phase,
+        @Nonnull Tool tool,
         @Nonnull Version specVersion) {
 
     /** Oldest first. Only versions with a mapping can become the default. */
     public static final List<Version> SUPPORTED_VERSIONS =
             CBOMMapping.BY_VERSION.keySet().stream().sorted().toList();
 
-    /** Latest supported CycloneDX version, no project root, no subject and no behaviors. */
-    public static final CBOMOptions DEFAULT = builder().build();
+    /**
+     * A source scan by the plugin in the latest supported CycloneDX version, with no project root,
+     * subject or behaviors.
+     */
+    public static final CBOMOptions DEFAULT =
+            new CBOMOptions(
+                    null,
+                    null,
+                    false,
+                    LifecycleChoice.Phase.BUILD,
+                    new Tool(
+                            Constants.SCANNER_NAME,
+                            Constants.SCANNER_VENDOR,
+                            Constants.SCANNER_VERSION),
+                    SUPPORTED_VERSIONS.getLast());
 
     public CBOMOptions {
+        Objects.requireNonNull(phase, "phase");
+        Objects.requireNonNull(tool, "tool");
+        Objects.requireNonNull(specVersion, "specVersion");
         if (!SUPPORTED_VERSIONS.contains(specVersion)) {
             throw new IllegalArgumentException("Unsupported CycloneDX version: " + specVersion);
         }
     }
 
+    /** Use the source scanner's phase, tool and CycloneDX version. */
     public CBOMOptions(
             @Nullable Path projectDirectory,
             @Nullable PackageURL subject,
             boolean behaviorsEnabled) {
-        this(projectDirectory, subject, behaviorsEnabled, DEFAULT.specVersion());
+        this(
+                projectDirectory,
+                subject,
+                behaviorsEnabled,
+                DEFAULT.phase(),
+                DEFAULT.tool(),
+                DEFAULT.specVersion());
+    }
+
+    /** The producer's identity, with a version if known. */
+    public record Tool(@Nonnull String name, @Nonnull String vendor, @Nullable String version) {
+        public Tool {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(vendor, "vendor");
+        }
     }
 
     @Nonnull
@@ -92,6 +130,8 @@ public record CBOMOptions(
                 .projectDirectory(projectDirectory)
                 .subject(subject)
                 .behaviorsEnabled(behaviorsEnabled)
+                .phase(phase)
+                .tool(tool)
                 .specVersion(specVersion);
     }
 
@@ -99,7 +139,9 @@ public record CBOMOptions(
         @Nullable private Path projectDirectory;
         @Nullable private PackageURL subject;
         private boolean behaviorsEnabled;
-        @Nonnull private Version specVersion = SUPPORTED_VERSIONS.getLast();
+        @Nonnull private LifecycleChoice.Phase phase = DEFAULT.phase();
+        @Nonnull private Tool tool = DEFAULT.tool();
+        @Nonnull private Version specVersion = DEFAULT.specVersion();
 
         private Builder() {}
 
@@ -122,6 +164,18 @@ public record CBOMOptions(
         }
 
         @Nonnull
+        public Builder phase(@Nonnull LifecycleChoice.Phase phase) {
+            this.phase = phase;
+            return this;
+        }
+
+        @Nonnull
+        public Builder tool(@Nonnull Tool tool) {
+            this.tool = tool;
+            return this;
+        }
+
+        @Nonnull
         public Builder specVersion(@Nonnull Version specVersion) {
             this.specVersion = specVersion;
             return this;
@@ -129,7 +183,8 @@ public record CBOMOptions(
 
         @Nonnull
         public CBOMOptions build() {
-            return new CBOMOptions(projectDirectory, subject, behaviorsEnabled, specVersion);
+            return new CBOMOptions(
+                    projectDirectory, subject, behaviorsEnabled, phase, tool, specVersion);
         }
     }
 }

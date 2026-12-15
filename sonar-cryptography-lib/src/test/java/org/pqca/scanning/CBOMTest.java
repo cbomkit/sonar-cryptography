@@ -173,6 +173,26 @@ public class CBOMTest {
     }
 
     @Test
+    void addMetadataKeepsTheConfiguredCbomkitVersionWithoutAddingASecondEntry() {
+        CBOMOptions options =
+                CBOMOptions.builder()
+                        .tool(new CBOMOptions.Tool("CBOMkit", "PQCA", "1.2.3"))
+                        .build();
+        CBOM cbom =
+                new CBOM(new CBOMOutputFileFactory(options).createOutputFormat(List.of()).getBom());
+
+        cbom.addMetadata(null, null, null, null);
+        cbom.addMetadata(null, null, null, null);
+
+        assertThat(cbom.cycloneDXbom().getMetadata().getToolChoice().getServices())
+                .extracting(
+                        Service::getName,
+                        service -> service.getProvider().getName(),
+                        Service::getVersion)
+                .containsExactly(tuple("CBOMkit", "PQCA", "1.2.3"));
+    }
+
+    @Test
     void addMetadataTwiceReplacesTheRepositoryInformation() {
         CBOM cbom = new CBOM(new Bom());
         cbom.addMetadata("https://github.com/a/a", "main", "1111", "core");

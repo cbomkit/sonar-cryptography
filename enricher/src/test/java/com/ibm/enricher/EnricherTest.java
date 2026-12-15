@@ -30,6 +30,7 @@ import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
@@ -38,13 +39,16 @@ import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.HKDF;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.algorithms.StitchedCipher;
 import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.model.collections.AssetCollection;
@@ -286,19 +290,49 @@ class EnricherTest {
         // An OpenSSH container encrypted with aes256-gcm@openssh.com.
         final DetectionLocation location = location("jdk");
         final AES cipher = new AES(256, new GCM(location), location);
-        final PrivateKey key = new PrivateKey(location, "OpenSSH", null, new SecuredBy(cipher));
+        final BCryptPBKDF kdf = new BCryptPBKDF(16, location);
+        final PrivateKey key =
+                new PrivateKey(location, "OpenSSH", null, SecuredBy.withKdf(cipher, kdf));
 
-        // AES-GCM becomes an authenticated encryption, and only that one remains.
+        // AES-GCM changes kind without displacing the separately reported KDF.
         new Enricher().enrich(Optional.of("jdk"), List.of(key));
         final SecuredBy securedBy = key.getSecuredBy().orElseThrow();
-        assertThat(securedBy.getChildren().values())
-                .filteredOn(Algorithm.class::isInstance)
-                .singleElement()
-                .satisfies(algorithm -> {
+        assertThat(securedBy.hasChildOfType(BlockCipher.class)).isEmpty();
+        assertThat(securedBy.getAlgorithm())
+                .hasValueSatisfying(algorithm -> {
                     assertThat(algorithm.getKind()).isEqualTo(AuthenticatedEncryption.class);
                     assertThat(algorithm.asString()).isEqualTo("AES-256-GCM");
                 });
+        assertThat(securedBy.getKdf()).containsSame(kdf);
         assertThat(key.hasChildOfType(AuthenticatedEncryption.class)).isEmpty();
+    }
+
+    /**
+     * A stitched cipher stays authenticated encryption under its own name, while the cipher it
+     * pairs with an HMAC is enriched as a cipher of its own, here AES-128-CBC with its OID. A copy
+     * is enriched the same.
+     */
+    @Test
+    void enrichesTheCipherOfAStitchedCipher() {
+        final DetectionLocation location = location("openssl");
+        final StitchedCipher stitched =
+                new StitchedCipher(
+                        new AES(128, new CBC(location), location), new HMAC(new SHA(location)));
+        final Enricher enricher = new Enricher();
+
+        for (INode node : List.of(stitched.deepCopy(), stitched)) {
+            final INode enriched =
+                    enricher.enrich(Optional.of("openssl"), List.of(node)).getFirst();
+            assertThat(enriched).isInstanceOf(StitchedCipher.class);
+            assertThat(enriched.getKind()).isEqualTo(AuthenticatedEncryption.class);
+            assertThat(enriched.asString()).isEqualTo("AES-128-CBC-HMAC-SHA1");
+            assertThat(enriched.hasChildOfType(BlockCipher.class))
+                    .flatMap(cipher -> cipher.hasChildOfType(Oid.class))
+                    .map(INode::asString)
+                    .contains("2.16.840.1.101.3.4.1.2");
+            assertThat(enriched.hasChildOfType(Mac.class).map(INode::asString))
+                    .contains("HMAC-SHA-1");
+        }
     }
 
     private DetectionLocation location(String library) {

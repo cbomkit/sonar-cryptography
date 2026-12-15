@@ -87,4 +87,29 @@ public class OpenSslCipherUsage
     {
         Native.EVP_EncryptInit_ex(ctx, handle, IntPtr.Zero, key, iv);
     }
+
+    /* An alias OpenSSL registers, here for AES-128-CBC. */
+    public IntPtr FetchAlias(IntPtr libctx) => Native.EVP_CIPHER_fetch(libctx, "aes128", null);
+
+    /* Counter-check: no provider registers AES-128-CFB128, so EVP_CIPHER_fetch returns NULL. */
+    public IntPtr FetchUnregistered(IntPtr libctx)
+        => Native.EVP_CIPHER_fetch(libctx, "AES-128-CFB128", null);
+
+    /* RC5 takes a key of variable length, so none is claimed. */
+    public IntPtr Rc5() => Native.EVP_rc5_32_12_16_cbc();
+
+    /* DES-X: DES with two whitening keys. */
+    public IntPtr DesX() => Native.EVP_desx_cbc();
+
+    /* A stitched cipher: AES-CBC and HMAC-SHA1 in one pass. */
+    public IntPtr Stitched() => Native.EVP_aes_256_cbc_hmac_sha1();
+
+    /* The pre-3.0 lookup by an alias of a cipher of the built-in table. */
+    public IntPtr ByAlias() => Native.EVP_get_cipherbyname("des3");
+
+    /* Counter-check: EVP_get_cipherbyname returns NULL for a cipher only a provider implements. */
+    public IntPtr ByNameProviderOnly() => Native.EVP_get_cipherbyname("AES-128-SIV");
+
+    /* Counter-check: an IDEA key is 128 bits, and the function says so. */
+    public IntPtr Idea() => Native.EVP_idea_cbc();
 }

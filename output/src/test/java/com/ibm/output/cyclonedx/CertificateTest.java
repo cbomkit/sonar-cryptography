@@ -51,6 +51,7 @@ import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class CertificateTest {
@@ -84,6 +85,7 @@ class CertificateTest {
         JsonNode emitted = resolve(report, bundled.getUuid().toString());
         assertThat(emitted.required("name").asText()).contains(fingerprint);
         JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
+        assertThat(properties.required("certificateFormat").asText()).isEqualTo("PEM");
         JsonNode key = resolve(report, properties.required("subjectPublicKeyRef").asText());
         JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
         assertThat(material.required("type").asText()).isEqualTo("public-key");
@@ -106,6 +108,29 @@ class CertificateTest {
                     .toIterable()
                     .containsExactlyInAnyOrder(bundle, file);
         }
+    }
+
+    @ParameterizedTest
+    @CsvSource({"PEM, DER", "DER, PEM", "PEM,", ", PEM"})
+    void omitsTheFormatWhenCertificateOccurrencesDisagree(String first, String second)
+            throws Exception {
+        String fingerprint = "ab".repeat(32);
+        Certificate original = certificate(new DetectionLocation("one.crt"), fingerprint, first);
+        Certificate other = certificate(new DetectionLocation("two.crt"), fingerprint, second);
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(original, other));
+
+        JsonNode report = document(output);
+        assertThat(report.findValues("certificateProperties")).hasSize(1);
+        JsonNode emitted = resolve(report, original.getUuid().toString());
+        assertThat(emitted.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactlyInAnyOrder("one.crt", "two.crt");
+        JsonNode properties = certificateProperties(report);
+        assertThat(properties.has("certificateFormat")).isFalse();
+
+        // Another copy in the first format cannot restore it or change either reference.
+        output.add(List.of(certificate(new DetectionLocation("three.crt"), fingerprint, first)));
+        assertThat(certificateProperties(document(output))).isEqualTo(properties);
     }
 
     @Test
@@ -133,6 +158,10 @@ class CertificateTest {
     }
 
     private Certificate certificate(DetectionLocation location, String identity) {
+        return certificate(location, identity, "PEM");
+    }
+
+    private Certificate certificate(DetectionLocation location, String identity, String format) {
         return new Certificate(
                 location,
                 identity,
@@ -140,7 +169,7 @@ class CertificateTest {
                 "CN=Issuer",
                 Instant.parse("2026-01-01T00:00:00Z"),
                 Instant.parse("2027-01-01T00:00:00Z"),
-                "PEM",
+                format,
                 new PublicKey(location, "DER", new ECDSA(location)),
                 new RSA(Signature.class, location));
     }

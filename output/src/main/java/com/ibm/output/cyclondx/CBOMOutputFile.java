@@ -63,9 +63,12 @@ import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.BomReference;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Composition;
+import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Property;
+import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.evidence.Occurrence;
+import org.cyclonedx.model.metadata.ToolInformation;
 
 /**
  * All 1.x reports share the traversal, component identities, evidence and dependency graph. The
@@ -230,6 +233,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         final org.cyclonedx.model.component.crypto.SecuredBy securedBy =
                 new org.cyclonedx.model.component.crypto.SecuredBy();
         securedBy.setAlgorithmRef(createAlgorithmComponent(component.getBomRef(), algorithm));
+        // A separately reported KDF belongs to this key, not to every use of the cipher.
+        node.getKdf().ifPresent(kdf -> add(component.getBomRef(), kdf));
         securedBy.setMechanism(node.getMechanism().orElse(null));
         component
                 .getCryptoProperties()
@@ -317,6 +322,19 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             occurrence.setAdditionalContext(detectionLocation.keywords().getFirst());
         }
         return occurrence;
+    }
+
+    @Override
+    protected void writeTool(@Nonnull Bom bom, @Nonnull CBOMOptions.Tool tool) {
+        final OrganizationalEntity provider = new OrganizationalEntity();
+        provider.setName(tool.vendor());
+        final Service service = new Service();
+        service.setProvider(provider);
+        service.setName(tool.name());
+        service.setVersion(tool.version());
+        final ToolInformation tools = new ToolInformation();
+        tools.setServices(List.of(service));
+        bom.getMetadata().setToolChoice(tools);
     }
 
     /**

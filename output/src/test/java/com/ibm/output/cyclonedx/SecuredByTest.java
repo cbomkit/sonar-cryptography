@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.PasswordBasedEncryption;
@@ -31,12 +32,16 @@ import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.BCryptPBKDF;
+import com.ibm.mapper.model.algorithms.ChaCha20Poly1305;
+import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.PBES2;
 import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.mode.CTR;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import java.util.HashSet;
@@ -52,7 +57,7 @@ import org.junit.jupiter.api.Test;
 /**
  * Covers the algorithm that protects an encrypted private key, reported as {@code securedBy}.
  *
- * <p>The fixture is a PKCS#8 {@code EncryptedPrivateKeyInfo} protected by PBES2 with
+ * <p>The PKCS#8 fixture is an {@code EncryptedPrivateKeyInfo} protected by PBES2 with
  * PBKDF2-HMAC-SHA-256 and AES-256-CBC, as in cbomkit-theia's {@code encrypted_key/dir/pbes2.pem}.
  */
 class SecuredByTest {
@@ -92,6 +97,34 @@ class SecuredByTest {
         assertThat(dependsOn(document, kdf)).containsExactly(hmac.required("bom-ref").asText());
         assertThat(dependsOn(document, hmac))
                 .containsExactly(named(document, "SHA-256").required("bom-ref").asText());
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void keepsEachOpenSshKeyLinkedToItsOwnRoundCountForTheSameCipher() throws Exception {
+        DetectionLocation first = new DetectionLocation("keys/id_ed25519");
+        DetectionLocation second = new DetectionLocation("keys/backup/id_ed25519");
+        PrivateKey key =
+                openSshKey(new BCryptPBKDF(64, first), new AES(256, new CTR(first), first));
+        PrivateKey backup =
+                openSshKey(new BCryptPBKDF(16, second), new AES(256, new CTR(second), second));
+
+        JsonNode document = document(key, backup);
+
+        // The two keys share AES-256-CTR, but each depends on just its own KDF.
+        assertOpenSshProtection(document, key, "AES-256-CTR", "bcrypt_pbkdf-64", "64");
+        assertOpenSshProtection(document, backup, "AES-256-CTR", "bcrypt_pbkdf-16", "16");
+        assertReferencesResolve(document);
+    }
+
+    @Test
+    void reportsOpenSshChaCha20Poly1305WithoutInventingRounds() throws Exception {
+        DetectionLocation location = new DetectionLocation("keys/id_ed25519");
+        PrivateKey key = openSshKey(new BCryptPBKDF(location), new ChaCha20Poly1305(location));
+
+        JsonNode document = document(key.deepCopy());
+
+        assertOpenSshProtection(document, key, "ChaCha20-Poly1305", "bcrypt_pbkdf", null);
         assertReferencesResolve(document);
     }
 
@@ -223,6 +256,35 @@ class SecuredByTest {
         scheme.put(new PBKDF2(new HMAC(new SHA2(256, KEY_LOCATION))));
         scheme.put(new AES(256, new CBC(KEY_LOCATION), KEY_LOCATION));
         return scheme;
+    }
+
+    private static PrivateKey openSshKey(BCryptPBKDF kdf, Algorithm cipher) {
+        DetectionLocation location = kdf.getDetectionContext();
+        return new PrivateKey(
+                location, "OpenSSH", new Ed25519(location), SecuredBy.withKdf(cipher, kdf));
+    }
+
+    private void assertOpenSshProtection(
+            JsonNode document, PrivateKey key, String cipherName, String kdfName, String rounds) {
+        JsonNode emittedKey = component(document, key);
+        JsonNode cipher = named(document, cipherName);
+        JsonNode kdf = named(document, kdfName);
+        String cipherRef = cipher.required("bom-ref").asText();
+        String kdfRef = kdf.required("bom-ref").asText();
+        String ed25519 = named(document, "Ed25519").required("bom-ref").asText();
+        assertThat(rcm(emittedKey).required("algorithmRef").asText()).isEqualTo(ed25519);
+        assertThat(rcm(emittedKey).at("/securedBy/algorithmRef").asText()).isEqualTo(cipherRef);
+        assertThat(dependsOn(document, emittedKey))
+                .containsExactlyInAnyOrder(ed25519, cipherRef, kdfRef);
+        assertThat(dependsOn(document, cipher)).doesNotContain(kdfRef);
+
+        JsonNode properties = kdf.at("/cryptoProperties/algorithmProperties");
+        assertThat(properties.required("primitive").asText()).isEqualTo("kdf");
+        if (rounds == null) {
+            assertThat(properties.has("parameterSetIdentifier")).isFalse();
+        } else {
+            assertThat(properties.required("parameterSetIdentifier").asText()).isEqualTo(rounds);
+        }
     }
 
     private JsonNode document(INode... nodes) throws Exception {
