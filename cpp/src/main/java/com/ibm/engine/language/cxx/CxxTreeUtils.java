@@ -20,8 +20,11 @@
 package com.ibm.engine.language.cxx;
 
 import com.sonar.cxx.sslr.api.AstNode;
+import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.cxx.parser.CxxGrammarImpl;
@@ -36,6 +39,8 @@ import org.sonar.cxx.utils.CxxAstNodeHelper;
  * {@code AstNodeSymbolExtension}).
  */
 final class CxxTreeUtils {
+
+    private static final Set<String> NULL_POINTERS = Set.of("NULL", "0", "nullptr");
 
     private CxxTreeUtils() {
         // utility class
@@ -84,10 +89,15 @@ final class CxxTreeUtils {
     /**
      * Returns the symbol the expression is assigned to, if its direct parent is an assignment
      * ({@code x = expr}) or the initializer of a declaration ({@code T *x = expr}). An expression
-     * stored elsewhere, e.g. in {@code ctx->md = expr}, has none.
+     * stored elsewhere, e.g. in {@code ctx->md = expr}, has none, and neither has a call whose
+     * result is not what is stored, e.g. {@code f()} in {@code x = f()->field}. Parentheses or a
+     * cast around the expression are not looked through.
      */
     @Nonnull
     static Optional<Symbol> getAssignedSymbol(@Nonnull AstNode expression) {
+        if (CxxAstNodeHelper.isFunctionCall(expression) && !isWholeCall(expression)) {
+            return Optional.empty();
+        }
         // Resolve the destination of a write or the symbol introduced by a declaration.
         final AstNode parent = expression.getParent();
         if (parent == null || parent.getLastChild() != expression) {
@@ -125,6 +135,118 @@ final class CxxTreeUtils {
         }
         return Optional.ofNullable(AstNodeSymbolExtension.getSymbol(tree))
                 .filter(symbol -> !symbol.isUnknown());
+    }
+
+    /**
+     * Returns the variable an argument passes to the called function: the variable itself ({@code
+     * ctx}) or its address ({@code &c}), ignoring parentheses. Any other expression, such as {@code
+     * ctx->md}, {@code *pctx}, {@code &c[1]} or a cast, passes no variable.
+     */
+    @Nonnull
+    static Optional<Symbol.VariableSymbol> extractPassedVariable(@Nonnull AstNode argument) {
+        AstNode tree = unwrap(argument);
+        if (tree.is(CxxGrammarImpl.unaryExpression)
+                && tree.getNumberOfChildren() == 2
+                && "&".equals(tree.getFirstChild().getTokenValue())) {
+            tree = tree.getLastChild();
+        }
+        return extractIdentifierSymbol(tree)
+                .filter(Symbol.VariableSymbol.class::isInstance)
+                .map(Symbol.VariableSymbol.class::cast);
+    }
+
+    /**
+     * Returns whether a call of a function, not of a member function, is given the handle as its
+     * first argument, {@code f(handle, ...)}, as C APIs pass the object they operate on.
+     */
+    static boolean isCallOnHandle(@Nonnull AstNode call, @Nonnull Symbol handle) {
+        if (isMemberInvocation(call)) {
+            return false;
+        }
+        final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(call);
+        return !arguments.isEmpty()
+                && extractPassedVariable(arguments.get(0))
+                        .filter(variable -> variable == handle)
+                        .isPresent();
+    }
+
+    /**
+     * Returns the call of a function, not of a member function, that is given the result of a call
+     * as its first argument, e.g. {@code f(...)} for {@code g()} in {@code f(g(), x)}. Only the
+     * closest enclosing call is considered, so {@code f(h(g()))} gives {@code g()} to {@code h}
+     * alone, and a part of the result, as in {@code f(g()->field)}, is not the result.
+     */
+    @Nonnull
+    static Optional<AstNode> getCallOnHandle(@Nonnull AstNode call) {
+        if (!isWholeCall(call)) {
+            return Optional.empty();
+        }
+        AstNode enclosing = call.getFirstAncestor(CxxGrammarImpl.postfixExpression);
+        while (enclosing != null && !CxxAstNodeHelper.isFunctionCall(enclosing)) {
+            enclosing = enclosing.getFirstAncestor(CxxGrammarImpl.postfixExpression);
+        }
+        if (enclosing == null || isMemberInvocation(enclosing)) {
+            return Optional.empty();
+        }
+        final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(enclosing);
+        if (arguments.isEmpty() || unwrap(arguments.get(0)) != call) {
+            return Optional.empty();
+        }
+        return Optional.of(enclosing);
+    }
+
+    /**
+     * Returns whether a node of a function call ends with the call, {@code g(...)}. sonar-cxx reads
+     * what follows the call as part of the same node, so in {@code g()->field}, {@code g()[0]} or
+     * {@code g()++} the node is not the call's result.
+     */
+    static boolean isWholeCall(@Nonnull AstNode call) {
+        return call.getLastChild() != null && call.getLastChild().is(CxxPunctuator.BR_RIGHT);
+    }
+
+    /** Strips parentheses and the grammar rules that wrap a single node without a symbol. */
+    @Nonnull
+    private static AstNode unwrap(@Nonnull AstNode expression) {
+        AstNode tree = skipParentheses(expression);
+        while (AstNodeSymbolExtension.getSymbol(tree) == null && tree.getNumberOfChildren() == 1) {
+            tree = skipParentheses(tree.getFirstChild());
+        }
+        return tree;
+    }
+
+    /**
+     * Returns whether a variable holds at most one object within the scan: it is assigned at most
+     * one value other than a null pointer, and a parameter holds the object its caller passes. The
+     * calls on a variable assigned a second object, as by {@code ctx = EVP_MD_CTX_new()} repeated
+     * after {@code EVP_MD_CTX_free(ctx)}, cannot be told apart by the object they are given.
+     */
+    static boolean holdsOneObject(@Nonnull Symbol.VariableSymbol variable) {
+        final Set<AstNode> values = Collections.newSetFromMap(new IdentityHashMap<>());
+        getInitializer(variable).ifPresent(values::add);
+        for (Symbol.Usage usage : variable.usages()) {
+            final AstNode node = usage.node();
+            if (node == null || usage.kind() == Symbol.Usage.UsageKind.READ) {
+                continue;
+            }
+            final AstNode assignment = node.getFirstAncestor(CxxGrammarImpl.assignmentExpression);
+            if (usage.kind() != Symbol.Usage.UsageKind.WRITE || assignment == null) {
+                return false;
+            }
+            values.add(assignment.getLastChild());
+        }
+        final long objects = values.stream().filter(value -> !isNullPointer(value)).count();
+        return objects + (variable.isParameter() ? 1 : 0) <= 1;
+    }
+
+    /**
+     * Returns whether an expression is a null pointer constant: {@code NULL}, {@code 0} or {@code
+     * nullptr}.
+     */
+    private static boolean isNullPointer(@Nonnull AstNode value) {
+        final AstNode tree = unwrap(value);
+        return tree.hasToken()
+                && tree.getToken().equals(tree.getLastToken())
+                && NULL_POINTERS.contains(tree.getTokenValue());
     }
 
     /**
