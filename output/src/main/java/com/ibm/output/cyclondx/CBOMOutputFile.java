@@ -124,11 +124,7 @@ public class CBOMOutputFile extends AbstractOutputFile {
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
 
     public CBOMOutputFile() {
-        this(false);
-    }
-
-    public CBOMOutputFile(boolean behaviorsEnabled) {
-        this(null, behaviorsEnabled);
+        this(null, false);
     }
 
     CBOMOutputFile(@Nullable Path projectDirectory, boolean behaviorsEnabled) {
