@@ -68,7 +68,11 @@ class SSLParametersSetNamedGroupsTest extends TestBase {
         final Component ecdh = components.get("ECDH-secp256r1");
         final ProtocolProperties protocol = tls.getCryptoProperties().getProtocolProperties();
         assertThat(protocol.getVersion()).isNull();
-        assertThat(protocol.getCipherSuites()).isNull();
+        // 1.7 states named groups on a cipher suite; with no suite configured, an unnamed one.
+        assertThat(protocol.getCipherSuites()).hasSize(1);
+        assertThat(protocol.getCipherSuites().getFirst().getName()).isNull();
+        assertThat(protocol.getCipherSuites().getFirst().getTlsGroups())
+                .containsExactlyInAnyOrder("X25519MLKEM768", "x25519", "secp256r1");
         assertThat(protocol.getCryptoRefArray())
                 .containsExactlyInAnyOrder(x25519.getBomRef(), kem.getBomRef(), ecdh.getBomRef());
         assertThat(tls.getEvidence().getOccurrences())
@@ -83,9 +87,10 @@ class SSLParametersSetNamedGroupsTest extends TestBase {
         assertThat(ecdh.getCryptoProperties().getAlgorithmProperties().getCurve())
                 .isEqualTo("secp256r1");
 
-        final String json = BomGeneratorFactory.createJson(Version.VERSION_16, bom).toJsonString();
+        final Version version = output.getOptions().specVersion();
+        final String json = BomGeneratorFactory.createJson(version, bom).toJsonString();
         assertThat(json).contains("X25519MLKEM768");
-        assertThat(new JsonParser().validate(json, Version.VERSION_16)).isEmpty();
+        assertThat(new JsonParser().validate(json, version)).isEmpty();
     }
 
     @Override

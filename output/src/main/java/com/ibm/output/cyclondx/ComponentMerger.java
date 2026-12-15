@@ -128,6 +128,8 @@ final class ComponentMerger {
         }
         target.setCryptoFunctions(functions);
         target.setPrimitive(agreed(target, source, AlgorithmProperties::getPrimitive));
+        target.setAlgorithmFamily(agreed(target, source, AlgorithmProperties::getAlgorithmFamily));
+        target.setEllipticCurve(agreed(target, source, AlgorithmProperties::getEllipticCurve));
         target.setParameterSetIdentifier(
                 agreed(target, source, AlgorithmProperties::getParameterSetIdentifier));
         target.setCurve(agreed(target, source, AlgorithmProperties::getCurve));

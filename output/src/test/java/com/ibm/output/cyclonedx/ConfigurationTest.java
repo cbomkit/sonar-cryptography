@@ -56,9 +56,9 @@ class ConfigurationTest {
         CBOMOutputFile output = new CBOMOutputFile();
         output.add(List.of(configuration));
         String serialized =
-                BomGeneratorFactory.createJson(org.cyclonedx.Version.VERSION_16, output.getBom())
+                BomGeneratorFactory.createJson(output.getOptions().specVersion(), output.getBom())
                         .toJsonString();
-        assertThat(new JsonParser().validate(serialized, org.cyclonedx.Version.VERSION_16))
+        assertThat(new JsonParser().validate(serialized, output.getOptions().specVersion()))
                 .isEmpty();
         JsonNode report = json.readTree(serialized);
 

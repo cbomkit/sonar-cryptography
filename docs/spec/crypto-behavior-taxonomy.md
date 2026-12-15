@@ -51,13 +51,12 @@ The output uses three behavior classes, and the CBOM document writes the result:
 | `CryptoBehaviorMapper` | Map each algorithm's operations and primitive kind to crypto behaviors. |
 | `BehaviorCollector` | Add crypto and auth behaviors directly to one set as evidence arrives. |
 | `AbstractCBOMOutputFile` | Collect behaviors when enabled, and ask its CycloneDX version to write them. |
-| `CBOMOutputFile` | Write the behavior instances where CycloneDX 1.6 keeps them (section 4). |
+| `CBOMOutputFile` | Write the behavior instances for CycloneDX 1.6 and 1.7 (section 4). |
 
 `CBOMOutputFile` observes contextual evidence during node dispatch and algorithms when
 creating their components. The algorithm path also covers nested assets and protocol
 cipher-suite constituents. At `getBom()`, the collector returns a snapshot of the
 collected behaviors and `writeBehaviors` attaches them, after the subject and findings.
-A later CycloneDX version writes them where that version keeps behaviors.
 
 Evidence belongs to the output instance for one scan. Unknown contextual identifiers,
 the `NONE` auth kind and unrelated nodes contribute no behaviors. Auth-only scans can
@@ -69,7 +68,7 @@ The mapper is package-private in `com.ibm.output.behavior`.
 
 ## 4. Output contract
 
-Keep the CBOM at CycloneDX 1.6. When behaviors are present, write one
+For both CycloneDX 1.6 and 1.7, when behaviors are present, write one
 `cbomkit:behaviors` property on `bom.metadata.component`. Its value is a JSON string
 with an `instances` array, following the draft 2.0 behavior container shape. This is
 a custom property, not a native CycloneDX 2.0 blueprint.
@@ -226,7 +225,7 @@ crypto component, and contributes to sorted behavior instances with valid applic
 references. They also cover empty output, auth-only evidence, instance IDs that stay
 the same as behaviors grow and with or without a subject, the named subject as actor,
 repeated writes and algorithms nested
-in protocol cipher suites. Serialized output is validated against the CycloneDX 1.6
+in protocol cipher suites. Serialized output is validated against the selected CycloneDX
 schema, and the property value is checked as a JSON string.
 
 Run `mvn -pl java,output -am test spotless:check checkstyle:check` for the affected

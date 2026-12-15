@@ -215,6 +215,36 @@ class OutputFileJobTest {
     }
 
     @Test
+    void canPinCycloneDx16ForThisAnalysis() throws Exception {
+        findings.add(new AES(new DetectionLocation("Test.java", 1, 0)));
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_OUTPUT_NAME, tempDir.resolve("cbom").toString())
+                        .setProperty(Constants.CBOM_SPEC_VERSION, "1.6");
+        jobWithScanner().execute(settings::asConfig);
+
+        JsonNode report = new ObjectMapper().readTree(tempDir.resolve("cbom.json").toFile());
+        assertThat(report.required("specVersion").asText()).isEqualTo("1.6");
+        assertThat(report.findValues("algorithmFamily")).isEmpty();
+    }
+
+    @Test
+    void unsupportedSpecVersionFailsAndReleasesFindings() {
+        findings.add(new AES(new DetectionLocation("Test.java", 1, 0)));
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_OUTPUT_NAME, tempDir.resolve("cbom").toString())
+                        .setProperty(Constants.CBOM_SPEC_VERSION, "1.5");
+        assertThatThrownBy(() -> jobWithScanner().execute(settings::asConfig))
+                .isInstanceOf(MessageException.class)
+                .hasMessageContaining(Constants.CBOM_SPEC_VERSION)
+                .hasMessageContaining("1.5")
+                .hasMessageContaining("Expected one of 1.6, 1.7.");
+        assertThat(findings).isEmpty();
+        assertThat(tempDir.resolve("cbom.json")).doesNotExist();
+    }
+
+    @Test
     void savedCbomStatesItsSubjectStageAndCoverage() throws Exception {
         DetectionLocation location = new DetectionLocation("Test.java", 1, 0, List.of(), "test");
         findings.add(new AES(location));
@@ -229,6 +259,8 @@ class OutputFileJobTest {
 
         // The PKIC profiles read the subject, stage and coverage from these fields (P3 to P6).
         JsonNode document = new ObjectMapper().readTree(tempDir.resolve("cbom.json").toFile());
+        assertThat(document.required("specVersion").asText()).isEqualTo("1.7");
+        assertThat(document.findValuesAsText("algorithmFamily")).containsExactly("AES");
         assertThat(document.at("/metadata/component/name").asText()).isEqualTo("checkout");
         assertThat(document.at("/metadata/component/version").asText()).isEqualTo("1.4.0");
         assertThat(document.at("/metadata/component/purl").asText())

@@ -61,6 +61,18 @@ class PluginTest {
         assertThat(behaviors.global()).isTrue();
         assertThat(behaviors.configScopes()).containsExactly(ConfigScope.PROJECT);
 
+        PropertyDefinition specVersion =
+                extensions.stream()
+                        .filter(PropertyDefinition.class::isInstance)
+                        .map(PropertyDefinition.class::cast)
+                        .filter(property -> property.key().equals(Constants.CBOM_SPEC_VERSION))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(specVersion.configScopes()).containsExactly(ConfigScope.PROJECT);
+        assertThat(specVersion.type()).isEqualTo(PropertyType.SINGLE_SELECT_LIST);
+        assertThat(specVersion.options()).containsExactly("1.6", "1.7");
+        assertThat(specVersion.defaultValue()).isEqualTo("1.7");
+
         // The library releases are a project setting, read before any file is scanned.
         PropertyDefinition libraries =
                 extensions.stream()

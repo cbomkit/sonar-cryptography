@@ -303,7 +303,10 @@ class CryptoBehaviorMetadataTest {
     @Test
     void serializesAsAValidCycloneDx16Property() throws Exception {
         // Generate the actual 1.6 document, including the JSON-encoded property value.
-        final Bom bom = bomOf(List.of(new ContextualEvidence("JWT", loc)));
+        final Bom bom =
+                bomOf(
+                        CBOMOptions.builder().specVersion(org.cyclonedx.Version.VERSION_16),
+                        List.of(new ContextualEvidence("JWT", loc)));
         final String serialized =
                 BomGeneratorFactory.createJson(org.cyclonedx.Version.VERSION_16, bom)
                         .toJsonString();

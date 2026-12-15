@@ -295,9 +295,9 @@ class SecuredByTest {
 
     private JsonNode serialize(CBOMOutputFile output) throws Exception {
         // Validate the actual serialized report rather than only its Java model.
-        String serialized =
-                BomGeneratorFactory.createJson(Version.VERSION_16, output.getBom()).toJsonString();
-        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        Version version = output.getOptions().specVersion();
+        String serialized = BomGeneratorFactory.createJson(version, output.getBom()).toJsonString();
+        assertThat(new JsonParser().validate(serialized, version)).isEmpty();
         return json.readTree(serialized);
     }
 

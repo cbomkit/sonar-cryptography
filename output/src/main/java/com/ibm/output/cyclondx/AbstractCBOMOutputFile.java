@@ -73,7 +73,28 @@ public abstract class AbstractCBOMOutputFile extends AbstractOutputFile {
 
     /** The CycloneDX version the document is written in. */
     @Nonnull
-    protected abstract Version schemaVersion();
+    protected Version schemaVersion() {
+        return options.specVersion();
+    }
+
+    /**
+     * CycloneDX Core populates the read-only specVersion only on parsing or serialization. Carry it
+     * on the in-memory document too: the standalone library receives just this Bom and may
+     * serialize it much later.
+     */
+    private static final class VersionedBom extends Bom {
+        private final Version schema;
+
+        private VersionedBom(@Nonnull Version schema) {
+            this.schema = schema;
+        }
+
+        @Override
+        public String getSpecVersion() {
+            final String serialized = super.getSpecVersion();
+            return serialized == null ? schema.getVersionString() : serialized;
+        }
+    }
 
     /** Names the tool that produced the document. */
     protected abstract void writeTool(@Nonnull Bom bom, @Nonnull CBOMOptions.Tool tool);
@@ -107,7 +128,7 @@ public abstract class AbstractCBOMOutputFile extends AbstractOutputFile {
 
     @Nonnull
     public final Bom getBom() {
-        final Bom bom = new Bom();
+        final Bom bom = new VersionedBom(schemaVersion());
         bom.setSerialNumber("urn:uuid:" + UUID.randomUUID());
 
         final Metadata metadata = new Metadata();

@@ -19,8 +19,10 @@
  */
 package com.ibm.plugin;
 
+import com.ibm.output.cyclondx.CBOMOptions;
 import java.util.List;
 import javax.annotation.Nonnull;
+import org.cyclonedx.Version;
 import org.sonar.api.PropertyType;
 import org.sonar.api.config.PropertyDefinition;
 import org.sonar.api.config.PropertyDefinition.ConfigScope;
@@ -37,6 +39,18 @@ public final class Configuration {
                         .name("CBOM filename")
                         .description("Filename for the generated CBOM")
                         .defaultValue(Constants.CBOM_OUTPUT_NAME_DEFAULT)
+                        .build(),
+                PropertyDefinition.builder(Constants.CBOM_SPEC_VERSION)
+                        .onConfigScopes(ConfigScope.PROJECT)
+                        .subCategory(Constants.SUB_CATEGORY_GENERAL)
+                        .name("CBOM specification version")
+                        .description("CycloneDX version of the generated CBOM.")
+                        .type(PropertyType.SINGLE_SELECT_LIST)
+                        .options(
+                                CBOMOptions.SUPPORTED_VERSIONS.stream()
+                                        .map(Version::getVersionString)
+                                        .toList())
+                        .defaultValue(CBOMOptions.DEFAULT.specVersion().getVersionString())
                         .build(),
                 PropertyDefinition.builder(Constants.CBOM_PURL)
                         .onConfigScopes(ConfigScope.PROJECT)

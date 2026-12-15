@@ -47,7 +47,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
-import org.cyclonedx.Version;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -335,7 +334,8 @@ class CertificateTest {
         Path file = Files.createTempFile(tempDir, "cbom-", ".json");
         output.saveTo(file.toFile());
         String serialized = Files.readString(file);
-        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        assertThat(new JsonParser().validate(serialized, output.getOptions().specVersion()))
+                .isEmpty();
         return json.readTree(serialized);
     }
 

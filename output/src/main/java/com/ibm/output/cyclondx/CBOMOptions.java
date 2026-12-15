@@ -22,15 +22,16 @@ package com.ibm.output.cyclondx;
 import com.github.packageurl.PackageURL;
 import com.ibm.output.Constants;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.cyclonedx.Version;
 import org.cyclonedx.model.LifecycleChoice;
 
 /**
- * How a caller configures a CBOM, independent of the CycloneDX version it is written in. The caller
- * that creates the output file sets them, because only it knows what was scanned and where.
+ * Settings for one analysis, shared by all its CBOMs.
  *
  * @param projectDirectory the root evidence locations are made relative to, or {@code null} to keep
  *     the locations the scanners supply
@@ -39,15 +40,24 @@ import org.cyclonedx.model.LifecycleChoice;
  *     an experimental feature
  * @param phase the single lifecycle phase the findings describe
  * @param tool the tool that produced the CBOM
+ * @param specVersion the CycloneDX specification used for mapping and serialization
  */
 public record CBOMOptions(
         @Nullable Path projectDirectory,
         @Nullable PackageURL subject,
         boolean behaviorsEnabled,
         @Nonnull LifecycleChoice.Phase phase,
-        @Nonnull Tool tool) {
+        @Nonnull Tool tool,
+        @Nonnull Version specVersion) {
 
-    /** A source scan by the plugin, with no project root, subject or behaviors. */
+    /** Oldest first. Only versions with a mapping can become the default. */
+    public static final List<Version> SUPPORTED_VERSIONS =
+            CBOMMapping.BY_VERSION.keySet().stream().sorted().toList();
+
+    /**
+     * A source scan by the plugin in the latest supported CycloneDX version, with no project root,
+     * subject or behaviors.
+     */
     public static final CBOMOptions DEFAULT =
             new CBOMOptions(
                     null,
@@ -57,19 +67,16 @@ public record CBOMOptions(
                     new Tool(
                             Constants.SCANNER_NAME,
                             Constants.SCANNER_VENDOR,
-                            Constants.SCANNER_VERSION));
+                            Constants.SCANNER_VERSION),
+                    SUPPORTED_VERSIONS.getLast());
 
     public CBOMOptions {
         Objects.requireNonNull(phase, "phase");
         Objects.requireNonNull(tool, "tool");
-    }
-
-    /** Use the source scanner's phase and tool. */
-    public CBOMOptions(
-            @Nullable Path projectDirectory,
-            @Nullable PackageURL subject,
-            boolean behaviorsEnabled) {
-        this(projectDirectory, subject, behaviorsEnabled, DEFAULT.phase(), DEFAULT.tool());
+        Objects.requireNonNull(specVersion, "specVersion");
+        if (!SUPPORTED_VERSIONS.contains(specVersion)) {
+            throw new IllegalArgumentException("Unsupported CycloneDX version: " + specVersion);
+        }
     }
 
     /** The producer's identity, with a version if known. */
@@ -83,6 +90,13 @@ public record CBOMOptions(
     @Nonnull
     public static Builder builder() {
         return new Builder();
+    }
+
+    @Nonnull
+    public static Optional<Version> supportedVersion(@Nullable String value) {
+        return SUPPORTED_VERSIONS.stream()
+                .filter(version -> version.getVersionString().equals(value))
+                .findFirst();
     }
 
     @Nonnull
@@ -103,7 +117,8 @@ public record CBOMOptions(
                 .subject(subject)
                 .behaviorsEnabled(behaviorsEnabled)
                 .phase(phase)
-                .tool(tool);
+                .tool(tool)
+                .specVersion(specVersion);
     }
 
     public static final class Builder {
@@ -112,6 +127,7 @@ public record CBOMOptions(
         private boolean behaviorsEnabled;
         @Nonnull private LifecycleChoice.Phase phase = DEFAULT.phase();
         @Nonnull private Tool tool = DEFAULT.tool();
+        @Nonnull private Version specVersion = DEFAULT.specVersion();
 
         private Builder() {}
 
@@ -146,8 +162,15 @@ public record CBOMOptions(
         }
 
         @Nonnull
+        public Builder specVersion(@Nonnull Version specVersion) {
+            this.specVersion = specVersion;
+            return this;
+        }
+
+        @Nonnull
         public CBOMOptions build() {
-            return new CBOMOptions(projectDirectory, subject, behaviorsEnabled, phase, tool);
+            return new CBOMOptions(
+                    projectDirectory, subject, behaviorsEnabled, phase, tool, specVersion);
         }
     }
 }

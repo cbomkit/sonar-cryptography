@@ -32,8 +32,8 @@ import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
+import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.PublicKeyEncryption;
-import com.ibm.mapper.model.Signature;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -125,12 +125,12 @@ class GoCryptoRSASignPSSTest extends TestBase {
 
         // RSA (Signature)
         INode rsaNode = nodes.get(0);
-        assertThat(rsaNode.getKind()).isEqualTo(Signature.class);
-        assertThat(rsaNode.asString()).isEqualTo("RSA-PKCS1-1.5");
+        assertThat(rsaNode.getKind()).isEqualTo(ProbabilisticSignatureScheme.class);
+        assertThat(rsaNode.asString()).isEqualTo("RSA-PSS");
 
         // Oid
         INode oidNode = rsaNode.getChildren().get(Oid.class);
         assertThat(oidNode).isNotNull();
-        assertThat(oidNode.asString()).isEqualTo("1.2.840.113549.1.1.1");
+        assertThat(oidNode.asString()).isEqualTo("1.2.840.113549.1.1.10");
     }
 }

@@ -27,8 +27,10 @@ import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.cyclonedx.Version;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.CoreProperties;
@@ -82,6 +84,7 @@ public class OutputFileJob implements PostJob {
             final CBOMOptions options =
                     CBOMOptions.builder()
                             .projectDirectory(projectDirectory)
+                            .specVersion(specVersion(postJobContext.config()))
                             .subject(subject(postJobContext.config()))
                             .behaviorsEnabled(behaviorsEnabled)
                             .build();
@@ -107,6 +110,24 @@ public class OutputFileJob implements PostJob {
             LOGGER.debug(scannerManager.heapAttribution().format());
         }
         scannerManager.reset();
+    }
+
+    @Nonnull
+    private static Version specVersion(@Nonnull Configuration config) {
+        final String value = config.get(Constants.CBOM_SPEC_VERSION).orElse("").strip();
+        if (value.isEmpty()) {
+            return CBOMOptions.DEFAULT.specVersion();
+        }
+        return CBOMOptions.supportedVersion(value)
+                .orElseThrow(() ->
+                        MessageException.of(
+                                "Invalid value for %s: %s. Expected one of %s."
+                                        .formatted(
+                                                Constants.CBOM_SPEC_VERSION,
+                                                value,
+                                                CBOMOptions.SUPPORTED_VERSIONS.stream()
+                                                        .map(Version::getVersionString)
+                                                        .collect(Collectors.joining(", ")))));
     }
 
     /**

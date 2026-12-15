@@ -63,21 +63,21 @@ class DotNetCoseTest extends TestBase {
 
         switch (findingId) {
             // the RSA overload: key, padding, hash
-            case 0 -> assertSigning(node, "RSA-PSS", "PSS", "SHA-256");
+            case 0 -> assertSigning(node, "RSA-PSS", null, "SHA-256");
             case 1 -> assertSigning(node, "RSA-PKCS1-1.5-SHA-384", "PKCS1", "SHA-384");
             // the overload for ECDSA: key, hash. Without a padding the algorithm is not knowable,
             // so none is invented and the digest becomes the root.
             case 2 -> assertSigning(node, "SHA-256", null, null);
             // the RSA overload with a protected header map
-            case 3 -> assertSigning(node, "RSA-PSS", "PSS", "SHA-512");
+            case 3 -> assertSigning(node, "RSA-PSS", null, "SHA-512");
             // the ECDSA overload with both header maps
             case 4 -> assertSigning(node, "SHA-384", null, null);
             // a weak hash is reported as written, not corrected
             case 5 -> assertSigning(node, "RSA-PKCS1-1.5-SHA-1", "PKCS1", "SHA-1");
             // keyword arguments written hash, padding, key: not the declared order
-            case 6 -> assertSigning(node, "RSA-PSS", "PSS", "SHA-256");
+            case 6 -> assertSigning(node, "RSA-PSS", null, "SHA-256");
             // the hash is a method parameter: absent, the padding still names the algorithm
-            case 7 -> assertSigning(node, "RSA-PSS", "PSS", null);
+            case 7 -> assertSigning(node, "RSA-PSS", null, null);
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }
     }

@@ -30,7 +30,6 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import org.cyclonedx.Version;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -100,7 +99,8 @@ class CredentialTest {
         Path report = root.resolve("cbom.json");
         output.saveTo(report.toFile());
         String serialized = Files.readString(report);
-        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        assertThat(new JsonParser().validate(serialized, output.getOptions().specVersion()))
+                .isEmpty();
         assertThat(serialized).doesNotContain(field, value);
 
         // Exact material and occurrence objects also rule out a value or source excerpt.

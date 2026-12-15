@@ -100,9 +100,10 @@ class SharedCollectorTest {
         assertThat(occurrencesOf(bom, "SHA-384")).containsExactly(tuple("second/src/Hash.java", 5));
         assertThat(bom.getComponents()).extracting(Component::getName).doesNotHaveDuplicates();
 
-        // The report is valid CycloneDX 1.6, and every dependency names a component in it.
-        String serialized = BomGeneratorFactory.createJson(Version.VERSION_16, bom).toJsonString();
-        assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
+        // The report is valid CycloneDX, and every dependency names a component in it.
+        Version version = collected.getOptions().specVersion();
+        String serialized = BomGeneratorFactory.createJson(version, bom).toJsonString();
+        assertThat(new JsonParser().validate(serialized, version)).isEmpty();
         Set<String> refs = new HashSet<>();
         bom.getComponents().forEach(c -> assertThat(refs.add(c.getBomRef())).isTrue());
         for (Dependency dependency : bom.getDependencies()) {
