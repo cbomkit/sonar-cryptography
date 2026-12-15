@@ -167,21 +167,35 @@ differ from the runtime API:
 
 ### Python DICOM
 
-The [pydicom profile](profiles/pydicom.json) measures
-[`pydicom.uid.generate_uid`](https://pydicom.github.io/pydicom/stable/reference/generated/pydicom.uid.generate_uid.html).
-The first PyPI wheel in the 1.0 line is 1.0.1. A match means the rule recognizes
-the generator. It reports SHA-512 only on the hashing path: `prefix=None` selects
-a UUID since 1.3, and omitted or `None` entropy sources select a random suffix
-since 3.0. An empty list still hashes the empty string.
+The [pydicom profile](profiles/pydicom.json) starts at 1.0.1, the first PyPI
+wheel in the 1.0 line. It counts
+[`generate_uid`](https://pydicom.github.io/pydicom/stable/reference/generated/pydicom.uid.generate_uid.html)
+once across its different paths. The rule reports SHA-512 only on the hashing
+path: `prefix=None` selects a UUID since 1.3, and omitted or `None` entropy
+sources select a random suffix since 3.0. An empty list still hashes the empty
+string.
 
-The [pynetdicom profile](profiles/pynetdicom.json) counts association and server
-entry points on
+Since 2.1, the profile also counts three SHA-256 helpers in
+[`pydicom.data.download`](https://github.com/pydicom/pydicom/blob/v3.0.0/src/pydicom/data/download.py):
+`calculate_file_hash`, `data_file_hash_check` and `data_path_with_download`
+(`check_hash=True` by default). The rules miss all three. `get_cached_filehash`
+only reads a stored checksum, so it does not count.
+
+The [pynetdicom profile](profiles/pynetdicom.json) counts methods on
 [`pynetdicom.ae.ApplicationEntity`](https://pydicom.github.io/pynetdicom/stable/reference/generated/pynetdicom.ae.ApplicationEntity.html)
 once, including its `AE` alias.
 The rules cover `associate`, `start_server` (added in 1.2) and `make_server`
 (added in 1.5). The uncovered `start` method was deprecated in 1.2 and removed
 in 1.3. The score measures method recognition; TLS detection additionally
 requires a recognizable SSL context.
+
+Since 1.2, the profile also counts four uncovered calls in
+[`pynetdicom.transport`](https://pydicom.github.io/pynetdicom/stable/reference/transport.html).
+`AssociationServer` and `ThreadedAssociationServer` both accept an `ssl_context`
+at construction. `AssociationSocket.connect` and `AssociationServer.get_request`
+wrap the client and server sockets when TLS is configured. Cribrate measures
+calls, so assignments to `AssociationSocket.tls_args` and
+`AssociationServer.ssl_context` are outside the score.
 
 ### Review a new library release
 

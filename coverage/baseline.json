@@ -7869,16 +7869,17 @@
       "version": "2.1.0",
       "library": "pydicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 50,
+      "completePercent": 50,
+      "eligible": 2,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 1,
+      "entryPoints": 4,
       "coveredEntryPoints": 1,
       "unclassified": 0,
       "drift": 0,
       "types": {
+        "pydicom.data.download": {"covered":[],"uncovered":["calculate_file_hash(os.PathLike)","data_file_hash_check(str)","data_path_with_download(str, bool, bool, str | None, bool)"]},
         "pydicom.uid": {"covered":["generate_uid(str | None, list | None)"],"uncovered":[]}
       }
     },
@@ -7887,16 +7888,17 @@
       "version": "2.2.0",
       "library": "pydicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 50,
+      "completePercent": 50,
+      "eligible": 2,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 1,
+      "entryPoints": 4,
       "coveredEntryPoints": 1,
       "unclassified": 0,
       "drift": 0,
       "types": {
+        "pydicom.data.download": {"covered":[],"uncovered":["calculate_file_hash(pathlib.Path)","data_file_hash_check(str)","data_path_with_download(str, bool, bool, str | None, bool)"]},
         "pydicom.uid": {"covered":["generate_uid(str | None, list | None)"],"uncovered":[]}
       }
     },
@@ -7905,16 +7907,17 @@
       "version": "2.3.0",
       "library": "pydicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 50,
+      "completePercent": 50,
+      "eligible": 2,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 1,
+      "entryPoints": 4,
       "coveredEntryPoints": 1,
       "unclassified": 0,
       "drift": 0,
       "types": {
+        "pydicom.data.download": {"covered":[],"uncovered":["calculate_file_hash(pathlib.Path)","data_file_hash_check(str)","data_path_with_download(str, bool, bool, str | None, bool)"]},
         "pydicom.uid": {"covered":["generate_uid(str | None, list | None)"],"uncovered":[]}
       }
     },
@@ -7923,16 +7926,17 @@
       "version": "2.4.0",
       "library": "pydicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 50,
+      "completePercent": 50,
+      "eligible": 2,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 1,
+      "entryPoints": 4,
       "coveredEntryPoints": 1,
       "unclassified": 0,
       "drift": 0,
       "types": {
+        "pydicom.data.download": {"covered":[],"uncovered":["calculate_file_hash(pathlib.Path)","data_file_hash_check(str)","data_path_with_download(str, bool, bool, str | None, bool)"]},
         "pydicom.uid": {"covered":["generate_uid(str | None, list | None)"],"uncovered":[]}
       }
     },
@@ -7941,16 +7945,17 @@
       "version": "3.0.0",
       "library": "pydicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 50,
+      "completePercent": 50,
+      "eligible": 2,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 1,
+      "entryPoints": 4,
       "coveredEntryPoints": 1,
       "unclassified": 0,
       "drift": 0,
       "types": {
+        "pydicom.data.download": {"covered":[],"uncovered":["calculate_file_hash(pathlib.Path)","data_file_hash_check(str)","data_path_with_download(str, bool, bool, str | None, bool)"]},
         "pydicom.uid": {"covered":["generate_uid(str | None, list | None)"],"uncovered":[]}
       }
     },
@@ -7995,17 +8000,20 @@
       "version": "1.2.0",
       "library": "pynetdicom",
       "language": "python",
-      "coveragePercent": 100,
+      "coveragePercent": 25,
       "completePercent": 0,
-      "eligible": 1,
+      "eligible": 4,
       "recognized": 1,
       "complete": 0,
-      "entryPoints": 3,
+      "entryPoints": 7,
       "coveredEntryPoints": 2,
       "unclassified": 0,
       "drift": 0,
       "types": {
-        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","start_server(typing.Any, typing.Any, typing.Any)"],"uncovered":["start(typing.Any)"]}
+        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","start_server(typing.Any, typing.Any, typing.Any)"],"uncovered":["start(typing.Any)"]},
+        "pynetdicom.transport.AssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any)","get_request()"]},
+        "pynetdicom.transport.AssociationSocket": {"covered":[],"uncovered":["connect(typing.Any)"]},
+        "pynetdicom.transport.ThreadedAssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any)"]}
       }
     },
     {
@@ -8013,17 +8021,20 @@
       "version": "1.3.0",
       "library": "pynetdicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 25,
+      "completePercent": 25,
+      "eligible": 4,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 2,
+      "entryPoints": 6,
       "coveredEntryPoints": 2,
       "unclassified": 0,
       "drift": 0,
       "types": {
-        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","start_server(typing.Any, typing.Any, typing.Any, typing.Any)"],"uncovered":[]}
+        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","start_server(typing.Any, typing.Any, typing.Any, typing.Any)"],"uncovered":[]},
+        "pynetdicom.transport.AssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any, typing.Any)","get_request()"]},
+        "pynetdicom.transport.AssociationSocket": {"covered":[],"uncovered":["connect(typing.Any)"]},
+        "pynetdicom.transport.ThreadedAssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any, typing.Any)"]}
       }
     },
     {
@@ -8031,17 +8042,20 @@
       "version": "1.4.0",
       "library": "pynetdicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 25,
+      "completePercent": 25,
+      "eligible": 4,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 2,
+      "entryPoints": 6,
       "coveredEntryPoints": 2,
       "unclassified": 0,
       "drift": 0,
       "types": {
-        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","start_server(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)"],"uncovered":[]}
+        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","start_server(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)"],"uncovered":[]},
+        "pynetdicom.transport.AssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","get_request()"]},
+        "pynetdicom.transport.AssociationSocket": {"covered":[],"uncovered":["connect(typing.Any)"]},
+        "pynetdicom.transport.ThreadedAssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)"]}
       }
     },
     {
@@ -8049,17 +8063,20 @@
       "version": "1.5.0",
       "library": "pynetdicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 25,
+      "completePercent": 25,
+      "eligible": 4,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 3,
+      "entryPoints": 7,
       "coveredEntryPoints": 3,
       "unclassified": 0,
       "drift": 0,
       "types": {
-        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","make_server(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, **kwargs)","start_server(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)"],"uncovered":[]}
+        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","make_server(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, **kwargs)","start_server(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)"],"uncovered":[]},
+        "pynetdicom.transport.AssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","get_request()"]},
+        "pynetdicom.transport.AssociationSocket": {"covered":[],"uncovered":["connect(typing.Any)"]},
+        "pynetdicom.transport.ThreadedAssociationServer": {"covered":[],"uncovered":["<init>(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)"]}
       }
     },
     {
@@ -8067,17 +8084,20 @@
       "version": "2.0.0",
       "library": "pynetdicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 25,
+      "completePercent": 25,
+      "eligible": 4,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 3,
+      "entryPoints": 7,
       "coveredEntryPoints": 3,
       "unclassified": 0,
       "drift": 0,
       "types": {
-        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(str, int, list | None, str, int, list | None, tuple, tuple | None, list | None)","make_server(tuple, str | None, list | None, ssl.SSLContext | None, list | None, type | None, **kwargs)","start_server(tuple, bool, ssl.SSLContext | None, list | None, str | None, list | None)"],"uncovered":[]}
+        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(str, int, list | None, str, int, list | None, tuple, tuple | None, list | None)","make_server(tuple, str | None, list | None, ssl.SSLContext | None, list | None, type | None, **kwargs)","start_server(tuple, bool, ssl.SSLContext | None, list | None, str | None, list | None)"],"uncovered":[]},
+        "pynetdicom.transport.AssociationServer": {"covered":[],"uncovered":["<init>(pynetdicom.ae.ApplicationEntity, tuple, str, list, ssl.SSLContext | None, list, typing.Callable | None)","get_request()"]},
+        "pynetdicom.transport.AssociationSocket": {"covered":[],"uncovered":["connect(pynetdicom.transport.T_CONNECT)"]},
+        "pynetdicom.transport.ThreadedAssociationServer": {"covered":[],"uncovered":["<init>(pynetdicom.ae.ApplicationEntity, tuple, str, list, ssl.SSLContext | None, list, typing.Callable | None)"]}
       }
     },
     {
@@ -8085,17 +8105,20 @@
       "version": "2.1.0",
       "library": "pynetdicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 25,
+      "completePercent": 25,
+      "eligible": 4,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 3,
+      "entryPoints": 7,
       "coveredEntryPoints": 3,
       "unclassified": 0,
       "drift": 0,
       "types": {
-        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(str, int, list | None, str, int, list | None, tuple, tuple | None, list | None)","make_server(tuple, str | None, list | None, ssl.SSLContext | None, list | None, type | None, **kwargs)","start_server(tuple, bool, ssl.SSLContext | None, list | None, str | None, list | None)"],"uncovered":[]}
+        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(str, int, list | None, str, int, list | None, tuple, tuple | None, list | None)","make_server(tuple, str | None, list | None, ssl.SSLContext | None, list | None, type | None, **kwargs)","start_server(tuple, bool, ssl.SSLContext | None, list | None, str | None, list | None)"],"uncovered":[]},
+        "pynetdicom.transport.AssociationServer": {"covered":[],"uncovered":["<init>(pynetdicom.ae.ApplicationEntity, tuple, str, list, ssl.SSLContext | None, list | None, typing.Callable | None)","get_request()"]},
+        "pynetdicom.transport.AssociationSocket": {"covered":[],"uncovered":["connect(pynetdicom.transport.T_CONNECT)"]},
+        "pynetdicom.transport.ThreadedAssociationServer": {"covered":[],"uncovered":["<init>(pynetdicom.ae.ApplicationEntity, tuple, str, list, ssl.SSLContext | None, list | None, typing.Callable | None)"]}
       }
     },
     {
@@ -8103,17 +8126,20 @@
       "version": "3.0.0",
       "library": "pynetdicom",
       "language": "python",
-      "coveragePercent": 100,
-      "completePercent": 100,
-      "eligible": 1,
+      "coveragePercent": 25,
+      "completePercent": 25,
+      "eligible": 4,
       "recognized": 1,
       "complete": 1,
-      "entryPoints": 3,
+      "entryPoints": 7,
       "coveredEntryPoints": 3,
       "unclassified": 0,
       "drift": 0,
       "types": {
-        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(str | tuple, int, list | None, str, int, list | None, tuple | None, tuple | None, list | None)","make_server(tuple, str | None, list | None, ssl.SSLContext | None, list | None, type | None, **kwargs)","start_server(tuple, bool, ssl.SSLContext | None, list | None, str | None, list | None)"],"uncovered":[]}
+        "pynetdicom.ae.ApplicationEntity": {"covered":["associate(str | tuple, int, list | None, str, int, list | None, tuple | None, tuple | None, list | None)","make_server(tuple, str | None, list | None, ssl.SSLContext | None, list | None, type | None, **kwargs)","start_server(tuple, bool, ssl.SSLContext | None, list | None, str | None, list | None)"],"uncovered":[]},
+        "pynetdicom.transport.AssociationServer": {"covered":[],"uncovered":["<init>(pynetdicom.ae.ApplicationEntity, tuple, str, list, ssl.SSLContext | None, list | None, typing.Callable | None)","get_request()"]},
+        "pynetdicom.transport.AssociationSocket": {"covered":[],"uncovered":["connect(pynetdicom.transport.T_CONNECT)"]},
+        "pynetdicom.transport.ThreadedAssociationServer": {"covered":[],"uncovered":["<init>(pynetdicom.ae.ApplicationEntity, tuple, str, list, ssl.SSLContext | None, list | None, typing.Callable | None)"]}
       }
     },
     {

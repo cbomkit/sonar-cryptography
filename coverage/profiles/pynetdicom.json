@@ -1,7 +1,7 @@
 {
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
-  "name": "pynetdicom DICOM associations and servers",
+  "name": "pynetdicom DICOM associations and TLS transport",
   "reviewedVersions": [
     "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0",
     "2.0.0", "2.1.0", "3.0.0"
@@ -14,7 +14,8 @@
   },
   "typeSelection": "explicit",
   "packages": [
-    {"name": "pynetdicom.ae", "recursive": false}
+    {"name": "pynetdicom.ae", "recursive": false},
+    {"name": "pynetdicom.transport", "recursive": false, "since": "1.2"}
   ],
   "families": {
     "DICOM": ["pynetdicom.ae.ApplicationEntity"]
@@ -30,6 +31,25 @@
         {"name": "make_server", "since": "1.5"}
       ],
       "reason": "Public application entity methods that initiate a DICOM association or create a listening server"
+    },
+    "pynetdicom.transport.AssociationSocket": {
+      "family": "DICOM",
+      "since": "1.2",
+      "methodsOnly": true,
+      "methods": ["connect"],
+      "reason": "Wrap the client socket with the TLS context supplied through tls_args when connecting"
+    },
+    "pynetdicom.transport.AssociationServer": {
+      "family": "DICOM",
+      "since": "1.2",
+      "methodsOnly": true,
+      "methods": ["<init>", "get_request"],
+      "reason": "Accept an ssl_context at construction and use it to wrap incoming sockets in get_request"
+    },
+    "pynetdicom.transport.ThreadedAssociationServer": {
+      "family": "DICOM",
+      "since": "1.2",
+      "reason": "Separate server constructor accepting ssl_context; count the inherited get_request only on AssociationServer"
     }
   },
   "factoryMethods": [],
@@ -38,6 +58,7 @@
   "notes": [
     "Count the defining class once, including calls through its pynetdicom.AE alias. Constructing an application entity does not open a connection.",
     "The legacy start method remained available in 1.2 alongside start_server and was removed in 1.3.",
-    "The client tls_args and server ssl_context arguments configure TLS. Coverage measures the connection entry points, not individual context values or negotiated versions."
+    "Cribrate scores calls, not writes to AssociationSocket.tls_args or AssociationServer.ssl_context. Count the methods that apply those settings.",
+    "User identity negotiation transports opaque credentials or tokens; the library does not sign or verify them."
   ]
 }
