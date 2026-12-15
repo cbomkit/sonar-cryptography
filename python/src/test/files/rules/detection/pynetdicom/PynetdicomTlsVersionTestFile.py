@@ -198,3 +198,18 @@ def configure_after_pair_creation():
     ae.associate("localhost", 11112, tls_args=pair)  # Noncompliant {{(Protocol) DICOM}}
     ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_2
     ae.associate("localhost", 11112, tls_args=pair)  # Noncompliant {{(Protocol) DICOM}}
+
+
+def qualified_settings(override):
+    from other_lib import TLSVersion
+    ae = AE()
+    protocol = ssl.PROTOCOL_TLSv1_2
+    ae.start_server(("", 11112), ssl_context=ssl.SSLContext(protocol))  # Noncompliant {{(Protocol) DICOM}}
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ctx.maximum_version = TLSVersion.TLSv1_3
+    ae.start_server(("", 11112), ssl_context=ctx)  # Noncompliant {{(Protocol) DICOM}}
+    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    server.minimum_version = server.maximum_version = ssl.TLSVersion.TLSv1_3
+    if override:
+        server.verify_mode = ssl.CERT_REQUIRED
+    ae.start_server(("", 11112), ssl_context=server)  # Noncompliant {{(Protocol) DICOM}}

@@ -19,6 +19,9 @@
  */
 package com.ibm.engine.language.python;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -40,6 +43,8 @@ import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.Token;
 import org.sonar.plugins.python.api.tree.Tree;
+import org.sonar.plugins.python.api.tree.Tuple;
+import org.sonar.plugins.python.api.tree.UnpackingExpression;
 
 /**
  * Traces Python expressions and identifies their modules and receivers.
@@ -122,11 +127,137 @@ final class PythonExpressionResolver {
         return precedes(value, use) ? Optional.of(value) : Optional.empty();
     }
 
-    static boolean precedes(@Nonnull Tree value, @Nonnull Tree use) {
+    private static boolean precedes(@Nonnull Tree value, @Nonnull Tree use) {
         Token end = value.lastToken();
         Token start = use.firstToken();
         return end.line() < start.line()
                 || (end.line() == start.line() && end.column() < start.column());
+    }
+
+    @Nonnull
+    static Optional<PythonCallFactory.Call> resolveCall(
+            @Nonnull Expression source,
+            @Nonnull Expression use,
+            @Nonnull PythonCallFactory factory) {
+        Expression local = use;
+        Expression origin = source;
+        if (factory.index >= 0) {
+            List<Expression> elements =
+                    switch (source) {
+                        case Tuple tuple -> tuple.elements();
+                        case ListLiteral list -> list.elements().expressions();
+                        default -> List.of();
+                    };
+            if (elements.size() != factory.size
+                    || elements.stream().anyMatch(UnpackingExpression.class::isInstance)) {
+                return Optional.empty();
+            }
+            local = elements.get(factory.index);
+            origin = traceVariable(local).orElse(null);
+        }
+        if (!(origin instanceof CallExpression call)) {
+            return Optional.empty();
+        }
+        String callee = getQualifiedName(call).orElse(null);
+        if (callee == null) {
+            return Optional.empty();
+        }
+        return Optional.of(
+                new PythonCallFactory.Call(
+                        callee, constantArguments(call), constantAttributes(local, use), use));
+    }
+
+    @Nonnull
+    private static Map<String, String> constantArguments(@Nonnull CallExpression call) {
+        Map<String, String> arguments = new HashMap<>();
+        int position = 0;
+        for (var arg : call.arguments()) {
+            if (!(arg instanceof RegularArgument regular)) {
+                return Map.of();
+            }
+            String key =
+                    regular.keywordArgument() == null
+                            ? Integer.toString(position++)
+                            : regular.keywordArgument().name();
+            constantName(regular.expression()).ifPresent(value -> arguments.put(key, value));
+        }
+        return Map.copyOf(arguments);
+    }
+
+    /**
+     * Qualified constants assigned to a local's attributes before a particular use. A conditional,
+     * conflicting or unresolved write invalidates that attribute. An alias can hide writes to any
+     * of them. The use may be later than the expression that put the local in a container.
+     */
+    @Nonnull
+    private static Map<String, String> constantAttributes(
+            @Nonnull Expression local, @Nonnull Tree use) {
+        if (!(local instanceof Name name) || name.symbol() == null) {
+            return Map.of();
+        }
+        Map<String, Optional<String>> values = new HashMap<>();
+        for (Usage usage : name.symbol().usages()) {
+            Tree reference = usage.tree();
+            if (usage.isBindingUsage() || !precedes(reference, use)) {
+                continue;
+            }
+            Tree parent = reference.parent();
+            if (parent instanceof AssignmentStatement || parent instanceof AnnotatedAssignment) {
+                return Map.of();
+            }
+            if (!(parent instanceof QualifiedExpression attribute)
+                    || attribute.qualifier() != reference) {
+                continue;
+            }
+            Tree write = assignmentOf(attribute);
+            if (write == null) {
+                continue;
+            }
+            Expression value =
+                    write instanceof AssignmentStatement assignment
+                            ? assignment.assignedValue()
+                            : ((AnnotatedAssignment) write).assignedValue();
+            if (value != null) {
+                Optional<String> constant =
+                        encloses(write.parent(), use) ? constantName(value) : Optional.empty();
+                values.merge(
+                        attribute.name().name(),
+                        constant,
+                        (previous, next) -> previous.equals(next) ? previous : Optional.empty());
+            }
+        }
+        Map<String, String> resolved = new HashMap<>();
+        values.forEach((key, value) -> value.ifPresent(v -> resolved.put(key, v)));
+        return Map.copyOf(resolved);
+    }
+
+    @Nonnull
+    private static Optional<String> constantName(@Nonnull Expression expression) {
+        return traceVariable(expression)
+                .filter(value -> value instanceof Name || value instanceof QualifiedExpression)
+                .flatMap(PythonExpressionResolver::getQualifiedName);
+    }
+
+    /** Both targets in {@code obj.first = obj.second = value} are writes. */
+    @Nullable private static Tree assignmentOf(@Nonnull QualifiedExpression attribute) {
+        Tree parent = attribute.parent();
+        if (parent instanceof ExpressionList targets
+                && targets.parent() instanceof AssignmentStatement assignment
+                && assignment.lhsExpressions().contains(targets)) {
+            return assignment;
+        }
+        return parent instanceof AnnotatedAssignment annotated && annotated.variable() == attribute
+                ? annotated
+                : null;
+    }
+
+    private static boolean encloses(@Nullable Tree block, @Nonnull Tree use) {
+        for (Tree parent = use.parent(); parent != null; parent = parent.parent()) {
+            if (parent == block) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

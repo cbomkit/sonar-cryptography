@@ -125,3 +125,11 @@ def imported_entity():
     from pynetdicom.ae import ApplicationEntity as Entity
     from ssl import create_default_context as create
     return Entity().associate("localhost", 11112, tls_args=(create(), None))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def wrong_slot_or_shape(hostnames):
+    ctx = ssl.create_default_context()
+    ae = AE()
+    ae.associate("localhost", 11112, tls_args=(None, ctx))  # Noncompliant {{(Protocol) DICOM}}
+    ae.associate("localhost", 11112, tls_args=ctx)  # Noncompliant {{(Protocol) DICOM}}
+    ae.associate("localhost", 11112, tls_args=(ctx, *hostnames))  # Noncompliant {{(Protocol) DICOM}}

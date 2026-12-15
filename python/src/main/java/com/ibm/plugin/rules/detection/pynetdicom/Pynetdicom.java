@@ -20,8 +20,8 @@
 package com.ibm.plugin.rules.detection.pynetdicom;
 
 import com.ibm.engine.detection.MethodMatcher;
+import com.ibm.engine.language.python.PythonCallFactory;
 import com.ibm.engine.model.context.ProtocolContext;
-import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
@@ -45,6 +45,8 @@ public final class Pynetdicom extends DetectionRuleSet<Tree> {
     // `from pynetdicom import AE` (the documented alias) and the class it names
     private static final String[] AE_TYPES = {"pynetdicom.AE", "pynetdicom.ae.ApplicationEntity"};
     private static final String DICOM = "DICOM";
+    private static final PythonCallFactory SSL_CONTEXT =
+            new PythonCallFactory("ssl.SSLContext", "ssl.create_default_context");
 
     // AE.associate(addr, port, contexts, ae_title, max_pdu, ext_neg, bind_address, tls_args,
     // evt_handlers)
@@ -61,8 +63,8 @@ public final class Pynetdicom extends DetectionRuleSet<Tree> {
                     .withOptionalNamedMethodParameter("max_pdu", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("ext_neg", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("bind_address", MethodMatcher.ANY)
-                    .withOptionalNamedMethodParameter("tls_args", "tuple")
-                    .shouldBeDetectedAs(new ProtocolFactory<>())
+                    .withOptionalNamedMethodParameter("tls_args", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(SSL_CONTEXT.atIndex(0, 2))
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("evt_handlers", MethodMatcher.ANY)
                     .buildForContext(new ProtocolContext())
@@ -77,8 +79,8 @@ public final class Pynetdicom extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(DICOM))
                     .withNamedMethodParameter("address", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("block", MethodMatcher.ANY)
-                    .withOptionalNamedMethodParameter("ssl_context", "ssl.SSLContext")
-                    .shouldBeDetectedAs(new ProtocolFactory<>())
+                    .withOptionalNamedMethodParameter("ssl_context", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(SSL_CONTEXT)
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("evt_handlers", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("ae_title", MethodMatcher.ANY)
@@ -96,8 +98,8 @@ public final class Pynetdicom extends DetectionRuleSet<Tree> {
                     .withNamedMethodParameter("address", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("ae_title", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("contexts", MethodMatcher.ANY)
-                    .withOptionalNamedMethodParameter("ssl_context", "ssl.SSLContext")
-                    .shouldBeDetectedAs(new ProtocolFactory<>())
+                    .withOptionalNamedMethodParameter("ssl_context", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(SSL_CONTEXT)
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("evt_handlers", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("server_class", MethodMatcher.ANY)

@@ -218,18 +218,12 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                 clazz, tree, new LinkedList<>(), null, returnEnclosingParam, this);
     }
 
-    /** Resolve one value for an exact parameter, retaining the location to report. */
+    /** Exact rules accept only a single value at the traced argument's source. */
     @Nonnull
-    private Optional<ResolvedValue<Object, Tree>> resolveVariableValue(
+    private List<ResolvedValue<Object, Tree>> resolveVariableValues(
             @Nonnull DetectableParameter<Tree> parameter,
             @Nonnull Expression tree,
-            @Nonnull Expression argument,
-            @Nonnull CallExpression call) {
-        if (PythonSslContext.handles(parameter)) {
-            // A context may have been configured after construction, up to this use.
-            return PythonSslContext.protocol(parameter.getParameterType(), tree, argument)
-                    .map(protocol -> new ResolvedValue<>(protocol, argument));
-        }
+            @Nonnull Expression argument) {
         Optional<?> value;
         if (parameter.getParameterType().equals("int")) {
             boolean positive =
@@ -245,6 +239,9 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             // Preserve the full import path so the rule's factory can validate the package
             // before interpreting the module name as an algorithm.
             value = PythonExpressionResolver.getQualifiedName(tree);
+        } else if (parameter.getiValueFactory() instanceof PythonCallFactory factory) {
+            // Object attributes may change between construction and each use.
+            value = PythonExpressionResolver.resolveCall(tree, argument, factory);
         } else {
             List<ResolvedValue<Object, Tree>> resolvedValues =
                     resolveValuesInInnerScope(Object.class, tree, parameter.getiValueFactory());
@@ -253,7 +250,8 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                             ? Optional.of(resolvedValues.get(0).value())
                             : Optional.empty();
         }
-        return value.map(v -> new ResolvedValue<>(v, call));
+        return value.map(v -> List.of(new ResolvedValue<Object, Tree>(v, tree)))
+                .orElse(Collections.emptyList());
     }
 
     @Override
@@ -584,11 +582,10 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             detectionStore.onDetectedDependingParameter(
                     parameter, source, DetectionStore.Scope.EXPRESSION);
         } else if (parameter instanceof DetectableParameter<Tree> detectableParameter) {
-            resolveVariableValue(detectableParameter, source, argument, call)
-                    .ifPresent(value ->
-                            detectionStore.onReceivingNewDetection(
-                                    new ValueDetection<>(
-                                            value, detectableParameter, call, value.tree())));
+            for (var value : resolveVariableValues(detectableParameter, source, argument)) {
+                detectionStore.onReceivingNewDetection(
+                        new ValueDetection<>(value, detectableParameter, call, call));
+            }
         }
     }
 

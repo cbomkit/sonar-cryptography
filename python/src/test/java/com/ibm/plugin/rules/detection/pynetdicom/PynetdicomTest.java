@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection.pynetdicom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.python.PythonCallFactory;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.ProtocolContext;
 import com.ibm.engine.rule.version.LibrarySelection;
@@ -76,7 +77,8 @@ class PynetdicomTest extends TestBase {
                         "TLS", "TLS", // documented example, list
                         "-", "-", "-", "-", "-", // helper, unknown call, conditional, literals
                         "-", "-", "-", "-", // parameter, attribute, helper, malformed pair
-                        "TLS"); // import aliases and an inline receiver
+                        "TLS", // import aliases and an inline receiver
+                        "-", "-", "-"); // wrong slot, missing pair, unknown pair length
     }
 
     @Test
@@ -122,7 +124,10 @@ class PynetdicomTest extends TestBase {
                         "TLS", // widened through an alias
                         "SSLv3",
                         "TLS", // same pair before and after configuring its context
-                        "TLSv1.2");
+                        "TLSv1.2",
+                        "TLSv1.2", // local bound to a qualified protocol constant
+                        "TLS", // unrelated TLSVersion enum
+                        "TLSv1.3"); // conditional setting unrelated to either bound
     }
 
     @Test
@@ -167,7 +172,7 @@ class PynetdicomTest extends TestBase {
                 .satisfies(child ->
                         assertThat(child.getDetectionValues())
                                 .singleElement()
-                                .isInstanceOf(com.ibm.engine.model.Protocol.class));
+                                .isInstanceOf(PythonCallFactory.Call.class));
         assertThat(protocolNode.getChildren()).as("finding %d", findingId).hasSize(1);
         INode transport = protocolNode.getChildren().values().iterator().next();
         String name = transport.asString();

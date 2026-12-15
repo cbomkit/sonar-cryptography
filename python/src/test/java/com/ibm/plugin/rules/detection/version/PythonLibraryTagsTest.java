@@ -58,7 +58,7 @@ class PythonLibraryTagsTest {
                     "Crypto.", "pycryptodome",
                     "Cryptodome.", "pycryptodome");
 
-    private static final List<String> PLATFORM_PACKAGES = List.of("ssl.");
+    private static final List<String> PLATFORM_PACKAGES = List.of();
 
     @Test
     void everyRuleSetNamesTheLibraryOfItsTypes() {

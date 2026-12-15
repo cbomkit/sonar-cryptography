@@ -104,11 +104,6 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
             return true;
         }
         if (rule.shouldMatchExactTypes()) {
-            if (parameter.isKeywordOptional() && PythonSslContext.handles(parameter)) {
-                // Validate the context at resolution. A factory may return an SSLContext and
-                // the (context, hostname) pair may be a list despite its tuple annotation.
-                return true;
-            }
             if (type.contains(".")) {
                 // A wildcard type cannot disambiguate overloads selected by a key's module.
                 return PythonExpressionResolver.traceVariable(argument)
