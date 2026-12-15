@@ -27,7 +27,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.KeyWrap;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
@@ -63,12 +65,17 @@ public class CBOMTest {
                                 List.of(
                                         new AES(
                                                 KeyWrap.class,
-                                                new DetectionLocation("App.java", 1, 0))));
+                                                new DetectionLocation("App.java", 1, 0)),
+                                        new TLS(
+                                                new NamedGroup(
+                                                        "x25519",
+                                                        new DetectionLocation("App.java", 2, 0)))));
         CBOM cbom = new CBOM(output.getBom());
         JsonNode report = cbom.toJSON();
         assertThat(report.path("specVersion").asText()).isEqualTo(version.getVersionString());
         assertThat(report.findValuesAsText("primitive"))
                 .containsExactly(version == Version.VERSION_16 ? "other" : "key-wrap");
+        assertThat(report.findValues("tlsGroups")).hasSize(version == Version.VERSION_16 ? 0 : 1);
 
         CBOM parsed = CBOM.formJSON(report);
         Path file = directory.resolve("report.json");

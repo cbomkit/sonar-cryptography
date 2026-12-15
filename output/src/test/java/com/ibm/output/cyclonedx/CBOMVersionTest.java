@@ -27,26 +27,41 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
+import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyWrap;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.ANSIX931;
+import com.ibm.mapper.model.algorithms.ANSIX942;
+import com.ibm.mapper.model.algorithms.ANSIX963;
+import com.ibm.mapper.model.algorithms.ClassicMcEliece;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
+import com.ibm.mapper.model.algorithms.Ed448;
 import com.ibm.mapper.model.algorithms.HMAC;
+import com.ibm.mapper.model.algorithms.HSS;
 import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.algorithms.X448;
+import com.ibm.mapper.model.collections.CipherSuiteCollection;
+import com.ibm.mapper.model.curves.Secp256k1;
 import com.ibm.mapper.model.curves.Secp256r1;
+import com.ibm.mapper.model.curves.Sect163k1;
+import com.ibm.mapper.model.curves.Sect571r1;
+import com.ibm.mapper.model.functionality.Encrypt;
+import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS1;
 import com.ibm.mapper.model.protocol.TLS;
@@ -57,6 +72,7 @@ import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.StreamSupport;
 import org.cyclonedx.Version;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -304,9 +320,186 @@ class CBOMVersionTest {
     }
 
     @Test
+    void rsaThatOnlySignsIsNeverAnEncryptionFamily() throws Exception {
+        // The enricher makes such a node a signature. Without it the family stays unknown.
+        final RSA signs = new RSA(LOCATION);
+        signs.put(new PKCS1(LOCATION));
+        signs.put(new Sign(LOCATION));
+        final RSA both = new RSA(2048, LOCATION);
+        both.put(new OAEP(LOCATION));
+        both.put(new Verify(LOCATION));
+        both.put(new Encrypt(LOCATION));
+        final RSA encrypts = new RSA(3072, LOCATION);
+        encrypts.put(new PKCS1(LOCATION));
+        encrypts.put(new Encrypt(LOCATION));
+        final JsonNode report =
+                save(
+                        factory17().createOutputFormat(List.of(signs, both, encrypts)),
+                        Version.VERSION_17);
+        assertThat(algorithm(report, "RSA").has("algorithmFamily")).isFalse();
+        assertThat(algorithm(report, "RSA-OAEP").has("algorithmFamily")).isFalse();
+        assertThat(algorithm(report, "RSA-3072").path("algorithmFamily").asText())
+                .isEqualTo("RSAES-PKCS1");
+    }
+
+    @Test
+    void namesCurvesWithTheRegistrysPrimaryIdentifier() throws Exception {
+        final CBOMOutputFile output =
+                factory17()
+                        .createOutputFormat(
+                                List.of(
+                                        new ECDSA(new Secp256r1(LOCATION), LOCATION),
+                                        new ECDSA(new Sect163k1(LOCATION), LOCATION),
+                                        new ECDSA(new Sect571r1(LOCATION), LOCATION),
+                                        new ECDSA(new Secp256k1(LOCATION), LOCATION),
+                                        new ECDSA(
+                                                new EllipticCurve("x962/prime256v1", LOCATION),
+                                                LOCATION),
+                                        new Ed448(LOCATION)));
+        final JsonNode report = save(output, Version.VERSION_17);
+        assertThat(algorithm(report, "ECDSA-secp256r1").path("ellipticCurve").asText())
+                .isEqualTo("nist/P-256");
+        assertThat(algorithm(report, "ECDSA-sect163k1").path("ellipticCurve").asText())
+                .isEqualTo("nist/K-163");
+        assertThat(algorithm(report, "ECDSA-sect571r1").path("ellipticCurve").asText())
+                .isEqualTo("nist/B-571");
+        // secp256k1 has no NIST name, so its SECG identifier is the primary one.
+        assertThat(algorithm(report, "ECDSA-secp256k1").path("ellipticCurve").asText())
+                .isEqualTo("secg/secp256k1");
+        // A qualified name is the caller's explicit choice.
+        assertThat(algorithm(report, "ECDSA-x962/prime256v1").path("ellipticCurve").asText())
+                .isEqualTo("x962/prime256v1");
+        assertThat(algorithm(report, "Ed448").path("ellipticCurve").asText())
+                .isEqualTo("other/Ed448");
+        // The deprecated free-text field keeps the mapper's name.
+        assertThat(algorithm(report, "ECDSA-sect163k1").path("curve").asText())
+                .isEqualTo("sect163k1");
+    }
+
+    @Test
+    void mapsMapperNamesToTheirRegistryFamilies() throws Exception {
+        final CBOMOutputFile output =
+                factory17()
+                        .createOutputFormat(
+                                List.of(
+                                        new HSS(LOCATION),
+                                        new ANSIX942(LOCATION),
+                                        new ANSIX963(LOCATION),
+                                        new ANSIX931(LOCATION),
+                                        new ClassicMcEliece(LOCATION)));
+        final JsonNode report = save(output, Version.VERSION_17);
+        assertThat(algorithm(report, "HSS").path("algorithmFamily").asText()).isEqualTo("LMS");
+        // Core does not ship these registry families yet. Report them once it does, and never
+        // before, since the bundled schema would reject them.
+        final List<String> families = registryFamilies();
+        for (String name :
+                List.of("ANSI-KDF-X9.42", "ANSI-KDF-X9.63", "ANSI X9.31", "Classic McEliece")) {
+            final JsonNode properties = algorithm(report, name);
+            final String expected =
+                    switch (name) {
+                        case "ANSI X9.31" -> "RSA-X931";
+                        case "Classic McEliece" -> "Classic-McEliece";
+                        default -> "ANSI-KDF";
+                    };
+            if (families.contains(expected)) {
+                assertThat(properties.path("algorithmFamily").asText())
+                        .as(name)
+                        .isEqualTo(expected);
+            } else {
+                assertThat(properties.has("algorithmFamily")).as(name).isFalse();
+            }
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void statesConfiguredNamedGroupsOnTheCipherSuites(Version version) throws Exception {
+        final NamedGroup hybrid = new NamedGroup("X25519MLKEM768", LOCATION);
+        hybrid.put(new X25519(LOCATION));
+        hybrid.put(new MLKEM(768, LOCATION));
+        final TLS suites = new TLS(LOCATION);
+        suites.put(
+                new CipherSuiteCollection(
+                        List.of(
+                                new CipherSuite("TLS_AES_128_GCM_SHA256", LOCATION),
+                                new CipherSuite("TLS_AES_256_GCM_SHA384", LOCATION))));
+        final CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(
+                                List.of(
+                                        new TLS(hybrid),
+                                        new TLS(new NamedGroup("x25519", LOCATION)),
+                                        new TLS(
+                                                new com.ibm.mapper.model.Version(
+                                                        "1.3", LOCATION))));
+        output.add(List.of(new TLS(new NamedGroup("X25519MLKEM768", LOCATION)), suites));
+        final JsonNode report = save(output, version);
+        final JsonNode tls = named(report, "TLS").at("/cryptoProperties/protocolProperties");
+        final JsonNode tls13 = named(report, "TLSv1.3").at("/cryptoProperties/protocolProperties");
+        if (version == Version.VERSION_16) {
+            assertThat(report.findValues("tlsGroups")).isEmpty();
+            assertThat(tls.required("cipherSuites").findValuesAsText("name"))
+                    .containsExactly("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384");
+            return;
+        }
+        // The groups apply to every suite the configuration allows, each named once.
+        for (JsonNode suite : tls.required("cipherSuites")) {
+            assertThat(suite.required("tlsGroups").elements())
+                    .toIterable()
+                    .extracting(JsonNode::asText)
+                    .containsExactly("X25519MLKEM768", "x25519");
+        }
+        assertThat(tls13.has("cipherSuites")).isFalse();
+    }
+
+    @Test
+    void namedGroupsWithoutASuiteGetOneUnnamedSuite() throws Exception {
+        final JsonNode report =
+                save(
+                        factory17()
+                                .createOutputFormat(
+                                        List.of(new TLS(new NamedGroup("secp384r1", LOCATION)))),
+                        Version.VERSION_17);
+        final JsonNode suites =
+                named(report, "TLS").at("/cryptoProperties/protocolProperties/cipherSuites");
+        assertThat(suites).hasSize(1);
+        assertThat(suites.get(0).has("name")).isFalse();
+        assertThat(suites.get(0).required("tlsGroups").get(0).asText()).isEqualTo("secp384r1");
+    }
+
+    @Test
+    void linksNameTheirTargetInCamelCase() throws Exception {
+        final TLS tls = new TLS(LOCATION);
+        tls.put(new X25519(LOCATION));
+        tls.put(new PrivateKey(new ECDSA(LOCATION)));
+        final JsonNode report =
+                save(factory17().createOutputFormat(List.of(tls)), Version.VERSION_17);
+        final JsonNode links =
+                named(report, "TLS")
+                        .at("/cryptoProperties/protocolProperties/relatedCryptographicAssets");
+        assertThat(links.findValuesAsText("type"))
+                .containsExactlyInAnyOrder("algorithm", "privateKey");
+    }
+
+    @Test
     void rejectsSchemasBeforeCryptographicAssets() {
         assertThatThrownBy(() -> CBOMOptions.builder().specVersion(Version.VERSION_15).build())
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static List<String> registryFamilies() throws Exception {
+        final JsonNode schema =
+                new ObjectMapper()
+                        .readTree(
+                                JsonParser.class
+                                        .getClassLoader()
+                                        .getResource("cryptography-defs.schema.json"));
+        return StreamSupport.stream(
+                        schema.at("/definitions/algorithmFamiliesEnum/enum").spliterator(), false)
+                .map(JsonNode::asText)
+                .toList();
     }
 
     private CBOMOutputFileFactory factory17() {

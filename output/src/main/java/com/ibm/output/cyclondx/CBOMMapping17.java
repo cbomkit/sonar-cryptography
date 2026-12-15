@@ -28,15 +28,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.BiFunction;
+import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
+import org.cyclonedx.model.component.crypto.CipherSuite;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.ProtocolProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptographicAsset;
+import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.crypto.enums.ProtocolType;
 import org.cyclonedx.model.component.evidence.Occurrence;
@@ -58,7 +62,8 @@ final class CBOMMapping17 extends CBOMMapping {
         final String curve = CryptographyRegistry.curve(properties.getCurve());
         properties.setEllipticCurve(curve);
         properties.setAlgorithmFamily(
-                CryptographyRegistry.family(node, curve, properties.getPadding()));
+                CryptographyRegistry.family(
+                        node, curve, properties.getPadding(), properties.getCryptoFunctions()));
         return component;
     }
 
@@ -95,58 +100,124 @@ final class CBOMMapping17 extends CBOMMapping {
         // Project the retained references after merging. Rebuild, rather than append, because a
         // caller can read the report repeatedly and add more findings between reads.
         final Map<String, String> types = new HashMap<>();
-        final List<ProtocolProperties> protocols = new ArrayList<>();
+        for (Component component : bom.getComponents()) {
+            final String type = linkType(component.getCryptoProperties());
+            if (type != null) {
+                types.put(component.getBomRef(), type);
+            }
+        }
         for (Component component : bom.getComponents()) {
             final CryptoProperties crypto = component.getCryptoProperties();
             if (crypto == null) {
                 continue;
             }
-            types.put(component.getBomRef(), crypto.getAssetType().getName());
             switch (crypto.getAssetType()) {
-                case CERTIFICATE -> writeCertificateLinks(crypto.getCertificateProperties());
+                case CERTIFICATE -> writeCertificateLinks(crypto.getCertificateProperties(), types);
                 case RELATED_CRYPTO_MATERIAL ->
-                        writeMaterialLinks(crypto.getRelatedCryptoMaterialProperties());
-                case PROTOCOL -> protocols.add(crypto.getProtocolProperties());
+                        writeMaterialLinks(crypto.getRelatedCryptoMaterialProperties(), types);
+                case PROTOCOL -> {
+                    writeProtocolLinks(crypto.getProtocolProperties(), types);
+                    writeTlsGroups(crypto.getProtocolProperties(), registry.namedGroups(component));
+                }
             }
         }
-        // A protocol may refer to assets that follow it in the component list.
-        protocols.forEach(protocol -> writeProtocolLinks(protocol, types));
     }
 
-    private static void writeCertificateLinks(@Nonnull CertificateProperties certificate) {
+    /**
+     * The schema leaves the link type open and gives {@code algorithm}, {@code publicKey} and
+     * {@code privateKey} as examples; its own reports add {@code certificate}. Name every target
+     * that way: the asset type, or the key type for keys, in camel case.
+     */
+    @Nullable private static String linkType(@Nullable CryptoProperties crypto) {
+        if (crypto == null || crypto.getAssetType() == null) {
+            return null;
+        }
+        final RelatedCryptoMaterialProperties material =
+                crypto.getRelatedCryptoMaterialProperties();
+        final String name =
+                crypto.getAssetType() == AssetType.RELATED_CRYPTO_MATERIAL
+                                && material != null
+                                && material.getType() != null
+                        ? material.getType().getName()
+                        : crypto.getAssetType().getName();
+        final StringBuilder camel = new StringBuilder(name.length());
+        boolean upper = false;
+        for (char c : name.toCharArray()) {
+            if (c == '-') {
+                upper = true;
+            } else {
+                camel.append(upper ? Character.toUpperCase(c) : c);
+                upper = false;
+            }
+        }
+        return camel.toString();
+    }
+
+    private static void writeCertificateLinks(
+            @Nonnull CertificateProperties certificate, @Nonnull Map<String, String> types) {
         final List<RelatedCryptographicAsset> links = new ArrayList<>();
-        if (certificate.getSubjectPublicKeyRef() != null) {
-            links.add(link("publicKey", certificate.getSubjectPublicKeyRef()));
-        }
-        if (certificate.getSignatureAlgorithmRef() != null) {
-            links.add(link("algorithm", certificate.getSignatureAlgorithmRef()));
-        }
+        addLink(links, certificate.getSubjectPublicKeyRef(), types);
+        addLink(links, certificate.getSignatureAlgorithmRef(), types);
         certificate.setRelatedCryptographicAssets(links.isEmpty() ? null : links);
     }
 
-    private static void writeMaterialLinks(@Nonnull RelatedCryptoMaterialProperties material) {
+    private static void writeMaterialLinks(
+            @Nonnull RelatedCryptoMaterialProperties material, @Nonnull Map<String, String> types) {
         // securedBy.algorithmRef describes the protecting algorithm and remains a separate field.
-        final String algorithm = material.getAlgorithmRef();
-        material.setRelatedCryptographicAssets(
-                algorithm == null ? null : List.of(link("algorithm", algorithm)));
+        final List<RelatedCryptographicAsset> links = new ArrayList<>();
+        addLink(links, material.getAlgorithmRef(), types);
+        material.setRelatedCryptographicAssets(links.isEmpty() ? null : links);
     }
 
     private static void writeProtocolLinks(
             @Nonnull ProtocolProperties protocol, @Nonnull Map<String, String> types) {
+        final List<RelatedCryptographicAsset> links = new ArrayList<>();
         if (protocol.getCryptoRefArray() != null) {
-            protocol.setRelatedCryptographicAssets(
-                    protocol.getCryptoRefArray().stream()
-                            .filter(types::containsKey)
-                            .map(ref -> link(types.get(ref), ref))
-                            .toList());
+            protocol.getCryptoRefArray().forEach(ref -> addLink(links, ref, types));
+        }
+        protocol.setRelatedCryptographicAssets(links.isEmpty() ? null : links);
+    }
+
+    private static void addLink(
+            @Nonnull List<RelatedCryptographicAsset> links,
+            @Nullable String ref,
+            @Nonnull Map<String, String> types) {
+        final String type = ref == null ? null : types.get(ref);
+        if (type != null) {
+            final RelatedCryptographicAsset asset = new RelatedCryptographicAsset();
+            asset.setType(type);
+            asset.setRef(ref);
+            links.add(asset);
         }
     }
 
-    @Nonnull
-    private static RelatedCryptographicAsset link(@Nonnull String type, @Nonnull String ref) {
-        final RelatedCryptographicAsset asset = new RelatedCryptographicAsset();
-        asset.setType(type);
-        asset.setRef(ref);
-        return asset;
+    /**
+     * 1.7 states TLS named groups only on a cipher suite. The groups configured with a protocol
+     * apply to whichever of its suites is negotiated, so add them to each suite, or to one unnamed
+     * suite when no suite is known.
+     */
+    private static void writeTlsGroups(
+            @Nonnull ProtocolProperties protocol, @Nonnull List<String> groups) {
+        if (groups.isEmpty()) {
+            return;
+        }
+        // Drop the unnamed suite of an earlier read; suites found since then take its place.
+        final List<CipherSuite> suites =
+                protocol.getCipherSuites() == null
+                        ? new ArrayList<>()
+                        : protocol.getCipherSuites().stream()
+                                .filter(suite -> !isGroupsOnly(suite))
+                                .collect(Collectors.toCollection(ArrayList::new));
+        if (suites.isEmpty()) {
+            suites.add(new CipherSuite());
+        }
+        suites.forEach(suite -> suite.setTlsGroups(groups));
+        protocol.setCipherSuites(suites);
+    }
+
+    private static boolean isGroupsOnly(@Nonnull CipherSuite suite) {
+        return suite.getName() == null
+                && suite.getAlgorithms() == null
+                && suite.getIdentifiers() == null;
     }
 }

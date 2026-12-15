@@ -271,6 +271,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                                 createAlgorithmComponent(
                                         registry.protocolRef(node.asString(), ref), algorithm));
         final Component kept = registry.register(parentRef, node, protocol);
+        node.hasChildOfType(NamedGroup.class)
+                .ifPresent(group -> registry.observeNamedGroup(kept, group.asString()));
         addChildren(kept.getBomRef(), node);
         final List<String> refs = registry.dependencyRefs(kept);
         if (!refs.isEmpty()) {
@@ -298,7 +300,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     @Nonnull
     private Occurrence createProtocolOccurrence(@Nonnull Protocol protocol) {
         final Occurrence occurrence = createOccurrence(protocol.getDetectionContext());
-        // Preserve the named-group offer on the TLS occurrence.
+        // 1.6 has no named-group field, so preserve the offer on the TLS occurrence. 1.7 also
+        // states it as tlsGroups.
         protocol.hasChildOfType(NamedGroup.class)
                 .ifPresent(group -> occurrence.setAdditionalContext(group.asString()));
         return occurrence;

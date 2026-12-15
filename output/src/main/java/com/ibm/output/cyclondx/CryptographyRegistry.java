@@ -27,9 +27,12 @@ import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SHA3;
 import com.ibm.mapper.model.algorithms.ascon.Ascon;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.crypto.enums.Padding;
 
 /** Translate mapper names and parameters to identifiers supported by CycloneDX Core. */
@@ -40,8 +43,9 @@ final class CryptographyRegistry {
         if (name == null) {
             return null;
         }
-        // Mappers normalize NIST prime curves to their SEC names. Use one identifier per curve
-        // even when another scanner supplies a different alias.
+        // Use the registry's primary identifier: the standard body's name where the curve has one
+        // (nist/P-256, nist/K-163), not one of its aliases. A name already qualified with its
+        // namespace, or one without an alias, resolves directly.
         final String key = name.toLowerCase(Locale.ROOT);
         final String alias =
                 switch (key) {
@@ -50,6 +54,16 @@ final class CryptographyRegistry {
                     case "secp256r1", "prime256v1", "nistp256" -> "p-256";
                     case "secp384r1", "nistp384" -> "p-384";
                     case "secp521r1", "nistp521" -> "p-521";
+                    case "sect163k1" -> "k-163";
+                    case "sect233k1" -> "k-233";
+                    case "sect283k1" -> "k-283";
+                    case "sect409k1" -> "k-409";
+                    case "sect571k1" -> "k-571";
+                    case "sect163r2" -> "b-163";
+                    case "sect233r1" -> "b-233";
+                    case "sect283r1" -> "b-283";
+                    case "sect409r1" -> "b-409";
+                    case "sect571r1" -> "b-571";
                     case "edwards25519" -> "ed25519";
                     case "edwards448" -> "ed448";
                     case "x25519" -> "curve25519";
@@ -60,15 +74,21 @@ final class CryptographyRegistry {
     }
 
     @Nullable static String family(
-            @Nonnull Algorithm node, @Nullable String curve, @Nullable Padding padding) {
-        final String family = familyName(node, curve, padding);
+            @Nonnull Algorithm node,
+            @Nullable String curve,
+            @Nullable Padding padding,
+            @Nullable List<CryptoFunction> functions) {
+        final String family = familyName(node, curve, padding, functions);
         return family != null && GeneratedCryptographyRegistry.FAMILIES.contains(family)
                 ? family
                 : null;
     }
 
     @Nullable private static String familyName(
-            @Nonnull Algorithm node, @Nullable String curve, @Nullable Padding padding) {
+            @Nonnull Algorithm node,
+            @Nullable String curve,
+            @Nullable Padding padding,
+            @Nullable List<CryptoFunction> functions) {
         if (node instanceof SHA2) {
             return "SHA-2";
         }
@@ -83,10 +103,13 @@ final class CryptographyRegistry {
         }
         // getName() is the mapper's base name, preserved on recasts. asString() also contains
         // parameters and may include other algorithms, so do not infer families from its prefixes.
+        // The registry adds families independently of Core; those not yet in the bundled copy are
+        // dropped by family() until Core ships them.
         final String name = node.getName();
         return switch (name) {
-            case "RSA" -> rsaFamily(node, padding);
+            case "RSA" -> rsaFamily(node, padding, functions);
             case "RSA-PSS" -> "RSASSA-PSS";
+            case "ANSI X9.31" -> "RSA-X931";
             case "x25519", "x448", "XDH" -> "ECDH";
             case "Ed25519", "Ed448" -> "EdDSA";
             case "SHAKE", "cSHAKE", "KMAC", "ParallelHash", "TupleHash" -> "SHA-3";
@@ -95,7 +118,10 @@ final class CryptographyRegistry {
             case "HashML-DSA" -> "ML-DSA";
             case "HashSLH-DSA" -> "SLH-DSA";
             case "XMSSMT" -> "XMSS";
+            case "HSS" -> "LMS";
             case "FFMQV", "ECMQV" -> "MQV";
+            case "ANSI-KDF-X9.42", "ANSI-KDF-X9.63" -> "ANSI-KDF";
+            case "Classic McEliece" -> "Classic-McEliece";
             case "GOST28147",
                     "GOST341194",
                     "GOSTR341012",
@@ -109,21 +135,36 @@ final class CryptographyRegistry {
         };
     }
 
-    @Nullable private static String rsaFamily(@Nonnull Algorithm node, @Nullable Padding padding) {
+    /**
+     * RSA names a key, not a scheme. The enricher recasts RSA signatures as signature nodes, so an
+     * encryption node is a scheme only when its padding says which one and it does not also sign. A
+     * node that both signs and encrypts is one key used for two schemes.
+     */
+    @Nullable private static String rsaFamily(
+            @Nonnull Algorithm node,
+            @Nullable Padding padding,
+            @Nullable List<CryptoFunction> functions) {
         if (node.is(Signature.class)) {
             // The mapper represents PSS separately from plain RSA signatures.
             return "RSASSA-PKCS1";
         }
-        if (node.is(PublicKeyEncryption.class)) {
-            if (padding == Padding.OAEP) {
-                return "RSAES-OAEP";
-            }
-            if (padding == Padding.PKCS1V15) {
-                return "RSAES-PKCS1";
-            }
+        if (!node.is(PublicKeyEncryption.class)
+                || uses(functions, CryptoFunction.SIGN, CryptoFunction.VERIFY)) {
+            return null;
         }
-        // A bare RSA key does not say which encryption scheme the application uses.
+        if (padding == Padding.OAEP) {
+            return "RSAES-OAEP";
+        }
+        if (padding == Padding.PKCS1V15) {
+            return "RSAES-PKCS1";
+        }
+        // A bare RSA key does not say which scheme the application uses.
         return null;
+    }
+
+    private static boolean uses(
+            @Nullable List<CryptoFunction> functions, @Nonnull CryptoFunction... any) {
+        return functions != null && Arrays.stream(any).anyMatch(functions::contains);
     }
 
     @Nullable private static String ecFamily(@Nonnull Algorithm node, @Nullable String curve) {

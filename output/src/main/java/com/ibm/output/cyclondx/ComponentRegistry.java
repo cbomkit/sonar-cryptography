@@ -22,9 +22,12 @@ package com.ibm.output.cyclondx;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.model.Bom;
@@ -42,6 +45,7 @@ final class ComponentRegistry {
     @Nonnull private final Map<Id, Component> components = new LinkedHashMap<>();
     @Nonnull private final Map<String, Dependency> dependencies = new LinkedHashMap<>();
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
+    @Nonnull private final Map<String, Set<String>> namedGroups = new HashMap<>();
 
     @Nonnull
     Component register(
@@ -92,6 +96,16 @@ final class ComponentRegistry {
         return parent == null
                 ? List.of()
                 : parent.getDependencies().stream().map(Dependency::getRef).toList();
+    }
+
+    /** A TLS named group configured with the protocol component, in order of first detection. */
+    void observeNamedGroup(@Nonnull Component protocol, @Nonnull String group) {
+        namedGroups.computeIfAbsent(protocol.getBomRef(), ref -> new LinkedHashSet<>()).add(group);
+    }
+
+    @Nonnull
+    List<String> namedGroups(@Nonnull Component protocol) {
+        return List.copyOf(namedGroups.getOrDefault(protocol.getBomRef(), Set.of()));
     }
 
     void writeTo(@Nonnull Bom bom) {

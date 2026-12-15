@@ -238,7 +238,8 @@ class OutputFileJobTest {
         assertThatThrownBy(() -> jobWithScanner().execute(settings::asConfig))
                 .isInstanceOf(MessageException.class)
                 .hasMessageContaining(Constants.CBOM_SPEC_VERSION)
-                .hasMessageContaining("1.5");
+                .hasMessageContaining("1.5")
+                .hasMessageContaining("Expected one of 1.6, 1.7.");
         assertThat(findings).isEmpty();
         assertThat(tempDir.resolve("cbom.json")).doesNotExist();
     }

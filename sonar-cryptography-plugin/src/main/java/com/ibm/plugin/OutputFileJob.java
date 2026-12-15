@@ -27,6 +27,7 @@ import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.Version;
@@ -120,8 +121,13 @@ public class OutputFileJob implements PostJob {
         return CBOMOptions.supportedVersion(value)
                 .orElseThrow(() ->
                         MessageException.of(
-                                "Invalid value for %s: %s. Expected 1.6 or 1.7."
-                                        .formatted(Constants.CBOM_SPEC_VERSION, value)));
+                                "Invalid value for %s: %s. Expected one of %s."
+                                        .formatted(
+                                                Constants.CBOM_SPEC_VERSION,
+                                                value,
+                                                CBOMOptions.SUPPORTED_VERSIONS.stream()
+                                                        .map(Version::getVersionString)
+                                                        .collect(Collectors.joining(", ")))));
     }
 
     /**
