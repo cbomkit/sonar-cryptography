@@ -35,10 +35,6 @@ public record PythonScanContext(
         @Nonnull PythonVisitorContext pythonVisitorContext, @Nullable Path projectDirectory)
         implements IScanContext<PythonCheck, Tree> {
 
-    public PythonScanContext(@Nonnull PythonVisitorContext pythonVisitorContext) {
-        this(pythonVisitorContext, null);
-    }
-
     @Override
     public void reportIssue(
             @Nonnull PythonCheck currentRule, @Nonnull Tree tree, @Nonnull String message) {

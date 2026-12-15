@@ -31,10 +31,6 @@ import org.sonar.plugins.java.api.tree.Tree;
 public record JavaScanContext(
         @Nonnull JavaFileScannerContext javaFileScannerContext, @Nullable Path projectDirectory)
         implements IScanContext<JavaCheck, Tree> {
-    public JavaScanContext(@Nonnull JavaFileScannerContext javaFileScannerContext) {
-        this(javaFileScannerContext, null);
-    }
-
     @Override
     public void reportIssue(
             @Nonnull JavaCheck currentRule, @Nonnull Tree tree, @Nonnull String message) {

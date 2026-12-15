@@ -71,11 +71,6 @@ public class CryptoCSharpSensor implements Sensor {
 
     @Override
     public void execute(@Nonnull SensorContext context) {
-        execute(context, checks);
-    }
-
-    public static void execute(
-            @Nonnull SensorContext context, @Nonnull Collection<CSharpCheck> checks) {
         execute(context, checks, null);
     }
 

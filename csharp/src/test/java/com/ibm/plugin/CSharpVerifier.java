@@ -109,7 +109,7 @@ public final class CSharpVerifier {
 
         CSharpScanContext scanContext =
                 new CSharpScanContext(
-                        sensorContext, inputFile, CSharpScannerRuleDefinition.REPOSITORY_KEY);
+                        sensorContext, inputFile, CSharpScannerRuleDefinition.REPOSITORY_KEY, null);
 
         for (CSharpBlockTree blockTree : methodBodies) {
             check.scan(scanContext, blockTree);

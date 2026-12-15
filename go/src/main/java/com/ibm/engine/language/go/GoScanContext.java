@@ -37,10 +37,6 @@ import org.sonar.plugins.go.api.checks.GoCheck;
 public record GoScanContext(@Nonnull CheckContext checkContext, @Nullable Path projectDirectory)
         implements IScanContext<GoCheck, Tree> {
 
-    public GoScanContext(@Nonnull CheckContext checkContext) {
-        this(checkContext, null);
-    }
-
     @Override
     public void reportIssue(
             @Nonnull GoCheck currentRule, @Nonnull Tree tree, @Nonnull String message) {

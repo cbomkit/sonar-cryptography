@@ -47,13 +47,6 @@ public record DetachedScanContext<R, T>(
 
     private static final Logger LOGGER = LoggerFactory.getLogger(DetachedScanContext.class);
 
-    public DetachedScanContext(
-            @Nonnull InputFile inputFile,
-            @Nonnull String filePath,
-            @Nullable IDetachedIssueReporter<R, T> issueReporter) {
-        this(inputFile, filePath, null, issueReporter);
-    }
-
     @Override
     public void reportIssue(@Nonnull R currentRule, @Nonnull T tree, @Nonnull String message) {
         if (issueReporter != null && tree instanceof DetachedLocation) {

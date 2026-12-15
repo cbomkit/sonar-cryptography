@@ -32,7 +32,8 @@ class DetachedCallTest {
     @Test
     void holdsNoTreeAndExposesKeys() {
         DetachedScanContext<Object, Object> ctx =
-                new DetachedScanContext<>(mock(InputFile.class), "/p/CrossFileUsage.java", null);
+                new DetachedScanContext<>(
+                        mock(InputFile.class), "/p/CrossFileUsage.java", null, null);
         IType owner = mock(IType.class);
 
         DetachedCall<Object, Object> call =

@@ -50,13 +50,6 @@ public record CSharpScanContext(
         @Nullable Path projectDirectory)
         implements IScanContext<CSharpCheck, CSharpTree> {
 
-    public CSharpScanContext(
-            @Nonnull SensorContext sensorContext,
-            @Nonnull InputFile inputFile,
-            @Nonnull String repositoryKey) {
-        this(sensorContext, inputFile, repositoryKey, null);
-    }
-
     @Override
     public void reportIssue(
             @Nonnull CSharpCheck currentRule, @Nonnull CSharpTree tree, @Nonnull String message) {

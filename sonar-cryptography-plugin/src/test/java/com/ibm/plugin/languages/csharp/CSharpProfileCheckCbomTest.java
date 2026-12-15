@@ -45,7 +45,7 @@ class CSharpProfileCheckCbomTest {
                 SensorContextTester.create(ProfileCheckCbom.FIXTURES.resolve("csharp"));
         context.fileSystem()
                 .add(ProfileCheckCbom.inputFile("csharp", "ProfileCheckFixture.cs", "cs"));
-        CryptoCSharpSensor.execute(context, List.of(new CSharpInventoryRule()));
+        CryptoCSharpSensor.execute(context, List.of(new CSharpInventoryRule()), null);
 
         ProfileCheckCbom.write("csharp", "TLSv1.3", "AES", "SHA-256");
     }
