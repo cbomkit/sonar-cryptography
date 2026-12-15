@@ -27,8 +27,11 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -95,7 +98,6 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                 .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                 .asChildOfParameterWithId(-1)
                 .buildForContext(new MacContext())
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(List.of());
     }
 
@@ -114,7 +116,6 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("strAlgName", "string")
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
 
     /**
@@ -137,31 +138,58 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                 .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
                 .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                 .buildForContext(new MacContext())
-                .inBundle(() -> "DotNet")
                 .withoutDependingDetectionRules();
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    hmacRule("HMACSHA1"),
+                    hmacRule("HMACSHA256"),
+                    hmacRule("HMACSHA384"),
+                    hmacRule("HMACSHA512"),
+                    hmacRule("HMACMD5"),
+                    oneShotRule("HMACMD5"),
+                    oneShotRule("HMACSHA1"),
+                    oneShotRule("HMACSHA256"),
+                    oneShotRule("HMACSHA384"),
+                    oneShotRule("HMACSHA512"));
+        }
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, since = "8", note = "added")
+    static final class Since8 extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    hmacRule("HMACSHA3_256"),
+                    hmacRule("HMACSHA3_384"),
+                    hmacRule("HMACSHA3_512"),
+                    oneShotRule("HMACSHA3_256"),
+                    oneShotRule("HMACSHA3_384"),
+                    oneShotRule("HMACSHA3_512"));
+        }
+    }
+
+    /** {@code HMACRIPEMD160} and {@code MACTripleDES} were never ported from .NET Framework. */
+    @LibraryVersions(library = "dotnet-framework", platform = true, note = "every release")
+    static final class Framework extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(hmacRule("HMACRIPEMD160"), MAC_TRIPLE_DES);
+        }
     }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(
-                hmacRule("HMACSHA1"),
-                hmacRule("HMACSHA256"),
-                hmacRule("HMACSHA384"),
-                hmacRule("HMACSHA512"),
-                hmacRule("HMACMD5"),
-                hmacRule("HMACRIPEMD160"),
-                hmacRule("HMACSHA3_256"),
-                hmacRule("HMACSHA3_384"),
-                hmacRule("HMACSHA3_512"),
-                MAC_TRIPLE_DES,
-                oneShotRule("HMACMD5"),
-                oneShotRule("HMACSHA1"),
-                oneShotRule("HMACSHA256"),
-                oneShotRule("HMACSHA384"),
-                oneShotRule("HMACSHA512"),
-                oneShotRule("HMACSHA3_256"),
-                oneShotRule("HMACSHA3_384"),
-                oneShotRule("HMACSHA3_512"));
+        return Stream.of(AllReleases.class, Since8.class, Framework.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

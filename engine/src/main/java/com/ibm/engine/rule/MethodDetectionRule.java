@@ -32,7 +32,6 @@ public record MethodDetectionRule<T>(
         boolean shouldMatchExactTypes,
         @Nonnull IActionFactory<T> actionFactory,
         @Nonnull DetectionContext detectionValueContext,
-        @Nonnull IBundle bundle,
         @Nonnull List<IDetectionRule<T>> nextDetectionRules)
         implements IDetectionRule<T> {
     @Override

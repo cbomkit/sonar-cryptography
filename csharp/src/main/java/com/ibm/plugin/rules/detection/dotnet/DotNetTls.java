@@ -27,6 +27,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -69,6 +70,7 @@ import javax.annotation.Nonnull;
  * platform chooses, which is reported as TLS without a version -- that is exactly what is known.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetTls extends DetectionRuleSet<CSharpTree> {
 
     private static final String TLS = "TLS";
@@ -98,7 +100,6 @@ public final class DotNetTls extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .buildForContext(tlsContext())
-                    .inBundle(() -> "DotNetTls")
                     .withoutDependingDetectionRules();
 
     /**
@@ -119,7 +120,6 @@ public final class DotNetTls extends DetectionRuleSet<CSharpTree> {
                     .withNamedMethodParameter("value", SSL_PROTOCOLS)
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .buildForContext(tlsContext())
-                    .inBundle(() -> "DotNetTls")
                     .withoutDependingDetectionRules();
 
     /**
@@ -134,7 +134,6 @@ public final class DotNetTls extends DetectionRuleSet<CSharpTree> {
                     .withNamedMethodParameter("value", "SecurityProtocolType")
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .buildForContext(tlsContext())
-                    .inBundle(() -> "DotNetTls")
                     .withoutDependingDetectionRules();
 
     /**
@@ -168,7 +167,6 @@ public final class DotNetTls extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(TLS))
                     .withAnyParameters()
                     .buildForContext(new ProtocolContext(Map.of("kind", TLS)))
-                    .inBundle(() -> "DotNetTls")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<CSharpTree> AUTHENTICATE_AS_CLIENT =
@@ -184,7 +182,6 @@ public final class DotNetTls extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("checkCertificateRevocation", "bool")
                     .buildForContext(tlsContext())
-                    .inBundle(() -> "DotNetTls")
                     .withoutDependingDetectionRules();
 
     /** The handshake, server side: the certificate comes first and a client-auth flag follows. */
@@ -201,7 +198,6 @@ public final class DotNetTls extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("checkCertificateRevocation", "bool")
                     .buildForContext(tlsContext())
-                    .inBundle(() -> "DotNetTls")
                     .withoutDependingDetectionRules();
 
     @Nonnull

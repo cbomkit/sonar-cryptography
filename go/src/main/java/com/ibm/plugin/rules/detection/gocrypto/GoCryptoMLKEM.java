@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -54,6 +55,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, since = "1.24", note = "added")
 public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
 
     // EncapsulationKey768.Encapsulate() (sharedKey, ciphertext []byte)
@@ -66,7 +68,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.ENCAPSULATION))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // EncapsulationKey1024.Encapsulate() (sharedKey, ciphertext []byte)
@@ -79,7 +80,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.ENCAPSULATION))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // DecapsulationKey768.Decapsulate(ciphertext []byte) (sharedKey []byte, err error)
@@ -92,7 +92,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.DECAPSULATION))
                     .withMethodParameter("[]byte")
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // DecapsulationKey1024.Decapsulate(ciphertext []byte) (sharedKey []byte, err error)
@@ -105,7 +104,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.DECAPSULATION))
                     .withMethodParameter("[]byte")
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // DecapsulationKey768.EncapsulationKey() *EncapsulationKey768
@@ -119,7 +117,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(ENCAPSULATE_768));
 
     // DecapsulationKey1024.EncapsulationKey() *EncapsulationKey1024
@@ -133,7 +130,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(ENCAPSULATE_1024));
 
     // mlkem.GenerateKey768() (*DecapsulationKey768, error)
@@ -146,7 +142,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ML-KEM-768"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(DECAPSULATE_768, ENCAPSULATION_KEY_768));
 
     // mlkem.GenerateKey1024() (*DecapsulationKey1024, error)
@@ -159,7 +154,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("ML-KEM-1024"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(DECAPSULATE_1024, ENCAPSULATION_KEY_1024));
 
     // mlkem.NewDecapsulationKey768(seed []byte) (*DecapsulationKey768, error)
@@ -174,7 +168,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(DECAPSULATE_768, ENCAPSULATION_KEY_768));
 
     // mlkem.NewDecapsulationKey1024(seed []byte) (*DecapsulationKey1024, error)
@@ -189,7 +182,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(DECAPSULATE_1024, ENCAPSULATION_KEY_1024));
 
     // mlkem.NewEncapsulationKey768(encapsulationKey []byte) (*EncapsulationKey768, error)
@@ -204,7 +196,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(ENCAPSULATE_768));
 
     // mlkem.NewEncapsulationKey1024(encapsulationKey []byte) (*EncapsulationKey1024, error)
@@ -219,7 +210,6 @@ public final class GoCryptoMLKEM extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KEM")))
-                    .inBundle(() -> "GoCrypto")
                     .withDependingDetectionRules(List.of(ENCAPSULATE_1024));
 
     @Nonnull

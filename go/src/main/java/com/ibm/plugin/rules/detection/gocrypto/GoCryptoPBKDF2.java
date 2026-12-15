@@ -29,8 +29,10 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
@@ -68,7 +70,6 @@ public final class GoCryptoPBKDF2 extends DetectionRuleSet<Tree> {
                     .withMethodParameter("func() hash.Hash") // h
                     .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoHash.class))
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // crypto/pbkdf2.Key[Hash hash.Hash](h func() Hash, password string, salt []byte, iter,
@@ -93,12 +94,31 @@ public final class GoCryptoPBKDF2 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "KDF")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
+
+    @LibraryVersions(library = "golang.org/x/crypto", note = "every release")
+    static final class XCrypto extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(KEY_LEGACY);
+        }
+    }
+
+    @LibraryVersions(library = "go", platform = true, since = "1.24", note = "added")
+    static final class StandardLibrary extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(KEY_STDLIB);
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(KEY_LEGACY, KEY_STDLIB);
+        return Stream.of(XCrypto.class, StandardLibrary.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

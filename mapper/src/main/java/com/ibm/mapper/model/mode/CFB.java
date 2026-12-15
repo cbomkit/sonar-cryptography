@@ -19,6 +19,7 @@
  */
 package com.ibm.mapper.model.mode;
 
+import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
@@ -39,9 +40,17 @@ public final class CFB extends Mode {
      * parameter, denoted s, such that 1 ≤ s ≤ b. In the specification of the CFB mode below,
      * each plaintext segment (Pj) and ciphertext segment (Cj) consists of s bits. The value
      * of s is sometimes incorporated into the name of the mode, e.g., the 1-bit CFB mode,
-     * the 8-bit CFB mode, the 64-bit CFB mode, or the 128-bit CFB mode.
+     * the 8-bit CFB mode, the 64-bit CFB mode, or the 128-bit CFB mode. It is recorded as the
+     * block size of the mode.
      */
     public CFB(int s, @Nonnull DetectionLocation detectionLocation) {
-        super("CFB" + s, detectionLocation);
+        super("CFB", new BlockSize(s, detectionLocation), detectionLocation);
+    }
+
+    /** Returns a name of the form "CFBs" where s is the feedback width, if one is given. */
+    @Nonnull
+    @Override
+    public String asString() {
+        return getName() + getBlockSize().map(BlockSize::asString).orElse("");
     }
 }

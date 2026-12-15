@@ -25,21 +25,26 @@ import java.util.List;
 import javax.annotation.Nonnull;
 
 public class CBOMOutputFileFactory implements IOutputFileFactory {
-    private final boolean behaviorsEnabled;
+    @Nonnull private final CBOMOptions options;
 
     public CBOMOutputFileFactory() {
-        this(false);
+        this(CBOMOptions.DEFAULT);
     }
 
-    public CBOMOutputFileFactory(boolean behaviorsEnabled) {
-        this.behaviorsEnabled = behaviorsEnabled;
+    /** Use the same options for every report produced during an analysis. */
+    public CBOMOutputFileFactory(@Nonnull CBOMOptions options) {
+        this.options = options;
+    }
+
+    @Nonnull
+    public CBOMOptions getOptions() {
+        return options;
     }
 
     @Nonnull
     @Override
     public CBOMOutputFile createOutputFormat(@Nonnull List<INode> nodes) {
-        // Configure behavior collection before processing any detected nodes.
-        CBOMOutputFile outputFile = new CBOMOutputFile(behaviorsEnabled);
+        CBOMOutputFile outputFile = new CBOMOutputFile(options);
         outputFile.add(nodes);
 
         return outputFile;

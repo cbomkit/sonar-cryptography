@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -90,6 +91,7 @@ import javax.annotation.Nonnull;
  * equivalent hash-computation methods either.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, since = "9", note = "added")
 public final class DotNetKMAC extends DetectionRuleSet<CSharpTree> {
 
     // new Kmac128(key) / new Kmac128(key, customizationString) — and the KmacXof128/256, Kmac256
@@ -107,7 +109,6 @@ public final class DotNetKMAC extends DetectionRuleSet<CSharpTree> {
                 .asChildOfParameterWithId(-1)
                 .withOptionalNamedMethodParameter("customizationString", MethodMatcher.ANY)
                 .buildForContext(new MacContext())
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(List.of());
     }
 

@@ -38,21 +38,18 @@ public final class KeyAgreementReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule()
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition(
-                            (node, parent, roots) ->
-                                    node.hasChildOfType(PublicKeyEncryption.class).isPresent()
-                                            && node.hasChildOfType(KeyAgreement.class).isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                final Optional<INode> pke =
-                                        node.hasChildOfType(PublicKeyEncryption.class);
-                                final Optional<INode> ka = node.hasChildOfType(KeyAgreement.class);
-                                if (pke.isPresent() && ka.isPresent()) {
-                                    pke.get()
-                                            .hasChildOfType(EllipticCurve.class)
-                                            .ifPresent(e -> ka.get().put(e));
-                                    node.removeChildOfType(pke.get().getKind());
-                                }
-                                return roots;
-                            });
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(PublicKeyEncryption.class).isPresent()
+                                    && node.hasChildOfType(KeyAgreement.class).isPresent())
+                    .perform((node, parent, roots) -> {
+                        final Optional<INode> pke = node.hasChildOfType(PublicKeyEncryption.class);
+                        final Optional<INode> ka = node.hasChildOfType(KeyAgreement.class);
+                        if (pke.isPresent() && ka.isPresent()) {
+                            pke.get()
+                                    .hasChildOfType(EllipticCurve.class)
+                                    .ifPresent(e -> ka.get().put(e));
+                            node.removeChildOfType(pke.get().getKind());
+                        }
+                        return roots;
+                    });
 }

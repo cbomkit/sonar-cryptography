@@ -29,14 +29,19 @@ import com.ibm.mapper.model.PasswordLength;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SaltLength;
+import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDH;
+import com.ibm.mapper.model.algorithms.HMAC;
+import com.ibm.mapper.model.algorithms.KMAC;
 import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.algorithms.StitchedCipher;
+import com.ibm.mapper.model.algorithms.TupleHash;
 import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.curves.Secp384r1;
 import com.ibm.mapper.model.functionality.Decrypt;
@@ -44,13 +49,18 @@ import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.mode.CFB;
+import com.ibm.mapper.model.mode.OFB;
 import com.ibm.mapper.model.padding.OAEP;
+import java.util.List;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
+import org.cyclonedx.model.component.crypto.enums.Mode;
 import org.cyclonedx.model.component.crypto.enums.Padding;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
@@ -396,7 +406,7 @@ class AlgorithmTest extends TestBase {
                 bom -> {
                     assertThat(bom.getComponents()).hasSize(1);
                     Component component = bom.getComponents().get(0);
-                    assertThat(component.getName()).isEqualTo("ECDH");
+                    assertThat(component.getName()).isEqualTo("ECDH-secp384r1");
 
                     CryptoProperties cryptoProperties = component.getCryptoProperties();
                     assertThat(cryptoProperties.getAssetType()).isEqualTo(AssetType.ALGORITHM);
@@ -409,5 +419,125 @@ class AlgorithmTest extends TestBase {
                     assertThat(algorithmProperties.getCurve()).isEqualTo("secp384r1");
                     assertThat(cryptoProperties.getOid()).isEqualTo("1.3.132.1.12");
                 });
+    }
+
+    @Test
+    void kmacParameterSetIdentifierIsSecurityStrength() {
+        for (final int strength : new int[] {128, 256}) {
+            this.assertsNode(
+                    () -> new KMAC(strength, detectionLocation),
+                    bom -> {
+                        final Component component = componentByName(bom, "KMAC" + strength);
+                        final AlgorithmProperties algorithmProperties =
+                                component.getCryptoProperties().getAlgorithmProperties();
+                        assertThat(algorithmProperties.getParameterSetIdentifier())
+                                .isEqualTo(String.valueOf(strength));
+                    });
+        }
+    }
+
+    @Test
+    void tupleHashParameterSetIdentifierIsSecurityStrength() {
+        for (final int strength : new int[] {128, 256}) {
+            this.assertsNode(
+                    () -> new TupleHash(strength, detectionLocation),
+                    bom -> {
+                        final Component component = componentByName(bom, "TupleHash" + strength);
+                        final AlgorithmProperties algorithmProperties =
+                                component.getCryptoProperties().getAlgorithmProperties();
+                        assertThat(algorithmProperties.getParameterSetIdentifier())
+                                .isEqualTo(String.valueOf(strength));
+                    });
+        }
+    }
+
+    /**
+     * A stitched cipher, AES-CBC and its HMAC in one pass, is a component of its own that depends
+     * on both, so it is neither a plain AES-128-CBC nor only an HMAC, and the plain cipher of the
+     * same name is the one it depends on.
+     */
+    @Test
+    void aStitchedCipherDependsOnItsCipherAndItsMac() {
+        this.assertsNodes(
+                () -> {
+                    final StitchedCipher stitched =
+                            new StitchedCipher(
+                                    new AES(128, new CBC(detectionLocation), detectionLocation),
+                                    new HMAC(new SHA(detectionLocation)));
+                    final AES plain = new AES(128, new CBC(detectionLocation), detectionLocation);
+                    return List.of(stitched, plain);
+                },
+                bom -> {
+                    assertThat(bom.getComponents())
+                            .extracting(Component::getName)
+                            .containsExactlyInAnyOrder(
+                                    "AES-128-CBC-HMAC-SHA1", "AES-128-CBC", "HMAC-SHA-1", "SHA-1");
+                    final Component stitched = componentByName(bom, "AES-128-CBC-HMAC-SHA1");
+                    assertThat(
+                                    stitched.getCryptoProperties()
+                                            .getAlgorithmProperties()
+                                            .getPrimitive())
+                            .isEqualTo(Primitive.AE);
+                    assertThat(bom.getDependencies())
+                            .filteredOn(
+                                    dependency -> dependency.getRef().equals(stitched.getBomRef()))
+                            .singleElement()
+                            .satisfies(dependency ->
+                                    assertThat(dependency.getDependencies())
+                                            .extracting(org.cyclonedx.model.Dependency::getRef)
+                                            .containsExactlyInAnyOrder(
+                                                    componentByName(bom, "AES-128-CBC").getBomRef(),
+                                                    componentByName(bom, "HMAC-SHA-1")
+                                                            .getBomRef()));
+                });
+    }
+
+    /**
+     * Feedback widths name their own components (#705): CFB8 and CFB128 of the same key length are
+     * different ciphers, and merging them under one name cleared the OID of both.
+     */
+    @Test
+    void feedbackWidthsAreComponentsOfTheirOwn() {
+        this.assertsNodes(
+                () -> {
+                    final AES cfb8 = new AES(128, new CFB(8, detectionLocation), detectionLocation);
+                    cfb8.put(new Oid("2.16.840.1.101.3.4.1", detectionLocation));
+                    final AES cfb128 = new AES(128, new CFB(detectionLocation), detectionLocation);
+                    cfb128.put(new Oid("2.16.840.1.101.3.4.1.4", detectionLocation));
+                    final AES ofb64 =
+                            new AES(128, new OFB(64, detectionLocation), detectionLocation);
+                    ofb64.put(new Oid("2.16.840.1.101.3.4.1", detectionLocation));
+                    final AES ofb128 = new AES(128, new OFB(detectionLocation), detectionLocation);
+                    ofb128.put(new Oid("2.16.840.1.101.3.4.1.3", detectionLocation));
+                    return List.of(cfb8, cfb128, ofb64, ofb128);
+                },
+                bom -> {
+                    assertThat(bom.getComponents())
+                            .extracting(Component::getName)
+                            .containsExactlyInAnyOrder(
+                                    "AES-128-CFB8", "AES-128-CFB", "AES-128-OFB64", "AES-128-OFB");
+                    assertThat(componentByName(bom, "AES-128-CFB8").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1");
+                    assertThat(componentByName(bom, "AES-128-CFB").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1.4");
+                    assertThat(componentByName(bom, "AES-128-OFB64").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1");
+                    assertThat(componentByName(bom, "AES-128-OFB").getCryptoProperties().getOid())
+                            .isEqualTo("2.16.840.1.101.3.4.1.3");
+                    // the width does not change the mode CycloneDX records
+                    assertThat(
+                                    componentByName(bom, "AES-128-CFB8")
+                                            .getCryptoProperties()
+                                            .getAlgorithmProperties()
+                                            .getMode())
+                            .isEqualTo(Mode.CFB);
+                });
+    }
+
+    private static Component componentByName(final org.cyclonedx.model.Bom bom, final String name) {
+        return bom.getComponents().stream()
+                .filter(c -> name.equals(c.getName()))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("component not found: " + name));
     }
 }

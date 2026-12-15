@@ -25,6 +25,7 @@ import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.OperationMode;
 import com.ibm.engine.model.ValueAction;
+import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.PRNGContext;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.mapper.model.INode;
@@ -60,6 +61,10 @@ class BcDSATest extends TestBase {
         // asset and surfaces as its own finding, which this test does not assert on.
         if (detectionStore.getDetectionValueContext() instanceof PRNGContext) {
             assertThat(nodes).as("PRNG finding %d should translate", findingId).isNotEmpty();
+            return;
+        }
+        // The EC key pair generator is asserted by BcKeyPairGeneratorTest
+        if (detectionStore.getDetectionValueContext() instanceof KeyContext) {
             return;
         }
         /*

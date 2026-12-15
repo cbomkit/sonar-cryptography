@@ -65,7 +65,6 @@ class ResolveAdvancedTest extends TestBase {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     /**
@@ -83,7 +82,6 @@ class ResolveAdvancedTest extends TestBase {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "Test")
                     .withoutDependingDetectionRules();
 
     private final List<String> observed = new ArrayList<>();

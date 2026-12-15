@@ -26,12 +26,14 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.jca.parameterspec.JcaParameterSpec;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaKeyGeneratorInit extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> KEY_GENERATOR_INIT_1 =
@@ -42,7 +44,6 @@ public final class JcaKeyGeneratorInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_GENERATOR_INIT_2 =
@@ -54,7 +55,6 @@ public final class JcaKeyGeneratorInit extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_GENERATOR_INIT_3 =
@@ -65,7 +65,6 @@ public final class JcaKeyGeneratorInit extends DetectionRuleSet<Tree> {
                     .withMethodParameter("java.security.spec.AlgorithmParameterSpec")
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaParameterSpec.class))
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> KEY_GENERATOR_INIT_4 =
@@ -77,7 +76,6 @@ public final class JcaKeyGeneratorInit extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaParameterSpec.class))
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -32,12 +32,27 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 public final class CipherSuiteMapper implements IMapper {
+
+    private static final Map<String, JsonCipherSuite> OPENSSL_SUITES = openSslSuites();
+
+    @Nonnull
+    private static Map<String, JsonCipherSuite> openSslSuites() {
+        final Map<String, JsonCipherSuite> suites = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (JsonCipherSuite suite : JsonCipherSuites.CIPHER_SUITES.values()) {
+            suites.put(suite.getIanaName(), suite);
+            suite.getOpensslName().ifPresent(name -> suites.put(name, suite));
+        }
+        return Collections.unmodifiableMap(suites);
+    }
 
     @Nonnull
     @Override
@@ -52,48 +67,60 @@ public final class CipherSuiteMapper implements IMapper {
             // return a 'simple' cipher object
             return Optional.of(new CipherSuite(str, detectionLocation));
         }
-        final JsonCipherSuite jsonCipherSuite = possibleJsonCipherSuite.get();
+        return Optional.of(toCipherSuite(possibleJsonCipherSuite.get(), detectionLocation));
+    }
 
+    /** Match only registered IANA and OpenSSL names, case-insensitively as of OpenSSL 4.0. */
+    @Nonnull
+    public Optional<CipherSuite> parseOpenSsl(
+            @Nullable String name, @Nonnull DetectionLocation location) {
+        if (name == null) {
+            return Optional.empty();
+        }
+        return Optional.ofNullable(OPENSSL_SUITES.get(name))
+                .map(suite -> toCipherSuite(suite, location));
+    }
+
+    @Nonnull
+    private static CipherSuite toCipherSuite(
+            @Nonnull JsonCipherSuite jsonCipherSuite,
+            @Nonnull DetectionLocation detectionLocation) {
         List<INode> assets = new ArrayList<>();
         // key agreement
         jsonCipherSuite
                 .getKexAlgorithm()
-                .flatMap(
-                        algoStr -> {
-                            final KeyExchangeAlgorithmMapper keyExchangeAlgorithmMapper =
-                                    new KeyExchangeAlgorithmMapper();
-                            return keyExchangeAlgorithmMapper.parse(algoStr, detectionLocation);
-                        })
+                .flatMap(algoStr -> {
+                    final KeyExchangeAlgorithmMapper keyExchangeAlgorithmMapper =
+                            new KeyExchangeAlgorithmMapper();
+                    return keyExchangeAlgorithmMapper.parse(algoStr, detectionLocation);
+                })
                 .ifPresent(assets::add);
         // encryption algorithm
         jsonCipherSuite
                 .getEncAlgorithm()
-                .flatMap(
-                        algoStr -> {
-                            final EncryptionAlgorithmMapper encryptionAlgorithmMapper =
-                                    new EncryptionAlgorithmMapper();
-                            return encryptionAlgorithmMapper.parse(algoStr, detectionLocation);
-                        })
+                .flatMap(algoStr -> {
+                    final EncryptionAlgorithmMapper encryptionAlgorithmMapper =
+                            new EncryptionAlgorithmMapper();
+                    return encryptionAlgorithmMapper.parse(algoStr, detectionLocation);
+                })
                 .ifPresent(assets::add);
         // hash algorithm
         final Optional<MessageDigest> hash =
                 jsonCipherSuite
                         .getHashAlgorithm()
-                        .flatMap(
-                                algoStr -> {
-                                    final HashAlgorithmMapper hashAlgorithmMapper =
-                                            new HashAlgorithmMapper();
-                                    return hashAlgorithmMapper.parse(algoStr, detectionLocation);
-                                });
+                        .flatMap(algoStr -> {
+                            final HashAlgorithmMapper hashAlgorithmMapper =
+                                    new HashAlgorithmMapper();
+                            return hashAlgorithmMapper.parse(algoStr, detectionLocation);
+                        });
         // authentication agreement
         jsonCipherSuite
                 .getAuthAlgorithm()
-                .flatMap(
-                        algoStr -> {
-                            final AuthenticationAlgorithmMapper authenticationAlgorithmMapper =
-                                    new AuthenticationAlgorithmMapper();
-                            return authenticationAlgorithmMapper.parse(algoStr, detectionLocation);
-                        })
+                .flatMap(algoStr -> {
+                    final AuthenticationAlgorithmMapper authenticationAlgorithmMapper =
+                            new AuthenticationAlgorithmMapper();
+                    return authenticationAlgorithmMapper.parse(algoStr, detectionLocation);
+                })
                 .ifPresentOrElse(
                         sign -> {
                             hash.ifPresent(sign::put);
@@ -108,18 +135,17 @@ public final class CipherSuiteMapper implements IMapper {
                         detectionLocation);
         jsonCipherSuite
                 .getIdentifiers()
-                .flatMap(
-                        ids -> {
-                            final List<Identifier> identifiers =
-                                    Arrays.stream(ids)
-                                            .map(idStr -> new Identifier(idStr, detectionLocation))
-                                            .toList();
-                            return Optional.of(identifiers.stream());
-                        })
+                .flatMap(ids -> {
+                    final List<Identifier> identifiers =
+                            Arrays.stream(ids)
+                                    .map(idStr -> new Identifier(idStr, detectionLocation))
+                                    .toList();
+                    return Optional.of(identifiers.stream());
+                })
                 .map(identifierStream -> new IdentifierCollection(identifierStream.toList()))
                 .ifPresent(cipherSuite::put);
 
-        return Optional.of(cipherSuite);
+        return cipherSuite;
     }
 
     /**
@@ -149,21 +175,19 @@ public final class CipherSuiteMapper implements IMapper {
     public static Optional<JsonCipherSuite> findCipherSuite(@Nonnull final String identifier) {
         return Optional.ofNullable(JsonCipherSuites.CIPHER_SUITES.get(identifier))
                 .or(() -> findByJsseLegacyName(identifier))
-                .or(
-                        () -> {
-                            Collection<JsonCipherSuite> suites =
-                                    JsonCipherSuites.CIPHER_SUITES.values();
-                            for (JsonCipherSuite suite : suites) {
-                                if (suite.getGnutlsName().isPresent()
-                                        && suite.getGnutlsName().get().equals(identifier)) {
-                                    return Optional.of(suite);
-                                }
-                                if (suite.getOpensslName().isPresent()
-                                        && suite.getOpensslName().get().equals(identifier)) {
-                                    return Optional.of(suite);
-                                }
-                            }
-                            return Optional.empty();
-                        });
+                .or(() -> {
+                    Collection<JsonCipherSuite> suites = JsonCipherSuites.CIPHER_SUITES.values();
+                    for (JsonCipherSuite suite : suites) {
+                        if (suite.getGnutlsName().isPresent()
+                                && suite.getGnutlsName().get().equals(identifier)) {
+                            return Optional.of(suite);
+                        }
+                        if (suite.getOpensslName().isPresent()
+                                && suite.getOpensslName().get().equals(identifier)) {
+                            return Optional.of(suite);
+                        }
+                    }
+                    return Optional.empty();
+                });
     }
 }

@@ -20,6 +20,7 @@
 package com.ibm.mapper.model.protocol;
 
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.Version;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
@@ -36,6 +37,11 @@ public final class TLS extends Protocol {
     public TLS(@Nonnull Version version) {
         super(new Protocol("TLSv" + version.asString(), version.getDetectionContext()), TLS.class);
         this.put(version);
+    }
+
+    public TLS(@Nonnull NamedGroup group) {
+        this(group.getDetectionContext());
+        this.put(group);
     }
 
     @Nonnull

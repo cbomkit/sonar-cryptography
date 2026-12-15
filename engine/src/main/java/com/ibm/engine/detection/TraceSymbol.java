@@ -23,26 +23,23 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * TraceSymbol should extend the Symbol class from ' org.sonar.plugins.java.api.semantic.Symbol'. To
- * be able to resolve related function calls it is not only necessary to check if they are connected
- * through the same symbol, but also to capture the relation state.
+ * Carries the language adapter's trace target to dependent rules during live traversal. The adapter
+ * chooses how to identify a target and how to recognize it at a use site.
+ *
+ * @param <S> the adapter's target type, typically a variable symbol. An adapter can also identify
+ *     the exact call producing an inline argument, such as {@code create()} in {@code
+ *     use(create())}. Such an identity only needs to be stable while visiting the same syntax tree.
  */
 public final class TraceSymbol<S> {
 
-    /**
-     * DIFFERENT: the variable (symbol) and the resolved function are not connected. The call
-     * belongs to a different call stack example: test(a), b = new Test() : a should be resolved and
-     * b was detected (type matching), but they do not belong to each other, since a != b NO_SYMBOL:
-     * the expected call is not assigned to a variable (symbol) example: test(new Test()) SYMBOL:
-     * there is a variable (symbol) and they match example: test(a), a = new Test() SYMBOL_IGNORED:
-     * For the first element in a call stack, we have to ignore the assigned variable, since we can
-     * not trace further up only down example: Test c = test(a), a = new Test() : we ignore the
-     * assigment to c
-     */
     public enum State {
+        /** The candidate belongs to a different target. */
         DIFFERENT,
+        /** The adapter has no target identity, as can happen for an unassigned call. */
         NO_SYMBOL,
+        /** The adapter supplied a target for dependent rules to match. */
         SYMBOL,
+        /** The initial rule can match without checking an incoming target. */
         SYMBOL_IGNORED
     }
 

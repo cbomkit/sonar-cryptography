@@ -16,6 +16,10 @@ func main() {
 	// Generate a DSA key pair
 	privateKey := new(dsa.PrivateKey)
 	privateKey.Parameters = *params
+	otherParams := new(dsa.Parameters)
+	_ = dsa.GenerateParameters(otherParams, rand.Reader, dsa.L1024N160)
+	otherKey := new(dsa.PrivateKey)
+	otherKey.Parameters = *otherParams
 	err = dsa.GenerateKey(privateKey, rand.Reader) // Noncompliant {{(Signature) DSA-2048}}
 	if err != nil {
 		panic(err)

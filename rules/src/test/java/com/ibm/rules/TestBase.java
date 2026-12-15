@@ -19,7 +19,6 @@
  */
 package com.ibm.rules;
 
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Collections;
 import org.slf4j.Logger;
@@ -31,7 +30,7 @@ public abstract class TestBase {
     protected final String filePath = "test.java";
     protected final int lineNumber = 1;
     protected final int offset = 1;
-    protected final IBundle bundle = () -> "Test";
+    protected final String bundle = "test";
     protected final DetectionLocation detectionLocation =
             new DetectionLocation(filePath, lineNumber, offset, Collections.emptyList(), bundle);
 }

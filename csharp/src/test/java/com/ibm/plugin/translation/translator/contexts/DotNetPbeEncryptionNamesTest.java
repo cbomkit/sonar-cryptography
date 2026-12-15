@@ -39,7 +39,7 @@ import org.junit.jupiter.api.Test;
 class DotNetPbeEncryptionNamesTest {
 
     private static final DetectionLocation LOCATION =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "DotNet");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "dotnet");
 
     @Test
     void aesMembersGivePbes2() {

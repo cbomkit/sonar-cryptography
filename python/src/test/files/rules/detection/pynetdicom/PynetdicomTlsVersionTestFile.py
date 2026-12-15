@@ -147,3 +147,45 @@ def rebound_context():
 def other_library_context():
     ae = AE()
     return ae.start_server(("", 11112), ssl_context=OtherContext(ssl.PROTOCOL_TLSv1_2))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def shadowed_protocol():
+    PROTOCOL_TLSv1_2 = ssl.PROTOCOL_TLS_CLIENT
+    ctx = ssl.SSLContext(PROTOCOL_TLSv1_2)
+    return AE().associate("localhost", 11112, tls_args=(ctx, "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def imported_protocol():
+    from ssl import PROTOCOL_TLSv1_2 as TLS12, SSLContext as Context
+    return AE().make_server(("", 11112), ssl_context=Context(TLS12))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def chained_bounds():
+    from ssl import TLSVersion as Version
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ctx.maximum_version = Version.TLSv1_3
+    return AE().associate("localhost", 11112, tls_args=(ctx, "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def conditional_override(reset):
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    if reset:
+        ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_3
+    return AE().associate("localhost", 11112, tls_args=(ctx, "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def widened_through_alias():
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ssl.TLSVersion.TLSv1_2
+    ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    alias = ctx
+    alias.maximum_version = ssl.TLSVersion.TLSv1_3
+    return AE().associate("localhost", 11112, tls_args=(ctx, "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def sslv3_bounds():
+    ctx = ssl.create_default_context()
+    ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.SSLv3
+    return AE().make_server(("", 11112), ssl_context=ctx)  # Noncompliant {{(Protocol) DICOM}}

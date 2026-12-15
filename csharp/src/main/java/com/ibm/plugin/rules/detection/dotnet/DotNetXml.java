@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -48,6 +49,7 @@ import javax.annotation.Nonnull;
  * <p>The URIs are read by {@code DotNetXmlAlgorithmUris}. An unknown URI gives no node.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetXml extends DetectionRuleSet<CSharpTree> {
 
     // reference.DigestMethod = SignedXml.XmlDsigSHA256Url
@@ -59,7 +61,6 @@ public final class DotNetXml extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // signedInfo.SignatureMethod = SignedXml.XmlDsigRSASHA256Url
@@ -71,7 +72,6 @@ public final class DotNetXml extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // new EncryptionMethod(EncryptedXml.XmlEncAES256Url)
@@ -83,7 +83,6 @@ public final class DotNetXml extends DetectionRuleSet<CSharpTree> {
                     .withNamedMethodParameter("algorithm", "string")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // encryptionMethod.KeyAlgorithm = EncryptedXml.XmlEncAES256Url
@@ -95,7 +94,6 @@ public final class DotNetXml extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

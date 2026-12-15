@@ -19,47 +19,104 @@
  */
 package com.ibm.plugin.rules.detection.pydicom;
 
-import com.ibm.engine.detection.MethodMatcher;
+import com.ibm.engine.language.python.PythonExpressionResolver;
+import com.ibm.engine.language.python.PythonLanguageSupport;
+import com.ibm.engine.language.python.PythonNamedArgumentBinder;
+import com.ibm.engine.language.python.PythonSemantic;
+import com.ibm.engine.model.IAction;
+import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DigestContext;
-import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibrarySelections;
+import com.ibm.engine.rule.version.LibraryVersions;
+import com.ibm.engine.rule.version.Version;
 import java.util.List;
+import java.util.Optional;
+import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
+import org.sonar.plugins.python.api.tree.CallExpression;
+import org.sonar.plugins.python.api.tree.Expression;
+import org.sonar.plugins.python.api.tree.ListLiteral;
+import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.Tree;
+import org.sonar.plugins.python.api.tree.Tuple;
 
 /**
- * Detection rules for pydicom, the DICOM file library for Python.
- *
- * <p>pydicom reads and writes datasets and performs one cryptographic operation on behalf of its
- * caller: {@code pydicom.uid.generate_uid(prefix, entropy_srcs)} appends to the prefix a SHA-512
- * hash of the joined {@code entropy_srcs}. It is used to remap UIDs deterministically, which is why
- * it shows up in de-identification code. The hash happens exactly when {@code entropy_srcs} is
- * given and {@code prefix} is not {@code None}; without {@code entropy_srcs} the suffix comes from
- * {@code secrets.randbelow}, and with {@code prefix=None} from {@code uuid.uuid4}.
- *
- * <p>The rule reports SHA-512 only where both are certain: {@code entropy_srcs} must certainly hold
- * a list (a non-empty literal, or a local bound once to one), and {@code prefix} must be absent or
- * certainly a string, which the translation checks ({@code PydicomUidTranslator}). The DICOM
- * security profile tags pydicom exposes ({@code MACAlgorithm}, {@code EncryptedAttributesSequence})
- * are dictionary entries, not operations, and are not reported.
+ * {@code generate_uid} hashes the joined entropy sources, including an empty list. With no release
+ * selected, report only calls that hash across releases. A None prefix selects UUIDs since 1.3;
+ * omitted or None entropy selects a random suffix instead of a hash since 3.0.
  */
-@SuppressWarnings("java:S1192")
+@LibraryVersions(library = "pydicom", note = "generate_uid in pydicom.uid")
 public final class Pydicom extends DetectionRuleSet<Tree> {
 
-    // generate_uid(prefix=PYDICOM_ROOT_UID, entropy_srcs=None)
+    private static final Version UUID_PREFIX = Version.of("1.3");
+    private static final Version RANDOM_SUFFIX = Version.of("3.0");
+    private static final Pattern UID_PREFIX = Pattern.compile("(?:(?:0|[1-9][0-9]*)\\.)+");
+
     private static final IDetectionRule<Tree> GENERATE_UID =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes("pydicom.uid")
+                    .forObjectExactTypes("pydicom.uid")
                     .forMethods("generate_uid")
-                    .withOptionalNamedMethodParameter("prefix", MethodMatcher.ANY)
-                    .withOptionalNamedMethodParameter("entropy_srcs", MethodMatcher.ANY)
-                    .shouldBeDetectedAs(new AlgorithmFactory<>("SHA512"))
+                    .shouldBeDetectedAs(Pydicom::uidHash)
+                    .withAnyParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "Pydicom")
                     .withoutDependingDetectionRules();
+
+    @Nonnull
+    private static Optional<IAction<Tree>> uidHash(@Nonnull Tree tree) {
+        if (!(tree instanceof CallExpression call)
+                || call.arguments().size() > 2
+                || call.arguments().stream().anyMatch(arg -> !(arg instanceof RegularArgument))) {
+            return Optional.empty();
+        }
+        var prefix = PythonNamedArgumentBinder.findArgumentByKeyword("prefix", 0, call.arguments());
+        var entropy =
+                PythonNamedArgumentBinder.findArgumentByKeyword(
+                        "entropy_srcs", 1, call.arguments());
+        if (call.arguments().size()
+                != (prefix.isPresent() ? 1 : 0) + (entropy.isPresent() ? 1 : 0)) {
+            return Optional.empty();
+        }
+        Version release =
+                LibrarySelections.current(PythonLanguageSupport.class)
+                        .releaseOf("pydicom")
+                        .orElse(RANDOM_SUFFIX);
+        if (prefix.isPresent()
+                && !validPrefix(((RegularArgument) prefix.get()).expression(), release)) {
+            return Optional.empty();
+        }
+        Expression sources =
+                entropy.map(RegularArgument.class::cast)
+                        .map(RegularArgument::expression)
+                        .flatMap(PythonExpressionResolver::traceVariable)
+                        .orElse(null);
+        boolean defaultSources =
+                entropy.isEmpty() || (sources != null && sources.is(Tree.Kind.NONE));
+        if (sources instanceof ListLiteral
+                || sources instanceof Tuple
+                || (defaultSources && release.compareTo(RANDOM_SUFFIX) < 0)) {
+            return Optional.of(new ValueAction<>("SHA512", tree));
+        }
+        return Optional.empty();
+    }
+
+    private static boolean validPrefix(@Nonnull Expression prefix, @Nonnull Version release) {
+        return PythonExpressionResolver.traceVariable(prefix)
+                .map(value -> {
+                    if (value.is(Tree.Kind.NONE)) {
+                        return release.compareTo(UUID_PREFIX) < 0;
+                    }
+                    int limit = release.compareTo(RANDOM_SUFFIX) < 0 ? 63 : 54;
+                    return PythonSemantic.resolveStringLiteral(value)
+                            .filter(text ->
+                                    text.length() <= limit && UID_PREFIX.matcher(text).matches())
+                            .isPresent();
+                })
+                .orElse(false);
+    }
 
     @Nonnull
     @Override

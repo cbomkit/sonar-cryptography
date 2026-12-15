@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -46,6 +47,7 @@ import javax.annotation.Nonnull;
  * — so they get no rule: reporting an unknown asymmetric algorithm would be a finding without
  * content.
  */
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetCngKey extends DetectionRuleSet<CSharpTree> {
 
     /**
@@ -62,7 +64,6 @@ public final class DotNetCngKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("CngAlgorithm")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new KeyContext(Map.of("kind", "CNG")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // CngKey.Create(CngAlgorithm algorithm, string keyName)
@@ -75,7 +76,6 @@ public final class DotNetCngKey extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // keyName
                     .buildForContext(new KeyContext(Map.of("kind", "CNG")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // CngKey.Create(CngAlgorithm algorithm, string keyName, CngKeyCreationParameters parameters)
@@ -89,7 +89,6 @@ public final class DotNetCngKey extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // keyName
                     .withMethodParameter(MethodMatcher.ANY) // creation parameters
                     .buildForContext(new KeyContext(Map.of("kind", "CNG")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

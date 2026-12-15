@@ -35,7 +35,7 @@ class SHA3EnricherTest extends TestBase {
     @Test
     void base() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "Jca");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
         final SHA3 sha256 = new SHA3(256, testDetectionLocation);
         this.logBefore(sha256);
 

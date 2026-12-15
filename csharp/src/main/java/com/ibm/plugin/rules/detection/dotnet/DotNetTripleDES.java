@@ -33,6 +33,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -59,6 +60,7 @@ import javax.annotation.Nonnull;
  * SymmetricAlgorithm}).
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -74,7 +76,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // tdes.KeySize = 192  →  synthetic set_KeySize(192)
@@ -86,7 +87,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // tdes.Padding = PaddingMode.PKCS7  →  synthetic set_Padding(PaddingMode.PKCS7)
@@ -98,7 +98,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // tdes.FeedbackSize = 8  →  synthetic set_FeedbackSize(8)
@@ -110,7 +109,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> PROPERTY_SETTER_RULES =
@@ -133,7 +131,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // tdes.CreateEncryptor(byte[] key, byte[] iv)
@@ -146,7 +143,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // key bytes
                     .withMethodParameter(MethodMatcher.ANY) // iv bytes
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // tdes.CreateDecryptor()
@@ -158,7 +154,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // tdes.CreateDecryptor(byte[] key, byte[] iv)
@@ -171,7 +166,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // key bytes
                     .withMethodParameter(MethodMatcher.ANY) // iv bytes
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -192,7 +186,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCbc(plaintext, iv, destination, padding)  [output-buffer overload]
@@ -208,7 +201,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCbc(ciphertext, iv, padding)
@@ -223,7 +215,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCbc(ciphertext, iv, destination, padding)
@@ -239,7 +230,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -259,7 +249,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptEcb(plaintext, destination, padding)
@@ -274,7 +263,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptEcb(ciphertext, padding)
@@ -288,7 +276,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptEcb(ciphertext, destination, padding)
@@ -303,7 +290,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -325,7 +311,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCfb(plaintext, iv, destination, padding, feedbackSize)
@@ -342,7 +327,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCfb(ciphertext, iv, padding, feedbackSize)
@@ -358,7 +342,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCfb(ciphertext, iv, destination, padding, feedbackSize)
@@ -375,7 +358,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -403,7 +385,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptCbc(ciphertext, iv, destination, out bytesWritten, padding)
@@ -420,7 +401,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryEncryptEcb(plaintext, destination, padding, out bytesWritten)
@@ -436,7 +416,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // out bytesWritten
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptEcb(ciphertext, destination, padding, out bytesWritten)
@@ -452,7 +431,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // out bytesWritten
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryEncryptCfb(plaintext, iv, destination, out bytesWritten, padding, feedbackSize)
@@ -470,7 +448,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptCfb(ciphertext, iv, destination, out bytesWritten, padding, feedbackSize)
@@ -488,7 +465,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -504,7 +480,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GenerateKey"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // tdes.GenerateIV() — generates a new random initialization vector
@@ -516,7 +491,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GenerateIV"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -572,7 +546,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("TRIPLEDES"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(TRIPLE_DES_DEPENDING_RULES);
 
     // TripleDES.Create("TripleDES") — named factory (obsolete in .NET 7+, still detectable)
@@ -584,7 +557,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("TRIPLEDES"))
                     .withMethodParameter(MethodMatcher.ANY) // algorithm name string
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(TRIPLE_DES_DEPENDING_RULES);
 
     // new TripleDESCryptoServiceProvider() — legacy CAPI implementation
@@ -596,7 +568,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("TRIPLEDES"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(TRIPLE_DES_DEPENDING_RULES);
 
     // new TripleDESCng() / new TripleDESCng("keyName") / new TripleDESCng("keyName", provider) /
@@ -612,7 +583,6 @@ public final class DotNetTripleDES extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("TRIPLEDES"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(TRIPLE_DES_DEPENDING_RULES);
 
     @Nonnull

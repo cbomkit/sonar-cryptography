@@ -23,8 +23,11 @@ import com.ibm.engine.model.context.AuthContext;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -39,7 +42,6 @@ public final class MtlsAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MTLS"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.MTLS))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SSL_SESSION_PEER =
@@ -50,7 +52,6 @@ public final class MtlsAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MTLS"))
                     .withoutParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.MTLS))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SPRING_X509_FILTER =
@@ -62,12 +63,32 @@ public final class MtlsAuthRules extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("MTLS"))
                     .withAnyParameters()
                     .buildForContext(new AuthContext(AuthContext.Kind.MTLS))
-                    .inBundle(() -> "Auth")
                     .withoutDependingDetectionRules();
+
+    /** The JDK provides javax.net.ssl, so these are platform rules. */
+    @LibraryVersions(library = "jdk", platform = true, note = "every release")
+    static final class Jdk extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(X509_TRUST_MANAGER, SSL_SESSION_PEER);
+        }
+    }
+
+    @LibraryVersions(library = "spring-security", note = "every release")
+    static final class SpringSecurity extends DetectionRuleSet<Tree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<Tree>> buildRules() {
+            return List.of(SPRING_X509_FILTER);
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(X509_TRUST_MANAGER, SSL_SESSION_PEER, SPRING_X509_FILTER);
+        return Stream.of(Jdk.class, SpringSecurity.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

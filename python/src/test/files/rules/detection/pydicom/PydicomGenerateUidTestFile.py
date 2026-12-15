@@ -35,6 +35,15 @@ def sources_in_local(patient_id, original):
     return generate_uid(entropy_srcs=sources)  # Noncompliant {{(MessageDigest) SHA-512}}
 
 
+def empty_sources():
+    return generate_uid(entropy_srcs=[])  # Noncompliant {{(MessageDigest) SHA-512}}
+
+
+def aliased_function():
+    from pydicom.uid import generate_uid as new_uid
+    return new_uid(entropy_srcs=["a"], prefix="1.2.3.")  # Noncompliant {{(MessageDigest) SHA-512}}
+
+
 # --- no hash, or not certainly one --------------------------------------------------------------
 
 
@@ -79,3 +88,15 @@ def prefix_parameter(prefix, original):
 
 def other_library(original):
     return other_generate_uid(entropy_srcs=[original])
+
+
+def invalid_prefixes():
+    generate_uid(prefix="invalid", entropy_srcs=["a"])
+    generate_uid("1.02.", ["a"])
+    generate_uid("1.2.3", ["a"])
+    generate_uid("1.2345678901234567890123456789012345678901234567890123.", [])
+    generate_uid("1.23456789012345678901234567890123456789012345678901234567890123456.", ["a"])
+
+
+def unpacked(kwargs):
+    generate_uid(entropy_srcs=["a"], **kwargs)

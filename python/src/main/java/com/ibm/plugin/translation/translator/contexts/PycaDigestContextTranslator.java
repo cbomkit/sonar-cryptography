@@ -19,15 +19,17 @@
  */
 package com.ibm.plugin.translation.translator.contexts;
 
+import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
+import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.translation.model.Sha512Truncation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
@@ -37,19 +39,23 @@ public final class PycaDigestContextTranslator implements IContextTranslation<Tr
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        if (value instanceof ValueAction<Tree> || value instanceof com.ibm.engine.model.Algorithm) {
+        if (value instanceof ParameterIdentifier<Tree> option
+                && detectionContext.get("preHash").filter("SHA512"::equals).isPresent()) {
+            // The truncate option selects a variant; SHA-512 itself still has a 512-bit digest.
+            return Sha512Truncation.fromOption(option.asString(), detectionLocation)
+                    .map(truncation -> truncation);
+        }
+        if (value instanceof ValueAction<Tree> || value instanceof Algorithm) {
             final PycaDigestMapper pycaDigestMapper = new PycaDigestMapper();
             return pycaDigestMapper
                     .parse(value.asString(), detectionLocation)
-                    .map(
-                            hash -> {
-                                hash.put(new Digest(detectionLocation));
-                                return hash;
-                            });
+                    .map(hash -> {
+                        hash.put(new Digest(detectionLocation));
+                        return hash;
+                    });
         }
         return Optional.empty();
     }

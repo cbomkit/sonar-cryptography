@@ -38,6 +38,16 @@ public final class Configuration {
                         .description("Filename for the generated CBOM")
                         .defaultValue(Constants.CBOM_OUTPUT_NAME_DEFAULT)
                         .build(),
+                PropertyDefinition.builder(Constants.CBOM_PURL)
+                        .onConfigScopes(ConfigScope.PROJECT)
+                        .subCategory(Constants.SUB_CATEGORY_GENERAL)
+                        .name("CBOM subject package URL")
+                        .description(
+                                "Package URL of the software the CBOM describes, e.g."
+                                        + " pkg:maven/com.example/app@1.0.0. Leave empty to"
+                                        + " identify it by the project key and version, as"
+                                        + " pkg:generic/<project key>@<project version>.")
+                        .build(),
                 PropertyDefinition.builder(Constants.BEHAVIORS_ENABLED)
                         .onConfigScopes(ConfigScope.PROJECT)
                         .subCategory(Constants.SUB_CATEGORY_GENERAL)
@@ -48,6 +58,17 @@ public final class Configuration {
                                         + "and may change in future versions.")
                         .type(PropertyType.BOOLEAN)
                         .defaultValue("false")
+                        .build(),
+                PropertyDefinition.builder(Constants.LIBRARIES)
+                        .onConfigScopes(ConfigScope.PROJECT)
+                        .subCategory(Constants.SUB_CATEGORY_GENERAL)
+                        .name("Library releases")
+                        .description(
+                                "Library releases the project uses, as library@version, comma"
+                                        + " separated, e.g. bcprov@1.81. Only the rules for these"
+                                        + " releases run, plus the platform rules (e.g. JCA); list"
+                                        + " a platform too, e.g. jdk@17, to skip its rules for"
+                                        + " other releases. Leave empty to run every rule.")
                         .build());
     }
 }

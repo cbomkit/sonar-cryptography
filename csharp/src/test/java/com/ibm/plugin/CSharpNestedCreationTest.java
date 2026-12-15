@@ -74,9 +74,9 @@ class CSharpNestedCreationTest extends TestBase {
             // new Holder { Key = new Wrapper(RSA.Create(7680)) } — object-initializer value
             case 4 -> assertSingleRsa(nodes, 7680);
             // new Holder { Key = ECDsa.Create(ECCurve.NamedCurves.nistP384) }
-            case 5 -> assertSingleCurve(nodes, "nistP384");
+            case 5 -> assertSingleCurve(nodes, "secp384r1");
             // a collection-initializer element holding the creation
-            case 6 -> assertSingleCurve(nodes, "nistP521");
+            case 6 -> assertSingleCurve(nodes, "secp521r1");
             // _assigned = new Wrapper2(RSA.Create(15360)).Key — assignment to a field
             case 7 -> assertSingleRsa(nodes, 15360);
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);

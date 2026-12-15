@@ -21,6 +21,7 @@ package com.ibm.enricher.algorithm;
 
 import com.ibm.enricher.IEnricher;
 import com.ibm.mapper.model.AuthenticatedEncryption;
+import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
@@ -34,12 +35,25 @@ import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.mode.KW;
 import com.ibm.mapper.model.mode.KWP;
 import com.ibm.mapper.model.mode.OFB;
+import com.ibm.mapper.model.mode.XTS;
 import java.util.Map;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
+/**
+ * Adds the OID of an AES cipher and marks GCM and CCM as authenticated encryption.
+ *
+ * <p>Only a key length and a mode that are registered together have an OID of their own: those of
+ * the NIST arc {@code 2.16.840.1.101.3.4.1} (ECB, CBC, OFB, CFB, key wrap with and without padding,
+ * GCM and CCM) and the IEEE 1619 OIDs of XTS. The registered OFB and CFB use a 128-bit feedback, so
+ * CFB1 and CFB8 have none, and neither have CTR, OCB, SIV and the others. Any other AES gets the
+ * OID of AES itself, which names the algorithm without a key length or mode.
+ */
+public class AESEnricher implements IEnricher {
     private static final String BASE_OID = "2.16.840.1.101.3.4.1";
+
+    private static final int REGISTERED_FEEDBACK = 128;
 
     private static final Map<Class<? extends Mode>, Integer> MODE_OID_MAP =
             Map.of(
@@ -54,8 +68,9 @@ public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
 
     private static final Map<Integer, Integer> KEYSIZE_OID_MAP =
             Map.of(
-                    192, 2,
-                    256, 4);
+                    128, 0,
+                    192, 20,
+                    256, 40);
 
     @Nonnull
     @Override
@@ -70,7 +85,6 @@ public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
     private INode enrich(@Nonnull AES aes) {
         @Nullable KeyLength keyLength = aes.getKeyLength().orElse(null);
         @Nullable final Mode mode = aes.getMode().orElse(null);
-        this.applyDefaultKeySizeForJca(aes, 128);
         // add oid
         final Oid oid = new Oid(buildOid(keyLength, mode), aes.getDetectionContext());
         aes.put(oid);
@@ -84,25 +98,37 @@ public class AESEnricher implements IEnricher, IEnrichWithDefaultKeySize {
 
     @Nonnull
     private String buildOid(@Nullable KeyLength keyLength, @Nullable Mode mode) {
-        StringBuilder builder = new StringBuilder(BASE_OID);
-        if (keyLength == null) {
+        if (keyLength == null || mode == null) {
             return BASE_OID;
         }
-        Integer keySizeOidNumber = KEYSIZE_OID_MAP.get(keyLength.getValue());
-        if (keySizeOidNumber != null) {
-            builder.append(".").append(keySizeOidNumber);
+
+        // IEEE 1619 assigns XTS variant OIDs in a separate arc.
+        if (mode instanceof XTS) {
+            return switch (keyLength.getValue()) {
+                case 128 -> "1.3.111.2.1619.0.1.1";
+                case 256 -> "1.3.111.2.1619.0.1.2";
+                default -> BASE_OID;
+            };
         }
 
-        if (mode == null) {
-            return builder.toString();
+        final Integer keySizeOffset = KEYSIZE_OID_MAP.get(keyLength.getValue());
+        final Integer modeNumber = MODE_OID_MAP.get(mode.getClass());
+        if (keySizeOffset == null || modeNumber == null || !hasRegisteredFeedback(mode)) {
+            return BASE_OID;
         }
-        Integer modeOidNumber = MODE_OID_MAP.get(mode.getClass());
-        if (modeOidNumber != null) {
-            if (keySizeOidNumber == null) {
-                builder.append(".");
-            }
-            builder.append(modeOidNumber);
+        return BASE_OID + "." + (keySizeOffset + modeNumber);
+    }
+
+    /**
+     * Whether a mode is registered with its feedback, if it has one. OFB and CFB carry their
+     * feedback as their block size, e.g. 8 for {@code CFB8}; without one they use the block size of
+     * AES.
+     */
+    private static boolean hasRegisteredFeedback(@Nonnull Mode mode) {
+        if (!(mode instanceof CFB || mode instanceof OFB)) {
+            return true;
         }
-        return builder.toString();
+        final Optional<BlockSize> feedback = mode.getBlockSize();
+        return feedback.isEmpty() || feedback.get().getValue() == REGISTERED_FEEDBACK;
     }
 }

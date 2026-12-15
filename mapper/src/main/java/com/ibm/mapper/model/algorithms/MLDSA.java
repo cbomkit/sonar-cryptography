@@ -21,16 +21,14 @@ package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Arrays;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>
@@ -38,7 +36,7 @@ import javax.annotation.Nonnull;
  * <h3>Specification</h3>
  *
  * <ul>
- *   <li>https://csrc.nist.gov/pubs/fips/203/final
+ *   <li>https://csrc.nist.gov/pubs/fips/204/final
  * </ul>
  *
  * <h3>Other Names and Related Standards</h3>
@@ -47,31 +45,30 @@ import javax.annotation.Nonnull;
  *   <li>Module-Lattice-Based Digital Signature
  *   <li>Standardized version of Dilithium
  * </ul>
+ *
+ * <p>This class is pure ML-DSA; the pre-hash variant is {@link HashMLDSA}. A digest child does not
+ * make a node pre-hash, and is part of neither the name nor the OID.
  */
-public final class MLDSA extends Algorithm implements Signature {
+public class MLDSA extends Algorithm implements Signature {
     private static final String NAME = "ML-DSA";
 
-    /** Returns a name of the form "ML-DSA-XXX" where XXX is the parameter set identifer */
+    /** Returns {@code ML-DSA[-{parameterSet}]} as in the CycloneDX registry. */
     @Override
     @Nonnull
     public String asString() {
-        StringBuilder builtName =
-                new StringBuilder(
-                        this.hasChildOfType(MessageDigest.class)
-                                .map(node -> node.asString() + "-" + this.name)
-                                .orElse(this.name));
+        StringBuilder builtName = new StringBuilder(this.name);
         Optional<INode> parameterSetIdentifier = this.hasChildOfType(ParameterSetIdentifier.class);
         parameterSetIdentifier.ifPresent(node -> builtName.append("-").append(node.asString()));
         return builtName.toString();
     }
 
     public MLDSA(@Nonnull DetectionLocation detectionLocation) {
-        super(NAME, Signature.class, detectionLocation);
+        this(detectionLocation, NAME);
     }
 
-    public MLDSA(@Nonnull MessageDigest preHash) {
-        this(preHash.getDetectionContext());
-        this.put(preHash);
+    /** For {@link HashMLDSA}, which differs from pure ML-DSA in name only. */
+    protected MLDSA(@Nonnull DetectionLocation detectionLocation, @Nonnull String name) {
+        super(name, Signature.class, detectionLocation);
     }
 
     public MLDSA(int parameterSetIdentifier, @Nonnull DetectionLocation detectionLocation) {
@@ -81,11 +78,49 @@ public final class MLDSA extends Algorithm implements Signature {
                         String.valueOf(parameterSetIdentifier), detectionLocation));
     }
 
-    public MLDSA(int parameterSetIdentifier, @Nonnull MessageDigest preHash) {
-        this(preHash.getDetectionContext());
-        this.put(preHash);
-        this.put(
-                new ParameterSetIdentifier(
-                        String.valueOf(parameterSetIdentifier), preHash.getDetectionContext()));
+    /**
+     * The FIPS 204 parameter sets, with their OIDs for ML-DSA and for HashML-DSA. HashML-DSA has
+     * OIDs only for SHA-512.
+     */
+    public enum ParameterSet {
+        ML_DSA_44(44, 17, 32),
+        ML_DSA_65(65, 18, 33),
+        ML_DSA_87(87, 19, 34);
+
+        private static final String NIST_SIGNATURE_ARC = "2.16.840.1.101.3.4.3.";
+
+        private final int identifier;
+        private final int arc;
+        private final int hashArc;
+
+        ParameterSet(int identifier, int arc, int hashArc) {
+            this.identifier = identifier;
+            this.arc = arc;
+            this.hashArc = hashArc;
+        }
+
+        public int identifier() {
+            return identifier;
+        }
+
+        @Nonnull
+        public String oid() {
+            return NIST_SIGNATURE_ARC + arc;
+        }
+
+        /** Returns the OID of HashML-DSA with SHA-512 for this parameter set. */
+        @Nonnull
+        public String hashOid() {
+            return NIST_SIGNATURE_ARC + hashArc;
+        }
+
+        /** Returns the parameter set with this identifier, such as {@code 44}, if any. */
+        @Nonnull
+        public static Optional<ParameterSet> of(@Nonnull String identifier) {
+            return Arrays.stream(values())
+                    .filter(parameterSet ->
+                            String.valueOf(parameterSet.identifier).equals(identifier))
+                    .findFirst();
+        }
     }
 }

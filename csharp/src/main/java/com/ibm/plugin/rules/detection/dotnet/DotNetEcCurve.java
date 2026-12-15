@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.CurveFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -43,6 +44,7 @@ import javax.annotation.Nonnull;
  * <p>Shared by {@link DotNetECDsa} and {@link DotNetECDiffieHellman} because both take a curve in
  * exactly the same way.
  */
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetEcCurve extends DetectionRuleSet<CSharpTree> {
 
     // ECCurve.CreateFromFriendlyName("secp256k1") / CreateFromValue(oid) / CreateFromOid(oid)
@@ -54,7 +56,6 @@ public final class DotNetEcCurve extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new CurveFactory<>())
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

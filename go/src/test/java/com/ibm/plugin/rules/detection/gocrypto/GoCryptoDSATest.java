@@ -56,6 +56,11 @@ class GoCryptoDSATest extends TestBase {
         GoVerifier.verify("rules/detection/gocrypto/GoCryptoDSATestFile.go", this);
     }
 
+    @Test
+    void tracesParametersInitializedOnTheMatchingKey() {
+        GoVerifier.verify("rules/detection/gocrypto/DSAEmbeddedParameters.go", this);
+    }
+
     @Override
     public void asserts(
             int findingId,

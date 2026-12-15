@@ -30,8 +30,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>FFDH (Finite Field Diffie-Hellman)</h2>
  *
  * <p>

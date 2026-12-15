@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -89,27 +90,18 @@ import javax.annotation.Nonnull;
  * <h2>The cipher selection</h2>
  *
  * <p>{@code SSL_CTX_set_cipher_list} takes an OpenSSL cipher-list expression for TLS 1.2 and below
- * and {@code SSL_CTX_set_ciphersuites} takes a colon-separated list of TLS 1.3 suite names. One
- * rule reads both: the translator splits on {@code :} and keeps the tokens that are suites, which
- * is the only guard that makes this safe. A list expression is not a list of suites -- {@code
- * "HIGH:!aNULL:!MD5"} and {@code "DEFAULT:@STRENGTH"} are selectors, {@code "-RC4"} and {@code
- * "+SHA"} are operators -- and the shared {@code CipherSuiteMapper} answers an unknown name with a
- * {@code CipherSuite} node named after the string rather than with nothing, so passing the string
- * through unchecked would put a cipher suite called {@code HIGH} in the CBOM. The translator
- * therefore consults {@code CipherSuiteMapper.findCipherSuite} first and drops every token that is
- * not a real suite.
- *
- * <p>No alias had to be added to the mapper for this: its suite table already carries OpenSSL's own
- * names ({@code openssl_name} in {@code mapper/ciphersuites.json}, 161 of them) and {@code
- * findCipherSuite} already tries them after the IANA name and the JSSE {@code SSL_} legacy
- * spelling. {@code "ECDHE-RSA-AES256-GCM-SHA384"} resolves to {@code
- * TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384} through that path, and the TLS 1.3 suites OpenSSL names
- * ({@code TLS_AES_256_GCM_SHA384} and friends) are IANA names already.
+ * and {@code SSL_CTX_set_ciphersuites} sets the TLS 1.3 suites. The context identifies which
+ * setting the call configures. The shared {@code OpenSslTlsMapper} keeps only explicitly named
+ * suites, so a selector such as {@code HIGH:!aNULL} does not become a finding.
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
 
     /** Marks a call that proves a TLS endpoint without naming a version. */
     public static final String TLS = "TLS";
+
+    public static final String CIPHER_LIST = "CIPHER_LIST";
+    public static final String CIPHERSUITES = "CIPHERSUITES";
 
     /** Marks the action of an {@code SSL_METHOD}-returning function. See {@link OpenSslApi}. */
     public static final String SSL_METHOD = "SSL_METHOD";
@@ -133,7 +125,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(TLS))
                     .withAnyParameters()
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -163,7 +154,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                             .shouldBeDetectedAs(new ValueActionFactory<>(function))
                             .withoutParameters()
                             .buildForContext(context())
-                            .inBundle(() -> "OpenSsl")
                             .withoutDependingDetectionRules());
         }
         return List.copyOf(rules);
@@ -195,32 +185,26 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter("int") // version
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
-    /**
-     * {@code SSL_CTX_set_cipher_list}, {@code SSL_CTX_set_ciphersuites} and their {@code SSL_*}
-     * counterparts.
-     *
-     * <p>All four in one rule because the string is handled identically: split on {@code :}, keep
-     * the tokens that are cipher suites. No action, so a string that names no suite -- a list
-     * expression, an alias, or anything built at run time -- leaves the call unreported.
-     */
-    private static final IDetectionRule<CSharpTree> CIPHER_SELECTION =
-            new DetectionRuleBuilder<CSharpTree>()
-                    .createDetectionRule()
-                    .forObjectTypes(MethodMatcher.ANY)
-                    .forMethods(
-                            "SSL_CTX_set_cipher_list",
-                            "SSL_set_cipher_list",
-                            "SSL_CTX_set_ciphersuites",
-                            "SSL_set_ciphersuites")
-                    .withMethodParameter(MethodMatcher.ANY) // ctx / ssl
-                    .withMethodParameter("string") // str
-                    .shouldBeDetectedAs(new CipherSuiteFactory<>())
-                    .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
-                    .withoutDependingDetectionRules();
+    /** No action: a call whose string resolves to no suite contributes no TLS finding. */
+    @Nonnull
+    private static IDetectionRule<CSharpTree> cipherSelection(
+            @Nonnull String method,
+            @Nonnull String handle,
+            @Nonnull String selection,
+            @Nonnull String kind) {
+        return new DetectionRuleBuilder<CSharpTree>()
+                .createDetectionRule()
+                .forObjectTypes(MethodMatcher.ANY)
+                .forMethods(method)
+                .withNamedMethodParameter(handle, MethodMatcher.ANY)
+                .withNamedMethodParameter(selection, "string")
+                .shouldBeDetectedAs(new CipherSuiteFactory<>())
+                .buildForContext(
+                        new ProtocolContext(Map.of(OpenSslDetectionRules.CONTEXT_KEY, kind)))
+                .withoutDependingDetectionRules();
+    }
 
     /**
      * {@code SSL_CTX_set_options(ctx, options)} and {@code SSL_set_options(ssl, options)}.
@@ -236,7 +220,6 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>(TLS))
                     .withAnyParameters()
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull
@@ -244,7 +227,20 @@ public final class OpenSslTls extends DetectionRuleSet<CSharpTree> {
     protected List<IDetectionRule<CSharpTree>> buildRules() {
         return Stream.concat(
                         ssl_methods().stream(),
-                        Stream.of(SSL_CTX_NEW, PROTO_VERSION, CIPHER_SELECTION, SET_OPTIONS))
+                        Stream.of(
+                                SSL_CTX_NEW,
+                                PROTO_VERSION,
+                                // openssl-net calls the string parameter cipher_string.
+                                cipherSelection(
+                                        "SSL_CTX_set_cipher_list",
+                                        "ctx",
+                                        "cipher_string",
+                                        CIPHER_LIST),
+                                cipherSelection("SSL_set_cipher_list", "ssl", "str", CIPHER_LIST),
+                                cipherSelection(
+                                        "SSL_CTX_set_ciphersuites", "ctx", "str", CIPHERSUITES),
+                                cipherSelection("SSL_set_ciphersuites", "s", "str", CIPHERSUITES),
+                                SET_OPTIONS))
                 .toList();
     }
 }

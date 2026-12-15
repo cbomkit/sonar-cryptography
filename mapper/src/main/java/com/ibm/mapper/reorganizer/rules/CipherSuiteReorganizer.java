@@ -49,22 +49,21 @@ public final class CipherSuiteReorganizer {
                     .createReorganizerRule()
                     .forNodeKind(CipherSuite.class)
                     .withDetectionCondition((node, parent, roots) -> parent == null)
-                    .perform(
-                            (node, parent, roots) -> {
-                                if (node instanceof CipherSuite cipherSuite) {
-                                    final TLS tls = new TLS(cipherSuite.getDetectionContext());
-                                    tls.put(cipherSuite);
-                                    final List<INode> newRoots = new ArrayList<>(roots);
-                                    final int index = indexOfSameNode(newRoots, node);
-                                    if (index < 0) {
-                                        newRoots.add(tls);
-                                    } else {
-                                        newRoots.set(index, tls);
-                                    }
-                                    return newRoots;
-                                }
-                                return roots;
-                            });
+                    .perform((node, parent, roots) -> {
+                        if (node instanceof CipherSuite cipherSuite) {
+                            final TLS tls = new TLS(cipherSuite.getDetectionContext());
+                            tls.put(cipherSuite);
+                            final List<INode> newRoots = new ArrayList<>(roots);
+                            final int index = indexOfSameNode(newRoots, node);
+                            if (index < 0) {
+                                newRoots.add(tls);
+                            } else {
+                                newRoots.set(index, tls);
+                            }
+                            return newRoots;
+                        }
+                        return roots;
+                    });
 
     /**
      * The position of {@code node} itself, compared by identity.
@@ -88,27 +87,26 @@ public final class CipherSuiteReorganizer {
                     .forNodeKind(TLS.class)
                     .withDetectionCondition(
                             (node, parent, roots) -> node.hasChildOfType(TLS.class).isPresent())
-                    .perform(
-                            (node, parent, roots) -> {
-                                TLS childTls = (TLS) node.getChildren().get(TLS.class);
-                                for (Map.Entry<Class<? extends INode>, INode> entry :
-                                        node.getChildren().entrySet()) {
-                                    if (!entry.getKey().equals(TLS.class)) {
-                                        childTls.put(entry.getValue());
-                                    }
+                    .perform((node, parent, roots) -> {
+                        TLS childTls = (TLS) node.getChildren().get(TLS.class);
+                        for (Map.Entry<Class<? extends INode>, INode> entry :
+                                node.getChildren().entrySet()) {
+                            if (!entry.getKey().equals(TLS.class)) {
+                                childTls.put(entry.getValue());
+                            }
+                        }
+                        if (parent == null) {
+                            List<INode> rootsCopy = new ArrayList<>(roots);
+                            for (int i = 0; i < rootsCopy.size(); i++) {
+                                if (rootsCopy.get(i).equals(node)) {
+                                    rootsCopy.set(i, childTls);
+                                    break;
                                 }
-                                if (parent == null) {
-                                    List<INode> rootsCopy = new ArrayList<>(roots);
-                                    for (int i = 0; i < rootsCopy.size(); i++) {
-                                        if (rootsCopy.get(i).equals(node)) {
-                                            rootsCopy.set(i, childTls);
-                                            break;
-                                        }
-                                    }
-                                    return rootsCopy;
-                                } else {
-                                    parent.put(childTls);
-                                    return roots;
-                                }
-                            });
+                            }
+                            return rootsCopy;
+                        } else {
+                            parent.put(childTls);
+                            return roots;
+                        }
+                    });
 }

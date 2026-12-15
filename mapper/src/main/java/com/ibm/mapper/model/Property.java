@@ -28,7 +28,8 @@ import javax.annotation.Nonnull;
 
 public abstract class Property implements IProperty {
     @Nonnull protected final Class<? extends IProperty> type;
-    @Nonnull protected final Map<Class<? extends INode>, INode> children;
+    // not final, so that a property copied with clone() can be given children of its own
+    @Nonnull protected Map<Class<? extends INode>, INode> children;
     @Nonnull protected final DetectionLocation detectionLocation;
     @Nonnull protected final NodeOrigin origin;
 

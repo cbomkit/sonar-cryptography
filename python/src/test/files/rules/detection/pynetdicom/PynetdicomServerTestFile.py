@@ -93,3 +93,18 @@ def make_server_server_class(server_class):
 def start_server_not_a_context():
     ae = AE()
     return ae.start_server(("localhost", 11112), block=False, ssl_context=["random", "object"])  # Noncompliant {{(Protocol) DICOM}}
+
+
+class Unrelated:
+    pass
+
+
+def wrong_object():
+    ae = AE()
+    ae.start_server(("", 11112), ssl_context=Unrelated())  # Noncompliant {{(Protocol) DICOM}}
+    ae.make_server(("", 11112), ssl_context=(ssl.create_default_context(), None))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def annotated():
+    ctx: ssl.SSLContext = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    return AE().make_server(("", 11112), ssl_context=ctx)  # Noncompliant {{(Protocol) DICOM}}

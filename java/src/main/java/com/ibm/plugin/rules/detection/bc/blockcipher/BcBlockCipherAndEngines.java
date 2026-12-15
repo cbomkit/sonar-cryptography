@@ -23,6 +23,7 @@ import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.rule.ContextualDetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSet;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -34,6 +35,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * override is passed to both rule sets. This replaces the former {@code BcBlockCipher.all()}
  * accessor.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcBlockCipherAndEngines
         extends ContextualDetectionRuleSet<Tree, DetectionContext> {
 

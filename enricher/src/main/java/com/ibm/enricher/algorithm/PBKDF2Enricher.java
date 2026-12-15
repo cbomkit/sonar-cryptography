@@ -33,15 +33,11 @@ public class PBKDF2Enricher implements IEnricher {
     public @Nonnull INode enrich(@Nonnull INode node) {
         if (node instanceof PBKDF2 pbkdf2) {
             pbkdf2.hasChildOfType(Mac.class)
-                    .ifPresent(
-                            mac -> {
-                                if (mac instanceof SHA sha) {
-                                    pbkdf2.put(
-                                            new Oid(
-                                                    "1.2.840.113549.1.5.12",
-                                                    sha.getDetectionContext()));
-                                }
-                            });
+                    .ifPresent(mac -> {
+                        if (mac instanceof SHA sha) {
+                            pbkdf2.put(new Oid("1.2.840.113549.1.5.12", sha.getDetectionContext()));
+                        }
+                    });
             return pbkdf2;
         }
         return node;

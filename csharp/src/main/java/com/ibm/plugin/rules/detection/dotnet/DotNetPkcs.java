@@ -28,6 +28,7 @@ import com.ibm.engine.model.factory.IterationCountFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 
@@ -48,6 +49,7 @@ import javax.annotation.Nonnull;
  * CmsRecipient}, whose overloads move the padding argument between positions.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetPkcs extends DetectionRuleSet<CSharpTree> {
 
     // builder.SealWithMac(password, hashAlgorithm, iterationCount)
@@ -63,7 +65,6 @@ public final class DotNetPkcs extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new IterationCountFactory<>())
                     .asChildOfParameterWithId(1)
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // One rule per timestamp factory; they differ only in the name of the first parameter.
@@ -82,7 +83,6 @@ public final class DotNetPkcs extends DetectionRuleSet<CSharpTree> {
                 .withOptionalNamedMethodParameter("requestSignerCertificates", MethodMatcher.ANY)
                 .withOptionalNamedMethodParameter("extensions", MethodMatcher.ANY)
                 .buildForContext(new DigestContext())
-                .inBundle(() -> "DotNet")
                 .withoutDependingDetectionRules();
     }
 

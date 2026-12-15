@@ -57,7 +57,8 @@ public final class CSharpReorganizerRules {
                                 KeyDerivationReorganizer.moveModeFromParentToNode(
                                         MessageDigest.class),
                                 CipherSuiteReorganizer.REPLACE_TLS_WITH_VERSIONED_CHILD,
-                                PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM),
+                                PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM,
+                                DotNetFeedbackSizeReorganizer.MOVE_FEEDBACK_SIZE_ONTO_MODE),
                         paddingLifts())
                 .toList();
     }
@@ -75,12 +76,10 @@ public final class CSharpReorganizerRules {
                         PrivateKey.class,
                         PublicKey.class,
                         SecretKey.class)
-                .flatMap(
-                        holder ->
-                                Stream.of(Encrypt.class, Decrypt.class, Sign.class, Verify.class)
-                                        .map(
-                                                functionality ->
-                                                        PaddingReorganizer.movePaddingToAlgorithm(
-                                                                holder, functionality)));
+                .flatMap(holder ->
+                        Stream.of(Encrypt.class, Decrypt.class, Sign.class, Verify.class)
+                                .map(functionality ->
+                                        PaddingReorganizer.movePaddingToAlgorithm(
+                                                holder, functionality)));
     }
 }

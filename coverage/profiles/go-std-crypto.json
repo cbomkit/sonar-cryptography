@@ -1,0 +1,80 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "Go standard library cryptographic primitives",
+  "reviewedVersions": ["1.24.0", "1.25.0", "1.26.0", "1.27.0"],
+  "library": "go",
+  "language": "go",
+  "artifact": {
+    "ecosystem": "go",
+    "coordinates": "std"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "crypto/aes", "recursive": false},
+    {"name": "crypto/cipher", "recursive": false},
+    {"name": "crypto/des", "recursive": false},
+    {"name": "crypto/dsa", "recursive": false},
+    {"name": "crypto/ecdh", "recursive": false},
+    {"name": "crypto/ecdsa", "recursive": false},
+    {"name": "crypto/ed25519", "recursive": false},
+    {"name": "crypto/elliptic", "recursive": false},
+    {"name": "crypto/hkdf", "recursive": false},
+    {"name": "crypto/hmac", "recursive": false},
+    {"name": "crypto/hpke", "recursive": false, "since": "1.26"},
+    {"name": "crypto/md5", "recursive": false},
+    {"name": "crypto/mldsa", "recursive": false, "since": "1.27"},
+    {"name": "crypto/mlkem", "recursive": false},
+    {"name": "crypto/pbkdf2", "recursive": false},
+    {"name": "crypto/rand", "recursive": false},
+    {"name": "crypto/rc4", "recursive": false},
+    {"name": "crypto/rsa", "recursive": false},
+    {"name": "crypto/sha1", "recursive": false},
+    {"name": "crypto/sha256", "recursive": false},
+    {"name": "crypto/sha3", "recursive": false},
+    {"name": "crypto/sha512", "recursive": false},
+    {"name": "crypto/tls", "recursive": false}
+  ],
+  "inventoryPackages": [
+    {"name": "crypto", "recursive": true}
+  ],
+  "families": {
+    "Cipher": ["crypto/cipher.Block"]
+  },
+  "explicitTypes": {
+    "crypto/aes": {"family": "Cipher", "methodsOnly": true, "methods": ["NewCipher"], "reason": "AES block cipher constructor"},
+    "crypto/cipher": {"family": "Cipher", "methodsOnly": true, "methods": ["NewGCM", "NewGCMWithNonceSize", "NewGCMWithTagSize", "NewGCMWithRandomNonce", "NewCBCEncrypter", "NewCBCDecrypter", "NewCFBEncrypter", "NewCFBDecrypter", "NewCTR", "NewOFB"], "reason": "Block cipher modes of operation and AEAD constructors"},
+    "crypto/des": {"family": "Cipher", "methodsOnly": true, "methods": ["NewCipher", "NewTripleDESCipher"], "reason": "DES and Triple DES block cipher constructors"},
+    "crypto/rc4": {"family": "Cipher", "methodsOnly": true, "methods": ["NewCipher"], "reason": "RC4 stream cipher constructor"},
+    "crypto/dsa": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateParameters", "GenerateKey", "Sign", "Verify"], "reason": "DSA parameter generation, key generation, and signatures"},
+    "crypto/ecdsa": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateKey", "Sign", "SignASN1", "Verify", "VerifyASN1", {"name": "ParseRawPrivateKey", "since": "1.25"}, {"name": "ParseUncompressedPublicKey", "since": "1.25"}], "reason": "ECDSA key generation, import, and signatures"},
+    "crypto/ed25519": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateKey", "NewKeyFromSeed", "Sign", "Verify", "VerifyWithOptions"], "reason": "Ed25519 key generation and signatures"},
+    "crypto/mldsa": {"family": "Signature", "methodsOnly": true, "methods": ["GenerateKey", "NewPrivateKey", "NewPublicKey", "Verify", "MLDSA44", "MLDSA65", "MLDSA87"], "reason": "ML-DSA parameter sets, key generation, import, and verification", "since": "1.27"},
+    "crypto/rsa": {"family": "Asymmetric encryption and signature", "methodsOnly": true, "methods": ["GenerateKey", "GenerateMultiPrimeKey", "EncryptOAEP", {"name": "EncryptOAEPWithOptions", "since": "1.26"}, "DecryptOAEP", "EncryptPKCS1v15", "DecryptPKCS1v15", "DecryptPKCS1v15SessionKey", "SignPKCS1v15", "VerifyPKCS1v15", "SignPSS", "VerifyPSS"], "reason": "RSA key generation, encryption, and signatures"},
+    "crypto/ecdh": {"family": "Key agreement", "methodsOnly": true, "methods": ["P256", "P384", "P521", "X25519"], "reason": "ECDH curve selection; key generation is a method of the returned Curve"},
+    "crypto/elliptic": {"family": "Elliptic curves", "methodsOnly": true, "methods": ["P224", "P256", "P384", "P521", "GenerateKey"], "reason": "Elliptic curve selection for ECDSA"},
+    "crypto/mlkem": {"family": "Key encapsulation", "methodsOnly": true, "methods": ["GenerateKey768", "GenerateKey1024", "NewDecapsulationKey768", "NewDecapsulationKey1024", "NewEncapsulationKey768", "NewEncapsulationKey1024"], "reason": "ML-KEM key generation and import"},
+    "crypto/hpke": {"family": "Hybrid encryption", "methodsOnly": true, "methods": ["NewSender", "NewRecipient", "Seal", "Open", "DHKEM", "MLKEM768", "MLKEM1024", "MLKEM768X25519", "MLKEM768P256", "MLKEM1024P384", "HKDFSHA256", "HKDFSHA384", "HKDFSHA512", "SHAKE128", "SHAKE256", "AES128GCM", "AES256GCM", "ChaCha20Poly1305"], "reason": "HPKE suites and sealing operations", "since": "1.26"},
+    "crypto/hkdf": {"family": "Key derivation", "methodsOnly": true, "methods": ["Extract", "Expand", "Key"], "reason": "HKDF key derivation"},
+    "crypto/pbkdf2": {"family": "Key derivation", "methodsOnly": true, "methods": ["Key"], "reason": "PBKDF2 password-based key derivation"},
+    "crypto/hmac": {"family": "MAC", "methodsOnly": true, "methods": ["New"], "reason": "HMAC constructor"},
+    "crypto/md5": {"family": "Digest", "methodsOnly": true, "methods": ["New", "Sum"], "reason": "MD5 hash"},
+    "crypto/sha1": {"family": "Digest", "methodsOnly": true, "methods": ["New", "Sum"], "reason": "SHA-1 hash"},
+    "crypto/sha256": {"family": "Digest", "methodsOnly": true, "methods": ["New", "New224", "Sum256", "Sum224"], "reason": "SHA-224 and SHA-256 hashes"},
+    "crypto/sha512": {"family": "Digest", "methodsOnly": true, "methods": ["New", "New384", "New512_224", "New512_256", "Sum512", "Sum384", "Sum512_224", "Sum512_256"], "reason": "SHA-384 and SHA-512 family hashes"},
+    "crypto/sha3": {"family": "Digest", "methodsOnly": true, "methods": ["New224", "New256", "New384", "New512", "Sum224", "Sum256", "Sum384", "Sum512", "NewSHAKE128", "NewSHAKE256", "NewCSHAKE128", "NewCSHAKE256", "SumSHAKE128", "SumSHAKE256"], "reason": "SHA-3, SHAKE, and cSHAKE"},
+    "crypto/rand": {"family": "Random", "methodsOnly": true, "methods": ["Reader", "Read", "Int", "Prime", "Text"], "reason": "Cryptographically secure random source"},
+    "crypto/tls": {"family": "TLS", "methodsOnly": true, "methods": ["Dial", "DialWithDialer", "Listen", "NewListener", "Server", "Client", "QUICClient", "QUICServer"], "reason": "TLS client and server connection entry points"},
+    "crypto/tls.Config": {"family": "TLS", "reason": "TLS configuration literal selects versions and cipher suites"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Each listed package counts once. Its listed package-level functions and variables are its entry points; recognition requires at least one to match.",
+    "Pass a GOROOT directory or go<version>.src.tar.gz with --artifact, or let the CLI download the source release named by --version from go.dev.",
+    "Build constraints are evaluated for linux/amd64 with cgo disabled.",
+    "Packages and functions added after 1.24 are bounded with since: crypto/hpke (1.26), crypto/mldsa (1.27), ecdsa.ParseRawPrivateKey and ecdsa.ParseUncompressedPublicKey (1.25), and rsa.EncryptOAEPWithOptions (1.26).",
+    "golang.org/x/crypto is a separate module; measure it with profiles/go-x-crypto.json."
+  ]
+}

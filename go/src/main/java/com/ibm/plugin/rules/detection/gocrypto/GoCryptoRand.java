@@ -24,6 +24,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
@@ -37,6 +38,7 @@ import org.sonar.plugins.go.api.Tree;
  *   <li>rand.Read(b []byte) - reads cryptographically secure random bytes into the provided slice
  * </ul>
  */
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoRand extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> CONSTRUCTOR =
@@ -47,7 +49,6 @@ public final class GoCryptoRand extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withoutParameters()
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // rand.Read(b []byte) (n int, err error)
@@ -59,7 +60,6 @@ public final class GoCryptoRand extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("NATIVEPRNG"))
                     .withMethodParameter("[]byte")
                     .buildForContext(new PRNGContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

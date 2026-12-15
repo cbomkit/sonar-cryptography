@@ -24,6 +24,7 @@ import com.ibm.engine.model.factory.CipherSuiteFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -38,6 +39,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * is to carry both -- so covering only the versions meant a hardened endpoint reported which TLS
  * versions it accepted and never which suites.
  */
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class SSLParametersSetCipherSuites extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> SSL_SET_CIPHER_SUITES =
@@ -48,7 +50,6 @@ public final class SSLParametersSetCipherSuites extends DetectionRuleSet<Tree> {
                     .withMethodParameter("java.lang.String[]")
                     .shouldBeDetectedAs(new CipherSuiteFactory<>())
                     .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .inBundle(() -> "SSL")
                     .withoutDependingDetectionRules();
 
     @Nonnull

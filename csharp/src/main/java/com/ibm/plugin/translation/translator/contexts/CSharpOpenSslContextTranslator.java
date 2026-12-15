@@ -29,40 +29,30 @@ import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.SaltSize;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
-import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
-import com.ibm.mapper.model.EllipticCurve;
+import com.ibm.mapper.mapper.csharp.CSharpCurveMapper;
+import com.ibm.mapper.mapper.openssl.OpenSslCipherMapper;
+import com.ibm.mapper.mapper.openssl.OpenSslTlsMapper;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
-import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.NumberOfIterations;
 import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.PseudorandomNumberGenerator;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Version;
-import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.ANSIX942;
 import com.ibm.mapper.model.algorithms.ANSIX963;
-import com.ibm.mapper.model.algorithms.Aria;
-import com.ibm.mapper.model.algorithms.Blowfish;
 import com.ibm.mapper.model.algorithms.CMAC;
-import com.ibm.mapper.model.algorithms.Camellia;
-import com.ibm.mapper.model.algorithms.ChaCha20;
-import com.ibm.mapper.model.algorithms.ChaCha20Poly1305;
 import com.ibm.mapper.model.algorithms.ConcatenationKDF;
-import com.ibm.mapper.model.algorithms.DES;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.Ed448;
 import com.ibm.mapper.model.algorithms.HKDF;
 import com.ibm.mapper.model.algorithms.HMAC;
-import com.ibm.mapper.model.algorithms.IDEA;
 import com.ibm.mapper.model.algorithms.KDFCounter;
 import com.ibm.mapper.model.algorithms.KMAC;
 import com.ibm.mapper.model.algorithms.Kerberos;
@@ -75,19 +65,14 @@ import com.ibm.mapper.model.algorithms.PBKDF1;
 import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.PKCS12PBE;
 import com.ibm.mapper.model.algorithms.Poly1305;
-import com.ibm.mapper.model.algorithms.RC2;
-import com.ibm.mapper.model.algorithms.RC4;
-import com.ibm.mapper.model.algorithms.RC5;
 import com.ibm.mapper.model.algorithms.RIPEMD;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
-import com.ibm.mapper.model.algorithms.SEED;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SHA3;
 import com.ibm.mapper.model.algorithms.SM2;
 import com.ibm.mapper.model.algorithms.SM3;
-import com.ibm.mapper.model.algorithms.SM4;
 import com.ibm.mapper.model.algorithms.Scrypt;
 import com.ibm.mapper.model.algorithms.SipHash;
 import com.ibm.mapper.model.algorithms.Whirlpool;
@@ -95,24 +80,11 @@ import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.model.algorithms.blake.BLAKE2b;
 import com.ibm.mapper.model.algorithms.blake.BLAKE2s;
-import com.ibm.mapper.model.algorithms.cast.CAST128;
 import com.ibm.mapper.model.algorithms.shake.SHAKE;
-import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
-import com.ibm.mapper.model.mode.CBC;
-import com.ibm.mapper.model.mode.CCM;
-import com.ibm.mapper.model.mode.CFB;
-import com.ibm.mapper.model.mode.CTR;
-import com.ibm.mapper.model.mode.ECB;
-import com.ibm.mapper.model.mode.GCM;
-import com.ibm.mapper.model.mode.KW;
-import com.ibm.mapper.model.mode.KWP;
-import com.ibm.mapper.model.mode.OCB;
-import com.ibm.mapper.model.mode.OFB;
-import com.ibm.mapper.model.mode.XTS;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS1;
 import com.ibm.mapper.model.protocol.TLS;
@@ -123,11 +95,8 @@ import com.ibm.plugin.rules.detection.openssl.OpenSslDigest;
 import com.ibm.plugin.rules.detection.openssl.OpenSslKey;
 import com.ibm.plugin.rules.detection.openssl.OpenSslRandom;
 import com.ibm.plugin.rules.detection.openssl.OpenSslTls;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 
 /**
  * Turns the OpenSSL detections into mapper nodes.
@@ -140,11 +109,10 @@ import javax.annotation.Nullable;
  *
  * <p>All OpenSSL rules match on an {@code ANY} receiver, since a {@code static extern} call has no
  * type to match on, so the guard that keeps them honest is not in the rule but here: a name that is
- * not in {@link OpenSslApi}'s tables, or a cipher-suite token that {@code
- * CipherSuiteMapper.findCipherSuite} does not know, yields {@code Optional.empty()} and the
- * detection contributes nothing. That is the same mechanism {@code
- * CSharpProtocolContextTranslator#dotNetProtocol} uses for the .NET protocol enums, and it is what
- * makes it safe to read a value out of a call that could belong to anybody.
+ * not in {@link OpenSslApi}'s tables, or a cipher list with no suite that {@link OpenSslTlsMapper}
+ * recognizes, yields {@code Optional.empty()} and the detection contributes nothing. That is the
+ * same mechanism {@code CSharpProtocolContextTranslator#dotNetProtocol} uses for the .NET protocol
+ * enums, and it is what makes it safe to read a value out of a call that could belong to anybody.
  *
  * <p>Two shapes are refused on purpose rather than by accident, and they are worth naming because
  * they look like losses:
@@ -178,9 +146,12 @@ import javax.annotation.Nullable;
 @SuppressWarnings({"java:S1200", "java:S6539"})
 public final class CSharpOpenSslContextTranslator implements IContextTranslation<CSharpTree> {
 
+    private static final CSharpCurveMapper CURVE_MAPPER = new CSharpCurveMapper();
+    private static final OpenSslTlsMapper TLS_MAPPER = new OpenSslTlsMapper();
+    private static final OpenSslCipherMapper CIPHER_MAPPER = new OpenSslCipherMapper();
+
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<CSharpTree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -196,7 +167,17 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
             return translateParameter(kind, parameter.asString(), detectionLocation);
         }
         if (value instanceof CipherSuite<?> cipherSuite) {
-            return cipherSuites(cipherSuite.asString(), detectionLocation);
+            return switch (kind) {
+                case OpenSslTls.CIPHER_LIST ->
+                        TLS_MAPPER
+                                .cipherString(cipherSuite.asString(), detectionLocation)
+                                .map(tls -> tls);
+                case OpenSslTls.CIPHERSUITES ->
+                        TLS_MAPPER
+                                .cipherSuites(cipherSuite.asString(), detectionLocation)
+                                .map(tls -> tls);
+                default -> Optional.empty();
+            };
         }
         if (value instanceof IterationCount<?> iterationCount) {
             return Optional.of(
@@ -278,8 +259,7 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
     @Nonnull
     private Optional<INode> functionName(
             @Nonnull String action, @Nonnull DetectionLocation detectionLocation) {
-        final Optional<INode> cipher =
-                OpenSslApi.cipherFunction(action).flatMap(s -> symmetric(s, detectionLocation));
+        final Optional<INode> cipher = CIPHER_MAPPER.parseFunction(action, detectionLocation);
         if (cipher.isPresent()) {
             return cipher;
         }
@@ -289,84 +269,6 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
             return md;
         }
         return OpenSslApi.sslMethod(action).flatMap(s -> protocol(s, detectionLocation));
-    }
-
-    // =====================================================================
-    // Symmetric ciphers
-    // =====================================================================
-
-    /**
-     * The node an {@code EVP_CIPHER} specification stands for: the algorithm, with its key length
-     * and mode attached when the function name states them.
-     */
-    @Nonnull
-    private static Optional<INode> symmetric(
-            @Nonnull OpenSslApi.SymmetricSpec spec, @Nonnull DetectionLocation detectionLocation) {
-        final com.ibm.mapper.model.Algorithm algorithm =
-                switch (spec.algorithm()) {
-                    case OpenSslApi.AES -> new AES(detectionLocation);
-                    case OpenSslApi.ARIA -> new Aria(detectionLocation);
-                    case OpenSslApi.CAMELLIA -> new Camellia(detectionLocation);
-                    case OpenSslApi.CHACHA20 -> new ChaCha20(detectionLocation);
-                    case OpenSslApi.CHACHA20_POLY1305 -> new ChaCha20Poly1305(detectionLocation);
-                    case OpenSslApi.DES -> new DES(detectionLocation);
-                    // Two-key and three-key Triple DES are the same mapper node; the key length
-                    // below is what tells them apart, which is also how CycloneDX spells it.
-                    case OpenSslApi.DES_EDE, OpenSslApi.DES_EDE3 -> new DESede(detectionLocation);
-                    case OpenSslApi.RC2 -> new RC2(detectionLocation);
-                    case OpenSslApi.RC4 -> new RC4(detectionLocation);
-                    case OpenSslApi.RC5 -> new RC5(detectionLocation);
-                    case OpenSslApi.BLOWFISH -> new Blowfish(detectionLocation);
-                    case OpenSslApi.CAST5 -> new CAST128(detectionLocation);
-                    case OpenSslApi.IDEA -> new IDEA(detectionLocation);
-                    case OpenSslApi.SEED -> new SEED(detectionLocation);
-                    case OpenSslApi.SM4 -> new SM4(detectionLocation);
-                    default -> null;
-                };
-        if (algorithm == null) {
-            // Unreachable while the table and this switch agree, and an empty result rather than
-            // an exception or a generic node if a family is ever added to only one of the two:
-            // nothing is better than a cipher reported under the wrong name.
-            return Optional.empty();
-        }
-        if (spec.keyBits() != OpenSslApi.KEY_LENGTH_UNSPECIFIED) {
-            algorithm.put(new KeyLength(spec.keyBits(), detectionLocation));
-        }
-        mode(spec.mode(), detectionLocation).ifPresent(algorithm::put);
-        return Optional.of(algorithm);
-    }
-
-    /**
-     * The mode node a function name's suffix stands for.
-     *
-     * <p>{@code cfb1}, {@code cfb8}, {@code cfb64} and {@code cfb128} are all CFB and differ only
-     * in how many bits are fed back, which the {@code CFB(int, ...)} constructor records as the
-     * mode's block size. {@code wrap} and {@code wrap_pad} are AES key wrap with and without
-     * padding.
-     */
-    @Nonnull
-    private static Optional<Mode> mode(
-            @Nullable String mode, @Nonnull DetectionLocation detectionLocation) {
-        if (mode == null) {
-            return Optional.empty();
-        }
-        return switch (mode) {
-            case "CBC" -> Optional.of(new CBC(detectionLocation));
-            case "ECB" -> Optional.of(new ECB(detectionLocation));
-            case "OFB" -> Optional.of(new OFB(detectionLocation));
-            case "CTR" -> Optional.of(new CTR(detectionLocation));
-            case "GCM" -> Optional.of(new GCM(detectionLocation));
-            case "CCM" -> Optional.of(new CCM(detectionLocation));
-            case "OCB" -> Optional.of(new OCB(detectionLocation));
-            case "XTS" -> Optional.of(new XTS(detectionLocation));
-            case "KW" -> Optional.of(new KW(detectionLocation));
-            case "KWP" -> Optional.of(new KWP(detectionLocation));
-            case "CFB1" -> Optional.of(new CFB(1, detectionLocation));
-            case "CFB8" -> Optional.of(new CFB(8, detectionLocation));
-            case "CFB64" -> Optional.of(new CFB(64, detectionLocation));
-            case "CFB128" -> Optional.of(new CFB(128, detectionLocation));
-            default -> Optional.empty();
-        };
     }
 
     // =====================================================================
@@ -390,8 +292,8 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
                     case OpenSslApi.BLAKE2S -> new BLAKE2s(detectionLocation);
                     case OpenSslApi.SM3 -> new SM3(detectionLocation);
                     case OpenSslApi.WHIRLPOOL -> new Whirlpool(detectionLocation);
-                    // No default digest: see the comment in symmetric(). A family present in the
-                    // table but missing here reports nothing rather than the wrong hash.
+                    // No default digest: a family present in the table but missing here reports
+                    // nothing rather than the wrong hash.
                     default -> null;
                 };
         return Optional.ofNullable(messageDigest);
@@ -422,39 +324,6 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
         return Optional.of(new Protocol(name, detectionLocation));
     }
 
-    /**
-     * The suites a cipher-selection string names.
-     *
-     * <p>Split on {@code :}, every token checked against the shared suite table, and only the ones
-     * that are real suites kept -- the table already carries OpenSSL's own spellings, so {@code
-     * ECDHE-RSA-AES256-GCM-SHA384} resolves through it. The result is a {@code TLS} node carrying a
-     * {@code CipherSuiteCollection}, which is the shape the CBOM writer expects for a protocol's
-     * suites. A string with no recognisable suite in it -- a list expression such as {@code
-     * "HIGH:!aNULL"}, or an alias such as {@code "DEFAULT"} -- yields nothing.
-     */
-    @Nonnull
-    private static Optional<INode> cipherSuites(
-            @Nonnull String selection, @Nonnull DetectionLocation detectionLocation) {
-        final List<com.ibm.mapper.model.CipherSuite> suites = new ArrayList<>();
-        for (String token : selection.split(":")) {
-            final String name = token.trim();
-            if (name.isEmpty() || CipherSuiteMapper.findCipherSuite(name).isEmpty()) {
-                continue;
-            }
-            new CipherSuiteMapper()
-                    .parse(name, detectionLocation)
-                    .filter(com.ibm.mapper.model.CipherSuite.class::isInstance)
-                    .map(com.ibm.mapper.model.CipherSuite.class::cast)
-                    .ifPresent(suites::add);
-        }
-        if (suites.isEmpty()) {
-            return Optional.empty();
-        }
-        final TLS tls = new TLS(detectionLocation);
-        tls.put(new CipherSuiteCollection(suites));
-        return Optional.of(tls);
-    }
-
     // =====================================================================
     // Algorithm-name strings
     // =====================================================================
@@ -466,9 +335,7 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
             @Nonnull String name,
             @Nonnull DetectionLocation detectionLocation) {
         return switch (kind) {
-            case "CIPHER" ->
-                    OpenSslApi.cipherAlgorithmName(name)
-                            .flatMap(spec -> symmetric(spec, detectionLocation));
+            case "CIPHER" -> CIPHER_MAPPER.parse(name, detectionLocation);
             case "DIGEST" ->
                     OpenSslApi.digestAlgorithmName(name)
                             .flatMap(spec -> digest(spec, detectionLocation));
@@ -575,16 +442,12 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
                     OpenSslApi.rsaPadding(nameOrValue).flatMap(p -> padding(p, detectionLocation));
             case "EC_CURVE_NID" ->
                     OpenSslApi.curveNid(nameOrValue)
-                            .map(
-                                    curve ->
-                                            new EllipticCurveAlgorithm(
-                                                    new EllipticCurve(curve, detectionLocation)));
+                            .flatMap(curve -> CURVE_MAPPER.parse(curve, detectionLocation))
+                            .map(EllipticCurveAlgorithm::new);
             case "EC_CURVE_NAME" ->
                     OpenSslApi.curveName(nameOrValue)
-                            .map(
-                                    curve ->
-                                            new EllipticCurveAlgorithm(
-                                                    new EllipticCurve(curve, detectionLocation)));
+                            .flatMap(curve -> CURVE_MAPPER.parse(curve, detectionLocation))
+                            .map(EllipticCurveAlgorithm::new);
             // The one variadic argument of EVP_PKEY_Q_keygen: a size_t for "RSA" and a curve-name
             // string for "EC", per EVP_PKEY_keygen(3). A number is therefore the key length and a
             // recognised curve name is the curve; anything else is neither and is dropped.
@@ -639,7 +502,8 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
         if (text.chars().allMatch(Character::isDigit) && !text.isEmpty()) {
             return Optional.of(new KeyLength(Integer.parseInt(text), detectionLocation));
         }
-        return OpenSslApi.curveName(text).map(curve -> new EllipticCurve(curve, detectionLocation));
+        return OpenSslApi.curveName(text)
+                .flatMap(curve -> CURVE_MAPPER.parse(curve, detectionLocation));
     }
 
     /**

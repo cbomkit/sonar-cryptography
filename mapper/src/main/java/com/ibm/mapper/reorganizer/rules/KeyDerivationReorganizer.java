@@ -37,26 +37,23 @@ public final class KeyDerivationReorganizer {
         return new ReorganizerRuleBuilder()
                 .createReorganizerRule()
                 .forNodeKind(nodeClazz)
-                .withDetectionCondition(
-                        (node, parent, roots) -> {
-                            if (parent != null) {
-                                return parent.hasChildOfType(Mode.class).isPresent();
-                            }
-                            return false;
-                        })
-                .perform(
-                        (node, parent, roots) -> {
-                            if (parent == null) {
-                                return roots;
-                            }
+                .withDetectionCondition((node, parent, roots) -> {
+                    if (parent != null) {
+                        return parent.hasChildOfType(Mode.class).isPresent();
+                    }
+                    return false;
+                })
+                .perform((node, parent, roots) -> {
+                    if (parent == null) {
+                        return roots;
+                    }
 
-                            parent.hasChildOfType(Mode.class)
-                                    .ifPresent(
-                                            mode -> {
-                                                node.put(mode);
-                                                parent.removeChildOfType(Mode.class);
-                                            });
-                            return null;
-                        });
+                    parent.hasChildOfType(Mode.class)
+                            .ifPresent(mode -> {
+                                node.put(mode);
+                                parent.removeChildOfType(Mode.class);
+                            });
+                    return null;
+                });
     }
 }

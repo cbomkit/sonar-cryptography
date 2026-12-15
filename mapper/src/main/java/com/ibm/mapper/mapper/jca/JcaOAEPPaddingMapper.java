@@ -71,17 +71,11 @@ public class JcaOAEPPaddingMapper implements IMapper {
 
             if (messageDigestOptional.isPresent()) {
                 return mgfOptional
-                        .map(
-                                maskGenerationFunction ->
-                                        new OAEP(
-                                                messageDigestOptional.get(),
-                                                maskGenerationFunction))
-                        .or(
-                                () ->
-                                        Optional.of(
-                                                new OAEP(
-                                                        messageDigestOptional.get(),
-                                                        detectionLocation)));
+                        .map(maskGenerationFunction ->
+                                new OAEP(messageDigestOptional.get(), maskGenerationFunction))
+                        .or(() ->
+                                Optional.of(
+                                        new OAEP(messageDigestOptional.get(), detectionLocation)));
             }
         }
 

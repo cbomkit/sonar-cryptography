@@ -31,6 +31,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -53,6 +54,7 @@ import javax.annotation.Nonnull;
  * off.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetCertificateRequest extends DetectionRuleSet<CSharpTree> {
 
     // new CertificateRequest(subjectName, key, hashAlgorithm [, padding])
@@ -71,7 +73,6 @@ public final class DotNetCertificateRequest extends DetectionRuleSet<CSharpTree>
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // X509SignatureGenerator.CreateForRSA(key, signaturePadding)
@@ -86,7 +87,6 @@ public final class DotNetCertificateRequest extends DetectionRuleSet<CSharpTree>
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // X509SignatureGenerator.CreateForECDsa(key)
@@ -98,7 +98,6 @@ public final class DotNetCertificateRequest extends DetectionRuleSet<CSharpTree>
                     .shouldBeDetectedAs(new ValueActionFactory<>("ECDSA"))
                     .withNamedMethodParameter("key", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "ECDSA")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

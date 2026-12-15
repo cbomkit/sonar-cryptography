@@ -86,7 +86,7 @@ class OpenSslTlsTest extends TestBase {
                         "TLSv1.2", // SSL_set_min_proto_version
                         "TLS", // set_cipher_list, one suite
                         "TLS", // set_cipher_list, two suites
-                        "TLS", // set_ciphersuites, two TLS 1.3 suites
+                        "TLSv1.3", // set_ciphersuites, two TLS 1.3 suites
                         "TLS", // set_cipher_list, a 3DES suite
                         "TLS"); // set_options -- a TLS context, and no version
     }
@@ -114,11 +114,13 @@ class OpenSslTlsTest extends TestBase {
                             CipherSuiteCollection.class,
                             "[TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,"
                                     + " TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384]");
-            case 22 ->
-                    assertChild(
-                            nodes.get(0),
-                            CipherSuiteCollection.class,
-                            "[TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256]");
+            case 22 -> {
+                assertChild(nodes.get(0), Version.class, "1.3");
+                assertChild(
+                        nodes.get(0),
+                        CipherSuiteCollection.class,
+                        "[TLS_AES_256_GCM_SHA384, TLS_CHACHA20_POLY1305_SHA256]");
+            }
             case 23 ->
                     assertChild(
                             nodes.get(0),

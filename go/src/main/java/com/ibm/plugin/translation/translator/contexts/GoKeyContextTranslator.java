@@ -27,7 +27,6 @@ import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.SaltSize;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoCurveMapper;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoDSAParameterMapper;
@@ -43,6 +42,8 @@ import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.X25519;
+import com.ibm.mapper.model.curves.Curve25519;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.Generate;
@@ -60,7 +61,6 @@ public final class GoKeyContextTranslator implements IContextTranslation<Tree> {
 
     @Override
     public @Nonnull Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
@@ -78,18 +78,15 @@ public final class GoKeyContextTranslator implements IContextTranslation<Tree> {
                 case "DSA":
                     return Optional.of(new DSA(detectionLocation));
                 case "ECDH":
-                    // Try to parse as curve name first (e.g., "P256", "X25519")
-                    Optional<? extends INode> curveResult =
-                            curveMapper.parse(value.asString(), detectionLocation).map(ECDH::new);
-                    if (curveResult.isPresent()) {
-                        return curveResult.map(n -> n);
-                    }
-                    // If value is "ECDH" itself (from GenerateKey/NewPrivateKey/NewPublicKey),
-                    // return a generic ECDH node without curve details
                     if ("ECDH".equals(value.asString())) {
                         return Optional.of(new ECDH(detectionLocation));
                     }
-                    return Optional.empty();
+                    return curveMapper
+                            .parse(value.asString(), detectionLocation)
+                            .map(curve ->
+                                    curve instanceof Curve25519
+                                            ? new X25519(detectionLocation)
+                                            : new ECDH(curve));
                 case "EC":
                     return curveMapper.parse(value.asString(), detectionLocation).map(f -> f);
                 case "KDF":

@@ -81,13 +81,12 @@ public final class Utils {
         final INode pushToNode = possiblePushToNode.get();
         for (Class<? extends INode> kind : kindsOfNodesToPushDown) {
             root.hasChildOfType(kind)
-                    .ifPresent(
-                            n -> {
-                                pushToNode.put(n);
-                                if (remove) {
-                                    root.removeChildOfType(kind);
-                                }
-                            });
+                    .ifPresent(n -> {
+                        pushToNode.put(n);
+                        if (remove) {
+                            root.removeChildOfType(kind);
+                        }
+                    });
         }
     }
 }

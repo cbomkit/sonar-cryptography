@@ -27,6 +27,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.blockcipher.BcBlockCipherEngine;
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -36,6 +37,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcWrapperEngine extends DetectionRuleSet<Tree> {
 
     private static final List<String> engines =
@@ -65,7 +67,6 @@ public final class BcWrapperEngine extends DetectionRuleSet<Tree> {
                             // We want to capture all possible constructors (some have arguments)
                             .withAnyParameters()
                             .buildForContext(new CipherContext(Map.of("kind", "WRAP")))
-                            .inBundle(() -> "Bc")
                             .withDependingDetectionRules(RuleSets.rulesOf(BcWrapperInit.class)));
         }
 
@@ -85,7 +86,6 @@ public final class BcWrapperEngine extends DetectionRuleSet<Tree> {
                         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                         .asChildOfParameterWithId(-1)
                         .buildForContext(new CipherContext(Map.of("kind", "WRAP")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcWrapperInit.class)));
 
         constructorsList.add(
@@ -97,7 +97,6 @@ public final class BcWrapperEngine extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherEngine.class))
                         .buildForContext(new CipherContext(Map.of("kind", "WRAP")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcWrapperInit.class)));
 
         constructorsList.add(
@@ -109,7 +108,6 @@ public final class BcWrapperEngine extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.BlockCipher")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherEngine.class))
                         .buildForContext(new CipherContext(Map.of("kind", "WRAP")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcWrapperInit.class)));
 
         constructorsList.add(
@@ -122,7 +120,6 @@ public final class BcWrapperEngine extends DetectionRuleSet<Tree> {
                         .addDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherEngine.class))
                         .withMethodParameter("boolean")
                         .buildForContext(new CipherContext(Map.of("kind", "WRAP")))
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcWrapperInit.class)));
 
         return constructorsList;

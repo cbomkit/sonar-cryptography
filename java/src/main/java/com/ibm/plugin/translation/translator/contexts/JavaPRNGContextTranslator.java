@@ -24,7 +24,6 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.SeedSize;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.jca.JcaPRNGMapper;
 import com.ibm.mapper.model.INode;
@@ -40,35 +39,28 @@ public final class JavaPRNGContextTranslator implements IContextTranslation<Tree
     @Nonnull
     @Override
     public Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        if (!bundleIdentifier.getIdentifier().equals("Random")) {
-            return Optional.empty();
-        }
-
         final JcaPRNGMapper jcaPRNGMapper = new JcaPRNGMapper();
 
         if (value instanceof SeedSize<Tree> seedSize) {
             return jcaPRNGMapper
                     .parse("NativePRNG", detectionLocation)
-                    .map(
-                            prng -> {
-                                prng.put(new Seed(seedSize.getValue(), detectionLocation));
-                                prng.put(new Generate(detectionLocation));
-                                return (INode) prng;
-                            });
+                    .map(prng -> {
+                        prng.put(new Seed(seedSize.getValue(), detectionLocation));
+                        prng.put(new Generate(detectionLocation));
+                        return (INode) prng;
+                    });
         }
 
         if (value instanceof Algorithm<?> || value instanceof ValueAction<?>) {
             return jcaPRNGMapper
                     .parse(value.asString(), detectionLocation)
-                    .map(
-                            prng -> {
-                                prng.put(new Generate(detectionLocation));
-                                return (INode) prng;
-                            });
+                    .map(prng -> {
+                        prng.put(new Generate(detectionLocation));
+                        return (INode) prng;
+                    });
         }
         return Optional.empty();
     }

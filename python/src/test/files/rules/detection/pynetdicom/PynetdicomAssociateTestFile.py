@@ -107,3 +107,21 @@ def client_tls_args_not_a_context():
 def client_tls_args_none_context():
     ae = AE()
     return ae.associate("localhost", 11112, tls_args=(None, "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def no_context():
+    return None
+
+
+def unknown_context(self, ctx):
+    ae = AE()
+    ae.associate("localhost", 11112, tls_args=(ctx, "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+    ae.associate("localhost", 11112, tls_args=(self.ctx, "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+    ae.associate("localhost", 11112, tls_args=(no_context(), "localhost"))  # Noncompliant {{(Protocol) DICOM}}
+    ae.associate("localhost", 11112, tls_args=(ssl.create_default_context(),))  # Noncompliant {{(Protocol) DICOM}}
+
+
+def imported_entity():
+    from pynetdicom.ae import ApplicationEntity as Entity
+    from ssl import create_default_context as create
+    return Entity().associate("localhost", 11112, tls_args=(create(), None))  # Noncompliant {{(Protocol) DICOM}}

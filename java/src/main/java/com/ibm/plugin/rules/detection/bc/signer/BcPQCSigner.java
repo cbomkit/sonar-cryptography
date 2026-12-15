@@ -25,6 +25,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.digest.BcDigests;
 import com.ibm.plugin.rules.detection.bc.messagesigner.BcMessageSigner;
 import com.ibm.plugin.rules.detection.bc.messagesigner.BcStateAwareMessageSigner;
@@ -33,6 +34,7 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcPQCSigner extends DetectionRuleSet<Tree> {
 
     private static @Nonnull List<IDetectionRule<Tree>> specialConstructors() {
@@ -49,7 +51,6 @@ public final class BcPQCSigner extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .buildForContext(new SignatureContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class)));
 
         constructorsList.add(
@@ -66,7 +67,6 @@ public final class BcPQCSigner extends DetectionRuleSet<Tree> {
                         .withMethodParameter("org.bouncycastle.crypto.Digest")
                         .addDependingDetectionRules(RuleSets.rulesOf(BcDigests.class))
                         .buildForContext(new SignatureContext())
-                        .inBundle(() -> "Bc")
                         .withDependingDetectionRules(RuleSets.rulesOf(BcSignerInit.class)));
 
         return constructorsList;

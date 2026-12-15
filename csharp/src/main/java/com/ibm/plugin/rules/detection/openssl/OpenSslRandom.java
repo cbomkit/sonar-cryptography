@@ -26,6 +26,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -51,6 +52,7 @@ import javax.annotation.Nonnull;
  * <p>The number of bytes requested is not captured. It is the length of one output, not a key
  * length or a seed length, and {@code SeedSizeFactory} would file it as the latter.
  */
+@LibraryVersions(library = "openssl", note = "every release")
 public final class OpenSslRandom extends DetectionRuleSet<CSharpTree> {
 
     /** Marks a call that draws from OpenSSL's DRBG. */
@@ -74,7 +76,6 @@ public final class OpenSslRandom extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // buf
                     .withMethodParameter(MethodMatcher.ANY) // num
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     /**
@@ -95,7 +96,6 @@ public final class OpenSslRandom extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // num
                     .withMethodParameter(MethodMatcher.ANY) // strength
                     .buildForContext(context())
-                    .inBundle(() -> "OpenSsl")
                     .withoutDependingDetectionRules();
 
     @Nonnull

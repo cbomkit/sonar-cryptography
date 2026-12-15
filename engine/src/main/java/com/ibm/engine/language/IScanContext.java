@@ -19,8 +19,9 @@
  */
 package com.ibm.engine.language;
 
-import java.io.File;
+import java.nio.file.Path;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 
 public interface IScanContext<R, T> {
@@ -33,15 +34,14 @@ public interface IScanContext<R, T> {
     @Nonnull
     String getFilePath();
 
+    /** The standalone scan root, or {@code null} to defer to Sonar's project-level post-job. */
+    @Nullable default Path projectDirectory() {
+        return null;
+    }
+
+    /** The source location, relative to the scan root when available. */
     @Nonnull
     default String getRelativePath() {
-        final String workDir = System.getProperty("user.dir");
-        if (workDir.isEmpty()) {
-            return getFilePath();
-        }
-
-        final File workingDirectory = new File(workDir);
-        final File absoluteFilePath = new File(this.getFilePath());
-        return workingDirectory.toURI().relativize(absoluteFilePath.toURI()).getPath();
+        return EvidencePath.forSource(getInputFile().uri(), projectDirectory());
     }
 }

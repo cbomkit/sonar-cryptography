@@ -19,9 +19,8 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.Finding;
-import com.ibm.engine.executive.DetectionExecutive;
+import com.ibm.engine.language.go.GoBaseMethodVisitor;
 import com.ibm.engine.language.go.GoScanContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
@@ -46,10 +45,7 @@ import org.sonar.plugins.go.api.checks.InitContext;
  * Base detection rule for Go cryptographic patterns. Uses the Go registration-based pattern via
  * GoCheck.initialize(InitContext) to register handlers for function invocations.
  */
-public abstract class GoBaseDetectionRule
-        implements GoCheck,
-                IObserver<Finding<GoCheck, Tree, Symbol, GoScanContext>>,
-                IReportableDetectionRule<Tree> {
+public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetectionRule<Tree> {
 
     private final boolean isInventory;
     @Nonnull protected final GoTranslationProcess goTranslationProcess;
@@ -72,19 +68,23 @@ public abstract class GoBaseDetectionRule
 
     @Override
     public void initialize(@Nonnull InitContext init) {
-        // Register handler for function invocations
-        init.register(BlockTree.class, this::analyzeFunction);
+        init.register(BlockTree.class, this::analyzeBlock);
     }
 
-    private void analyzeFunction(@Nonnull CheckContext ctx, @Nonnull Tree tree) {
-        GoScanContext scanContext = new GoScanContext(ctx);
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<GoCheck, Tree, Symbol, GoScanContext> detectionExecutive =
-                            GoAggregator.getLanguageSupport()
-                                    .createDetectionExecutive(tree, rule, scanContext);
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
+    private void analyzeBlock(@Nonnull CheckContext ctx, @Nonnull BlockTree block) {
+        GoScanContext scanContext = new GoScanContext(ctx, projectDirectory());
+
+        // Two calls to the same factory must not share a root store.
+        GoBaseMethodVisitor.visitBlock(
+                block,
+                tree -> {
+                    for (var rule : detectionRules) {
+                        var executive =
+                                GoAggregator.getLanguageSupport()
+                                        .createDetectionExecutive(tree, rule, scanContext);
+                        executive.subscribe(this::update);
+                        executive.start();
+                    }
                 });
     }
 
@@ -93,7 +93,6 @@ public abstract class GoBaseDetectionRule
      *
      * @param finding A finding containing detection store information.
      */
-    @Override
     public void update(@Nonnull Finding<GoCheck, Tree, Symbol, GoScanContext> finding) {
         List<INode> nodes = goTranslationProcess.initiate(finding.detectionStore());
         if (isInventory) {
@@ -101,11 +100,10 @@ public abstract class GoBaseDetectionRule
         }
         // report
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

@@ -1,0 +1,30 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "JJWT signed token parsing",
+  "reviewedVersions": ["0.13.0"],
+  "library": "jjwt",
+  "language": "java",
+  "artifact": {
+    "ecosystem": "maven",
+    "coordinates": "io.jsonwebtoken:jjwt-api"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "io.jsonwebtoken", "recursive": false}
+  ],
+  "families": {
+    "Token verification": ["io.jsonwebtoken.JwtParser"]
+  },
+  "explicitTypes": {
+    "io.jsonwebtoken.JwtParser": {"family": "Token verification", "methodsOnly": true, "methods": ["parseSignedClaims", "parseClaimsJws", "parseSignedContent", "parseContentJws", "parseEncryptedClaims", "parseEncryptedContent"], "reason": "Signed and encrypted token parsing verifies or decrypts the token"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "The detector's auth group spans several SDKs; this profile measures the JJWT API artifact only.",
+    "JwtParser is an interface; its verifying parse methods are counted on the interface where callers invoke them.",
+    "Methods a release does not declare are absent from the inventory and do not enter the denominator."
+  ]
+}
