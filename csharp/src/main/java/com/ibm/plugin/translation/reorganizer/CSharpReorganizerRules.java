@@ -36,7 +36,6 @@ import com.ibm.mapper.reorganizer.rules.KeyDerivationReorganizer;
 import com.ibm.mapper.reorganizer.rules.PaddingReorganizer;
 import com.ibm.mapper.reorganizer.rules.SignatureReorganizer;
 import java.util.List;
-import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /** Reorganizer rules for the C# translation pipeline. Delegates to existing shared rules. */
@@ -48,41 +47,36 @@ public final class CSharpReorganizerRules {
 
     @Nonnull
     public static List<IReorganizerRule> rules() {
-        return Stream.of(
-                        Stream.of(
-                                SignatureReorganizer.MERGE_SIGNATURE_PARENT_AND_CHILD,
-                                SignatureReorganizer.ROOT_SIGN_ONTO_ITS_ALGORITHM,
-                                KeyDerivationReorganizer.moveModeFromParentToNode(
-                                        BlockCipher.class),
-                                KeyDerivationReorganizer.moveModeFromParentToNode(
-                                        MessageDigest.class),
-                                CipherSuiteReorganizer.REPLACE_TLS_WITH_VERSIONED_CHILD,
-                                PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM,
-                                DotNetFeedbackSizeReorganizer.MOVE_FEEDBACK_SIZE_ONTO_MODE),
-                        paddingLifts(),
-                        // Once the padding sits on the algorithm, it names the signature scheme.
-                        Stream.of(SignatureReorganizer.RSA_PADDING_NAMES_SIGNATURE_SCHEME))
-                .flatMap(rules -> rules)
-                .toList();
-    }
-
-    /**
-     * .NET names a padding on the operation rather than on the creation, so it arrives under the
-     * functionality node. Lift it onto the algorithm for every shape that can carry one, otherwise
-     * the CBOM reports the algorithm without its padding.
-     */
-    @Nonnull
-    private static Stream<IReorganizerRule> paddingLifts() {
-        return Stream.of(
-                        PublicKeyEncryption.class,
-                        Key.class,
-                        PrivateKey.class,
-                        PublicKey.class,
-                        SecretKey.class)
-                .flatMap(holder ->
-                        Stream.of(Encrypt.class, Decrypt.class, Sign.class, Verify.class)
-                                .map(functionality ->
-                                        PaddingReorganizer.movePaddingToAlgorithm(
-                                                holder, functionality)));
+        return List.of(
+                SignatureReorganizer.MERGE_SIGNATURE_PARENT_AND_CHILD,
+                SignatureReorganizer.ROOT_SIGN_ONTO_ITS_ALGORITHM,
+                KeyDerivationReorganizer.moveModeFromParentToNode(BlockCipher.class),
+                KeyDerivationReorganizer.moveModeFromParentToNode(MessageDigest.class),
+                CipherSuiteReorganizer.REPLACE_TLS_WITH_VERSIONED_CHILD,
+                PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM,
+                DotNetFeedbackSizeReorganizer.MOVE_FEEDBACK_SIZE_ONTO_MODE,
+                // .NET names the padding on the operation; lift it onto the algorithm.
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKeyEncryption.class, Encrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKeyEncryption.class, Decrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKeyEncryption.class, Sign.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKeyEncryption.class, Verify.class),
+                PaddingReorganizer.movePaddingToAlgorithm(Key.class, Encrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(Key.class, Decrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(Key.class, Sign.class),
+                PaddingReorganizer.movePaddingToAlgorithm(Key.class, Verify.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PrivateKey.class, Encrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PrivateKey.class, Decrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PrivateKey.class, Sign.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PrivateKey.class, Verify.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKey.class, Encrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKey.class, Decrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKey.class, Sign.class),
+                PaddingReorganizer.movePaddingToAlgorithm(PublicKey.class, Verify.class),
+                PaddingReorganizer.movePaddingToAlgorithm(SecretKey.class, Encrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(SecretKey.class, Decrypt.class),
+                PaddingReorganizer.movePaddingToAlgorithm(SecretKey.class, Sign.class),
+                PaddingReorganizer.movePaddingToAlgorithm(SecretKey.class, Verify.class),
+                // Once the padding sits on the algorithm, it names the signature scheme.
+                SignatureReorganizer.RSA_PADDING_NAMES_SIGNATURE_SCHEME);
     }
 }
