@@ -78,4 +78,15 @@ public final class HashSLHDSA extends SPHINCSPlus {
         this(detectionLocation);
         this.put(new ParameterSetIdentifier(parameterSetIdentifier, detectionLocation));
     }
+
+    /**
+     * Constructs a HashSLH-DSA node for a FIPS 205 parameter set and the digest it pre-hashes with.
+     * FIPS 205 assigns an OID only to the digest {@link SPHINCSPlus.ParameterSet#preHash} pairs
+     * with the set; the caller decides whether that digest was detected or enriched.
+     */
+    public HashSLHDSA(
+            @Nonnull SPHINCSPlus.ParameterSet parameterSet, @Nonnull MessageDigest preHash) {
+        this(parameterSet.identifier(), preHash.getDetectionContext());
+        this.put(preHash);
+    }
 }

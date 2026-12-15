@@ -39,6 +39,7 @@ import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -49,11 +50,14 @@ import javax.annotation.Nullable;
 
 public class JcaSignatureMapper implements IMapper {
 
+    private static final String SLH_DSA_PREFIX = "SLH-DSA-";
+    private static final String WITH = "-WITH-";
+
     /**
      * The upper-case names and OIDs of the SLH-DSA and ML-DSA algorithms, each with the node it
      * maps to. They are matched whole, before a name is split into a digest "with" a signature,
-     * since {@code HASHWITHSLHDSA} and {@code SLH-DSA-SHA2-128S-WITH-SHA256} are not a digest with
-     * a signature.
+     * since {@code HASHWITHSLHDSA} and {@code ML-DSA-44-WITH-SHA512} are not a digest with a
+     * signature.
      */
     private static final Map<String, Function<DetectionLocation, Signature>> POST_QUANTUM =
             postQuantumAlgorithms();
@@ -66,13 +70,16 @@ public class JcaSignatureMapper implements IMapper {
             return Optional.empty();
         }
 
-        final String generalizedStr = str.toLowerCase(Locale.ROOT).trim();
-        final Function<DetectionLocation, Signature> postQuantum =
-                POST_QUANTUM.get(str.trim().toUpperCase(Locale.ROOT));
+        final String upperCaseStr = str.trim().toUpperCase(Locale.ROOT);
+        final Function<DetectionLocation, Signature> postQuantum = POST_QUANTUM.get(upperCaseStr);
         if (postQuantum != null) {
             return Optional.of(postQuantum.apply(detectionLocation));
         }
+        if (upperCaseStr.startsWith(SLH_DSA_PREFIX) && upperCaseStr.contains(WITH)) {
+            return mapHashSlhDsa(upperCaseStr, detectionLocation);
+        }
 
+        final String generalizedStr = str.toLowerCase(Locale.ROOT).trim();
         if (!generalizedStr.contains("with")) {
             return map(str, detectionLocation);
         }
@@ -123,11 +130,11 @@ public class JcaSignatureMapper implements IMapper {
     }
 
     /**
-     * Names each algorithm as Bouncy Castle registers it. The pure SLH-DSA sets are {@code
-     * SLH-DSA-SHA2-128S}, and the HashSLH-DSA sets {@code SLH-DSA-SHA2-128S-WITH-SHA256}, with only
-     * the digest the set's OID pairs it with. {@code HASH-SLH-DSA} and its alias {@code
-     * HASHWITHSLHDSA} take the parameter set, and with it the digest, from the key. HashML-DSA
-     * signs with SHA-512, which every HashML-DSA name but {@code HASH-ML-DSA} names.
+     * Names each algorithm as Bouncy Castle registers it, except the HashSLH-DSA parameter sets,
+     * which {@link #mapHashSlhDsa} maps. The pure SLH-DSA sets are {@code SLH-DSA-SHA2-128S}.
+     * {@code HASH-SLH-DSA} and its alias {@code HASHWITHSLHDSA} take the parameter set, and with it
+     * the digest, from the key. HashML-DSA signs with SHA-512, which every HashML-DSA name but
+     * {@code HASH-ML-DSA} names.
      *
      * <p>None of these is combined with a digest as in {@code SHA256withSLH-DSA} or {@code
      * SHA512withML-DSA}, which no provider registers. The OIDs are added with and without the
@@ -143,30 +150,29 @@ public class JcaSignatureMapper implements IMapper {
         algorithms.put("ML-DSA", MLDSA::new);
         algorithms.put("MLDSA", MLDSA::new);
         algorithms.put("HASH-ML-DSA", HashMLDSA::new);
-        algorithms.put("SHA512WITHMLDSA", location -> hashMlDsa(null, location));
+        algorithms.put("SHA512WITHMLDSA", location -> new HashMLDSA(new SHA2(512, location)));
         for (MLDSA.ParameterSet parameterSet : MLDSA.ParameterSet.values()) {
+            final int identifier = parameterSet.identifier();
             final Function<DetectionLocation, Signature> pure =
-                    location -> new MLDSA(parameterSet.identifier(), location);
-            algorithms.put("ML-DSA-" + parameterSet.identifier(), pure);
+                    location -> new MLDSA(identifier, location);
+            algorithms.put("ML-DSA-" + identifier, pure);
             putOid(algorithms, parameterSet.oid(), pure);
 
             final Function<DetectionLocation, Signature> preHash =
-                    location -> hashMlDsa(parameterSet, location);
-            algorithms.put("ML-DSA-" + parameterSet.identifier() + "-WITH-SHA512", preHash);
-            algorithms.put("SHA512WITHMLDSA" + parameterSet.identifier(), preHash);
+                    location -> new HashMLDSA(identifier, new SHA2(512, location));
+            algorithms.put("ML-DSA-" + identifier + "-WITH-SHA512", preHash);
+            algorithms.put("SHA512WITHMLDSA" + identifier, preHash);
             putOid(algorithms, parameterSet.hashOid(), preHash);
         }
         for (SPHINCSPlus.ParameterSet parameterSet : SPHINCSPlus.ParameterSet.values()) {
-            final String name = "SLH-DSA-" + parameterSet.identifier().toUpperCase(Locale.ROOT);
             final Function<DetectionLocation, Signature> pure =
-                    location -> new SPHINCSPlus(parameterSet.identifier(), location);
-            algorithms.put(name, pure);
+                    location -> new SPHINCSPlus(parameterSet, location);
+            algorithms.put(slhDsaName(parameterSet), pure);
             putOid(algorithms, parameterSet.oid(), pure);
-
-            final Function<DetectionLocation, Signature> preHash =
-                    location -> hashSlhDsa(parameterSet, location);
-            algorithms.put(name + "-WITH-" + parameterSet.preHashName(), preHash);
-            putOid(algorithms, parameterSet.hashOid(), preHash);
+            putOid(
+                    algorithms,
+                    parameterSet.hashOid(),
+                    location -> hashSlhDsa(parameterSet, location));
         }
         return Map.copyOf(algorithms);
     }
@@ -179,25 +185,42 @@ public class JcaSignatureMapper implements IMapper {
         algorithms.put("OID." + oid, factory);
     }
 
+    /**
+     * Maps a HashSLH-DSA parameter set as Bouncy Castle names it, such as {@code
+     * SLH-DSA-SHA2-128S-WITH-SHA256}: the pure set's name, then the digest without its hyphen.
+     * Bouncy Castle registers each set only with the digest its OID pairs it with, so any other
+     * digest maps to nothing.
+     */
     @Nonnull
-    private static Signature hashSlhDsa(
-            @Nonnull SPHINCSPlus.ParameterSet parameterSet,
-            @Nonnull DetectionLocation detectionLocation) {
-        final HashSLHDSA hashSlhDsa = new HashSLHDSA(parameterSet.identifier(), detectionLocation);
-        // named by the algorithm, so detected rather than enriched
-        hashSlhDsa.put(parameterSet.preHash(detectionLocation, NodeOrigin.DETECTED));
-        return hashSlhDsa;
+    private static Optional<Signature> mapHashSlhDsa(
+            @Nonnull String upperCaseStr, @Nonnull DetectionLocation detectionLocation) {
+        final int with = upperCaseStr.indexOf(WITH);
+        final String name = upperCaseStr.substring(0, with);
+        final String digest = upperCaseStr.substring(with + WITH.length());
+        return Arrays.stream(SPHINCSPlus.ParameterSet.values())
+                .filter(parameterSet -> slhDsaName(parameterSet).equals(name))
+                .findFirst()
+                .map(parameterSet -> hashSlhDsa(parameterSet, detectionLocation))
+                .filter(hashSlhDsa ->
+                        hashSlhDsa
+                                .getPreHash()
+                                .map(preHash -> preHash.asString().replace("-", ""))
+                                .filter(digest::equals)
+                                .isPresent())
+                .map(Signature.class::cast);
     }
 
     @Nonnull
-    private static Signature hashMlDsa(
-            @Nullable MLDSA.ParameterSet parameterSet,
+    private static String slhDsaName(@Nonnull SPHINCSPlus.ParameterSet parameterSet) {
+        return SLH_DSA_PREFIX + parameterSet.identifier().toUpperCase(Locale.ROOT);
+    }
+
+    /** Returns the HashSLH-DSA node for a set, whose paired digest the algorithm names. */
+    @Nonnull
+    private static HashSLHDSA hashSlhDsa(
+            @Nonnull SPHINCSPlus.ParameterSet parameterSet,
             @Nonnull DetectionLocation detectionLocation) {
-        final HashMLDSA hashMlDsa =
-                parameterSet == null
-                        ? new HashMLDSA(detectionLocation)
-                        : new HashMLDSA(parameterSet.identifier(), detectionLocation);
-        hashMlDsa.put(new SHA2(512, detectionLocation));
-        return hashMlDsa;
+        return new HashSLHDSA(
+                parameterSet, parameterSet.preHash(detectionLocation, NodeOrigin.DETECTED));
     }
 }

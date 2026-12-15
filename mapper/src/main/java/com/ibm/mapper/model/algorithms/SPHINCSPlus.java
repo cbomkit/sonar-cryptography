@@ -96,6 +96,12 @@ public class SPHINCSPlus extends Algorithm implements Signature {
         this.put(new ParameterSetIdentifier(parameterSetIdentifier, detectionLocation));
     }
 
+    /** Constructs an SLH-DSA node for a FIPS 205 parameter set. */
+    public SPHINCSPlus(
+            @Nonnull ParameterSet parameterSet, @Nonnull DetectionLocation detectionLocation) {
+        this(parameterSet.identifier(), detectionLocation);
+    }
+
     /**
      * The FIPS 205 parameter sets, with their OIDs for SLH-DSA and HashSLH-DSA and the digest that
      * HashSLH-DSA pairs with each set in those OIDs.
@@ -144,15 +150,6 @@ public class SPHINCSPlus extends Algorithm implements Signature {
             return NIST_SIGNATURE_ARC + hashArc;
         }
 
-        /**
-         * Returns the paired digest as Bouncy Castle names it in a HashSLH-DSA algorithm, such as
-         * {@code SHA256} in {@code SLH-DSA-SHA2-128S-WITH-SHA256}.
-         */
-        @Nonnull
-        public String preHashName() {
-            return preHash.name;
-        }
-
         /** Returns a node for the paired digest; the SHAKE digests are extendable-output. */
         @Nonnull
         public MessageDigest preHash(
@@ -171,18 +168,14 @@ public class SPHINCSPlus extends Algorithm implements Signature {
 
     /** The digests FIPS 205 pairs with parameter sets for HashSLH-DSA. */
     private enum PreHash {
-        SHA256("SHA256", (location, origin) -> new SHA2(256, location, origin)),
-        SHA512("SHA512", (location, origin) -> new SHA2(512, location, origin)),
-        SHAKE128("SHAKE128", (location, origin) -> new SHAKE(128, location, origin)),
-        SHAKE256("SHAKE256", (location, origin) -> new SHAKE(256, location, origin));
+        SHA256((location, origin) -> new SHA2(256, location, origin)),
+        SHA512((location, origin) -> new SHA2(512, location, origin)),
+        SHAKE128((location, origin) -> new SHAKE(128, location, origin)),
+        SHAKE256((location, origin) -> new SHAKE(256, location, origin));
 
-        @Nonnull private final String name;
         @Nonnull private final BiFunction<DetectionLocation, NodeOrigin, MessageDigest> factory;
 
-        PreHash(
-                @Nonnull String name,
-                @Nonnull BiFunction<DetectionLocation, NodeOrigin, MessageDigest> factory) {
-            this.name = name;
+        PreHash(@Nonnull BiFunction<DetectionLocation, NodeOrigin, MessageDigest> factory) {
             this.factory = factory;
         }
     }

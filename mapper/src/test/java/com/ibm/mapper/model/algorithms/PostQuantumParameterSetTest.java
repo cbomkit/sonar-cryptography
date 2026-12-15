@@ -22,8 +22,10 @@ package com.ibm.mapper.model.algorithms;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.ExtendableOutputFunction;
+import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
+import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Arrays;
 import java.util.List;
@@ -33,7 +35,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
-/** Pins the FIPS 204 and FIPS 205 tables that the JCA mapper and the enricher share. */
+/** Pins the FIPS 204 and FIPS 205 tables, and the nodes built from them. */
 class PostQuantumParameterSetTest {
 
     private static final DetectionLocation LOCATION =
@@ -41,36 +43,46 @@ class PostQuantumParameterSetTest {
 
     @ParameterizedTest
     @CsvSource({
-        "SHA2-128s, 2.16.840.1.101.3.4.3.20, 2.16.840.1.101.3.4.3.35, SHA256, SHA-256",
-        "SHA2-128f, 2.16.840.1.101.3.4.3.21, 2.16.840.1.101.3.4.3.36, SHA256, SHA-256",
-        "SHA2-192s, 2.16.840.1.101.3.4.3.22, 2.16.840.1.101.3.4.3.37, SHA512, SHA-512",
-        "SHA2-192f, 2.16.840.1.101.3.4.3.23, 2.16.840.1.101.3.4.3.38, SHA512, SHA-512",
-        "SHA2-256s, 2.16.840.1.101.3.4.3.24, 2.16.840.1.101.3.4.3.39, SHA512, SHA-512",
-        "SHA2-256f, 2.16.840.1.101.3.4.3.25, 2.16.840.1.101.3.4.3.40, SHA512, SHA-512",
-        "SHAKE-128s, 2.16.840.1.101.3.4.3.26, 2.16.840.1.101.3.4.3.41, SHAKE128, SHAKE128",
-        "SHAKE-128f, 2.16.840.1.101.3.4.3.27, 2.16.840.1.101.3.4.3.42, SHAKE128, SHAKE128",
-        "SHAKE-192s, 2.16.840.1.101.3.4.3.28, 2.16.840.1.101.3.4.3.43, SHAKE256, SHAKE256",
-        "SHAKE-192f, 2.16.840.1.101.3.4.3.29, 2.16.840.1.101.3.4.3.44, SHAKE256, SHAKE256",
-        "SHAKE-256s, 2.16.840.1.101.3.4.3.30, 2.16.840.1.101.3.4.3.45, SHAKE256, SHAKE256",
-        "SHAKE-256f, 2.16.840.1.101.3.4.3.31, 2.16.840.1.101.3.4.3.46, SHAKE256, SHAKE256"
+        "SHA2-128s, 2.16.840.1.101.3.4.3.20, 2.16.840.1.101.3.4.3.35, SHA-256",
+        "SHA2-128f, 2.16.840.1.101.3.4.3.21, 2.16.840.1.101.3.4.3.36, SHA-256",
+        "SHA2-192s, 2.16.840.1.101.3.4.3.22, 2.16.840.1.101.3.4.3.37, SHA-512",
+        "SHA2-192f, 2.16.840.1.101.3.4.3.23, 2.16.840.1.101.3.4.3.38, SHA-512",
+        "SHA2-256s, 2.16.840.1.101.3.4.3.24, 2.16.840.1.101.3.4.3.39, SHA-512",
+        "SHA2-256f, 2.16.840.1.101.3.4.3.25, 2.16.840.1.101.3.4.3.40, SHA-512",
+        "SHAKE-128s, 2.16.840.1.101.3.4.3.26, 2.16.840.1.101.3.4.3.41, SHAKE128",
+        "SHAKE-128f, 2.16.840.1.101.3.4.3.27, 2.16.840.1.101.3.4.3.42, SHAKE128",
+        "SHAKE-192s, 2.16.840.1.101.3.4.3.28, 2.16.840.1.101.3.4.3.43, SHAKE256",
+        "SHAKE-192f, 2.16.840.1.101.3.4.3.29, 2.16.840.1.101.3.4.3.44, SHAKE256",
+        "SHAKE-256s, 2.16.840.1.101.3.4.3.30, 2.16.840.1.101.3.4.3.45, SHAKE256",
+        "SHAKE-256f, 2.16.840.1.101.3.4.3.31, 2.16.840.1.101.3.4.3.46, SHAKE256"
     })
     void slhDsaParameterSetsMatchFips205(
-            String identifier, String oid, String hashOid, String preHashName, String preHash) {
+            String identifier, String oid, String hashOid, String preHash) {
         final SPHINCSPlus.ParameterSet parameterSet =
                 SPHINCSPlus.ParameterSet.of(identifier).orElseThrow();
         assertThat(parameterSet.identifier()).isEqualTo(identifier);
         assertThat(parameterSet.oid()).isEqualTo(oid);
         assertThat(parameterSet.hashOid()).isEqualTo(hashOid);
-        assertThat(parameterSet.preHashName()).isEqualTo(preHashName);
 
         final MessageDigest digest = parameterSet.preHash(LOCATION, NodeOrigin.ENRICHED);
         assertThat(digest.asString()).isEqualTo(preHash);
         assertThat(digest.getOrigin()).isEqualTo(NodeOrigin.ENRICHED);
-        assertThat(digest.getKind())
-                .isEqualTo(
-                        preHash.startsWith("SHAKE")
-                                ? ExtendableOutputFunction.class
-                                : MessageDigest.class);
+        final Class<? extends INode> digestKind =
+                preHash.startsWith("SHAKE") ? ExtendableOutputFunction.class : MessageDigest.class;
+        assertThat(digest.getKind()).isEqualTo(digestKind);
+
+        final SPHINCSPlus pure = new SPHINCSPlus(parameterSet, LOCATION);
+        assertThat(pure).isExactlyInstanceOf(SPHINCSPlus.class);
+        assertThat(pure.asString()).isEqualTo("SLH-DSA-" + identifier);
+        assertThat(pure.getChildren().keySet()).containsExactly(ParameterSetIdentifier.class);
+
+        final HashSLHDSA hash =
+                new HashSLHDSA(parameterSet, parameterSet.preHash(LOCATION, NodeOrigin.DETECTED));
+        assertThat(hash.asString()).isEqualTo("HashSLH-DSA-" + identifier + "-" + preHash);
+        assertThat(hash.getChildren().keySet())
+                .containsExactlyInAnyOrder(ParameterSetIdentifier.class, digestKind);
+        assertThat(hash.getPreHash().map(INode::getOrigin)).contains(NodeOrigin.DETECTED);
+        assertThat(hash.getDetectionContext()).isEqualTo(LOCATION);
     }
 
     @ParameterizedTest
@@ -84,6 +96,14 @@ class PostQuantumParameterSetTest {
         assertThat(parameterSet.identifier()).isEqualTo(Integer.parseInt(identifier));
         assertThat(parameterSet.oid()).isEqualTo(oid);
         assertThat(parameterSet.hashOid()).isEqualTo(hashOid);
+    }
+
+    @Test
+    void hashMlDsaWithADigestButNoParameterSet() {
+        final HashMLDSA hash = new HashMLDSA(new SHA2(512, LOCATION));
+        assertThat(hash.asString()).isEqualTo("HashML-DSA-SHA-512");
+        assertThat(hash.getChildren().keySet()).containsExactly(MessageDigest.class);
+        assertThat(hash.getDetectionContext()).isEqualTo(LOCATION);
     }
 
     @ParameterizedTest

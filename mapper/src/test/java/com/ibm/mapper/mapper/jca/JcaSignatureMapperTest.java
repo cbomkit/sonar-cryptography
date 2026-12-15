@@ -339,6 +339,10 @@ class JcaSignatureMapperTest {
                 "SLH-DSA-SHA2-128S-WITH-SHA512",
                 "SLH-DSA-SHAKE-256F-WITH-SHAKE128",
                 "SLH-DSA-SHA2-128S-WITH",
+                // the digest is spelled as Bouncy Castle registers it, without a hyphen
+                "SLH-DSA-SHA2-128S-WITH-SHA-256",
+                "SLH-DSA-SHA2-128S-WITH-SHA256-WITH-SHA256",
+                "SLH-DSA-SHA2-512S-WITH-SHA512",
                 "ML-DSA-44-WITH-SHA256",
                 // no provider registers a digest "with" ML-DSA or SLH-DSA
                 "SHA256withSLH-DSA",
