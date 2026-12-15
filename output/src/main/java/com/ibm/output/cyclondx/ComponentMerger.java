@@ -1,0 +1,227 @@
+/*
+ * Sonar Cryptography Plugin
+ * Copyright (C) 2026 PQCA
+ *
+ * Licensed to the Apache Software Foundation (ASF) under one or more
+ * contributor license agreements.  See the NOTICE file distributed with
+ * this work for additional information regarding copyright ownership.
+ * The ASF licenses this file to you under the Apache License, Version 2.0
+ * (the "License"); you may not use this file except in compliance with
+ * the License.  You may obtain a copy of the License at
+ *
+ *      http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.ibm.output.cyclondx;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Stream;
+import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
+import org.cyclonedx.model.Component;
+import org.cyclonedx.model.Property;
+import org.cyclonedx.model.component.crypto.AlgorithmProperties;
+import org.cyclonedx.model.component.crypto.CipherSuite;
+import org.cyclonedx.model.component.crypto.CryptoProperties;
+import org.cyclonedx.model.component.crypto.ProtocolProperties;
+import org.cyclonedx.model.component.crypto.enums.AssetType;
+import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
+import org.cyclonedx.model.component.data.ComponentData;
+import org.cyclonedx.model.component.data.Content;
+
+/** Combines findings for one component, keeping its original BOM reference and relationships. */
+final class ComponentMerger {
+    private ComponentMerger() {}
+
+    @Nonnull
+    static Component merge(@Nonnull Component kept, @Nonnull Component incoming) {
+        mergeOccurrences(kept, incoming);
+        mergeCryptoProperties(kept, incoming);
+        mergeData(kept, incoming);
+        return kept;
+    }
+
+    private static void mergeOccurrences(@Nonnull Component kept, @Nonnull Component incoming) {
+        if (incoming.getEvidence() == null) {
+            return;
+        }
+        if (kept.getEvidence() == null) {
+            kept.setEvidence(incoming.getEvidence());
+            return;
+        }
+        kept.getEvidence()
+                .setOccurrences(
+                        union(
+                                kept.getEvidence().getOccurrences(),
+                                incoming.getEvidence().getOccurrences()));
+    }
+
+    private static void mergeCryptoProperties(
+            @Nonnull Component kept, @Nonnull Component incoming) {
+        final CryptoProperties from = incoming.getCryptoProperties();
+        CryptoProperties into = kept.getCryptoProperties();
+        if (into == null) {
+            if (from == null) {
+                return;
+            }
+            into = new CryptoProperties();
+            into.setAssetType(from.getAssetType());
+            kept.setCryptoProperties(into);
+        } else if (from != null && from.getAssetType() != into.getAssetType()) {
+            return;
+        }
+        if (into.getAssetType() == AssetType.PROTOCOL) {
+            mergeProtocolProperties(into, from);
+        } else if (into.getAssetType() == AssetType.ALGORITHM) {
+            mergeAlgorithmProperties(into, from);
+        }
+    }
+
+    /**
+     * Keep every function performed by any occurrence. A single-valued property survives only when
+     * all occurrences agree on it. Once cleared, it cannot return on a later merge.
+     */
+    private static void mergeAlgorithmProperties(
+            @Nonnull CryptoProperties into, @Nullable CryptoProperties from) {
+        into.setOid(agreed(into, from, CryptoProperties::getOid));
+        final AlgorithmProperties source = from == null ? null : from.getAlgorithmProperties();
+        final AlgorithmProperties target = into.getAlgorithmProperties();
+        final List<CryptoFunction> functions =
+                union(
+                        target == null ? null : target.getCryptoFunctions(),
+                        source == null ? null : source.getCryptoFunctions());
+        if (target == null) {
+            // No single-valued property was present on the first occurrence.
+            if (functions != null) {
+                final AlgorithmProperties merged = new AlgorithmProperties();
+                merged.setCryptoFunctions(functions);
+                into.setAlgorithmProperties(merged);
+            }
+            return;
+        }
+        target.setCryptoFunctions(functions);
+        target.setPrimitive(agreed(target, source, AlgorithmProperties::getPrimitive));
+        target.setParameterSetIdentifier(
+                agreed(target, source, AlgorithmProperties::getParameterSetIdentifier));
+        target.setCurve(agreed(target, source, AlgorithmProperties::getCurve));
+        target.setExecutionEnvironment(
+                agreed(target, source, AlgorithmProperties::getExecutionEnvironment));
+        target.setImplementationPlatform(
+                agreed(target, source, AlgorithmProperties::getImplementationPlatform));
+        target.setMode(agreed(target, source, AlgorithmProperties::getMode));
+        target.setPadding(agreed(target, source, AlgorithmProperties::getPadding));
+        target.setClassicalSecurityLevel(
+                agreed(target, source, AlgorithmProperties::getClassicalSecurityLevel));
+        target.setNistQuantumSecurityLevel(
+                agreed(target, source, AlgorithmProperties::getNistQuantumSecurityLevel));
+    }
+
+    /** The value both state, or {@code null} if either lacks it or they differ. */
+    @Nullable private static <P, T> T agreed(
+            @Nonnull P target, @Nullable P source, @Nonnull Function<P, T> property) {
+        final T value = property.apply(target);
+        return source != null && Objects.equals(value, property.apply(source)) ? value : null;
+    }
+
+    private static void mergeProtocolProperties(
+            @Nonnull CryptoProperties into, @Nullable CryptoProperties from) {
+        final ProtocolProperties source = from == null ? null : from.getProtocolProperties();
+        ProtocolProperties target = into.getProtocolProperties();
+        if (target == null) {
+            target = new ProtocolProperties();
+            into.setProtocolProperties(target);
+        }
+        target.setType(agreed(target, source, ProtocolProperties::getType));
+        target.setVersion(agreed(target, source, ProtocolProperties::getVersion));
+        target.setCipherSuites(
+                unionCipherSuites(
+                        target.getCipherSuites(),
+                        source == null ? null : source.getCipherSuites()));
+        target.setCryptoRefArray(
+                union(
+                        target.getCryptoRefArray(),
+                        source == null ? null : source.getCryptoRefArray()));
+    }
+
+    /** Cipher suites by name in order of first appearance, each with the union of its lists. */
+    @Nullable private static List<CipherSuite> unionCipherSuites(
+            @Nullable List<CipherSuite> first, @Nullable List<CipherSuite> second) {
+        final Map<String, CipherSuite> byName = new LinkedHashMap<>();
+        Stream.concat(
+                        first == null ? Stream.empty() : first.stream(),
+                        second == null ? Stream.empty() : second.stream())
+                .forEach(suite -> {
+                    final CipherSuite merged =
+                            byName.computeIfAbsent(
+                                    suite.getName(),
+                                    name -> {
+                                        final CipherSuite copy = new CipherSuite();
+                                        copy.setName(name);
+                                        return copy;
+                                    });
+                    merged.setAlgorithms(union(merged.getAlgorithms(), suite.getAlgorithms()));
+                    merged.setIdentifiers(union(merged.getIdentifiers(), suite.getIdentifiers()));
+                });
+        return byName.isEmpty() ? null : new ArrayList<>(byName.values());
+    }
+
+    /** Combine the settings of each configuration format reported for the same file. */
+    private static void mergeData(@Nonnull Component kept, @Nonnull Component incoming) {
+        if (incoming.getData() == null) {
+            return;
+        }
+        final List<ComponentData> merged =
+                kept.getData() == null ? new ArrayList<>() : new ArrayList<>(kept.getData());
+        for (ComponentData data : incoming.getData()) {
+            ComponentData target =
+                    merged.stream()
+                            .filter(d -> Objects.equals(d.getType(), data.getType()))
+                            .filter(d -> Objects.equals(d.getName(), data.getName()))
+                            .findFirst()
+                            .orElse(null);
+            if (target == null) {
+                target = new ComponentData();
+                target.setType(data.getType());
+                target.setName(data.getName());
+                merged.add(target);
+            }
+            final List<Property> properties = union(propertiesOf(target), propertiesOf(data));
+            if (properties == null) {
+                target.setContents(null);
+            } else {
+                final Content contents = new Content();
+                contents.setProperties(properties);
+                target.setContents(contents);
+            }
+        }
+        kept.setData(merged);
+    }
+
+    @Nullable private static List<Property> propertiesOf(@Nonnull ComponentData data) {
+        return data.getContents() == null ? null : data.getContents().getProperties();
+    }
+
+    /** Union in order of first appearance; {@code null} if empty, so the field stays absent. */
+    @Nullable private static <T> List<T> union(@Nullable List<T> first, @Nullable List<T> second) {
+        final Set<T> result = new LinkedHashSet<>();
+        if (first != null) {
+            result.addAll(first);
+        }
+        if (second != null) {
+            result.addAll(second);
+        }
+        return result.isEmpty() ? null : new ArrayList<>(result);
+    }
+}

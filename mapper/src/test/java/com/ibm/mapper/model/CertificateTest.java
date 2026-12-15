@@ -34,6 +34,21 @@ class CertificateTest {
             new DetectionLocation("certificates/leaf.der");
 
     @Test
+    void keepsOccurrenceUuidsSeparateFromCertificateIdentity() {
+        String fingerprint = "ab".repeat(32);
+        DetectionLocation bundle = new DetectionLocation("bundle.pem");
+        Certificate first =
+                new Certificate(LOCATION, fingerprint, null, null, null, null, null, null, null);
+        Certificate second =
+                new Certificate(bundle, fingerprint, null, null, null, null, null, null, null);
+
+        assertThat(first).isNotEqualTo(second);
+        assertThat(first.getUuid()).isNotEqualTo(second.getUuid());
+        assertThat(first.deepCopy().getIdentity()).contains(fingerprint);
+        assertThat(second.getIdentity()).isEqualTo(first.getIdentity());
+    }
+
+    @Test
     void copiesMetadataIdentityAndBothRelationshipSubtrees() {
         // Use signatures in both trees to exercise the same node kind in different roles.
         PublicKey key = new PublicKey(LOCATION, "DER", new ECDSA(LOCATION));
@@ -43,7 +58,15 @@ class CertificateTest {
         Instant after = Instant.parse("2027-01-01T00:00:00Z");
         Certificate original =
                 new Certificate(
-                        LOCATION, "CN=Subject", "CN=Issuer", before, after, "DER", key, signature);
+                        LOCATION,
+                        null,
+                        "CN=Subject",
+                        "CN=Issuer",
+                        before,
+                        after,
+                        "DER",
+                        key,
+                        signature);
         Certificate copy = original.deepCopy();
 
         // Copies preserve the occurrence and identity, including the subject key's identity.
@@ -82,14 +105,17 @@ class CertificateTest {
     @Test
     void keepsMissingValuesAbsentAndSeparateCertificatesDistinct() {
         // A detector can report partial evidence without inventing a key or an algorithm.
-        Certificate first = new Certificate(LOCATION, null, null, null, null, null, null, null);
-        Certificate second = new Certificate(LOCATION, null, null, null, null, null, null, null);
+        Certificate first =
+                new Certificate(LOCATION, null, null, null, null, null, null, null, null);
+        Certificate second =
+                new Certificate(LOCATION, null, null, null, null, null, null, null, null);
         Certificate copy = first.deepCopy();
 
         // Only a copy shares identity; identical file paths cannot merge unrelated certificates.
         assertThat(first).isNotEqualTo(second);
         assertThat(first.getUuid()).isNotEqualTo(second.getUuid());
         assertThat(copy).isEqualTo(first);
+        assertThat(copy.getIdentity()).isEmpty();
         assertThat(copy.getSubjectName()).isEmpty();
         assertThat(copy.getIssuerName()).isEmpty();
         assertThat(copy.getNotValidBefore()).isEmpty();
@@ -105,7 +131,15 @@ class CertificateTest {
         assertThatIllegalArgumentException()
                 .isThrownBy(() ->
                         new Certificate(
-                                LOCATION, null, null, null, null, null, null, new RSA(LOCATION)))
+                                LOCATION,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                new RSA(LOCATION)))
                 .withMessage("The issuer algorithm must be a signature");
     }
 }

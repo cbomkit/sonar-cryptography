@@ -64,8 +64,12 @@ public class CertificateComponentBuilder implements ICertificateComponentBuilder
                     component, cryptoProperties, certificateProperties);
         }
 
-        // Stable node identity keeps copies together without merging unrelated certificates.
-        this.component.setName(certificate.asString());
+        // Keep supplied identities distinct from occurrence UUIDs, even for UUID-shaped values.
+        this.component.setName(
+                certificate
+                        .getIdentity()
+                        .map(identity -> "certificate@id:" + identity)
+                        .orElseGet(certificate::asString));
         this.component.setBomRef(certificate.getUuid().toString());
 
         // Preserve decoded metadata without inferring missing values or relationship targets.

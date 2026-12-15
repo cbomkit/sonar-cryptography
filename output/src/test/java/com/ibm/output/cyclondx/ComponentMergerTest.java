@@ -34,15 +34,15 @@ import org.cyclonedx.model.component.crypto.enums.Padding;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.junit.jupiter.api.Test;
 
-/** {@link CBOMOutputFile#mergeCryptoProperties} on components no builder produces today. */
-class MergeCryptoPropertiesTest {
+/** Merging partially populated components, including cases no builder produces today. */
+class ComponentMergerTest {
 
     @Test
     void keptWithoutCryptoPropertiesGetsOnlyTheFunctions() {
         final Component kept = new Component();
         final Component incoming = algorithm(CryptoFunction.SIGN);
 
-        CBOMOutputFile.mergeCryptoProperties(kept, incoming);
+        ComponentMerger.merge(kept, incoming);
 
         final CryptoProperties merged = kept.getCryptoProperties();
         assertThat(merged).isNotSameAs(incoming.getCryptoProperties());
@@ -61,7 +61,7 @@ class MergeCryptoPropertiesTest {
         kept.setCryptoProperties(keptProperties);
         final Component incoming = algorithm(CryptoFunction.SIGN);
 
-        CBOMOutputFile.mergeCryptoProperties(kept, incoming);
+        ComponentMerger.merge(kept, incoming);
 
         final AlgorithmProperties merged = kept.getCryptoProperties().getAlgorithmProperties();
         assertThat(merged).isNotSameAs(incoming.getCryptoProperties().getAlgorithmProperties());
@@ -74,7 +74,7 @@ class MergeCryptoPropertiesTest {
         final Component kept = algorithm(CryptoFunction.SIGN);
         final Component incoming = algorithm(CryptoFunction.VERIFY);
 
-        CBOMOutputFile.mergeCryptoProperties(kept, incoming);
+        ComponentMerger.merge(kept, incoming);
         incoming.getCryptoProperties().getAlgorithmProperties().getCryptoFunctions().clear();
 
         final AlgorithmProperties merged = kept.getCryptoProperties().getAlgorithmProperties();
@@ -92,7 +92,7 @@ class MergeCryptoPropertiesTest {
         protocol.setAssetType(AssetType.PROTOCOL);
         kept.setCryptoProperties(protocol);
 
-        CBOMOutputFile.mergeCryptoProperties(kept, algorithm(CryptoFunction.SIGN));
+        ComponentMerger.merge(kept, algorithm(CryptoFunction.SIGN));
 
         assertThat(kept.getCryptoProperties()).isSameAs(protocol);
         assertThat(protocol.getAlgorithmProperties()).isNull();

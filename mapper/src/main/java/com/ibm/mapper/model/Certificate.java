@@ -38,6 +38,7 @@ import javax.annotation.Nullable;
 public final class Certificate implements IAsset {
     @Nonnull private final UUID uuid;
     @Nonnull private final DetectionLocation detectionLocation;
+    @Nullable private final String identity;
     @Nullable private final String subjectName;
     @Nullable private final String issuerName;
     @Nullable private final Instant notValidBefore;
@@ -45,8 +46,16 @@ public final class Certificate implements IAsset {
     @Nullable private final String certificateFormat;
     @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
 
+    /**
+     * @param detectionLocation where this occurrence of the certificate was found
+     * @param identity a caller-supplied identifier for the certificate, e.g. the SHA-256
+     *     fingerprint of its DER encoding. Equal identifiers group occurrences in the report and
+     *     appear in the component name. A null or blank identifier leaves the occurrence identified
+     *     by its UUID.
+     */
     public Certificate(
             @Nonnull DetectionLocation detectionLocation,
+            @Nullable String identity,
             @Nullable String subjectName,
             @Nullable String issuerName,
             @Nullable Instant notValidBefore,
@@ -57,6 +66,7 @@ public final class Certificate implements IAsset {
         // Preserve decoded metadata independently of either algorithm family.
         this.uuid = UUID.randomUUID();
         this.detectionLocation = Objects.requireNonNull(detectionLocation, "detectionLocation");
+        this.identity = identity == null || identity.isBlank() ? null : identity;
         this.subjectName = subjectName;
         this.issuerName = issuerName;
         this.notValidBefore = notValidBefore;
@@ -79,6 +89,7 @@ public final class Certificate implements IAsset {
         // Copies describe the same certificate occurrence and retain its output identity.
         this.uuid = certificate.uuid;
         this.detectionLocation = certificate.detectionLocation;
+        this.identity = certificate.identity;
         this.subjectName = certificate.subjectName;
         this.issuerName = certificate.issuerName;
         this.notValidBefore = certificate.notValidBefore;
@@ -94,6 +105,11 @@ public final class Certificate implements IAsset {
     @Nonnull
     public UUID getUuid() {
         return uuid;
+    }
+
+    @Nonnull
+    public Optional<String> getIdentity() {
+        return Optional.ofNullable(identity);
     }
 
     @Nonnull
