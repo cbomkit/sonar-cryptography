@@ -21,33 +21,30 @@ package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.INode;
 import com.ibm.output.IOutputFileFactory;
-import java.nio.file.Path;
 import java.util.List;
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 
 public class CBOMOutputFileFactory implements IOutputFileFactory {
-    @Nullable private final Path projectDirectory;
-    private final boolean behaviorsEnabled;
+    @Nonnull private final CBOMOptions options;
 
     public CBOMOutputFileFactory() {
-        this(false);
+        this(CBOMOptions.DEFAULT);
     }
 
-    public CBOMOutputFileFactory(boolean behaviorsEnabled) {
-        this(null, behaviorsEnabled);
+    /** Use the same options for every report produced during an analysis. */
+    public CBOMOutputFileFactory(@Nonnull CBOMOptions options) {
+        this.options = options;
     }
 
-    /** Use the same project root for every report produced during an analysis. */
-    public CBOMOutputFileFactory(@Nullable Path projectDirectory, boolean behaviorsEnabled) {
-        this.projectDirectory = projectDirectory;
-        this.behaviorsEnabled = behaviorsEnabled;
+    @Nonnull
+    public CBOMOptions getOptions() {
+        return options;
     }
 
     @Nonnull
     @Override
     public CBOMOutputFile createOutputFormat(@Nonnull List<INode> nodes) {
-        CBOMOutputFile outputFile = new CBOMOutputFile(projectDirectory, behaviorsEnabled);
+        CBOMOutputFile outputFile = new CBOMOutputFile(options);
         outputFile.add(nodes);
 
         return outputFile;

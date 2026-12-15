@@ -26,6 +26,7 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.version.LibrarySelection;
 import com.ibm.mapper.model.INode;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import jakarta.annotation.Nonnull;
@@ -64,18 +65,39 @@ public abstract class ScannerService implements IScannerService {
 
     @Nullable protected final IProgressDispatcher progressDispatcher;
     @Nonnull protected final File projectDirectory;
-    @Nonnull private final CBOMOutputFileFactory outputFactory;
-    @Nonnull protected final CBOMOutputFile cbomOutputFile;
+    @Nonnull private CBOMOutputFileFactory outputFactory;
+    @Nonnull protected CBOMOutputFile cbomOutputFile;
     @Nonnull Set<Integer> findings;
     @Nonnull protected LibrarySelection librarySelection = LibrarySelection.ALL;
+    private boolean collected;
 
     protected ScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
         this.progressDispatcher = progressDispatcher;
         this.projectDirectory = projectDirectory.toPath().toAbsolutePath().normalize().toFile();
         this.findings = new HashSet<>();
-        this.outputFactory = new CBOMOutputFileFactory(this.projectDirectory.toPath(), false);
+        this.outputFactory = new CBOMOutputFileFactory(withProjectDirectory(CBOMOptions.DEFAULT));
         this.cbomOutputFile = outputFactory.createOutputFormat(List.of());
+    }
+
+    /**
+     * What the CBOM {@link #scan(List)} returns states beyond its findings, e.g. the package URL of
+     * the software scanned. The default, {@link CBOMOptions#DEFAULT}, names no subject. Evidence
+     * stays relative to this scanner's project directory, whichever the options name.
+     *
+     * @throws IllegalStateException if this scanner has collected findings already
+     */
+    public synchronized void setOptions(@Nonnull CBOMOptions options) {
+        if (collected) {
+            throw new IllegalStateException("Set the CBOM options before the first scan");
+        }
+        this.outputFactory = new CBOMOutputFileFactory(withProjectDirectory(options));
+        this.cbomOutputFile = outputFactory.createOutputFormat(List.of());
+    }
+
+    @Nonnull
+    private CBOMOptions withProjectDirectory(@Nonnull CBOMOptions options) {
+        return options.toBuilder().projectDirectory(projectDirectory.toPath()).build();
     }
 
     /**
@@ -149,6 +171,7 @@ public abstract class ScannerService implements IScannerService {
     public void accept(@Nonnull final List<INode> nodes) {
         synchronized (this) {
             // Collect findings for the CBOM regardless of progress reporting.
+            this.collected = true;
             this.cbomOutputFile.add(nodes);
             reportProgress(nodes);
         }

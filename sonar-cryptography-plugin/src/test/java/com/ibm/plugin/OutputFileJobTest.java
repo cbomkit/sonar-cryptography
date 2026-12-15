@@ -20,11 +20,13 @@
 package com.ibm.plugin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.AES;
@@ -41,9 +43,11 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.sonar.api.CoreProperties;
 import org.sonar.api.batch.postjob.PostJobContext;
 import org.sonar.api.config.Configuration;
 import org.sonar.api.config.internal.MapSettings;
+import org.sonar.api.utils.MessageException;
 
 class OutputFileJobTest {
 
@@ -131,6 +135,110 @@ class OutputFileJobTest {
         } else {
             assertThat(document.at("/metadata/component").isMissingNode()).isTrue();
         }
+    }
+
+    @Test
+    void subjectIsTheConfiguredPackageUrl() {
+        // An explicit package URL wins over the project's key and version.
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_PURL, " pkg:maven/com.example/checkout@1.4.0 ")
+                        .setProperty(CoreProperties.PROJECT_KEY_PROPERTY, "checkout")
+                        .setProperty(CoreProperties.PROJECT_VERSION_PROPERTY, "9.9");
+
+        assertThat(OutputFileJob.subject(settings.asConfig()))
+                .extracting(PackageURL::canonicalize)
+                .isEqualTo("pkg:maven/com.example/checkout@1.4.0");
+    }
+
+    @Test
+    void subjectFallsBackToTheProjectKeyAndVersion() {
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(CoreProperties.PROJECT_KEY_PROPERTY, "com.example:checkout")
+                        .setProperty(CoreProperties.PROJECT_VERSION_PROPERTY, "1.4.0");
+        assertThat(OutputFileJob.subject(settings.asConfig()))
+                .extracting(PackageURL::canonicalize)
+                .isEqualTo("pkg:generic/com.example%3Acheckout@1.4.0");
+
+        // Without a version the subject is still identified, but not as any one release.
+        MapSettings unversioned =
+                new MapSettings().setProperty(CoreProperties.PROJECT_KEY_PROPERTY, "checkout");
+        assertThat(OutputFileJob.subject(unversioned.asConfig()))
+                .extracting(PackageURL::canonicalize)
+                .isEqualTo("pkg:generic/checkout");
+        unversioned.setProperty(CoreProperties.PROJECT_VERSION_PROPERTY, "not provided");
+        assertThat(OutputFileJob.subject(unversioned.asConfig()))
+                .extracting(PackageURL::canonicalize)
+                .isEqualTo("pkg:generic/checkout");
+    }
+
+    @Test
+    void noSubjectWithoutAPackageUrlOrProjectKey() {
+        // Nothing identifies the software, so the CBOM must not name a guessed subject.
+        assertThat(OutputFileJob.subject(new MapSettings().asConfig())).isNull();
+        MapSettings blank =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_PURL, " ")
+                        .setProperty(CoreProperties.PROJECT_KEY_PROPERTY, " ")
+                        .setProperty(CoreProperties.PROJECT_VERSION_PROPERTY, "1.4.0");
+        assertThat(OutputFileJob.subject(blank.asConfig())).isNull();
+    }
+
+    @Test
+    void invalidPackageUrlFailsTheAnalysis() {
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_PURL, "checkout@1.4.0")
+                        .setProperty(CoreProperties.PROJECT_KEY_PROPERTY, "checkout");
+
+        assertThatThrownBy(() -> OutputFileJob.subject(settings.asConfig()))
+                .isInstanceOf(MessageException.class)
+                .hasMessageStartingWith("Invalid value for " + Constants.CBOM_PURL + ": ");
+    }
+
+    @Test
+    void invalidPackageUrlStillReleasesTheFindings() {
+        DetectionLocation location = new DetectionLocation("Test.java", 1, 0, List.of(), "test");
+        findings.add(new AES(location));
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_OUTPUT_NAME, tempDir.resolve("cbom").toString())
+                        .setProperty(Constants.CBOM_PURL, "checkout@1.4.0");
+        PostJobContext context = settings::asConfig;
+
+        // The analysis fails without a CBOM, and its findings do not reach the next analysis.
+        assertThatThrownBy(() -> jobWithScanner().execute(context))
+                .isInstanceOf(MessageException.class);
+        assertThat(tempDir.resolve("cbom.json")).doesNotExist();
+        assertThat(findings).isEmpty();
+    }
+
+    @Test
+    void savedCbomStatesItsSubjectStageAndCoverage() throws Exception {
+        DetectionLocation location = new DetectionLocation("Test.java", 1, 0, List.of(), "test");
+        findings.add(new AES(location));
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_OUTPUT_NAME, tempDir.resolve("cbom").toString())
+                        .setProperty(CoreProperties.PROJECT_KEY_PROPERTY, "checkout")
+                        .setProperty(CoreProperties.PROJECT_VERSION_PROPERTY, "1.4.0");
+        PostJobContext context = settings::asConfig;
+
+        jobWithScanner().execute(context);
+
+        // The PKIC profiles read the subject, stage and coverage from these fields (P3 to P6).
+        JsonNode document = new ObjectMapper().readTree(tempDir.resolve("cbom.json").toFile());
+        assertThat(document.at("/metadata/component/name").asText()).isEqualTo("checkout");
+        assertThat(document.at("/metadata/component/version").asText()).isEqualTo("1.4.0");
+        assertThat(document.at("/metadata/component/purl").asText())
+                .isEqualTo("pkg:generic/checkout@1.4.0");
+        assertThat(document.at("/metadata/component/properties/0/name").asText())
+                .isEqualTo("pkic:profile:subjectType");
+        assertThat(document.at("/metadata/component/properties/0/value").asText())
+                .isEqualTo("product");
+        assertThat(document.at("/metadata/lifecycles/0/phase").asText()).isEqualTo("build");
+        assertThat(document.at("/compositions/0/aggregate").asText()).isEqualTo("incomplete");
     }
 
     @Nonnull

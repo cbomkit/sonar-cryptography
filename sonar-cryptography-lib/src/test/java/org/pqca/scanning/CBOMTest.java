@@ -22,10 +22,18 @@ package org.pqca.scanning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.github.packageurl.PackageURL;
+import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOptions;
+import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.output.cyclondx.CBOMOutputFileFactory;
+import java.util.Date;
 import java.util.List;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
+import org.cyclonedx.model.LifecycleChoice;
 import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
@@ -63,6 +71,58 @@ public class CBOMTest {
                 .extracting("name", "value")
                 .contains(tuple("commit", "9c2825eb0e64aa7ea40b8dc3605d37046f6a24cb"));
         assertThat(properties).extracting("name", "value").contains(tuple("subfolder", "core"));
+        assertThat(metadata.getComponent()).isNull();
+    }
+
+    @Test
+    void addMetadataKeepsWhatTheScannerWrote() throws Exception {
+        // A scanner's CBOM names its tool, its lifecycle phase and the software it describes.
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(
+                                CBOMOptions.builder()
+                                        .subject(new PackageURL("pkg:generic/app@1.0"))
+                                        .build())
+                        .createOutputFormat(List.of());
+        output.add(List.of(new AES(new DetectionLocation("App.java", 1, 0, List.of(), "test"))));
+        CBOM cbom = new CBOM(output.getBom());
+        Date scanned = cbom.cycloneDXbom().getMetadata().getTimestamp();
+
+        cbom.addMetadata("https://github.com/keycloak/keycloak", "main", null, null);
+
+        // CBOMkit is named beside the scanner, and the scanner's statements are kept.
+        Metadata metadata = cbom.cycloneDXbom().getMetadata();
+        assertThat(metadata.getTimestamp()).isSameAs(scanned);
+        assertThat(metadata.getToolChoice().getServices())
+                .extracting(Service::getName)
+                .containsExactly("Sonar Cryptography Plugin", "CBOMkit");
+        assertThat(metadata.getLifecycles().getLifecycleChoice())
+                .extracting(LifecycleChoice::getPhase)
+                .containsExactly(LifecycleChoice.Phase.BUILD);
+        assertThat(metadata.getComponent().getPurl()).isEqualTo("pkg:generic/app@1.0");
+        assertThat(cbom.cycloneDXbom().getCompositions()).hasSize(1);
+        assertThat(cbom.cycloneDXbom().getComponents()).extracting("name").containsExactly("AES");
+    }
+
+    @Test
+    void addMetadataTwiceReplacesTheRepositoryInformation() {
+        CBOM cbom = new CBOM(new Bom());
+        cbom.addMetadata("https://github.com/a/a", "main", "1111", "core");
+        cbom.addMetadata("https://github.com/b/b", null, "2222", null);
+
+        // Each property and the CBOMkit tool appear once; unsupplied values are kept.
+        Metadata metadata = cbom.cycloneDXbom().getMetadata();
+        assertThat(metadata.getProperties())
+                .extracting("name", "value")
+                .containsExactlyInAnyOrder(
+                        tuple("gitUrl", "https://github.com/b/b"),
+                        tuple("revision", "main"),
+                        tuple("commit", "2222"),
+                        tuple("subfolder", "core"));
+        assertThat(metadata.getToolChoice().getServices())
+                .extracting(Service::getName)
+                .containsExactly("CBOMkit");
+        assertThat(metadata.getComponent()).isNull();
+        assertThat(cbom.cycloneDXbom().getCompositions()).isNull();
     }
 
     @Test

@@ -20,16 +20,20 @@
 package org.pqca.scanning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOptions;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Consumer;
+import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Component.Type;
 import org.cyclonedx.model.Evidence;
@@ -108,6 +112,39 @@ public class ScannerServiceTest {
         // return Optional.empty().
         deduplicated = scannerService.deduplicateFindings(c);
         assertThat(deduplicated).isEmpty();
+    }
+
+    @Test
+    void optionsNameTheSubjectAndKeepEvidenceRelativeToTheScanner(@TempDir Path project)
+            throws Exception {
+        List<ProgressMessage> progress = new ArrayList<>();
+        ScannerService scanner = scanner(progress::add, project.toFile());
+
+        // The options name the subject; their root is ignored in favor of the scanner's.
+        scanner.setOptions(
+                CBOMOptions.builder()
+                        .projectDirectory(project.resolve("elsewhere"))
+                        .subject(new PackageURL("pkg:maven/com.example/checkout@1.4.0"))
+                        .build());
+        String absolute = project.resolve("src/Keys.java").toString();
+        scanner.accept(List.of(new RSA(new DetectionLocation(absolute, 1, 0, List.of(), null))));
+
+        // The CBOM and the progress events report the same project-relative location.
+        Bom bom = scanner.getBOM().orElseThrow();
+        assertThat(bom.getMetadata().getComponent().getPurl())
+                .isEqualTo("pkg:maven/com.example/checkout@1.4.0");
+        assertThat(bom.getComponents().getFirst().getEvidence().getOccurrences())
+                .extracting(Occurrence::getLocation)
+                .containsExactly("src/Keys.java");
+        assertThat(progress)
+                .extracting(ProgressMessage::message)
+                .singleElement()
+                .asString()
+                .contains("\"location\":\"src/Keys.java\"");
+
+        // Replacing the options would drop the findings collected so far.
+        assertThatThrownBy(() -> scanner.setOptions(CBOMOptions.DEFAULT))
+                .isInstanceOf(IllegalStateException.class);
     }
 
     private static ScannerService scanner(IProgressDispatcher progress, File directory) {

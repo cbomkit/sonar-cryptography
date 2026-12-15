@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.packageurl.MalformedPackageURLException;
+import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.INode;
@@ -36,17 +38,16 @@ import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
-import com.ibm.output.behavior.CryptoBehavior;
-import com.ibm.output.cyclondx.BehaviorMetadataWriter;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import org.cyclonedx.generators.BomGeneratorFactory;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
-import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
@@ -61,12 +62,25 @@ class CryptoBehaviorMetadataTest {
     private final ObjectMapper json = new ObjectMapper();
 
     private Bom bomOf(List<INode> nodes) {
+        return bomOf(CBOMOptions.builder(), nodes);
+    }
+
+    private Bom bomOf(CBOMOptions.Builder options, List<INode> nodes) {
         // Behavior-specific tests opt in explicitly; the default output remains inventory-only.
         final CBOMOutputFile outputFile =
-                new CBOMOutputFileFactory(true).createOutputFormat(List.of());
+                new CBOMOutputFileFactory(options.behaviorsEnabled(true).build())
+                        .createOutputFormat(List.of());
         nodes.forEach(node -> outputFile.add(List.of(node)));
 
         return outputFile.getBom();
+    }
+
+    private static CBOMOptions.Builder subject(String purl) {
+        try {
+            return CBOMOptions.builder().subject(new PackageURL(purl));
+        } catch (MalformedPackageURLException e) {
+            throw new IllegalArgumentException(e);
+        }
     }
 
     @Test
@@ -85,7 +99,7 @@ class CryptoBehaviorMetadataTest {
     void factoryAppliesBehaviorSettingWithoutChangingInventory(boolean enabled) {
         // The factory passes the analysis setting through before collecting evidence.
         final CBOMOutputFile outputFile =
-                new CBOMOutputFileFactory(enabled)
+                new CBOMOutputFileFactory(CBOMOptions.builder().behaviorsEnabled(enabled).build())
                         .createOutputFormat(
                                 List.of(new AES(loc), new ContextualEvidence("JWT", loc)));
 
@@ -101,6 +115,14 @@ class CryptoBehaviorMetadataTest {
                 assertThat(bom.getMetadata().getComponent()).isNull();
             }
         }
+    }
+
+    private Map<String, String> idsByBehavior(Component component) throws Exception {
+        final Map<String, String> ids = new HashMap<>();
+        for (JsonNode instance : behaviorDocument(component).get("instances")) {
+            ids.put(instance.get("behavior").asText(), instance.get("bom-ref").asText());
+        }
+        return ids;
     }
 
     private JsonNode behaviorDocument(Component component) throws Exception {
@@ -213,125 +235,69 @@ class CryptoBehaviorMetadataTest {
     }
 
     @Test
-    void preservesExistingApplicationAndProperties() throws Exception {
-        // Start with application details and an immutable list of unrelated properties.
-        final Metadata metadata = new Metadata();
-        final Component application = new Component();
-        application.setType(Component.Type.APPLICATION);
-        application.setName("checkout-api");
-        application.setVersion("1.2.3");
-        application.setBomRef("urn:example:checkout");
-        final Property owner = new Property();
-        owner.setName("example:owner");
-        owner.setValue("payments");
-        application.setProperties(List.of(owner));
-        metadata.setComponent(application);
+    void behaviorsJoinTheNamedSubjectsProperties() throws Exception {
+        // The CBOM names its subject, which carries its subject type already.
+        final AES aes = new AES(loc);
+        aes.put(new Encrypt(loc));
+        final Bom bom = bomOf(subject("pkg:maven/com.example/checkout-api@1.2.3"), List.of(aes));
 
-        // Add behaviors without replacing the component or its existing values.
-        BehaviorMetadataWriter.attachIfPresent(metadata, Set.of(CryptoBehavior.ENCRYPTS_DATA));
-
-        // The actor is a reference to the application, not its display name.
-        assertThat(metadata.getComponent()).isSameAs(application);
+        // The behaviors are added beside the subject type, with the subject as their actor.
+        final Component application = bom.getMetadata().getComponent();
         assertThat(application.getName()).isEqualTo("checkout-api");
-        assertThat(application.getType()).isEqualTo(Component.Type.APPLICATION);
         assertThat(application.getVersion()).isEqualTo("1.2.3");
-        assertThat(application.getBomRef()).isEqualTo("urn:example:checkout");
-        assertThat(application.getProperties()).hasSize(2).contains(owner);
-        assertThat(
-                        behaviorDocument(application)
-                                .get("instances")
-                                .get(0)
-                                .get("actors")
-                                .get(0)
-                                .asText())
-                .isEqualTo("urn:example:checkout");
+        assertThat(application.getProperties())
+                .extracting(Property::getName)
+                .containsExactly("pkic:profile:subjectType", "cbomkit:behaviors");
+        assertThat(behaviorDocument(application).get("instances"))
+                .isNotEmpty()
+                .allSatisfy(instance ->
+                        assertThat(instance.at("/actors/0").asText())
+                                .isEqualTo(application.getBomRef()));
     }
 
     @Test
-    void assignsAReferenceToAnExistingApplication() throws Exception {
-        final Metadata metadata = new Metadata();
-        final Component application = new Component();
-        application.setName("checkout-api");
-        metadata.setComponent(application);
+    void instanceIdsStayStableAsBehaviorsGrow() throws Exception {
+        // Save the instance IDs before the scan finds another behavior.
+        final CBOMOutputFile outputFile =
+                new CBOMOutputFileFactory(CBOMOptions.builder().behaviorsEnabled(true).build())
+                        .createOutputFormat(List.of());
+        outputFile.add(List.of(new SHA2(256, loc)));
+        final Map<String, String> before =
+                idsByBehavior(outputFile.getBom().getMetadata().getComponent());
 
-        // An existing component without a reference can still act in the behavior model.
-        BehaviorMetadataWriter.attachIfPresent(metadata, Set.of(CryptoBehavior.WRAPS_KEY));
-
-        assertThat(application.getBomRef()).isEqualTo("scanned-application");
-        assertThat(application.getName()).isEqualTo("checkout-api");
-        assertThat(
-                        behaviorDocument(application)
-                                .get("instances")
-                                .get(0)
-                                .get("actors")
-                                .get(0)
-                                .asText())
-                .isEqualTo(application.getBomRef());
-    }
-
-    @Test
-    void repeatedWritesReplaceThePropertyAndKeepInstanceIdsStable() throws Exception {
-        // Save the first instance's ID before the set of behaviors grows.
-        final Metadata metadata = new Metadata();
-        BehaviorMetadataWriter.attachIfPresent(metadata, Set.of(CryptoBehavior.ENCRYPTS_DATA));
-        final Component application = metadata.getComponent();
-        final String originalId =
-                behaviorDocument(application).get("instances").get(0).get("bom-ref").asText();
-
-        // Rewriting the property adds the new behavior without changing the existing ID.
-        BehaviorMetadataWriter.attachIfPresent(
-                metadata, Set.of(CryptoBehavior.WRAPS_KEY, CryptoBehavior.ENCRYPTS_DATA));
-
+        // Writing the CBOM again adds the new behavior without changing the existing IDs.
+        outputFile.add(List.of(new ContextualEvidence("API_KEY", loc)));
+        final Component application = outputFile.getBom().getMetadata().getComponent();
         assertThat(application.getProperties()).hasSize(1);
-        final JsonNode instances = behaviorDocument(application).get("instances");
-        assertThat(instances.findValuesAsText("behavior"))
-                .containsExactly(
-                        "security:cryptography:encryptsData", "security:cryptography:wrapsKey");
-        assertThat(instances.get(0).get("bom-ref").asText()).isEqualTo(originalId);
-        assertThat(instances.get(1).get("bom-ref").asText()).isNotEqualTo(originalId);
+        final Map<String, String> after = idsByBehavior(application);
+        assertThat(after).containsAllEntriesOf(before);
+        assertThat(after.keySet())
+                .containsExactlyInAnyOrder(
+                        "security:cryptography:authenticates",
+                        "security:cryptography:ensuresIntegrity",
+                        "security:cryptography:hashesData");
     }
 
     @Test
-    void differentActorsGetDifferentInstanceIds() throws Exception {
-        // The same behavior can belong to different applications.
-        final Metadata first = new Metadata();
-        final Metadata second = new Metadata();
-        final Component otherApplication = new Component();
-        otherApplication.setBomRef("urn:example:other-application");
-        second.setComponent(otherApplication);
+    void instanceIdsDoNotDependOnTheSubject() throws Exception {
+        // The actor's reference is the same whether or not the CBOM names its subject.
+        final Bom unnamed = bomOf(List.of(new SHA2(256, loc)));
+        final Bom named =
+                bomOf(subject("pkg:generic/checkout-api@1.2.3"), List.of(new SHA2(256, loc)));
 
-        BehaviorMetadataWriter.attachIfPresent(first, Set.of(CryptoBehavior.WRAPS_KEY));
-        BehaviorMetadataWriter.attachIfPresent(second, Set.of(CryptoBehavior.WRAPS_KEY));
-
-        // Instance IDs include the actor identity, so the two records stay distinct.
-        final String firstId =
-                behaviorDocument(first.getComponent())
-                        .get("instances")
-                        .get(0)
-                        .get("bom-ref")
-                        .asText();
-        final String secondId =
-                behaviorDocument(second.getComponent())
-                        .get("instances")
-                        .get(0)
-                        .get("bom-ref")
-                        .asText();
-        assertThat(firstId).isNotEqualTo(secondId);
+        // So naming the subject, or releasing a new version, keeps every instance ID.
+        assertThat(idsByBehavior(named.getMetadata().getComponent()))
+                .isEqualTo(idsByBehavior(unnamed.getMetadata().getComponent()));
     }
 
     @Test
-    void emptyBehaviorsLeaveExistingMetadataUntouched() {
-        final Metadata metadata = new Metadata();
-        final Component application = new Component();
-        application.setName("checkout-api");
-        metadata.setComponent(application);
+    void noBehaviorsLeaveTheNamedSubjectUntouched() {
+        // A functionality without an algorithm contributes no behaviors.
+        final Bom bom = bomOf(subject("pkg:generic/checkout-api"), List.of(new Encrypt(loc)));
 
-        BehaviorMetadataWriter.attachIfPresent(metadata, Set.of());
-
-        assertThat(metadata.getComponent()).isSameAs(application);
-        assertThat(application.getName()).isEqualTo("checkout-api");
-        assertThat(application.getBomRef()).isNull();
-        assertThat(application.getProperties()).isNull();
+        assertThat(bom.getMetadata().getComponent().getProperties())
+                .extracting(Property::getName)
+                .containsExactly("pkic:profile:subjectType");
     }
 
     @Test

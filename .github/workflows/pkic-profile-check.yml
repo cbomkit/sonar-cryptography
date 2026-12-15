@@ -3,13 +3,15 @@
 #
 # Tests write one CBOM per output path and language from the fixtures in
 # src/test/files/pkic/ of each module, to target/profile-check/:
-#   output-shared       CBOMOutputFile.saveTo, the document both paths serialize
+#   output-shared       CBOMOutputFile.saveTo with a subject, the document both paths serialize
 #   plugin-<language>   the language analyzer, then the plugin's OutputFileJob
 #   lib-<language>      the library's ScannerService, then CBOM.addMetadata and CBOM.write
 # The job fails unless every CBOM conforms to every profile.
 #
-# It runs on demand only, because no CBOM conforms yet: none states its subject, lifecycle
-# stage, coverage or interfaces. Add the pull_request and push triggers once they do.
+# It runs on demand only, because no CBOM conforms yet. Each states its subject, lifecycle
+# stage and coverage (P3 to P6), but none declares an interface (P1) or a management
+# interface (P2), and none points to an SBOM or vulnerability statements (R1, R2, which
+# apply once the subject is a product). Add the pull_request and push triggers once they do.
 
 name: PKIC profile check
 

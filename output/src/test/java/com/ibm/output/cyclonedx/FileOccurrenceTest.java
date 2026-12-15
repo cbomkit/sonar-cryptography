@@ -27,6 +27,7 @@ import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.IOException;
@@ -49,7 +50,9 @@ class FileOccurrenceTest {
         DetectionLocation location = new DetectionLocation(source, 5, 0, List.of(), "jdk");
         PublicKey key = new PublicKey((PublicKeyEncryption) new RSA(location));
 
-        var project = new CBOMOutputFileFactory(tempDir, false).createOutputFormat(List.of(key));
+        var project =
+                new CBOMOutputFileFactory(CBOMOptions.builder().projectDirectory(tempDir).build())
+                        .createOutputFormat(List.of(key));
         var collector = new CBOMOutputFile();
         collector.add(List.of(key));
 
