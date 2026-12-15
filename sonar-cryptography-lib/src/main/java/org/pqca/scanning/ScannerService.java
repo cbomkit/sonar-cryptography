@@ -81,9 +81,9 @@ public abstract class ScannerService implements IScannerService {
     }
 
     /**
-     * What the CBOM {@link #scan(List)} returns states beyond its findings, e.g. the package URL of
-     * the software scanned. The default, {@link CBOMOptions#DEFAULT}, names no subject. Evidence
-     * stays relative to this scanner's project directory, whichever the options name.
+     * Configures the CBOM returned by {@link #scan(List)}. By default it names the Sonar
+     * Cryptography Plugin as its tool, reports the build phase and names no subject. Evidence stays
+     * relative to this scanner's project directory, whichever the options name.
      *
      * @throws IllegalStateException if this scanner has collected findings already
      */

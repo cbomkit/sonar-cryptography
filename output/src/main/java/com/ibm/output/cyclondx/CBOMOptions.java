@@ -20,10 +20,13 @@
 package com.ibm.output.cyclondx;
 
 import com.github.packageurl.PackageURL;
+import com.ibm.output.Constants;
 import java.nio.file.Path;
+import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.cyclonedx.model.LifecycleChoice;
 
 /**
  * How a caller configures a CBOM, independent of the CycloneDX version it is written in. The caller
@@ -34,12 +37,48 @@ import javax.annotation.Nullable;
  * @param subject the package URL of the software the CBOM describes, or {@code null} to name none
  * @param behaviorsEnabled whether to annotate the CBOM with the security behaviors of its findings,
  *     an experimental feature
+ * @param phase the single lifecycle phase the findings describe
+ * @param tool the tool that produced the CBOM
  */
 public record CBOMOptions(
-        @Nullable Path projectDirectory, @Nullable PackageURL subject, boolean behaviorsEnabled) {
+        @Nullable Path projectDirectory,
+        @Nullable PackageURL subject,
+        boolean behaviorsEnabled,
+        @Nonnull LifecycleChoice.Phase phase,
+        @Nonnull Tool tool) {
 
-    /** No project root, no subject and no behaviors. */
-    public static final CBOMOptions DEFAULT = builder().build();
+    /** A source scan by the plugin, with no project root, subject or behaviors. */
+    public static final CBOMOptions DEFAULT =
+            new CBOMOptions(
+                    null,
+                    null,
+                    false,
+                    LifecycleChoice.Phase.BUILD,
+                    new Tool(
+                            Constants.SCANNER_NAME,
+                            Constants.SCANNER_VENDOR,
+                            Constants.SCANNER_VERSION));
+
+    public CBOMOptions {
+        Objects.requireNonNull(phase, "phase");
+        Objects.requireNonNull(tool, "tool");
+    }
+
+    /** Use the source scanner's phase and tool. */
+    public CBOMOptions(
+            @Nullable Path projectDirectory,
+            @Nullable PackageURL subject,
+            boolean behaviorsEnabled) {
+        this(projectDirectory, subject, behaviorsEnabled, DEFAULT.phase(), DEFAULT.tool());
+    }
+
+    /** The producer's identity, with a version if known. */
+    public record Tool(@Nonnull String name, @Nonnull String vendor, @Nullable String version) {
+        public Tool {
+            Objects.requireNonNull(name, "name");
+            Objects.requireNonNull(vendor, "vendor");
+        }
+    }
 
     @Nonnull
     public static Builder builder() {
@@ -62,13 +101,17 @@ public record CBOMOptions(
         return new Builder()
                 .projectDirectory(projectDirectory)
                 .subject(subject)
-                .behaviorsEnabled(behaviorsEnabled);
+                .behaviorsEnabled(behaviorsEnabled)
+                .phase(phase)
+                .tool(tool);
     }
 
     public static final class Builder {
         @Nullable private Path projectDirectory;
         @Nullable private PackageURL subject;
         private boolean behaviorsEnabled;
+        @Nonnull private LifecycleChoice.Phase phase = DEFAULT.phase();
+        @Nonnull private Tool tool = DEFAULT.tool();
 
         private Builder() {}
 
@@ -91,8 +134,20 @@ public record CBOMOptions(
         }
 
         @Nonnull
+        public Builder phase(@Nonnull LifecycleChoice.Phase phase) {
+            this.phase = phase;
+            return this;
+        }
+
+        @Nonnull
+        public Builder tool(@Nonnull Tool tool) {
+            this.tool = tool;
+            return this;
+        }
+
+        @Nonnull
         public CBOMOptions build() {
-            return new CBOMOptions(projectDirectory, subject, behaviorsEnabled);
+            return new CBOMOptions(projectDirectory, subject, behaviorsEnabled, phase, tool);
         }
     }
 }

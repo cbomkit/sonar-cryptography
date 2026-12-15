@@ -21,6 +21,7 @@ package org.pqca.scanning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.INode;
@@ -37,6 +38,9 @@ import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Component.Type;
 import org.cyclonedx.model.Evidence;
+import org.cyclonedx.model.LifecycleChoice;
+import org.cyclonedx.model.Metadata;
+import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
@@ -115,6 +119,33 @@ public class ScannerServiceTest {
     }
 
     @Test
+    void scanReturnsTheConfiguredPhaseAndTool(@TempDir Path project) throws Exception {
+        ScannerService scanner = scanner(null, project.toFile());
+        scanner.setOptions(
+                CBOMOptions.builder()
+                        .phase(LifecycleChoice.Phase.OPERATIONS)
+                        .tool(new CBOMOptions.Tool("Config Scanner", "Example", "1.2.3"))
+                        .build());
+
+        CBOM cbom = scanner.scan(List.of()).cbom();
+        Metadata metadata = cbom.cycloneDXbom().getMetadata();
+        assertThat(metadata.getLifecycles().getLifecycleChoice())
+                .extracting(LifecycleChoice::getPhase)
+                .containsExactly(LifecycleChoice.Phase.OPERATIONS);
+        assertThat(metadata.getToolChoice().getServices())
+                .extracting(
+                        Service::getName,
+                        service -> service.getProvider().getName(),
+                        Service::getVersion)
+                .containsExactly(tuple("Config Scanner", "Example", "1.2.3"));
+
+        cbom.addMetadata(null, null, null, null);
+        assertThat(metadata.getToolChoice().getServices())
+                .extracting(Service::getName)
+                .containsExactly("Config Scanner", "CBOMkit");
+    }
+
+    @Test
     void optionsNameTheSubjectAndKeepEvidenceRelativeToTheScanner(@TempDir Path project)
             throws Exception {
         List<ProgressMessage> progress = new ArrayList<>();
@@ -152,7 +183,7 @@ public class ScannerServiceTest {
             @Override
             protected ScanResultDTO analyze(
                     List<ProjectModule> index, Consumer<List<INode>> findings) {
-                throw new UnsupportedOperationException();
+                return new ScanResultDTO(0, 0, 0, 0, null);
             }
         };
     }
