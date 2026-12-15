@@ -35,3 +35,12 @@ func blocks(key, iv []byte) {
 	gcm, _ := cipher.NewGCM(first)
 	_, _ = ctr, gcm
 }
+
+func predeclared() {
+	key := make([]byte, 32)
+	var block cipher.Block
+	var err error
+	block, err = aes.NewCipher(key) // Noncompliant {{(AuthenticatedEncryption) AES-256-GCM}}
+	_, _ = cipher.NewGCM(block)
+	_ = err
+}

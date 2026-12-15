@@ -33,6 +33,7 @@ import com.ibm.engine.language.ILanguageSupport;
 import com.ibm.engine.language.ILanguageTranslation;
 import com.ibm.engine.language.IScanContext;
 import com.ibm.engine.language.go.tree.ITreeWithBlock;
+import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
 import com.ibm.engine.rule.IDetectionRule;
 import java.util.Arrays;
 import java.util.LinkedList;
@@ -92,6 +93,11 @@ public final class GoLanguageSupport
     @Nonnull
     @Override
     public Optional<Tree> getEnclosingMethod(@Nonnull Tree expression) {
+        // A symbol can have several writes in one block. Keep the use site with the scope so
+        // parameter rules can stop at the write that actually reached this argument.
+        if (expression instanceof IdentifierWithBlockTree) {
+            return Optional.of(expression);
+        }
         if (expression instanceof ITreeWithBlock treeWithBlock) {
             return Optional.of(treeWithBlock.blockTree());
         }
