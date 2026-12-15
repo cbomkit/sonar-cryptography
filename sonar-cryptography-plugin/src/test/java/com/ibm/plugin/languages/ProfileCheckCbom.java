@@ -35,6 +35,7 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.cyclonedx.Version;
 import org.cyclonedx.parsers.JsonParser;
+import org.sonar.api.CoreProperties;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.api.batch.postjob.PostJobContext;
 import org.sonar.api.config.internal.MapSettings;
@@ -52,6 +53,8 @@ public final class ProfileCheckCbom {
     public static final Path FIXTURES = Path.of("src", "test", "files", "pkic");
 
     private static final Path OUTPUT = Path.of("target", "profile-check");
+    private static final String PROJECT_KEY = "profile-check";
+    private static final String PROJECT_VERSION = "1.0.0";
 
     private ProfileCheckCbom() {
         // utility
@@ -78,7 +81,8 @@ public final class ProfileCheckCbom {
 
     /**
      * Runs the plugin's post-job, which writes the CBOM from every scanner's findings and resets
-     * them, and returns the document after checking that it holds the expected assets.
+     * them, and returns the document after checking that it holds the expected assets. The analysis
+     * names the project as a scanner run does, so the CBOM states its subject.
      */
     @Nonnull
     public static JsonNode write(@Nonnull String language, @Nonnull String... expectedAssets)
@@ -87,7 +91,11 @@ public final class ProfileCheckCbom {
         Path file = OUTPUT.resolve("plugin-" + language + ".cdx.json");
         Files.deleteIfExists(file);
         String baseName = file.toString().substring(0, file.toString().length() - ".json".length());
-        MapSettings settings = new MapSettings().setProperty(Constants.CBOM_OUTPUT_NAME, baseName);
+        MapSettings settings =
+                new MapSettings()
+                        .setProperty(Constants.CBOM_OUTPUT_NAME, baseName)
+                        .setProperty(CoreProperties.PROJECT_KEY_PROPERTY, PROJECT_KEY)
+                        .setProperty(CoreProperties.PROJECT_VERSION_PROPERTY, PROJECT_VERSION);
         PostJobContext context = settings::asConfig;
         new OutputFileJob(SensorContextTester.create(FIXTURES).fileSystem()).execute(context);
 
@@ -99,6 +107,8 @@ public final class ProfileCheckCbom {
         assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
         List<String> names = document.path("components").findValuesAsText("name");
         assertThat(names).contains(expectedAssets);
+        assertThat(document.at("/metadata/component/purl").asText())
+                .isEqualTo("pkg:generic/" + PROJECT_KEY + "@" + PROJECT_VERSION);
         // The project-level report includes the module even when the sensor runs inside it.
         assertThat(document.path("components").findValuesAsText("location"))
                 .isNotEmpty()

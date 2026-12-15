@@ -30,10 +30,11 @@ class CSharpProfileCheckCbomTest {
     @Test
     void writesTheLibraryCbom() throws Exception {
         File directory = ProfileCheckCbom.FIXTURES.resolve("csharp").toFile();
+        CSharpScannerService scanner = new CSharpScannerService(directory);
+        scanner.setOptions(ProfileCheckCbom.options("csharp"));
         ProfileCheckCbom.write(
                 "csharp",
-                new CSharpScannerService(directory)
-                        .scan(new CSharpIndexService(directory).index(null)),
+                scanner.scan(new CSharpIndexService(directory).index(null)),
                 "TLSv1.3",
                 "AES",
                 "SHA-256");

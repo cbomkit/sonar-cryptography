@@ -32,6 +32,7 @@ class JavaProfileCheckCbomTest {
         File directory = ProfileCheckCbom.FIXTURES.resolve("java").toFile();
         JavaScannerService scanner = new JavaScannerService(directory);
         scanner.setRequireBuild(false);
+        scanner.setOptions(ProfileCheckCbom.options("java"));
         ProfileCheckCbom.write(
                 "java",
                 scanner.scan(new JavaIndexService(directory).index(null)),

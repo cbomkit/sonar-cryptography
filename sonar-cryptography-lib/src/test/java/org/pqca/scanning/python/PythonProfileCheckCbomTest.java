@@ -30,10 +30,11 @@ class PythonProfileCheckCbomTest {
     @Test
     void writesTheLibraryCbom() throws Exception {
         File directory = ProfileCheckCbom.FIXTURES.resolve("python").toFile();
+        PythonScannerService scanner = new PythonScannerService(directory);
+        scanner.setOptions(ProfileCheckCbom.options("python"));
         ProfileCheckCbom.write(
                 "python",
-                new PythonScannerService(directory)
-                        .scan(new PythonIndexService(directory).index(null)),
+                scanner.scan(new PythonIndexService(directory).index(null)),
                 "SHA-256",
                 "AES-256-GCM",
                 "EC-secp384r1");

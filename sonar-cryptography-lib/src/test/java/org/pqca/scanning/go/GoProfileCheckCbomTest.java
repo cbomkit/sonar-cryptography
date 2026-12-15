@@ -32,9 +32,11 @@ class GoProfileCheckCbomTest {
     void writesTheLibraryCbom() throws Exception {
         File directory = ProfileCheckCbom.FIXTURES.resolve("go").toFile();
         try {
+            GoScannerService scanner = new GoScannerService(directory);
+            scanner.setOptions(ProfileCheckCbom.options("go"));
             ProfileCheckCbom.write(
                     "go",
-                    new GoScannerService(directory).scan(new GoIndexService(directory).index(null)),
+                    scanner.scan(new GoIndexService(directory).index(null)),
                     "TLSv1.3",
                     "AES-GCM",
                     "SHA-256");

@@ -308,6 +308,7 @@ to start your first scan.
 | Property                   | Default | Scope   | Description                                                                   |
 |----------------------------|---------|---------|-------------------------------------------------------------------------------|
 | `sonar.cryptoScanner.cbom` | `cbom`  | Project | Filename (without extension) of the generated CBOM, written as `<name>.json`. |
+| `sonar.cryptoScanner.purl` | (empty) | Project | [Package URL](https://github.com/package-url/purl-spec) of the software the CBOM describes, e.g. `pkg:maven/com.example/app@1.0.0`. Unset, it is `pkg:generic/<sonar.projectKey>@<sonar.projectVersion>`. |
 | `sonar.cryptoScanner.behaviors` | `false` | Global / Project | Enable **Behaviors (experimental)**: security behavior annotations in the generated CBOM. |
 | `sonar.cryptoScanner.libraries` | (empty) | Project | Library releases the project uses, as `library@version`, comma separated, e.g. `bcprov@1.81`. Only the library rules for these releases run, plus the platform rules. |
 
