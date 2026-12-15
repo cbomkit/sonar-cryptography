@@ -320,26 +320,6 @@ scanner directly:
 sonar-scanner -Dsonar.cryptoScanner.cbom=my-cbom
 ```
 
-The plugin and standalone library default to the latest supported CycloneDX version,
-currently **1.7**. If your pipeline requires **1.6**, select it under *CBOM specification
-version* in the project settings or run:
-
-```bash
-sonar-scanner -Dsonar.cryptoScanner.specVersion=1.6
-```
-
-Version 1.7 adds `algorithmFamily` and `ellipticCurve` when a registry identifier is known
-(for example, `ECDSA` and `nist/P-256`), the `key-wrap` primitive, and more specific protocol
-types such as `dtls`. Certificates, keys and protocols link to their assets through
-`relatedCryptographicAssets`. The 1.6 reference fields and free-text `curve` are also included
-for consumers that still read them.
-
-In the standalone library, pin the version before scanning:
-
-```java
-scanner.setOptions(CBOMOptions.builder().specVersion(org.cyclonedx.Version.VERSION_16).build());
-```
-
 To opt in to experimental behavior annotations, enable *Behaviors (experimental)* in SonarQube's
 global or project settings, or set `sonar.cryptoScanner.behaviors=true` in `sonar-project.properties`
 or as a scanner argument:
