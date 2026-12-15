@@ -14,6 +14,8 @@ func main() {
 		},
 	}
 
+	other := tls.Config{MinVersion: tls.VersionTLS13}
+	_ = other
 	conn, err := tls.Dial("tcp", "example.com:443", &conf)
 	if err != nil {
 		panic(err)

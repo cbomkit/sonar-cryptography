@@ -44,7 +44,7 @@ class GoReceiverIsolationTest extends TestBase {
     @Test
     void isolatesInlineAndAssignedReceiversAndRepeatedFactories() {
         GoVerifier.verify("rules/detection/gocrypto/ReceiverIsolation.go", this);
-        assertThat(modes).containsExactly("GCM", "CTR");
+        assertThat(modes).containsExactly("GCM", "CTR", "GCM");
     }
 
     @Override
@@ -56,7 +56,7 @@ class GoReceiverIsolationTest extends TestBase {
         var children = nodes.getFirst().getChildren();
         var actions =
                 store.getChildrenForMethod().stream()
-                        .flatMap(child -> child.getDetectionValues().stream())
+                        .flatMap(child -> child.getActionValue().stream())
                         .map(IValue::asString)
                         .toList();
         switch (store.getDetectionValues().getFirst().asString()) {

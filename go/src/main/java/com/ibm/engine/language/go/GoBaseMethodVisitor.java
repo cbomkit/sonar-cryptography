@@ -24,6 +24,7 @@ import com.ibm.engine.detection.IDetectionEngine;
 import com.ibm.engine.detection.TraceSymbol;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
 import com.ibm.engine.language.go.tree.FunctionInvocationWIthIdentifiersTree;
+import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
 import java.util.List;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
@@ -54,8 +55,8 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
 
     @Override
     public void visitMethodDefinition(@Nonnull Tree method) {
-        if (method instanceof BlockTree blockTree) {
-            detectionEngine.run(traceSymbol, blockTree);
+        if (method instanceof BlockTree || method instanceof IdentifierWithBlockTree) {
+            detectionEngine.run(traceSymbol, method);
         }
     }
 

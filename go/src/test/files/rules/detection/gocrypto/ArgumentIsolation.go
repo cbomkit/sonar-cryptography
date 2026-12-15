@@ -11,7 +11,7 @@ func main() {
 	privateKey, _ := ecdsa.GenerateKey(elliptic.P256(), rand.Reader) // Noncompliant {{(Signature) ECDSA-secp256r1}}
 
 	var hash []byte
-	sig, _ := ecdsa.SignASN1(rand.Reader, privateKey, hash)          // Noncompliant {{(Signature) ECDSA-secp256r1}}
+	sig, _ := ecdsa.SignASN1(rand.Reader, privateKey, hash) // Noncompliant {{(Signature) ECDSA-secp256r1}}
 	_ = sig
 	_ = decoyKey
 }

@@ -55,7 +55,6 @@ import org.sonar.plugins.go.api.MemberSelectTree;
 import org.sonar.plugins.go.api.ParameterTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.UnaryExpressionTree;
-import org.sonar.plugins.go.api.VariableDeclarationTree;
 import org.sonar.plugins.go.api.checks.GoCheck;
 
 /**
@@ -82,8 +81,13 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
-        if (tree instanceof BlockTree blockTree) {
+        if (tree instanceof IdentifierWithBlockTree argument) {
+            GoArgumentTrace.resolve(argument, traceSymbol.getSymbol()).ifPresent(this::run);
+        } else if (tree instanceof BlockTree blockTree) {
             GoBaseMethodVisitor.visitBlock(blockTree, candidate -> run(traceSymbol, candidate));
+        } else if (!traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
+                && !isInitForVariable(tree, traceSymbol)) {
+            return;
         } else if (tree instanceof MemberSelectTree memberSelectTree) {
             // Handle function reference passed as a parameter (e.g., sha256.New in hmac.New)
             // The MemberSelectTree represents a function reference without invocation
@@ -113,12 +117,6 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                             handler.getLanguageSupport().translation())) {
                 this.analyseCompositeLiteral(compositeLiteralWithBlockTree);
             }
-        } else if (tree instanceof IdentifierWithBlockTree identifierWithBlockTree) {
-            // Search the block for function invocations that match the detection rule.
-            // This handles cases like: privateKey.Parameters = *params, where we need
-            // to find dsa.GenerateParameters(params, ...) in the same block.
-            BlockTree blockTree = identifierWithBlockTree.blockTree();
-            this.run(traceSymbol, blockTree);
         }
     }
 
@@ -443,6 +441,10 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     @Override
     public Optional<TraceSymbol<Symbol>> getMethodInvocationParameterSymbol(
             @Nonnull Tree methodInvocation, @Nonnull Parameter<Tree> parameter) {
+        if (methodInvocation instanceof IdentifierWithBlockTree argument) {
+            return Optional.ofNullable(argument.identifierTree().symbol())
+                    .map(TraceSymbol::createFrom);
+        }
         if (methodInvocation instanceof FunctionInvocationTree functionInvocation) {
             List<Tree> arguments = functionInvocation.arguments();
             if (arguments != null
@@ -502,32 +504,6 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         return value != null
                 && newClass instanceof FunctionInvocationWIthIdentifiersTree call
                 && ExpressionUtils.skipParentheses(value) == call.invocation();
-    }
-
-    /**
-     * Finds the VariableDeclarationTree that contains the given FunctionInvocationTree within a
-     * BlockTree.
-     *
-     * <p>This method searches through the statements in the block to find the variable declaration
-     * whose initializer is the specified function invocation.
-     *
-     * @param functionInvocation the function invocation to search for
-     * @param blockTree the block tree containing the statements to search
-     * @return an Optional containing the VariableDeclarationTree if found, otherwise empty
-     */
-    @Nonnull
-    public Optional<VariableDeclarationTree> findVariableDeclaration(
-            @Nonnull FunctionInvocationTree functionInvocation, @Nonnull BlockTree blockTree) {
-        for (Tree statement : blockTree.statementOrExpressions()) {
-            if (statement instanceof VariableDeclarationTree variableDeclarationTree) {
-                for (Tree initializer : variableDeclarationTree.initializers()) {
-                    if (initializer == functionInvocation) {
-                        return Optional.of(variableDeclarationTree);
-                    }
-                }
-            }
-        }
-        return Optional.empty();
     }
 
     /**
@@ -677,43 +653,13 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             @Nonnull Tree expression,
             @Nonnull BlockTree blockTree) {
 
-        if (expression instanceof FunctionInvocationTree newFunctionInvocation) {
-            final Optional<VariableDeclarationTree> variableDeclarationTree =
-                    findVariableDeclaration(newFunctionInvocation, blockTree);
-            detectionStore.onDetectedDependingParameter(
-                    parameter,
-                    new FunctionInvocationWIthIdentifiersTree(
-                            newFunctionInvocation,
-                            variableDeclarationTree
-                                    .map(VariableDeclarationTree::identifiers)
-                                    .orElse(null),
-                            blockTree),
-                    DetectionStore.Scope.EXPRESSION);
-        } else if (expression instanceof CompositeLiteralTree compositeLiteralExpr) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter,
-                    new CompositeLiteralWithBlockTree(compositeLiteralExpr, null, blockTree),
-                    DetectionStore.Scope.EXPRESSION);
-        } else if (expression instanceof IdentifierTree identifierExpression) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter,
-                    new IdentifierWithBlockTree(identifierExpression, blockTree),
-                    DetectionStore.Scope.EXPRESSION);
-        } else if (expression instanceof UnaryExpressionTree unaryExpressionTree) {
-            IdentifierTree baseIdentifier = extractBaseIdentifier(unaryExpressionTree);
-            if (baseIdentifier != null) {
-                detectionStore.onDetectedDependingParameter(
-                        parameter,
-                        new IdentifierWithBlockTree(baseIdentifier, blockTree),
-                        DetectionStore.Scope.EXPRESSION);
-            }
-        } else if (expression instanceof MemberSelectTree memberSelectTree) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, memberSelectTree, DetectionStore.Scope.EXPRESSION);
-        } else {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, expression, DetectionStore.Scope.EXPRESSION);
-        }
+        Tree argument = GoArgumentTrace.wrap(expression, blockTree);
+        detectionStore.onDetectedDependingParameter(
+                parameter,
+                argument,
+                argument instanceof IdentifierWithBlockTree
+                        ? DetectionStore.Scope.ENCLOSED_METHOD
+                        : DetectionStore.Scope.EXPRESSION);
     }
 
     /**
@@ -727,38 +673,5 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
      */
     private void analyseExpressionForFunctionReference(@Nonnull MemberSelectTree memberSelectTree) {
         emitDetectionAndGetRule(memberSelectTree);
-    }
-
-    /**
-     * Extracts the base identifier from a complex expression tree.
-     *
-     * <p>This handles patterns like {@code &privateKey.PublicKey} where we need to extract {@code
-     * privateKey} as the base identifier for tracking purposes. It unwraps:
-     *
-     * <ul>
-     *   <li>UnaryExpressionTree (e.g., address-of {@code &x})
-     *   <li>MemberSelectTree (e.g., field access {@code x.Field})
-     * </ul>
-     *
-     * @param tree the expression tree to extract the base identifier from
-     * @return the base IdentifierTree if found, otherwise null
-     */
-    @Nullable private IdentifierTree extractBaseIdentifier(@Nonnull UnaryExpressionTree tree) {
-        Tree current = tree;
-        // Unwrap UnaryExpressionTree (e.g., &expr)
-        UnaryExpressionTree unaryExpr = (UnaryExpressionTree) current;
-        current = unaryExpr.operand();
-
-        // Unwrap MemberSelectTree (e.g., obj.Field) to get the base expression
-        if (current instanceof MemberSelectTree memberSelect) {
-            Tree expression = memberSelect.expression();
-            if (expression instanceof IdentifierTree identifier) {
-                return identifier;
-            }
-        } else if (current instanceof IdentifierTree identifier) {
-            return identifier;
-        }
-
-        return null;
     }
 }
