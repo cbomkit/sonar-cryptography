@@ -244,6 +244,27 @@ class CBOMVersionTest {
     }
 
     @Test
+    void resolvesShortAndQualifiedCurveNamesWithoutLosingEmbeddedSlashes() throws Exception {
+        final CBOMOutputFile output =
+                factory17()
+                        .createOutputFormat(
+                                List.of(
+                                        new ECDSA(new EllipticCurve("mnt2/1", LOCATION), LOCATION),
+                                        new ECDSA(
+                                                new EllipticCurve("MNT/mnt2/1", LOCATION),
+                                                LOCATION),
+                                        new ECDSA(
+                                                new EllipticCurve("unknown/mnt2/1", LOCATION),
+                                                LOCATION)));
+        final JsonNode report = save(output, Version.VERSION_17);
+        for (String name : List.of("ECDSA-mnt2/1", "ECDSA-MNT/mnt2/1")) {
+            assertThat(algorithm(report, name).required("ellipticCurve").asText())
+                    .isEqualTo("mnt/mnt2/1");
+        }
+        assertThat(algorithm(report, "ECDSA-unknown/mnt2/1").has("ellipticCurve")).isFalse();
+    }
+
+    @Test
     void dropsConflictingSingleValuesAndKeepsUnknownCurvesAsText() throws Exception {
         final EllipticCurveAlgorithm signer =
                 new EllipticCurveAlgorithm(Signature.class, new EllipticCurveAlgorithm(LOCATION));

@@ -575,6 +575,11 @@ mvn spotless:apply
 mvn spotless:check
 ```
 
+During `generate-sources`, the `output` module builds its algorithm family and curve
+lookups from `cryptography-defs.schema.json` inside the resolved `cyclonedx-core-java`
+JAR. Updating that dependency updates the registry used for both output and validation.
+The generated Java source stays under `output/target/generated-sources/cryptography/`.
+
 The default build includes Java, Python, and C#. To choose the languages or
 include Go or C/C++, activate `assemble` with one or more of the `java`,
 `python`, `csharp`, `go`, and `cpp` profiles.[^analyzer-licensing] This command builds a JAR for Go and C#.
