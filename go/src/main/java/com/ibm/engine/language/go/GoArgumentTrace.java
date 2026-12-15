@@ -44,6 +44,9 @@ import org.sonar.plugins.go.api.VariableDeclarationTree;
 
 /** Resolves a depending argument to its producer in the enclosing Go block. */
 final class GoArgumentTrace {
+    // Only a pointer dereference can revisit statements. Bound cyclic or deeply indirect input.
+    private static final int MAX_POINTER_HOPS = 32;
+
     private GoArgumentTrace() {}
 
     @Nonnull
@@ -65,8 +68,8 @@ final class GoArgumentTrace {
     }
 
     /**
-     * Walk backwards just once. At {@code a = b} continue looking for b before that assignment, not
-     * before the original call: subsequent writes to either variable cannot affect the copy.
+     * Walk backwards through value copies at their assignment sites. A pointer copies an address
+     * instead: for {@code p := &key}, the value of key is read at {@code *p}, not at {@code &key}.
      */
     @Nonnull
     static Optional<Tree> resolve(@Nonnull IdentifierWithBlockTree use, @Nullable Symbol target) {
@@ -74,10 +77,17 @@ final class GoArgumentTrace {
             return Optional.empty();
         }
         BlockTree block = use.blockTree();
-        for (Tree statement : block.statementOrExpressions().reversed()) {
-            if (statement.textRange().end().compareTo(use.textRange().start()) > 0) {
-                continue;
-            }
+        List<Tree> statements = block.statementOrExpressions();
+        int readBefore = statements.size();
+        var useSite = use.textRange().start();
+        while (readBefore > 0
+                && statements.get(readBefore - 1).textRange().end().compareTo(useSite) > 0) {
+            readBefore--;
+        }
+        int cursor = readBefore;
+        int pointerHops = 0;
+        while (cursor > 0) {
+            Tree statement = statements.get(--cursor);
             Write write = writeTo(statement, target);
             if (write == null) {
                 if (hasNestedWrite(statement, target)) {
@@ -86,9 +96,20 @@ final class GoArgumentTrace {
                 }
                 continue;
             }
-            Tree value = unwrap(write.value());
+            Tree rhs = ExpressionUtils.skipParentheses(write.value());
+            Tree value = unwrap(rhs);
             if (!(value instanceof IdentifierTree alias)) {
                 return Optional.of(wrap(value, block, write.assigned()));
+            }
+            if (rhs instanceof StarExpressionTree) {
+                // A snapshot such as copy := *p must ignore writes after the copy.
+                readBefore = cursor;
+            } else if (takesVariableAddress(rhs)) {
+                if (++pointerHops > MAX_POINTER_HOPS) {
+                    return Optional.empty();
+                }
+                // Revisit intervening writes, now tracking the pointee instead of the pointer.
+                cursor = readBefore;
             }
             target = alias.symbol();
             if (target == null) {
@@ -96,6 +117,12 @@ final class GoArgumentTrace {
             }
         }
         return Optional.empty();
+    }
+
+    private static boolean takesVariableAddress(@Nonnull Tree expression) {
+        return expression instanceof UnaryExpressionTree unary
+                && unary.operator() == UnaryExpressionTree.Operator.ADDRESS_OF
+                && ExpressionUtils.skipParentheses(unary.operand()) instanceof IdentifierTree;
     }
 
     private static boolean hasNestedWrite(@Nonnull Tree statement, @Nonnull Symbol target) {
@@ -132,12 +159,7 @@ final class GoArgumentTrace {
             @Nonnull List<Tree> values,
             @Nonnull Symbol target) {
         for (int i = targets.size() - 1; i >= 0; i--) {
-            Tree lhs = ExpressionUtils.skipParentheses(targets.get(i));
-            // dsa.GenerateKey reads parameters copied into this particular private key.
-            if (lhs instanceof MemberSelectTree field
-                    && "Parameters".equals(field.identifier().name())) {
-                lhs = unwrap(field.expression());
-            }
+            Tree lhs = parameterOwner(ExpressionUtils.skipParentheses(targets.get(i)));
             if (lhs instanceof IdentifierTree id && id.symbol() == target) {
                 // A single multi-result call supplies every target; otherwise pair by index.
                 if (values.size() == 1) {
@@ -164,10 +186,26 @@ final class GoArgumentTrace {
                 || call.arguments().isEmpty()) {
             return false;
         }
-        return (ExpressionUtils.isOfType(method, "crypto/dsa", "GenerateKey")
-                        || ExpressionUtils.isOfType(method, "crypto/dsa", "GenerateParameters"))
-                && unwrap(call.arguments().getFirst()) instanceof IdentifierTree id
-                && id.symbol() == target;
+        boolean parameters = ExpressionUtils.isOfType(method, "crypto/dsa", "GenerateParameters");
+        if (!parameters && !ExpressionUtils.isOfType(method, "crypto/dsa", "GenerateKey")) {
+            return false;
+        }
+        Tree output = unwrap(call.arguments().getFirst());
+        Tree owner = parameters ? parameterOwner(output) : output;
+        return owner instanceof IdentifierTree id && id.symbol() == target;
+    }
+
+    /**
+     * Both {@code key.Parameters = *params} and {@code GenerateParameters(&key.Parameters, ...)}
+     * initialize the parameters of this key.
+     */
+    @Nonnull
+    private static Tree parameterOwner(@Nonnull Tree expression) {
+        if (expression instanceof MemberSelectTree field
+                && "Parameters".equals(field.identifier().name())) {
+            return unwrap(field.expression());
+        }
+        return expression;
     }
 
     /** Follow pointer expressions and the public half of a key, preserving package references. */

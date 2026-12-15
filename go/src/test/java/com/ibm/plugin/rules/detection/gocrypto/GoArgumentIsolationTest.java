@@ -69,6 +69,13 @@ class GoArgumentIsolationTest extends TestBase {
     }
 
     @Test
+    void readsThePointeeAtDereferenceAndKeepsCopiesIndependent() {
+        GoVerifier.verify("rules/detection/gocrypto/PointerArguments.go", this);
+        assertThat(signatures)
+                .containsExactly("ECDSA-secp256r1", "ECDSA-secp256r1", "ECDSA-secp521r1", "SIGN");
+    }
+
+    @Test
     void leavesConditionalAndUnresolvedKeysWithoutACurve() {
         GoVerifier.verify("rules/detection/gocrypto/UnresolvedArguments.go", this);
         assertThat(signatures).hasSize(4).containsOnly("SIGN");
