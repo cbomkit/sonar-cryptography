@@ -59,10 +59,20 @@ import org.sonar.cxx.utils.CxxConstantUtils;
  * when the project configures them, so a macro defined in a header that is not read is a name
  * without a symbol and has no value.
  *
- * <p>A C API usually passes the object it operates on as an argument, {@code f(ctx, ...)}, rather
- * than calling a member function on it. Such a call is not an invocation on the variable, so a rule
- * followed from the call that created {@code ctx} reaches it only once the adapter can follow
- * handle arguments, which is not supported yet.
+ * <p>A C API passes the object it operates on as an argument, {@code EVP_DigestUpdate(ctx, ...)},
+ * rather than calling a member function on it. A call is an invocation on a variable when it is a
+ * call of a member function on the variable, or when its first argument is the variable or its
+ * address, {@code SHA256_Update(&c, ...)}: the EVP API and the legacy {@code Init} and {@code
+ * Update} functions pass their object first. Depending rules follow such a handle from the variable
+ * a call's result is stored in, as {@code EVP_MD_CTX_new()} returns the context, or from a
+ * parameter that declares them, as {@code EVP_DigestInit_ex(ctx, ...)} returns only a status. A
+ * result that is not stored is the handle of the call it is the first argument of.
+ *
+ * <p>Not followed: an object passed at another position, as in {@code SHA256_Final(md, &c)}, {@code
+ * AES_encrypt(in, out, &key)} or {@code RSA_sign(..., rsa)}; a handle copied to another variable,
+ * passed through a cast or stored through one; and a variable that holds more than one object, such
+ * as a context that is freed and created again. The calls on a handle are not ordered, so a context
+ * initialized twice has the calls that follow either initialization.
  */
 public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbol> {
 
@@ -264,7 +274,8 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
             if (variable == null) {
                 return false;
             }
-            return CxxAstNodeHelper.isInvocationOnVariable(methodInvocation, variable, true);
+            return CxxAstNodeHelper.isInvocationOnVariable(methodInvocation, variable, true)
+                    || CxxTreeUtils.isCallOnHandle(methodInvocation, variable);
         }
         return false;
     }
@@ -294,9 +305,9 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
             return Optional.of(TraceSymbol.createWithStateDifferent());
         }
         final AstNode arg = CxxTreeUtils.skipParentheses(arguments.get(parameter.getIndex()));
-        final Optional<Symbol> symbol = CxxTreeUtils.extractIdentifierSymbol(arg);
-        if (symbol.isPresent() && symbol.get() instanceof Symbol.VariableSymbol) {
-            return Optional.of(TraceSymbol.createFrom(symbol.get()));
+        final Optional<Symbol.VariableSymbol> variable = CxxTreeUtils.extractPassedVariable(arg);
+        if (variable.isPresent()) {
+            return Optional.of(TraceSymbol.createFrom(variable.get()));
         }
         if (CxxAstNodeHelper.isFunctionCall(arg)) {
             return Optional.of(TraceSymbol.createWithStateNoSymbol());
