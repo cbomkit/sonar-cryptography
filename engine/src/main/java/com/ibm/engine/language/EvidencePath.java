@@ -21,6 +21,7 @@ package com.ibm.engine.language;
 
 import java.io.File;
 import java.net.URI;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -46,9 +47,20 @@ public final class EvidencePath {
         return path == null || path.isEmpty() ? source.toString() : path;
     }
 
+    /** Preserve relative paths and non-file locations supplied by a collector. */
+    @Nonnull
+    public static String forLocation(@Nonnull String location, @Nonnull Path projectDirectory) {
+        try {
+            Path file = Path.of(location);
+            return file.isAbsolute() ? relativeTo(projectDirectory, file) : location;
+        } catch (InvalidPathException ignored) {
+            return location;
+        }
+    }
+
     /** Compare logical path segments without resolving symbolic links. */
     @Nonnull
-    public static String relativeTo(@Nonnull Path projectDirectory, @Nonnull Path source) {
+    private static String relativeTo(@Nonnull Path projectDirectory, @Nonnull Path source) {
         Path root = projectDirectory.toAbsolutePath().normalize();
         Path file = source.normalize();
         Path location = file.startsWith(root) ? root.relativize(file) : file;

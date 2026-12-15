@@ -46,19 +46,19 @@ import org.pqca.progress.ProgressMessage;
 
 public class ScannerServiceTest {
     @Test
-    void acceptsAbsoluteLocationsFromExternalCallers(@TempDir Path project) {
+    void mergesAbsoluteAndRelativeLocationsBeforeReporting(@TempDir Path project) {
         List<ProgressMessage> progress = new ArrayList<>();
         ScannerService scanner = scanner(progress::add, project.toFile());
         String absolute = project.resolve("src/Keys.java").toString();
         scanner.accept(List.of(new RSA(new DetectionLocation(absolute, 1, 0, List.of(), null))));
+        scanner.accept(List.of(new RSA(new DetectionLocation("src/Keys.java", 1, 0))));
 
+        // Both spellings must count as one occurrence even before the first read of the report.
         var component = scanner.getBOM().orElseThrow().getComponents().getFirst();
         assertThat(component.getEvidence().getOccurrences())
                 .extracting(Occurrence::getLocation)
                 .containsExactly("src/Keys.java");
 
-        // Repeating the same location as a relative path should not emit a second progress event.
-        scanner.accept(List.of(new RSA(new DetectionLocation("src/Keys.java", 1, 0))));
         assertThat(progress)
                 .extracting(ProgressMessage::message)
                 .singleElement()

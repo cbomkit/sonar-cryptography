@@ -28,9 +28,11 @@ import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -40,6 +42,27 @@ class FileOccurrenceTest {
     private final ObjectMapper json = new ObjectMapper();
 
     @TempDir Path tempDir;
+
+    @Test
+    void scopesEvidenceToEachReportIncludingNestedAssets() {
+        String source = tempDir.resolve("first/src/Keys.java").toString();
+        DetectionLocation location = new DetectionLocation(source, 5, 0, List.of(), "jdk");
+        PublicKey key = new PublicKey((PublicKeyEncryption) new RSA(location));
+
+        var project = new CBOMOutputFileFactory(tempDir, false).createOutputFormat(List.of(key));
+        var collector = new CBOMOutputFile();
+        collector.add(List.of(key));
+
+        // The key and its algorithm share the same source, which the collector sees as supplied.
+        assertThat(project.getBom().getComponents())
+                .flatExtracting(component -> component.getEvidence().getOccurrences())
+                .extracting(Occurrence::getLocation)
+                .containsExactly("first/src/Keys.java", "first/src/Keys.java");
+        assertThat(collector.getBom().getComponents())
+                .flatExtracting(component -> component.getEvidence().getOccurrences())
+                .extracting(Occurrence::getLocation)
+                .containsExactly(source, source);
+    }
 
     @ParameterizedTest
     @ValueSource(strings = {"data/input.bin", "./data/input.bin"})

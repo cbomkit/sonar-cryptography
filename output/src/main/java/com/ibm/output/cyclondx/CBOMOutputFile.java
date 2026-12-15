@@ -19,7 +19,6 @@
  */
 package com.ibm.output.cyclondx;
 
-import com.ibm.engine.language.EvidencePath;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
@@ -61,8 +60,8 @@ import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.AbstractOutputFile;
 import com.ibm.output.Constants;
-import com.ibm.output.IOutputFile;
 import com.ibm.output.behavior.BehaviorCollector;
 import com.ibm.output.cyclondx.builder.AlgorithmComponentBuilder;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
@@ -73,7 +72,6 @@ import com.ibm.output.util.Utils;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Date;
@@ -97,7 +95,6 @@ import org.cyclonedx.generators.json.BomJsonGenerator;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
-import org.cyclonedx.model.Evidence;
 import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Property;
@@ -115,7 +112,7 @@ import org.cyclonedx.model.metadata.ToolInformation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class CBOMOutputFile implements IOutputFile {
+public class CBOMOutputFile extends AbstractOutputFile {
     private static final Logger LOGGER = LoggerFactory.getLogger(CBOMOutputFile.class);
     private static final Version schema = Version.VERSION_16;
 
@@ -131,6 +128,11 @@ public class CBOMOutputFile implements IOutputFile {
     }
 
     public CBOMOutputFile(boolean behaviorsEnabled) {
+        this(null, behaviorsEnabled);
+    }
+
+    CBOMOutputFile(@Nullable Path projectDirectory, boolean behaviorsEnabled) {
+        super(projectDirectory);
         this.behaviorsEnabled = behaviorsEnabled;
         this.components = new HashMap<>();
         this.dependencies = new HashMap<>();
@@ -644,36 +646,6 @@ public class CBOMOutputFile implements IOutputFile {
         }
     }
 
-    /** Apply the project root once all modules have contributed their findings. */
-    public void relativizeEvidence(@Nonnull Path projectDirectory) {
-        components
-                .values()
-                .forEach(component -> relativizeOccurrences(projectDirectory, component));
-    }
-
-    /** Leave already-relative and non-file locations as supplied by the caller. */
-    public static void relativizeOccurrences(
-            @Nonnull Path projectDirectory, @Nonnull Component component) {
-        Evidence evidence = component.getEvidence();
-        if (evidence == null || evidence.getOccurrences() == null) {
-            return;
-        }
-        for (Occurrence occurrence : evidence.getOccurrences()) {
-            String location = occurrence.getLocation();
-            if (location == null) {
-                continue;
-            }
-            try {
-                Path file = Path.of(location);
-                if (file.isAbsolute()) {
-                    occurrence.setLocation(EvidencePath.relativeTo(projectDirectory, file));
-                }
-            } catch (InvalidPathException ignored) {
-                // An externally supplied occurrence need not be a local file.
-            }
-        }
-    }
-
     @Nonnull
     public Bom getBom() {
         final Bom bom = new Bom();
@@ -742,7 +714,7 @@ public class CBOMOutputFile implements IOutputFile {
     @Nonnull
     private Occurrence createOccurrenceForm(@Nonnull DetectionLocation detectionLocation) {
         final Occurrence occurrence = new Occurrence();
-        occurrence.setLocation(detectionLocation.filePath());
+        occurrence.setLocation(evidencePath(detectionLocation));
         occurrence.setLine(detectionLocation.lineNumber());
         occurrence.setOffset(detectionLocation.offSet());
         if (!detectionLocation.keywords().isEmpty()) {

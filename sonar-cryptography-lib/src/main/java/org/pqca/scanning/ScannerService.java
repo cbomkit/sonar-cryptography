@@ -21,6 +21,7 @@ package org.pqca.scanning;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.engine.language.EvidencePath;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.version.LibrarySelection;
@@ -63,6 +64,7 @@ public abstract class ScannerService implements IScannerService {
 
     @Nullable protected final IProgressDispatcher progressDispatcher;
     @Nonnull protected final File projectDirectory;
+    @Nonnull private final CBOMOutputFileFactory outputFactory;
     @Nonnull protected final CBOMOutputFile cbomOutputFile;
     @Nonnull Set<Integer> findings;
     @Nonnull protected LibrarySelection librarySelection = LibrarySelection.ALL;
@@ -72,7 +74,8 @@ public abstract class ScannerService implements IScannerService {
         this.progressDispatcher = progressDispatcher;
         this.projectDirectory = projectDirectory.toPath().toAbsolutePath().normalize().toFile();
         this.findings = new HashSet<>();
-        this.cbomOutputFile = new CBOMOutputFile();
+        this.outputFactory = new CBOMOutputFileFactory(this.projectDirectory.toPath(), false);
+        this.cbomOutputFile = outputFactory.createOutputFormat(List.of());
     }
 
     /**
@@ -157,9 +160,7 @@ public abstract class ScannerService implements IScannerService {
         }
 
         // Report each new occurrence once, with a path relative to the project.
-        final CBOMOutputFileFactory fileFactory = new CBOMOutputFileFactory();
-        final CBOMOutputFile findingsAsCBOM = fileFactory.createOutputFormat(nodes);
-        findingsAsCBOM.relativizeEvidence(projectDirectory.toPath());
+        final CBOMOutputFile findingsAsCBOM = outputFactory.createOutputFormat(nodes);
         for (Component component : findingsAsCBOM.getBom().getComponents()) {
             Optional<Component> deduplicated = deduplicateFindings(component);
             if (deduplicated.isEmpty()) {
@@ -208,16 +209,25 @@ public abstract class ScannerService implements IScannerService {
 
     @Nonnull
     protected synchronized Optional<Bom> getBOM() {
-        // Callers can also pass nodes with absolute locations directly to accept().
-        this.cbomOutputFile.relativizeEvidence(projectDirectory.toPath());
         return Optional.of(this.cbomOutputFile.getBom());
     }
 
     /**
-     * Makes absolute file locations inside the project relative. Scans already do this at source.
+     * @deprecated Both scan methods already report project-relative locations. Callers supplying
+     *     their own nodes can configure the project root on {@link CBOMOutputFileFactory}.
      */
+    @Deprecated(since = "2.0.0")
     public static void sanitizeOccurrence(
             @Nonnull final File baseDirectory, @Nonnull Component component) {
-        CBOMOutputFile.relativizeOccurrences(baseDirectory.toPath(), component);
+        Evidence evidence = component.getEvidence();
+        if (evidence == null || evidence.getOccurrences() == null) {
+            return;
+        }
+        for (Occurrence occurrence : evidence.getOccurrences()) {
+            String location = occurrence.getLocation();
+            if (location != null) {
+                occurrence.setLocation(EvidencePath.forLocation(location, baseDirectory.toPath()));
+            }
+        }
     }
 }

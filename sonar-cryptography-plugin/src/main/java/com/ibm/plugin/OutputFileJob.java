@@ -64,14 +64,9 @@ public class OutputFileJob implements PostJob {
                 postJobContext.config().getBoolean(Constants.BEHAVIORS_ENABLED).orElse(false);
 
         // Collect the scanners available for this analysis.
-        var factory = new CBOMOutputFileFactory(behaviorsEnabled);
         ScannerManager scannerManager =
                 new ScannerManager(
-                        nodes -> {
-                            var output = factory.createOutputFormat(nodes);
-                            output.relativizeEvidence(projectDirectory);
-                            return output;
-                        },
+                        new CBOMOutputFileFactory(projectDirectory, behaviorsEnabled),
                         LanguageRegistration.availableScanners(modules));
 
         // Write the CBOM and report the results of the analysis.
