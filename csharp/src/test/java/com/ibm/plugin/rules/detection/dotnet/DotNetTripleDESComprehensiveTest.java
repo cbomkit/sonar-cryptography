@@ -118,7 +118,7 @@ import org.junit.jupiter.api.Test;
  *   36 TestTripleDesCbcFullFlow           → DESede-CBC-PKCS7 + Encrypt
  *   37 TestTripleDesCspEncryptCbc         → DESede-CBC-PKCS7
  *   38 TestTripleDesCspDecryptCbc         → DESede-CBC-PKCS7
- *   39 TestTripleDesCfbFeedback           → DESede-CFB-None
+ *   39 TestTripleDesCfbFeedback           → DESede-CFB8-None (FeedbackSize = 8 is the width of CFB)
  *   40 TestTripleDesCbcWithEncryptorOverload → DESede + Encrypt
  *   41 TestTripleDesEcbEncrypt            → DESede-ECB-None
  *   42 TestTripleDesCngEncryptCbc         → DESede-CBC-PKCS7
@@ -307,7 +307,7 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
                             detectionStore, nodes, "CBC", "PKCS7", "DESede-CBC-PKCS7");
             case 39 ->
                     assertModePaddingFindings(
-                            detectionStore, nodes, "CFB", "None", "DESede-CFB-None");
+                            detectionStore, nodes, "CFB", "None", "DESede-CFB8-None");
             case 40 -> assertEncryptFindings(detectionStore, nodes, "DESede");
             case 41 ->
                     assertModePaddingFindings(

@@ -19,6 +19,10 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.JsonNodeFactory;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
@@ -60,45 +64,34 @@ import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
-import com.ibm.output.AbstractOutputFile;
-import com.ibm.output.Constants;
-import com.ibm.output.behavior.BehaviorCollector;
+import com.ibm.output.behavior.CryptoBehavior;
 import com.ibm.output.cyclondx.builder.AlgorithmComponentBuilder;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.ConfigurationComponentBuilder;
 import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import com.ibm.output.util.Utils;
-import java.io.File;
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Properties;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
-import org.apache.commons.io.FileUtils;
 import org.cyclonedx.Version;
-import org.cyclonedx.exception.GeneratorException;
-import org.cyclonedx.generators.BomGeneratorFactory;
-import org.cyclonedx.generators.json.BomJsonGenerator;
 import org.cyclonedx.model.Bom;
+import org.cyclonedx.model.BomReference;
 import org.cyclonedx.model.Component;
+import org.cyclonedx.model.Composition;
 import org.cyclonedx.model.Dependency;
-import org.cyclonedx.model.Metadata;
-import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Property;
-import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
@@ -108,28 +101,27 @@ import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.data.ComponentData;
 import org.cyclonedx.model.component.data.Content;
 import org.cyclonedx.model.component.evidence.Occurrence;
-import org.cyclonedx.model.metadata.ToolInformation;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
-public class CBOMOutputFile extends AbstractOutputFile {
-    private static final Logger LOGGER = LoggerFactory.getLogger(CBOMOutputFile.class);
-    private static final Version schema = Version.VERSION_16;
+/** A CBOM in CycloneDX 1.6, built from the detected nodes with the component builders. */
+public class CBOMOutputFile extends AbstractCBOMOutputFile {
+    public static final String BEHAVIOR_PROPERTY_NAME = "cbomkit:behaviors";
+
+    // The subject's reference, which behavior instances name as their actor. It stays the same
+    // across releases, so that those instances keep their identifiers.
+    private static final String SUBJECT_BOM_REF = "scanned-application";
 
     @Nonnull private final Map<String, Component> components;
     @Nonnull private final Map<String, Dependency> dependencies;
 
-    private final boolean behaviorsEnabled;
-    @Nonnull private final BehaviorCollector behaviorCollector = new BehaviorCollector();
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
 
+    /** An output file with {@link CBOMOptions#DEFAULT}; configure one with the factory. */
     public CBOMOutputFile() {
-        this(null, false);
+        this(CBOMOptions.DEFAULT);
     }
 
-    CBOMOutputFile(@Nullable Path projectDirectory, boolean behaviorsEnabled) {
-        super(projectDirectory);
-        this.behaviorsEnabled = behaviorsEnabled;
+    CBOMOutputFile(@Nonnull CBOMOptions options) {
+        super(options);
         this.components = new HashMap<>();
         this.dependencies = new HashMap<>();
     }
@@ -163,9 +155,7 @@ public class CBOMOutputFile extends AbstractOutputFile {
                 final Component material = buildRelatedCryptoMaterial(property);
                 addComponentAndDependencies(material, material.getName(), parentBomRef, property);
             } else if (node instanceof ContextualEvidence evidence) {
-                if (behaviorsEnabled) {
-                    this.behaviorCollector.observe(evidence);
-                }
+                observeBehaviors(evidence);
             } else if (node.hasChildren()) {
                 add(parentBomRef, node.getChildren().values().stream().toList());
             }
@@ -175,9 +165,7 @@ public class CBOMOutputFile extends AbstractOutputFile {
     @Nullable private String createAlgorithmComponent(
             @Nullable String parentBomRef, @Nonnull Algorithm node) {
         // Observe opted-in behaviors on every algorithm path, including cipher-suite constituents.
-        if (behaviorsEnabled) {
-            this.behaviorCollector.observe(node);
-        }
+        observeBehaviors(node);
 
         // Build the inventory component independently of experimental behavior annotations.
         Map<Class<? extends INode>, INode> children = node.getChildren();
@@ -664,54 +652,85 @@ public class CBOMOutputFile extends AbstractOutputFile {
     }
 
     @Nonnull
-    public Bom getBom() {
-        final Bom bom = new Bom();
-        bom.setSerialNumber("urn:uuid:" + UUID.randomUUID());
-        // add metadata
-        final Metadata metadata = new Metadata();
-        metadata.setTimestamp(new Date());
-        // add scanner to metadata
-        final ToolInformation scannerInfo = new ToolInformation();
-        final Service scannerService = new Service();
-        scannerService.setName(Constants.SCANNER_NAME);
-        final OrganizationalEntity organization = new OrganizationalEntity();
-        organization.setName(Constants.SCANNER_VENDOR);
-        scannerService.setProvider(organization);
-        try {
-            final Properties properties = new Properties();
-            properties.load(
-                    this.getClass().getClassLoader().getResourceAsStream("plugin.properties"));
-            scannerService.setVersion(properties.getProperty("plugin.version"));
-        } catch (Exception e) {
-            scannerService.setVersion("0.0.0");
-        }
-        scannerInfo.setServices(List.of(scannerService));
-        metadata.setToolChoice(scannerInfo);
+    @Override
+    protected Version schemaVersion() {
+        return Version.VERSION_16;
+    }
 
-        // Attach security behavior instances only when this analysis opted in.
-        if (behaviorsEnabled) {
-            BehaviorMetadataWriter.attachIfPresent(metadata, this.behaviorCollector.getBehaviors());
-        }
+    /**
+     * Writes the subject to {@code metadata.component}, with the subject type, and states the
+     * coverage of its inventory as an incomplete composition of it.
+     */
+    @Override
+    protected void writeSubject(@Nonnull Bom bom, @Nonnull PackageURL subject) {
+        // Name the subject with the coordinates of its package URL.
+        final Component application = new Component();
+        application.setType(Component.Type.APPLICATION);
+        application.setBomRef(SUBJECT_BOM_REF);
+        application.setGroup(subject.getNamespace());
+        application.setName(subject.getName());
+        application.setVersion(subject.getVersion());
+        application.setPurl(subject.canonicalize());
+        application.setProperties(
+                new ArrayList<>(
+                        List.of(new Property(SUBJECT_TYPE_PROPERTY, SUBJECT_TYPE_PRODUCT))));
+        bom.getMetadata().setComponent(application);
 
-        bom.setMetadata(metadata);
-        this.components.forEach(libraryRanges::writeTo);
-        bom.setComponents(new ArrayList<>(this.components.values()));
-        bom.setDependencies(new ArrayList<>(this.dependencies.values()));
-        return bom;
+        // An incomplete inventory, which the profiles read as coverage 'partial'.
+        final Composition inventory = new Composition();
+        inventory.setAggregate(Composition.Aggregate.INCOMPLETE);
+        inventory.addAssembly(new BomReference(SUBJECT_BOM_REF));
+        bom.setCompositions(new ArrayList<>(List.of(inventory)));
     }
 
     @Override
-    public void saveTo(@Nonnull File file) {
-        final Bom bom = getBom();
-        final BomJsonGenerator bomGenerator = BomGeneratorFactory.createJson(schema, bom);
-        try {
-            final String bomString = bomGenerator.toJsonString();
-            FileUtils.write(file, bomString, StandardCharsets.UTF_8, false);
-        } catch (IOException e) {
-            LOGGER.error("Could not write CBOM file: {}", e.getMessage());
-        } catch (GeneratorException e) {
-            LOGGER.error("Could not generate CBOM: {}", e.getMessage());
+    protected void writeFindings(@Nonnull Bom bom) {
+        this.components.forEach(libraryRanges::writeTo);
+        bom.setComponents(new ArrayList<>(this.components.values()));
+        bom.setDependencies(new ArrayList<>(this.dependencies.values()));
+    }
+
+    /**
+     * Writes the behaviors as one {@value #BEHAVIOR_PROPERTY_NAME} property on {@code
+     * metadata.component}, with the subject as the actor of each, following the draft CycloneDX 2.0
+     * behavior container. Without a subject, the actor is a placeholder application.
+     */
+    @Override
+    protected void writeBehaviors(@Nonnull Bom bom, @Nonnull Set<CryptoBehavior> behaviors) {
+        Component actor = bom.getMetadata().getComponent();
+        if (actor == null) {
+            actor = new Component();
+            actor.setType(Component.Type.APPLICATION);
+            actor.setBomRef(SUBJECT_BOM_REF);
+            actor.setName(SUBJECT_BOM_REF);
+            bom.getMetadata().setComponent(actor);
         }
+        actor.addProperty(
+                new Property(BEHAVIOR_PROPERTY_NAME, behaviorJson(actor.getBomRef(), behaviors)));
+    }
+
+    @Nonnull
+    private static String behaviorJson(
+            @Nonnull String actorRef, @Nonnull Set<CryptoBehavior> behaviors) {
+        // Write one instance per behavior, in a stable order.
+        final ObjectNode document = JsonNodeFactory.instance.objectNode();
+        final ArrayNode instances = document.putArray("instances");
+        behaviors.stream()
+                .map(CryptoBehavior::fullId)
+                .sorted()
+                .forEach(behavior -> {
+                    // Keep the instance ID stable for the same actor and behavior.
+                    final UUID instanceId =
+                            UUID.nameUUIDFromBytes(
+                                    (actorRef + "\n" + behavior).getBytes(StandardCharsets.UTF_8));
+                    final ObjectNode instance = instances.addObject();
+                    instance.put("bom-ref", "urn:cbomkit:behavior:" + instanceId);
+                    instance.put("behavior", behavior);
+                    instance.putArray("actors").add(actorRef);
+                });
+
+        // CycloneDX 1.6 property values must be strings.
+        return document.toString();
     }
 
     @Nonnull

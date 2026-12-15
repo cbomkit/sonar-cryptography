@@ -72,5 +72,16 @@ class PluginTest {
         assertThat(libraries.configScopes()).containsExactly(ConfigScope.PROJECT);
         assertThat(libraries.defaultValue()).isEmpty();
         assertThat(extensions).anyMatch(LibrarySelectionInitializer.class::equals);
+
+        // The CBOM subject is a project setting; unset, the project key and version name it.
+        PropertyDefinition purl =
+                extensions.stream()
+                        .filter(PropertyDefinition.class::isInstance)
+                        .map(PropertyDefinition.class::cast)
+                        .filter(property -> property.key().equals(Constants.CBOM_PURL))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(purl.configScopes()).containsExactly(ConfigScope.PROJECT);
+        assertThat(purl.defaultValue()).isEmpty();
     }
 }

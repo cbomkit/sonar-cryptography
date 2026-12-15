@@ -43,19 +43,21 @@ enrichment pipeline. Java auth rules produce an `AuthContext` finding;
 through the same pipeline and retains its detection location, but never becomes a
 cryptographic component in the CBOM.
 
-The output uses three behavior classes and a metadata writer:
+The output uses three behavior classes, and the CBOM document writes the result:
 
 | Component | Responsibility |
 |---|---|
 | `CryptoBehavior` | Define the supported behavior identifiers. |
 | `CryptoBehaviorMapper` | Map each algorithm's operations and primitive kind to crypto behaviors. |
 | `BehaviorCollector` | Add crypto and auth behaviors directly to one set as evidence arrives. |
-| `BehaviorMetadataWriter` | Write behavior instances that reference the application in CycloneDX metadata. |
+| `AbstractCBOMOutputFile` | Collect behaviors when enabled, and ask its CycloneDX version to write them. |
+| `CBOMOutputFile` | Write the behavior instances where CycloneDX 1.6 keeps them (section 4). |
 
 `CBOMOutputFile` observes contextual evidence during node dispatch and algorithms when
 creating their components. The algorithm path also covers nested assets and protocol
 cipher-suite constituents. At `getBom()`, the collector returns a snapshot of the
-collected behaviors and the writer attaches the resulting property.
+collected behaviors and `writeBehaviors` attaches them, after the subject and findings.
+A later CycloneDX version writes them where that version keeps behaviors.
 
 Evidence belongs to the output instance for one scan. Unknown contextual identifiers,
 the `NONE` auth kind and unrelated nodes contribute no behaviors. Auth-only scans can
@@ -63,7 +65,7 @@ produce metadata without producing crypto components; their evidence nodes remai
 part of aggregated scan results and statistics.
 
 The mapper is package-private in `com.ibm.output.behavior`.
-`BehaviorCollector` and `CryptoBehavior` are public so the CycloneDX writer can use them.
+`BehaviorCollector` and `CryptoBehavior` are public so the CycloneDX output file can use them.
 
 ## 4. Output contract
 
@@ -82,10 +84,12 @@ Write one instance per collected behavior, sorted by taxonomy identifier. The se
 deduplicated across the scan. Instance IDs stay the same when the same application
 and behavior appear in later output.
 
-Reuse the existing metadata component, its `bom-ref` and its properties. If the
-component is missing, create one with type `application` and name `scanned-application`.
-If its reference is missing or blank, use `scanned-application`. Repeated writes
-replace this feature's property without duplicating it or removing other properties.
+The actor is the CBOM's subject in `metadata.component`, when the analysis names one (the
+plugin's `sonar.cryptoScanner.purl`, or the project key and version), and the property joins
+its other properties. Otherwise create a component with type `application` and name
+`scanned-application`. Either way its reference is `scanned-application`, which does not
+change with the subject's version, so instance IDs stay the same across releases. Each
+`getBom()` builds a new document, so repeated writes produce the property once.
 
 For an RSA key-wrap operation, the JSON string decodes to:
 
@@ -219,8 +223,9 @@ API. Negative examples cover parser construction, unverified token decoding and 
 header reads. Other detection fixtures cover SecureRandom and key wrapping. Pipeline and
 CBOM tests verify contextual evidence survives translation/enrichment, creates no
 crypto component, and contributes to sorted behavior instances with valid application
-references. They also cover empty output, auth-only evidence, stable and distinct
-instance IDs, preservation of existing metadata, repeated writes and algorithms nested
+references. They also cover empty output, auth-only evidence, instance IDs that stay
+the same as behaviors grow and with or without a subject, the named subject as actor,
+repeated writes and algorithms nested
 in protocol cipher suites. Serialized output is validated against the CycloneDX 1.6
 schema, and the property value is checked as a JSON string.
 

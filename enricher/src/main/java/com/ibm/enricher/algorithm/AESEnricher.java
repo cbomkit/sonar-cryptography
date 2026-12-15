@@ -21,6 +21,7 @@ package com.ibm.enricher.algorithm;
 
 import com.ibm.enricher.IEnricher;
 import com.ibm.mapper.model.AuthenticatedEncryption;
+import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
@@ -36,11 +37,23 @@ import com.ibm.mapper.model.mode.KWP;
 import com.ibm.mapper.model.mode.OFB;
 import com.ibm.mapper.model.mode.XTS;
 import java.util.Map;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
+/**
+ * Adds the OID of an AES cipher and marks GCM and CCM as authenticated encryption.
+ *
+ * <p>Only a key length and a mode that are registered together have an OID of their own: those of
+ * the NIST arc {@code 2.16.840.1.101.3.4.1} (ECB, CBC, OFB, CFB, key wrap with and without padding,
+ * GCM and CCM) and the IEEE 1619 OIDs of XTS. The registered OFB and CFB use a 128-bit feedback, so
+ * CFB1 and CFB8 have none, and neither have CTR, OCB, SIV and the others. Any other AES gets the
+ * OID of AES itself, which names the algorithm without a key length or mode.
+ */
 public class AESEnricher implements IEnricher {
     private static final String BASE_OID = "2.16.840.1.101.3.4.1";
+
+    private static final int REGISTERED_FEEDBACK = 128;
 
     private static final Map<Class<? extends Mode>, Integer> MODE_OID_MAP =
             Map.of(
@@ -55,8 +68,9 @@ public class AESEnricher implements IEnricher {
 
     private static final Map<Integer, Integer> KEYSIZE_OID_MAP =
             Map.of(
-                    192, 2,
-                    256, 4);
+                    128, 0,
+                    192, 20,
+                    256, 40);
 
     @Nonnull
     @Override
@@ -84,7 +98,6 @@ public class AESEnricher implements IEnricher {
 
     @Nonnull
     private String buildOid(@Nullable KeyLength keyLength, @Nullable Mode mode) {
-        // A size prefix alone would identify a different cipher (e.g. .4 is AES-128-CFB).
         if (keyLength == null || mode == null) {
             return BASE_OID;
         }
@@ -98,20 +111,24 @@ public class AESEnricher implements IEnricher {
             };
         }
 
-        // Derive the OID for other modes from the NIST AES arc.
-        StringBuilder builder = new StringBuilder(BASE_OID);
-        Integer keySizeOidNumber = KEYSIZE_OID_MAP.get(keyLength.getValue());
-        if (keySizeOidNumber != null) {
-            builder.append(".").append(keySizeOidNumber);
+        final Integer keySizeOffset = KEYSIZE_OID_MAP.get(keyLength.getValue());
+        final Integer modeNumber = MODE_OID_MAP.get(mode.getClass());
+        if (keySizeOffset == null || modeNumber == null || !hasRegisteredFeedback(mode)) {
+            return BASE_OID;
         }
+        return BASE_OID + "." + (keySizeOffset + modeNumber);
+    }
 
-        Integer modeOidNumber = MODE_OID_MAP.get(mode.getClass());
-        if (modeOidNumber != null) {
-            if (keySizeOidNumber == null) {
-                builder.append(".");
-            }
-            builder.append(modeOidNumber);
+    /**
+     * Whether a mode is registered with its feedback, if it has one. OFB and CFB carry their
+     * feedback as their block size, e.g. 8 for {@code CFB8}; without one they use the block size of
+     * AES.
+     */
+    private static boolean hasRegisteredFeedback(@Nonnull Mode mode) {
+        if (!(mode instanceof CFB || mode instanceof OFB)) {
+            return true;
         }
-        return builder.toString();
+        final Optional<BlockSize> feedback = mode.getBlockSize();
+        return feedback.isEmpty() || feedback.get().getValue() == REGISTERED_FEEDBACK;
     }
 }

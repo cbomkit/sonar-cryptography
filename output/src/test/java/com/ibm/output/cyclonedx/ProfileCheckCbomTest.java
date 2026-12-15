@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.Version;
@@ -33,7 +34,9 @@ import com.ibm.mapper.model.curves.Secp384r1;
 import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -43,11 +46,13 @@ import org.junit.jupiter.api.Test;
 /**
  * Writes the document every CBOM path shares, from one fixed set of findings, for the PKIC profile
  * check ({@code .github/workflows/pkic-profile-check.yml}). The SonarQube plugin and the library
- * both serialize {@link CBOMOutputFile}; this is that output before either adds its own metadata.
+ * both serialize {@link CBOMOutputFile}; this is that output with the subject a caller names,
+ * before either adds its own metadata.
  */
 class ProfileCheckCbomTest {
 
     private static final Path OUTPUT = Path.of("target", "profile-check", "output-shared.cdx.json");
+    private static final String PURL = "pkg:generic/profile-check@1.0.0";
 
     @Test
     void writesTheSharedDocumentForTheProfileCheck() throws Exception {
@@ -59,7 +64,10 @@ class ProfileCheckCbomTest {
                         new AES(256, new GCM(location), location),
                         new SHA2(256, location),
                         new PrivateKey(new ECDSA(new Secp384r1(location), location)));
-        CBOMOutputFile output = new CBOMOutputFile();
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(
+                                CBOMOptions.builder().subject(new PackageURL(PURL)).build())
+                        .createOutputFormat(List.of());
         findings.forEach(finding -> output.add(List.of(finding)));
 
         // Write the document as a user receives it and check it is valid CycloneDX 1.6.
@@ -74,5 +82,10 @@ class ProfileCheckCbomTest {
         assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
         assertThat(document.path("components").findValuesAsText("name"))
                 .contains("TLSv1.3", "AES-256-GCM", "SHA-256");
+
+        // The document states its subject, stage and coverage (PKIC P3 to P6).
+        assertThat(document.at("/metadata/component/purl").asText()).isEqualTo(PURL);
+        assertThat(document.at("/metadata/lifecycles/0/phase").asText()).isEqualTo("build");
+        assertThat(document.at("/compositions/0/aggregate").asText()).isEqualTo("incomplete");
     }
 }
