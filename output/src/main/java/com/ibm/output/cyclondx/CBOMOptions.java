@@ -79,20 +79,6 @@ public record CBOMOptions(
         }
     }
 
-    /** Use the source scanner's phase, tool and CycloneDX version. */
-    public CBOMOptions(
-            @Nullable Path projectDirectory,
-            @Nullable PackageURL subject,
-            boolean behaviorsEnabled) {
-        this(
-                projectDirectory,
-                subject,
-                behaviorsEnabled,
-                DEFAULT.phase(),
-                DEFAULT.tool(),
-                DEFAULT.specVersion());
-    }
-
     /** The producer's identity, with a version if known. */
     public record Tool(@Nonnull String name, @Nonnull String vendor, @Nullable String version) {
         public Tool {
