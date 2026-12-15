@@ -19,6 +19,8 @@
  */
 package com.ibm.plugin.rules.detection.pyca.aead;
 
+import static com.ibm.engine.detection.MethodMatcher.ANY;
+
 import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.CipherContext;
@@ -39,7 +41,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 @SuppressWarnings("java:S1192")
 @LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaAES extends DetectionRuleSet<Tree> {
-
     private static final List<String> aesAlgorithms =
             Arrays.asList("AESGCM", "AESGCMIV", "AESOCB3", "AESSIV", "AESCCM");
 
@@ -77,7 +78,7 @@ public final class PycaAES extends DetectionRuleSet<Tree> {
                             .createDetectionRule()
                             .forObjectTypes(AEAD_TYPE_PREFIX + aesAlgorithm)
                             .forMethods("generate_key")
-                            .withMethodParameter("int")
+                            .withNamedMethodParameter("bit_length", ANY)
                             .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                             .buildForContext(
                                     new SecretKeyContext(

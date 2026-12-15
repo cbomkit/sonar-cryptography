@@ -21,7 +21,7 @@ package com.ibm.engine.language.python;
 
 import com.ibm.engine.detection.IType;
 import com.ibm.engine.detection.ResolvedValue;
-import java.util.Arrays;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -53,6 +53,7 @@ import org.sonar.plugins.python.api.tree.Name;
 import org.sonar.plugins.python.api.tree.NoneExpression;
 import org.sonar.plugins.python.api.tree.NumericLiteral;
 import org.sonar.plugins.python.api.tree.ParameterList;
+import org.sonar.plugins.python.api.tree.ParenthesizedExpression;
 import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.ReturnStatement;
@@ -411,7 +412,6 @@ public final class PythonSemantic {
 
         // Case disjunction depending on the type of Tree
         if (tree.is(Tree.Kind.NAME)) {
-
             LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
             Name nameTree = (Name) tree;
 
@@ -982,27 +982,25 @@ public final class PythonSemantic {
                                 alreadyResolvedTrees));
             }
             return result;
+        } else if (tree instanceof ParenthesizedExpression parenthesizedExpression) {
+            return resolveValues(
+                    clazz,
+                    parenthesizedExpression.expression(),
+                    argsMappingList,
+                    subscriptionIndex,
+                    returnEnclosingParam,
+                    isResolvingType,
+                    detectionEngine,
+                    alreadyResolvedTrees);
         } else if (tree instanceof BinaryExpression binaryExpressionTree) {
-            LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
-
-            List<Expression> listExpressions =
-                    Arrays.asList(
-                            binaryExpressionTree.leftOperand(),
-                            binaryExpressionTree.rightOperand());
-            // In case of a binary expression, we resolve both sides
-            for (Expression expressionTree : listExpressions) {
-                result.addAll(
-                        resolveValues(
-                                clazz,
-                                expressionTree,
-                                argsMappingList,
-                                null,
-                                returnEnclosingParam,
-                                isResolvingType,
-                                detectionEngine,
-                                alreadyResolvedTrees));
-            }
-            return result;
+            return resolveBinaryExpression(
+                    clazz,
+                    binaryExpressionTree,
+                    argsMappingList,
+                    returnEnclosingParam,
+                    isResolvingType,
+                    detectionEngine,
+                    alreadyResolvedTrees);
         } else {
             // When this case is reached, the Tree *must* be a value. If a non-value tree goes
             // through this case, it will *not* recursively resolve this tree.
@@ -1010,6 +1008,94 @@ public final class PythonSemantic {
             return value.map(t -> List.of(new ResolvedValue<>(t, tree)))
                     .orElse(Collections.emptyList());
         }
+    }
+
+    @Nonnull
+    private static <O> List<ResolvedValue<O, Tree>> resolveBinaryExpression(
+            @Nonnull Class<O> clazz,
+            @Nonnull BinaryExpression binaryExpressionTree,
+            @Nonnull
+                    LinkedList<Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>
+                            argsMappingList,
+            boolean returnEnclosingParam,
+            boolean isResolvingType,
+            @Nullable PythonDetectionEngine detectionEngine,
+            List<Pair<Tree, Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>>
+                    alreadyResolvedTrees) {
+        final String operator = binaryExpressionTree.operator().value();
+        final List<Expression> operands =
+                List.of(binaryExpressionTree.leftOperand(), binaryExpressionTree.rightOperand());
+        if (!isResolvingType && !"or".equals(operator) && !"and".equals(operator)) {
+            final List<Object> constants = new ArrayList<>(2);
+            for (Expression operand : operands) {
+                singleConstant(
+                                resolveValues(
+                                        Object.class,
+                                        operand,
+                                        argsMappingList,
+                                        null,
+                                        false,
+                                        false,
+                                        detectionEngine,
+                                        new ArrayList<>(alreadyResolvedTrees)))
+                        .ifPresent(constants::add);
+            }
+            final Object folded =
+                    constants.size() == 2
+                            ? fold(constants.get(0), operator, constants.get(1))
+                            : null;
+            if (folded != null || !"|".equals(operator)) {
+                return clazz.isInstance(folded)
+                        ? List.of(new ResolvedValue<>(clazz.cast(folded), binaryExpressionTree))
+                        : Collections.emptyList();
+            }
+        }
+
+        LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
+        for (Expression operand : operands) {
+            result.addAll(
+                    resolveValues(
+                            clazz,
+                            operand,
+                            argsMappingList,
+                            null,
+                            returnEnclosingParam,
+                            isResolvingType,
+                            detectionEngine,
+                            alreadyResolvedTrees));
+        }
+        return result;
+    }
+
+    @Nullable private static Object fold(
+            @Nonnull Object left, @Nonnull String operator, @Nonnull Object right) {
+        if (left instanceof Integer l && right instanceof Integer r) {
+            try {
+                return PythonInteger.calculate(l, operator, r);
+            } catch (ArithmeticException undefined) {
+                return null;
+            }
+        }
+        return left instanceof String l && right instanceof String r && "+".equals(operator)
+                ? l + r
+                : null;
+    }
+
+    @Nonnull
+    private static Optional<Object> singleConstant(
+            @Nonnull List<ResolvedValue<Object, Tree>> values) {
+        final List<Object> distinct = values.stream().map(ResolvedValue::value).distinct().toList();
+        if (distinct.size() != 1) {
+            return Optional.empty();
+        }
+        final Object value = distinct.getFirst();
+        return value instanceof String
+                        && values.stream()
+                                .anyMatch(v ->
+                                        !(v.tree() instanceof StringLiteral
+                                                || v.tree() instanceof BinaryExpression))
+                ? Optional.empty()
+                : Optional.of(value);
     }
 
     /**
@@ -1036,7 +1122,8 @@ public final class PythonSemantic {
                     result = Double.parseDouble(resultString);
                 } catch (NumberFormatException e2) {
                     LOGGER.debug(
-                            "The detected NumericLiteral with value '{}' could not be converted to an Integer or a Double",
+                            "The detected NumericLiteral with value '{}' could not be converted to an "
+                                    + "Integer or a Double",
                             resultString);
                 }
             }

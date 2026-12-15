@@ -72,13 +72,16 @@ final class PythonInteger {
         return null;
     }
 
-    @Nullable private static Integer calculate(int left, @Nonnull String operator, int right) {
+    @Nullable static Integer calculate(int left, @Nonnull String operator, int right) {
         return switch (operator) {
             case "+" -> Math.addExact(left, right);
             case "-" -> Math.subtractExact(left, right);
             case "*" -> Math.multiplyExact(left, right);
             case "//" -> Math.toIntExact(Math.floorDiv((long) left, right));
             case "%" -> Math.floorMod(left, right);
+            case "&" -> left & right;
+            case "|" -> left | right;
+            case "^" -> left ^ right;
             case ">>" -> right >= 0 && right < 32 ? left >> right : null;
             case "<<" -> right >= 0 && right < 32 ? Math.toIntExact((long) left << right) : null;
             case "**" -> {
