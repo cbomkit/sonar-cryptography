@@ -69,13 +69,9 @@ class CSharpScannerServiceTest {
         assertThat(scanResult.numberOfScannedFiles()).isEqualTo(2);
         AssertableCBOM assertableCBOM = new AssertableCBOM(scanResult.cbom());
 
-        assertThat(
-                        assertableCBOM.hasDetectionWithNameAt(
-                                "SHA-256", CSHARP_TEST_BASE_DIR + "/DotNetSHATestFile.cs", 4))
+        assertThat(assertableCBOM.hasDetectionWithNameAt("SHA-256", "DotNetSHATestFile.cs", 4))
                 .isTrue();
-        assertThat(
-                        assertableCBOM.hasDetectionWithNameAt(
-                                "AES", CSHARP_TEST_BASE_DIR + "/DotNetAESTestFile.cs", 7))
+        assertThat(assertableCBOM.hasDetectionWithNameAt("AES", "DotNetAESTestFile.cs", 7))
                 .isTrue();
         assertThat(CSharpAggregator.getDetectedNodes()).isEmpty();
 

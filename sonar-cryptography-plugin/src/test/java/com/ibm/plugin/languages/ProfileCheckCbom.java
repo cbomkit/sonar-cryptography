@@ -25,6 +25,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.plugin.Constants;
 import com.ibm.plugin.OutputFileJob;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -65,6 +66,7 @@ public final class ProfileCheckCbom {
             @Nonnull String folder, @Nonnull String fileName, @Nonnull String language)
             throws IOException {
         Path path = FIXTURES.resolve(folder).resolve(fileName);
+        // The sensor sees only its module. The post-job receives the whole project's filesystem.
         return TestInputFileBuilder.create("profile-check", fileName)
                 .setModuleBaseDir(FIXTURES.resolve(folder))
                 .setContents(Files.readString(path, StandardCharsets.UTF_8))
@@ -87,7 +89,7 @@ public final class ProfileCheckCbom {
         String baseName = file.toString().substring(0, file.toString().length() - ".json".length());
         MapSettings settings = new MapSettings().setProperty(Constants.CBOM_OUTPUT_NAME, baseName);
         PostJobContext context = settings::asConfig;
-        new OutputFileJob().execute(context);
+        new OutputFileJob(SensorContextTester.create(FIXTURES).fileSystem()).execute(context);
 
         // The profile check evaluates valid CycloneDX 1.6 documents that hold the fixture's assets.
         assertThat(file).as("CBOM written by the plugin for %s", language).exists();
@@ -97,6 +99,10 @@ public final class ProfileCheckCbom {
         assertThat(document.path("specVersion").asText()).isEqualTo("1.6");
         List<String> names = document.path("components").findValuesAsText("name");
         assertThat(names).contains(expectedAssets);
+        // The project-level report includes the module even when the sensor runs inside it.
+        assertThat(document.path("components").findValuesAsText("location"))
+                .isNotEmpty()
+                .allSatisfy(location -> assertThat(location).startsWith(language + "/"));
         return document;
     }
 }

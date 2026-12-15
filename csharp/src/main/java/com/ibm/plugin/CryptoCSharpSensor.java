@@ -26,6 +26,7 @@ import com.ibm.engine.language.csharp.antlr.CSharpLexer;
 import com.ibm.engine.language.csharp.antlr.CSharpParser;
 import com.ibm.engine.language.csharp.tree.CSharpBlockTree;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -70,11 +71,15 @@ public class CryptoCSharpSensor implements Sensor {
 
     @Override
     public void execute(@Nonnull SensorContext context) {
-        execute(context, checks);
+        // The sensor's base directory can be a module directory. Defer to the project-level
+        // post-job so the module prefix is preserved.
+        execute(context, checks, null);
     }
 
     public static void execute(
-            @Nonnull SensorContext context, @Nonnull Collection<CSharpCheck> checks) {
+            @Nonnull SensorContext context,
+            @Nonnull Collection<CSharpCheck> checks,
+            @Nullable Path projectDirectory) {
         if (checks.isEmpty()) {
             return;
         }
@@ -91,14 +96,15 @@ public class CryptoCSharpSensor implements Sensor {
             if (context.isCancelled()) {
                 return;
             }
-            analyzeFile(context, checks, inputFile);
+            analyzeFile(context, checks, inputFile, projectDirectory);
         }
     }
 
     private static void analyzeFile(
             @Nonnull SensorContext context,
             @Nonnull Collection<CSharpCheck> checks,
-            @Nonnull InputFile inputFile) {
+            @Nonnull InputFile inputFile,
+            @Nullable Path projectDirectory) {
         String content;
         try {
             content = inputFile.contents();
@@ -120,7 +126,10 @@ public class CryptoCSharpSensor implements Sensor {
 
         CSharpScanContext scanContext =
                 new CSharpScanContext(
-                        context, inputFile, CSharpScannerRuleDefinition.REPOSITORY_KEY);
+                        context,
+                        inputFile,
+                        CSharpScannerRuleDefinition.REPOSITORY_KEY,
+                        projectDirectory);
 
         for (CSharpBlockTree blockTree : methodBodies) {
             for (CSharpCheck check : checks) {

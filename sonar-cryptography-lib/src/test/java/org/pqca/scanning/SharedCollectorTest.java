@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import java.io.File;
+import java.net.URISyntaxException;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -48,48 +50,54 @@ import org.pqca.utils.RequiresLanguages;
 @RequiresLanguages({Language.JAVA, Language.PYTHON, Language.CSHARP})
 class SharedCollectorTest {
     /** A checkout with two Java modules, a Python file and a C# file. */
-    private static final File CHECKOUT = new File("src/test/files/checkout");
+    private static File checkout() throws URISyntaxException {
+        return new File(SharedCollectorTest.class.getResource("/src/test/files/checkout").toURI());
+    }
 
     @Test
     void scansEveryLanguageOfACheckoutIntoOneReport() throws Exception {
-        // Index the Java modules first/ and second/, and the loose Python and C# sources.
-        List<ProjectModule> java = new JavaIndexService(CHECKOUT).index(null);
-        List<ProjectModule> python = new PythonIndexService(CHECKOUT).index(null);
-        List<ProjectModule> csharp = new CSharpIndexService(CHECKOUT).index(null);
+        // Index the Java modules together, but the loose Python and C# files from their own
+        // folders.
+        File checkout = checkout();
+        List<ProjectModule> java = new JavaIndexService(checkout).index(null);
+        List<ProjectModule> python = new PythonIndexService(checkout).index(Path.of("python"));
+        List<ProjectModule> csharp = new CSharpIndexService(checkout).index(Path.of("dotnet"));
         assertThat(java)
                 .extracting(ProjectModule::identifier)
                 .containsExactlyInAnyOrder("first", "second");
 
         // Send the findings of all three scans to one collector and build one report at the end.
         CBOMOutputFile collected = new CBOMOutputFile();
-        JavaScannerService javaScanner = new JavaScannerService(CHECKOUT);
+        JavaScannerService javaScanner = new JavaScannerService(checkout);
         javaScanner.setRequireBuild(false);
         ScanResultDTO javaResult = javaScanner.scan(java, collected::add);
-        new PythonScannerService(CHECKOUT).scan(python, collected::add);
-        new CSharpScannerService(CHECKOUT).scan(csharp, collected::add);
+        new PythonScannerService(checkout).scan(python, collected::add);
+        new CSharpScannerService(checkout).scan(csharp, collected::add);
         Bom bom = collected.getBom();
-        bom.getComponents().forEach(c -> ScannerService.sanitizeOccurrence(CHECKOUT, c));
 
         // A collected scan reports its counts but leaves the report to the caller.
         assertThat(javaResult.numberOfScannedFiles()).isEqualTo(2);
         assertThat(javaResult.cbom()).isNull();
 
+        // Both entry points retain the module prefix for the two identically named files.
+        Bom standalone = javaScanner.scan(java).cbom().cycloneDXbom();
+        assertThat(occurrencesOf(standalone, "SHA-256"))
+                .containsExactly(tuple("first/src/Hash.java", 5));
+        assertThat(occurrencesOf(standalone, "SHA-384"))
+                .containsExactly(tuple("second/src/Hash.java", 5));
+
         // Each asset is reported at its file and line.
-        String base = CHECKOUT.getPath() + "/";
         AssertableCBOM report = new AssertableCBOM(new CBOM(bom));
-        assertThat(report.hasDetectionWithNameAt("SHA-256", base + "first/src/Hash.java", 5))
-                .isTrue();
-        assertThat(report.hasDetectionWithNameAt("SHA-384", base + "second/src/Hash.java", 5))
-                .isTrue();
-        assertThat(report.hasDetectionWithNameAt("Fernet", base + "python/keys.py", 3)).isTrue();
-        assertThat(report.hasDetectionWithNameAt("SHA-512", base + "dotnet/Hash.cs", 4)).isTrue();
+        assertThat(report.hasDetectionWithNameAt("SHA-256", "first/src/Hash.java", 5)).isTrue();
+        assertThat(report.hasDetectionWithNameAt("SHA-384", "second/src/Hash.java", 5)).isTrue();
+        assertThat(report.hasDetectionWithNameAt("Fernet", "python/keys.py", 3)).isTrue();
+        assertThat(report.hasDetectionWithNameAt("SHA-512", "dotnet/Hash.cs", 4)).isTrue();
         // One component per asset across languages: Fernet's HMAC also uses SHA-256, so the
         // component lists the Java and the Python occurrence, and the two Hash.java stay apart.
         assertThat(occurrencesOf(bom, "SHA-256"))
                 .containsExactlyInAnyOrder(
-                        tuple(base + "first/src/Hash.java", 5), tuple(base + "python/keys.py", 3));
-        assertThat(occurrencesOf(bom, "SHA-384"))
-                .containsExactly(tuple(base + "second/src/Hash.java", 5));
+                        tuple("first/src/Hash.java", 5), tuple("python/keys.py", 3));
+        assertThat(occurrencesOf(bom, "SHA-384")).containsExactly(tuple("second/src/Hash.java", 5));
         assertThat(bom.getComponents()).extracting(Component::getName).doesNotHaveDuplicates();
 
         // The report is valid CycloneDX 1.6, and every dependency names a component in it.
@@ -111,10 +119,11 @@ class SharedCollectorTest {
 
     @Test
     void keepsThePerScanReportForCallersWithoutACollector() throws Exception {
-        List<ProjectModule> python = new PythonIndexService(CHECKOUT).index(null);
+        File checkout = checkout();
+        List<ProjectModule> python = new PythonIndexService(checkout).index(null);
 
         // A collected scan leaves the scanner's own report empty.
-        PythonScannerService scanner = new PythonScannerService(CHECKOUT);
+        PythonScannerService scanner = new PythonScannerService(checkout);
         CBOMOutputFile collected = new CBOMOutputFile();
         scanner.scan(python, collected::add);
         assertThat(collected.getBom().getComponents()).isNotEmpty();
@@ -122,10 +131,7 @@ class SharedCollectorTest {
         // The existing entry point still returns the scan's report.
         CBOM cbom = scanner.scan(python).cbom();
         assertThat(cbom).isNotNull();
-        assertThat(
-                        new AssertableCBOM(cbom)
-                                .hasDetectionWithNameAt(
-                                        "Fernet", CHECKOUT.getPath() + "/python/keys.py", 3))
+        assertThat(new AssertableCBOM(cbom).hasDetectionWithNameAt("Fernet", "python/keys.py", 3))
                 .isTrue();
         assertThat(cbom.cycloneDXbom().getComponents())
                 .hasSameSizeAs(collected.getBom().getComponents());

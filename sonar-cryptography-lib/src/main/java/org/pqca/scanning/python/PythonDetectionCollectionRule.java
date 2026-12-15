@@ -23,6 +23,7 @@ import com.ibm.engine.detection.Finding;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.rules.PythonInventoryRule;
 import jakarta.annotation.Nonnull;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 import org.sonar.plugins.python.api.PythonCheck;
@@ -32,9 +33,18 @@ import org.sonar.plugins.python.api.tree.Tree;
 
 public class PythonDetectionCollectionRule extends PythonInventoryRule {
     private final Consumer<List<INode>> handler;
+    @Nonnull private final Path projectDirectory;
 
-    public PythonDetectionCollectionRule(@Nonnull Consumer<List<INode>> findingConsumer) {
+    public PythonDetectionCollectionRule(
+            @Nonnull Consumer<List<INode>> findingConsumer, @Nonnull Path projectDirectory) {
         this.handler = findingConsumer;
+        this.projectDirectory = projectDirectory;
+    }
+
+    @Override
+    @Nonnull
+    public Path projectDirectory() {
+        return projectDirectory;
     }
 
     @Override

@@ -66,12 +66,13 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
 
     @Override
     public void visitCallExpression(@Nonnull CallExpression tree) {
+        PythonScanContext scanContext =
+                new PythonScanContext(this.getContext(), projectDirectory());
         detectionRules.forEach(rule -> {
             // Give each rule its own detection store for this expression.
             DetectionExecutive<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionExecutive =
                     PythonAggregator.getLanguageSupport()
-                            .createDetectionExecutive(
-                                    tree, rule, new PythonScanContext(this.getContext()));
+                            .createDetectionExecutive(tree, rule, scanContext);
 
             // Attach the finding callback before starting the rule.
             detectionExecutive.subscribe(this::update);

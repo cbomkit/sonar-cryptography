@@ -20,13 +20,16 @@
 package com.ibm.engine.language.java;
 
 import com.ibm.engine.language.IScanContext;
+import java.nio.file.Path;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
 import org.sonar.plugins.java.api.tree.Tree;
 
-public record JavaScanContext(@Nonnull JavaFileScannerContext javaFileScannerContext)
+public record JavaScanContext(
+        @Nonnull JavaFileScannerContext javaFileScannerContext, @Nullable Path projectDirectory)
         implements IScanContext<JavaCheck, Tree> {
     @Override
     public void reportIssue(
