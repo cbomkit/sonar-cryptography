@@ -45,8 +45,9 @@ import javax.annotation.Nonnull;
  *
  * <p>{@code RSASignaturePadding.Pss} has no dedicated padding node in the mapper model, where PSS
  * is represented as the algorithm {@code RSAssaPSS} rather than as a padding. It is therefore
- * recorded as a plain padding named {@code PSS}, which the shared {@code RSASignatureEnricher}
- * turns into {@code RSAssaPSS}, as JCA and Bouncy Castle report it.
+ * recorded as a plain padding named {@code PSS}, which {@code
+ * SignatureReorganizer.RSA_PADDING_NAMES_SIGNATURE_SCHEME} turns into {@code RSAssaPSS}, as JCA and
+ * Bouncy Castle report it.
  *
  * <p>An unrecognized member name yields an empty result rather than a guess.
  */

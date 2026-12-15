@@ -17,12 +17,10 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.ibm.enricher.algorithm;
+package com.ibm.mapper.reorganizer.rules;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ibm.enricher.Enricher;
-import com.ibm.enricher.TestBase;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
@@ -40,16 +38,15 @@ import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS1;
+import com.ibm.mapper.reorganizer.Reorganizer;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 
-class RSASignatureEnricherTest extends TestBase {
+/** {@link SignatureReorganizer#RSA_PADDING_NAMES_SIGNATURE_SCHEME}. */
+class RsaSignatureSchemeReorganizerTest {
     private static final DetectionLocation LOCATION =
             new DetectionLocation("testfile", 1, 1, List.of("test"), "TEST");
-
-    private final RSASignatureEnricher enricher = new RSASignatureEnricher();
 
     @Test
     void pkcs1PaddingWithASignOperationIsAPkcs1Signature() {
@@ -60,14 +57,16 @@ class RSASignatureEnricherTest extends TestBase {
         sign.put(new SHA2(256, LOCATION));
         rsa.put(sign);
 
-        final INode enriched = enricher.enrich(rsa);
+        final INode reorganized = reorganize(rsa);
 
-        assertThat(enriched).isInstanceOf(RSA.class);
-        assertThat(enriched.getKind()).isEqualTo(Signature.class);
-        assertThat(enriched.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
-        assertThat(enriched.hasChildOfType(KeyLength.class).map(INode::asString)).hasValue("2048");
-        assertThat(enriched.hasChildOfType(Padding.class).map(INode::asString)).hasValue("PKCS1");
-        assertThat(enriched.hasChildOfType(Sign.class)).isPresent();
+        assertThat(reorganized).isInstanceOf(RSA.class);
+        assertThat(reorganized.getKind()).isEqualTo(Signature.class);
+        assertThat(reorganized.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+        assertThat(reorganized.hasChildOfType(KeyLength.class).map(INode::asString))
+                .hasValue("2048");
+        assertThat(reorganized.hasChildOfType(Padding.class).map(INode::asString))
+                .hasValue("PKCS1");
+        assertThat(reorganized.hasChildOfType(Sign.class)).isPresent();
         assertThat(sign.hasChildOfType(MessageDigest.class)).isEmpty();
     }
 
@@ -80,16 +79,17 @@ class RSASignatureEnricherTest extends TestBase {
         sign.put(new SHA2(512, LOCATION));
         rsa.put(sign);
 
-        final INode enriched = enricher.enrich(rsa);
+        final INode reorganized = reorganize(rsa);
 
-        assertThat(enriched).isInstanceOf(RSAssaPSS.class);
-        assertThat(enriched.getKind()).isEqualTo(ProbabilisticSignatureScheme.class);
-        assertThat(enriched.hasChildOfType(Padding.class)).isEmpty();
-        assertThat(enriched.hasChildOfType(Oid.class)).isEmpty();
-        assertThat(enriched.hasChildOfType(KeyLength.class).map(INode::asString)).hasValue("4096");
-        assertThat(enriched.hasChildOfType(MessageDigest.class).map(INode::asString))
+        assertThat(reorganized).isInstanceOf(RSAssaPSS.class);
+        assertThat(reorganized.getKind()).isEqualTo(ProbabilisticSignatureScheme.class);
+        assertThat(reorganized.hasChildOfType(Padding.class)).isEmpty();
+        assertThat(reorganized.hasChildOfType(Oid.class)).isEmpty();
+        assertThat(reorganized.hasChildOfType(KeyLength.class).map(INode::asString))
+                .hasValue("4096");
+        assertThat(reorganized.hasChildOfType(MessageDigest.class).map(INode::asString))
                 .hasValue("SHA-512");
-        assertThat(enriched.hasChildOfType(Sign.class)).isPresent();
+        assertThat(reorganized.hasChildOfType(Sign.class)).isPresent();
     }
 
     @Test
@@ -98,32 +98,7 @@ class RSASignatureEnricherTest extends TestBase {
         final RSA rsa = new RSA(LOCATION);
         rsa.put(new Padding("PSS", LOCATION));
 
-        assertThat(enricher.enrich(rsa)).isInstanceOf(RSAssaPSS.class);
-    }
-
-    @Test
-    void probabilisticRsaIsTheSameNodeAsRsaPss() {
-        final RSA rsa = new RSA(ProbabilisticSignatureScheme.class, LOCATION);
-        rsa.put(new SHA2(256, LOCATION));
-
-        final INode enriched = enricher.enrich(rsa);
-
-        assertThat(enriched).isInstanceOf(RSAssaPSS.class);
-        assertThat(enriched.asString()).isEqualTo("RSA-PSS");
-        assertThat(enriched.hasChildOfType(MessageDigest.class).map(INode::asString))
-                .hasValue("SHA-256");
-    }
-
-    @Test
-    void theEnricherChainGivesPssItsOwnOid() {
-        final RSA rsa = new RSA(LOCATION);
-        rsa.put(new Padding("PSS", LOCATION));
-        rsa.put(new Verify(LOCATION));
-
-        final List<INode> enriched = new Enricher().enrich(Optional.empty(), List.of(rsa));
-
-        assertThat(enriched.getFirst().hasChildOfType(Oid.class).map(INode::asString))
-                .hasValue("1.2.840.113549.1.1.10");
+        assertThat(reorganize(rsa)).isInstanceOf(RSAssaPSS.class);
     }
 
     @Test
@@ -133,10 +108,10 @@ class RSASignatureEnricherTest extends TestBase {
         rsa.put(new Sign(LOCATION));
         rsa.put(new Encrypt(LOCATION));
 
-        final INode enriched = enricher.enrich(rsa);
+        final INode reorganized = reorganize(rsa);
 
-        assertThat(enriched).isSameAs(rsa);
-        assertThat(enriched.getKind()).isEqualTo(PublicKeyEncryption.class);
+        assertThat(reorganized).isSameAs(rsa);
+        assertThat(reorganized.getKind()).isEqualTo(PublicKeyEncryption.class);
     }
 
     @Test
@@ -144,7 +119,7 @@ class RSASignatureEnricherTest extends TestBase {
         final RSA rsa = new RSA(LOCATION);
         rsa.put(new PKCS1(LOCATION));
 
-        assertThat(enricher.enrich(rsa)).isSameAs(rsa);
+        assertThat(reorganize(rsa)).isSameAs(rsa);
     }
 
     @Test
@@ -153,7 +128,7 @@ class RSASignatureEnricherTest extends TestBase {
         rsa.put(new OAEP(LOCATION));
         rsa.put(new Sign(LOCATION));
 
-        assertThat(enricher.enrich(rsa)).isSameAs(rsa);
+        assertThat(reorganize(rsa)).isSameAs(rsa);
     }
 
     @Test
@@ -167,10 +142,10 @@ class RSASignatureEnricherTest extends TestBase {
         verify.put(new SHA2(384, LOCATION));
         rsa.put(verify);
 
-        final INode enriched = enricher.enrich(rsa);
+        final INode reorganized = reorganize(rsa);
 
-        assertThat(enriched.getKind()).isEqualTo(Signature.class);
-        assertThat(enriched.hasChildOfType(MessageDigest.class)).isEmpty();
+        assertThat(reorganized.getKind()).isEqualTo(Signature.class);
+        assertThat(reorganized.hasChildOfType(MessageDigest.class)).isEmpty();
         assertThat(sign.hasChildOfType(MessageDigest.class)).isPresent();
         assertThat(verify.hasChildOfType(MessageDigest.class)).isPresent();
     }
@@ -185,12 +160,34 @@ class RSASignatureEnricherTest extends TestBase {
         sign.put(new SHA2(256, LOCATION));
         key.put(sign);
 
-        final INode enriched = enricher.enrich(key);
+        final INode reorganized = reorganize(key);
 
-        assertThat(enriched).isSameAs(key);
+        assertThat(reorganized).isSameAs(key);
         assertThat(key.hasChildOfType(PublicKeyEncryption.class)).isEmpty();
         final INode signature = key.hasChildOfType(Signature.class).orElseThrow();
         assertThat(signature.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
         assertThat(sign.hasChildOfType(MessageDigest.class)).isEmpty();
+    }
+
+    @Test
+    void aKeyThatAlsoEncryptsKeepsItsRsa() {
+        final RSA rsa = new RSA(LOCATION);
+        rsa.put(new PKCS1(LOCATION));
+        final PrivateKey key = new PrivateKey((PublicKeyEncryption) rsa);
+        key.put(new Sign(LOCATION));
+        key.put(new Encrypt(LOCATION));
+
+        reorganize(key);
+
+        assertThat(key.hasChildOfType(PublicKeyEncryption.class)).containsSame(rsa);
+        assertThat(key.hasChildOfType(Signature.class)).isEmpty();
+    }
+
+    private static INode reorganize(INode root) {
+        final List<INode> roots =
+                new Reorganizer(List.of(SignatureReorganizer.RSA_PADDING_NAMES_SIGNATURE_SCHEME))
+                        .reorganize(List.of(root));
+        assertThat(roots).hasSize(1);
+        return roots.getFirst();
     }
 }

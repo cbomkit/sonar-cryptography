@@ -25,7 +25,6 @@ import com.ibm.enricher.algorithm.HMACEnricher;
 import com.ibm.enricher.algorithm.KEMEnricher;
 import com.ibm.enricher.algorithm.PBES1Enricher;
 import com.ibm.enricher.algorithm.PBKDF2Enricher;
-import com.ibm.enricher.algorithm.RSASignatureEnricher;
 import com.ibm.enricher.algorithm.RSAoaepEnricher;
 import com.ibm.enricher.algorithm.RSAssaPSSEnricher;
 import com.ibm.enricher.algorithm.SHA2Enricher;
@@ -66,8 +65,6 @@ public final class Enricher {
                     new HMACEnricher(),
                     new PBKDF2Enricher(),
                     new PBES1Enricher(),
-                    // Settle the RSA signature scheme before the OIDs that depend on it.
-                    new RSASignatureEnricher(),
                     new RSAssaPSSEnricher(),
                     new RSAoaepEnricher(),
                     new SignatureEnricher(),

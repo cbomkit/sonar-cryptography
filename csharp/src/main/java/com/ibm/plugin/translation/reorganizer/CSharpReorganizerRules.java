@@ -48,7 +48,7 @@ public final class CSharpReorganizerRules {
 
     @Nonnull
     public static List<IReorganizerRule> rules() {
-        return Stream.concat(
+        return Stream.of(
                         Stream.of(
                                 SignatureReorganizer.MERGE_SIGNATURE_PARENT_AND_CHILD,
                                 SignatureReorganizer.ROOT_SIGN_ONTO_ITS_ALGORITHM,
@@ -59,7 +59,10 @@ public final class CSharpReorganizerRules {
                                 CipherSuiteReorganizer.REPLACE_TLS_WITH_VERSIONED_CHILD,
                                 PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM,
                                 DotNetFeedbackSizeReorganizer.MOVE_FEEDBACK_SIZE_ONTO_MODE),
-                        paddingLifts())
+                        paddingLifts(),
+                        // Once the padding sits on the algorithm, it names the signature scheme.
+                        Stream.of(SignatureReorganizer.RSA_PADDING_NAMES_SIGNATURE_SCHEME))
+                .flatMap(rules -> rules)
                 .toList();
     }
 

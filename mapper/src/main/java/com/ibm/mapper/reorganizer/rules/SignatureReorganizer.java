@@ -20,9 +20,12 @@
 package com.ibm.mapper.reorganizer.rules;
 
 import com.ibm.mapper.ITranslator;
+import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
@@ -31,8 +34,13 @@ import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
+import com.ibm.mapper.model.functionality.Decapsulate;
+import com.ibm.mapper.model.functionality.Decrypt;
+import com.ibm.mapper.model.functionality.Encapsulate;
+import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.mapper.reorganizer.UsualPerformActions;
 import com.ibm.mapper.reorganizer.builder.ReorganizerRuleBuilder;
@@ -44,6 +52,10 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 public final class SignatureReorganizer {
+    private static final List<Class<? extends INode>> SIGNING = List.of(Sign.class, Verify.class);
+
+    private static final List<Class<? extends INode>> OTHER_USES =
+            List.of(Encrypt.class, Decrypt.class, Encapsulate.class, Decapsulate.class);
 
     private SignatureReorganizer() {
         // private
@@ -103,11 +115,10 @@ public final class SignatureReorganizer {
         // Sign is a Functionality, hence a Property, which is where getDetectionContext lives.
         final DetectionLocation location = ((Property) node).getDetectionContext();
 
+        final RsaSignaturePadding scheme = RsaSignaturePadding.of(padding);
         final INode replacement;
-        if (padding != null && "PSS".equals(padding.asString())) {
-            replacement = new RSAssaPSS(location);
-        } else if (padding != null && "PKCS1".equals(padding.asString())) {
-            replacement = new RSA(Signature.class, location);
+        if (scheme != null) {
+            replacement = scheme.scheme(location);
         } else if (digest != null) {
             replacement = digest;
         } else {
@@ -117,8 +128,7 @@ public final class SignatureReorganizer {
         if (digest != null && replacement != digest) {
             replacement.put(digest);
         }
-        // RSAssaPSS states the scheme, which is not a padding of its own.
-        if (padding != null && replacement != digest && !(replacement instanceof RSAssaPSS)) {
+        if (scheme != null && scheme.keepsPadding()) {
             replacement.put(padding);
         }
         replacement.put(new Sign(location));
@@ -127,6 +137,131 @@ public final class SignatureReorganizer {
         newRoots.remove(node);
         newRoots.add(replacement);
         return newRoots;
+    }
+
+    /**
+     * Names the scheme of an RSA algorithm that a padding and its use make a signature, as {@link
+     * #ROOT_SIGN_ONTO_ITS_ALGORITHM} does for a tree rooted at the signing operation.
+     *
+     * <p>JCA and Bouncy Castle name the RSA signature scheme. .NET and OpenSSL pass a padding to
+     * the signing call instead, so their RSA node is an encryption algorithm with a padding and a
+     * sign or verify operation, which a key may hold instead of the algorithm. Lift the padding
+     * onto the algorithm first, with {@code PaddingReorganizer.movePaddingToAlgorithm}.
+     *
+     * <p>A PSS padding names RSASSA-PSS on its own, because PSS only signs. PKCS1 pads encryption
+     * as well, so it names a PKCS#1 v1.5 signature only when the algorithm or its key signs or
+     * verifies and does nothing else. The digest the operations agree on moves onto the scheme,
+     * where every other translation keeps the signature digest.
+     */
+    @Nonnull
+    public static final IReorganizerRule RSA_PADDING_NAMES_SIGNATURE_SCHEME =
+            new ReorganizerRuleBuilder()
+                    .createReorganizerRule("RSA_PADDING_NAMES_SIGNATURE_SCHEME")
+                    .forNodeKind(PublicKeyEncryption.class)
+                    .withDetectionCondition(
+                            (node, parent, roots) -> signatureScheme(node, parent) != null)
+                    .perform(SignatureReorganizer::nameRsaSignatureScheme);
+
+    @Nullable private static RsaSignaturePadding signatureScheme(
+            @Nonnull INode node, @Nullable INode parent) {
+        if (!(node instanceof RSA)) {
+            return null;
+        }
+        final RsaSignaturePadding scheme =
+                RsaSignaturePadding.of(node.hasChildOfType(Padding.class).orElse(null));
+        if (scheme == RsaSignaturePadding.PKCS1 && !onlySigns(holders(node, parent))) {
+            return null;
+        }
+        return scheme;
+    }
+
+    @Nonnull
+    private static List<INode> nameRsaSignatureScheme(
+            @Nonnull INode node, @Nullable INode parent, @Nonnull List<INode> roots) {
+        final RsaSignaturePadding padding = signatureScheme(node, parent);
+        if (padding == null) {
+            return roots;
+        }
+        final INode scheme = padding.scheme(((RSA) node).getDetectionContext());
+        // Each scheme carries its own OID, or receives it from the enricher.
+        node.getChildren().values().stream()
+                .filter(child -> !(child instanceof Oid))
+                .filter(child -> padding.keepsPadding() || !child.is(Padding.class))
+                .forEach(scheme::put);
+        liftDigest(scheme, holders(scheme, parent));
+
+        if (parent == null) {
+            final List<INode> newRoots = new LinkedList<>(roots);
+            newRoots.replaceAll(root -> root == node ? scheme : root);
+            return newRoots;
+        }
+        parent.removeChildOfType(node.getKind());
+        parent.put(scheme);
+        return roots;
+    }
+
+    /** The algorithm and, when a key holds it, the key: both can carry the operations. */
+    @Nonnull
+    private static List<INode> holders(@Nonnull INode algorithm, @Nullable INode parent) {
+        return parent instanceof Key ? List.of(algorithm, parent) : List.of(algorithm);
+    }
+
+    private static boolean onlySigns(@Nonnull List<INode> holders) {
+        return holders.stream().anyMatch(holder -> uses(holder, SIGNING))
+                && holders.stream().noneMatch(holder -> uses(holder, OTHER_USES));
+    }
+
+    private static boolean uses(
+            @Nonnull INode holder, @Nonnull List<Class<? extends INode>> operations) {
+        return operations.stream().anyMatch(use -> holder.hasChildOfType(use).isPresent());
+    }
+
+    private static void liftDigest(@Nonnull INode scheme, @Nonnull List<INode> holders) {
+        if (scheme.hasChildOfType(MessageDigest.class).isPresent()) {
+            return;
+        }
+        final List<INode> operations =
+                holders.stream()
+                        .flatMap(holder -> SIGNING.stream().map(holder::hasChildOfType))
+                        .flatMap(Optional::stream)
+                        .toList();
+        final List<INode> digests =
+                operations.stream()
+                        .map(operation -> operation.hasChildOfType(MessageDigest.class))
+                        .flatMap(Optional::stream)
+                        .toList();
+        if (digests.isEmpty() || digests.stream().map(INode::asString).distinct().count() > 1) {
+            return;
+        }
+        scheme.put(digests.getFirst());
+        operations.forEach(operation -> operation.removeChildOfType(MessageDigest.class));
+    }
+
+    /** The RSA signature paddings, which exist only for RSA and so name its scheme. */
+    private enum RsaSignaturePadding {
+        PSS,
+        PKCS1;
+
+        @Nullable static RsaSignaturePadding of(@Nullable INode padding) {
+            if (padding == null) {
+                return null;
+            }
+            return switch (padding.asString()) {
+                case "PSS" -> PSS;
+                case "PKCS1" -> PKCS1;
+                default -> null;
+            };
+        }
+
+        @Nonnull
+        Algorithm scheme(@Nonnull DetectionLocation location) {
+            return this == PSS ? new RSAssaPSS(location) : new RSA(Signature.class, location);
+        }
+
+        /** RSAssaPSS states the scheme, which is not a padding of its own. */
+        boolean keepsPadding() {
+            return this == PKCS1;
+        }
     }
 
     public static final IReorganizerRule MERGE_SIGNATURE_PARENT_AND_CHILD =

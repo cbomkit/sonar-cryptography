@@ -621,7 +621,7 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
      * whose padding simply was not readable. {@code PSS} and {@code X9.31} have no padding node in
      * the mapper model, where PSS is an algorithm and X9.31 a signature scheme, so both are
      * recorded as a plain named padding, as {@code DotNetPaddingNames} already does for {@code
-     * RSASignaturePadding.Pss}. The enricher then turns an RSA node with the PSS padding into
+     * RSASignaturePadding.Pss}. The reorganizer then turns an RSA node with the PSS padding into
      * {@code RSAssaPSS}.
      */
     @Nonnull

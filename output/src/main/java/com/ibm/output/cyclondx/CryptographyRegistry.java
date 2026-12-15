@@ -136,9 +136,9 @@ final class CryptographyRegistry {
     }
 
     /**
-     * RSA names a key, not a scheme. The enricher recasts RSA signatures as signature nodes, so an
-     * encryption node is a scheme only when its padding says which one and it does not also sign. A
-     * node that both signs and encrypts is one key used for two schemes.
+     * RSA names a key, not a scheme. The reorganizer recasts RSA signatures as signature nodes, so
+     * an encryption node is a scheme only when its padding says which one and it does not also
+     * sign. A node that both signs and encrypts is one key used for two schemes.
      */
     @Nullable private static String rsaFamily(
             @Nonnull Algorithm node,
