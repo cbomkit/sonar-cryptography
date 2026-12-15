@@ -62,9 +62,11 @@ for (String id : identifiers(schema, 'ellipticCurvesEnum')) {
 }
 
 String familyEntries = families.collect { "            \"${it}\"" }.join(',\n')
+// One put per curve rather than Map.ofEntries: javac infers the types of a varargs call with
+// hundreds of generic Map.entry arguments in tens of seconds.
 String curveEntries = curves.collect { key, id ->
-    "            Map.entry(\"${key}\", \"${id}\")"
-}.join(',\n')
+    "        curves.put(\"${key}\", \"${id}\");"
+}.join('\n')
 
 File sourceRoot = new File(project.build.directory, 'generated-sources/cryptography')
 File generated = new File(sourceRoot, 'com/ibm/output/cyclondx/GeneratedCryptographyRegistry.java')
@@ -76,6 +78,7 @@ generated.setText("""\
  */
 package com.ibm.output.cyclondx;
 
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
@@ -83,10 +86,15 @@ final class GeneratedCryptographyRegistry {
     static final Set<String> FAMILIES = Set.of(
 ${familyEntries});
 
-    static final Map<String, String> CURVES = Map.ofEntries(
-${curveEntries});
+    static final Map<String, String> CURVES = curves();
 
     private GeneratedCryptographyRegistry() {}
+
+    private static Map<String, String> curves() {
+        final Map<String, String> curves = new HashMap<>();
+${curveEntries}
+        return Map.copyOf(curves);
+    }
 }
 """, 'UTF-8')
 project.addCompileSourceRoot(sourceRoot.absolutePath)
