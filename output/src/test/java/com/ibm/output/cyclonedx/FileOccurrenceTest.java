@@ -87,6 +87,19 @@ class FileOccurrenceTest {
     }
 
     @Test
+    void distinguishesMissingContextFromLiteralNull() {
+        CBOMOutputFile output = new CBOMOutputFile();
+        DetectionLocation plain = new DetectionLocation("Keys.java", 3, 0);
+        DetectionLocation literal =
+                new DetectionLocation("Keys.java", 3, 0, List.of("null"), "jdk");
+        output.add(List.of(new RSA(plain), new RSA(literal), new RSA(plain)));
+
+        assertThat(output.getBom().getComponents().getFirst().getEvidence().getOccurrences())
+                .extracting(Occurrence::getAdditionalContext)
+                .containsExactly(null, "null");
+    }
+
+    @Test
     void preservesDistinctEvidenceWhenMergingAnAlgorithm() throws IOException {
         // Report the same algorithm with different precision, including a repeated file occurrence.
         String path = "data/input.txt";
