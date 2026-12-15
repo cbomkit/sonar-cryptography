@@ -24,6 +24,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
@@ -39,6 +40,7 @@ import org.sonar.plugins.go.api.Tree;
  * </ul>
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoSHA1 extends DetectionRuleSet<Tree> {
 
     // sha1.New() hash.Hash
@@ -51,7 +53,6 @@ public final class GoCryptoSHA1 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withoutParameters()
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // sha1.Sum(data []byte) [Size]byte
@@ -64,7 +65,6 @@ public final class GoCryptoSHA1 extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("SHA1"))
                     .withMethodParameter("[]byte")
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

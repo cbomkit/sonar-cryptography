@@ -19,7 +19,9 @@
  */
 package com.ibm.mapper.model;
 
+import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public final class PrivateKey extends Key {
     public PrivateKey(@Nonnull PublicKeyEncryption publicKeyEncryption) {
@@ -30,7 +32,34 @@ public final class PrivateKey extends Key {
         super(signature, PrivateKey.class);
     }
 
+    public PrivateKey(@Nonnull KeyAgreement keyAgreement) {
+        super(keyAgreement, PrivateKey.class);
+    }
+
     public PrivateKey(@Nonnull Key key) {
         super(key, key.detectionLocation, PrivateKey.class);
+    }
+
+    public PrivateKey(@Nonnull DetectionLocation detectionLocation, @Nullable String keyFormat) {
+        this(detectionLocation, keyFormat, null);
+    }
+
+    public PrivateKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm) {
+        this(detectionLocation, keyFormat, algorithm, null);
+    }
+
+    /**
+     * A private key whose envelope, such as a PKCS#8 {@code EncryptedPrivateKeyInfo}, is protected
+     * by {@code securedBy}. The protecting algorithm is never taken as the key's own algorithm.
+     */
+    public PrivateKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm,
+            @Nullable SecuredBy securedBy) {
+        super(detectionLocation, keyFormat, algorithm, securedBy, PrivateKey.class);
     }
 }

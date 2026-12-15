@@ -26,11 +26,13 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.jca.algorithmspec.JcaAlgorithmParameterSpec;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaAlgorithmParameterGeneratorInit extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> PARAMETER_INIT_1 =
@@ -41,7 +43,6 @@ public final class JcaAlgorithmParameterGeneratorInit extends DetectionRuleSet<T
                     .withMethodParameter("java.security.spec.AlgorithmParameterSpec")
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaAlgorithmParameterSpec.class))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PARAMETER_INIT_2 =
@@ -53,7 +54,6 @@ public final class JcaAlgorithmParameterGeneratorInit extends DetectionRuleSet<T
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaAlgorithmParameterSpec.class))
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> PARAMETER_INIT_3 =
@@ -64,7 +64,6 @@ public final class JcaAlgorithmParameterGeneratorInit extends DetectionRuleSet<T
                     .withMethodParameter("int")
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
     private static final IDetectionRule<Tree> PARAMETER_INIT_4 =
             new DetectionRuleBuilder<Tree>()
@@ -75,7 +74,6 @@ public final class JcaAlgorithmParameterGeneratorInit extends DetectionRuleSet<T
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new AlgorithmParameterContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

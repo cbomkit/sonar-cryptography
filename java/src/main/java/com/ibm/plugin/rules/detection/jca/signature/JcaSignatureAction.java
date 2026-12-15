@@ -25,10 +25,12 @@ import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaSignatureAction extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> SIGN =
@@ -39,7 +41,6 @@ public final class JcaSignatureAction extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> VERIFY =
@@ -50,7 +51,6 @@ public final class JcaSignatureAction extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

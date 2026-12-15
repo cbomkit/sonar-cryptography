@@ -70,14 +70,12 @@ class JcaKeyAgreementGenerateSecretTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
         assertThat(node).isNotNull();
-        assertThat(node.asString()).isEqualTo("FFDH-3072");
+        assertThat(node.asString()).isEqualTo("FFDH");
 
         INode oid = node.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();
         assertThat(oid.asString()).isEqualTo("1.2.840.113549.1.3.1");
 
-        INode keyLength = node.getChildren().get(KeyLength.class);
-        assertThat(keyLength).isNotNull();
-        assertThat(keyLength.asString()).isEqualTo("3072");
+        assertThat(node.hasChildOfType(KeyLength.class)).isEmpty();
     }
 }

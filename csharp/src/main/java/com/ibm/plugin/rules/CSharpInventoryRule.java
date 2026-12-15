@@ -31,7 +31,6 @@ import com.ibm.rules.issue.Issue;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.check.Rule;
-import org.sonar.java.annotations.VisibleForTesting;
 
 /** The single C# cryptographic inventory rule — detects all known crypto API usage. */
 @Rule(key = "Inventory")
@@ -41,7 +40,7 @@ public class CSharpInventoryRule extends CSharpBaseDetectionRule {
         super(true, RuleSets.rulesOf(CSharpDetectionRules.class), CSharpReorganizerRules.rules());
     }
 
-    @VisibleForTesting
+    // Test subclasses supply their own detection rules.
     protected CSharpInventoryRule(@Nonnull List<IDetectionRule<CSharpTree>> detectionRules) {
         super(true, detectionRules, CSharpReorganizerRules.rules());
     }

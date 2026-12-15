@@ -6,7 +6,7 @@ import (
 
 func main() {
 	// Test NewPrivateKey with P256 curve
-	curve := ecdh.P256() // Noncompliant {{(KeyAgreement) ECDH}}
+	curve := ecdh.P256() // Noncompliant {{(KeyAgreement) ECDH-secp256r1}}
 
 	// Create a private key from raw bytes (32 bytes for P256)
 	privateKeyBytes := make([]byte, 32)

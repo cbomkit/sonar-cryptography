@@ -29,11 +29,7 @@ public interface IAggregator {
     Logger LOGGER = LoggerFactory.getLogger(IAggregator.class);
 
     static void log(@Nonnull List<INode> nodes) {
-        nodes.forEach(
-                node ->
-                        LOGGER.info(
-                                "Detected ({}) {}",
-                                node.getKind().getSimpleName(),
-                                node.asString()));
+        nodes.forEach(node ->
+                LOGGER.info("Detected ({}) {}", node.getKind().getSimpleName(), node.asString()));
     }
 }

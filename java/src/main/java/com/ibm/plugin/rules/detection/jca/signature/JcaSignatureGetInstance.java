@@ -27,11 +27,13 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaSignatureGetInstance extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> SIGNATURE_1 =
@@ -42,7 +44,6 @@ public final class JcaSignatureGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(JcaSignatureAction.class).stream(),
@@ -59,7 +60,6 @@ public final class JcaSignatureGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(STRING_TYPE)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(JcaSignatureAction.class).stream(),
@@ -76,7 +76,6 @@ public final class JcaSignatureGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter("java.security.Provider")
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(
                             Stream.concat(
                                             RuleSets.rulesOf(JcaSignatureAction.class).stream(),

@@ -26,6 +26,7 @@ import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
@@ -61,7 +62,7 @@ class JcaKeyGeneratorInitTest extends TestBase {
          */
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
         IValue<Tree> value = detectionStore.getDetectionValues().get(0);
-        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(KeyContext.class);
+        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SecretKeyContext.class);
         assertThat(value).isInstanceOf(Algorithm.class);
         assertThat(value.asString()).isEqualTo("AES");
 
@@ -88,9 +89,8 @@ class JcaKeyGeneratorInitTest extends TestBase {
         INode blockCipher = node.getChildren().get(BlockCipher.class);
         assertThat(blockCipher).isNotNull();
         assertThat(blockCipher.asString()).isEqualTo("AES-128");
-
-        keyLength = blockCipher.getChildren().get(KeyLength.class);
-        assertThat(keyLength).isNotNull();
-        assertThat(keyLength.asString()).isEqualTo("128");
+        assertThat(blockCipher.hasChildOfType(KeyLength.class))
+                .map(INode::asString)
+                .contains("128");
     }
 }

@@ -24,12 +24,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
-import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
-import com.ibm.mapper.model.PublicKeyEncryption;
+import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.StreamCipher;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -50,55 +50,37 @@ class ResolveCallFromOtherClassTest extends TestBase {
                 .verifyIssues();
     }
 
-    @SuppressWarnings("all")
     @Override
     public void asserts(
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        /*
-         * Detection Store
-         */
+        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SecretKeyContext.class);
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
-        IValue<Tree> value = detectionStore.getDetectionValues().get(0);
-        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(KeyContext.class);
+        IValue<Tree> value = detectionStore.getDetectionValues().getFirst();
         assertThat(value).isInstanceOf(Algorithm.class);
 
-        if (value.asString().equals("RSA")) {
-            /*
-             * Translation
-             */
-            assertThat(nodes).hasSize(1);
-            INode node = nodes.get(0);
-            assertThat(node).isInstanceOf(Key.class);
-            assertThat(node.asString()).isEqualTo("RSA");
-
-            INode blockCipher = node.getChildren().get(PublicKeyEncryption.class);
-            assertThat(blockCipher).isNotNull();
-            assertThat(blockCipher.asString()).isEqualTo("RSA-2048");
-
-            INode defaultKeyLength = blockCipher.getChildren().get(KeyLength.class);
-            assertThat(defaultKeyLength).isNotNull();
-            assertThat(defaultKeyLength.asString()).isEqualTo("2048");
-        } else if (value.asString().equals("AES")) {
-            /*
-             * Translation
-             */
-            assertThat(nodes).hasSize(1);
-            INode node = nodes.get(0);
-            assertThat(node).isInstanceOf(Key.class);
-            assertThat(node.asString()).isEqualTo("AES");
-
-            INode blockCipher = node.getChildren().get(BlockCipher.class);
-            assertThat(blockCipher).isNotNull();
-            assertThat(blockCipher.asString()).isEqualTo("AES-128");
-
-            INode defaultKeyLength = blockCipher.getChildren().get(KeyLength.class);
-            assertThat(defaultKeyLength).isNotNull();
-            assertThat(defaultKeyLength.asString()).isEqualTo("128");
-        } else {
-            // test fails
-            assertThat(true).isFalse();
+        assertThat(nodes).singleElement().isInstanceOf(SecretKey.class);
+        INode key = nodes.getFirst();
+        assertThat(key.asString()).isEqualTo(value.asString());
+        switch (value.asString()) {
+            case "ChaCha20" -> {
+                assertThat(key.hasChildOfType(KeyLength.class))
+                        .map(INode::asString)
+                        .contains("256");
+                assertThat(key.hasChildOfType(StreamCipher.class))
+                        .map(INode::asString)
+                        .contains("ChaCha20");
+            }
+            case "AES" -> {
+                assertThat(key.hasChildOfType(KeyLength.class))
+                        .map(INode::asString)
+                        .contains("128");
+                assertThat(key.hasChildOfType(BlockCipher.class))
+                        .map(INode::asString)
+                        .contains("AES-128");
+            }
+            default -> throw new AssertionError(value.asString());
         }
     }
 }

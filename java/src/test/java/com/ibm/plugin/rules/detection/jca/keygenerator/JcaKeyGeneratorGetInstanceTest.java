@@ -24,11 +24,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
-import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyEncapsulationMechanism;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.StreamCipher;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -42,7 +45,7 @@ import org.sonar.plugins.java.api.tree.Tree;
 class JcaKeyGeneratorGetInstanceTest extends TestBase {
 
     @Test
-    void test() {
+    void allOverloadsDetectSecretKeys() {
         CheckVerifier.newVerifier()
                 .onFile(
                         "src/test/files/rules/detection/jca/keygenerator/JcaKeyGeneratorGetInstanceTestFile.java")
@@ -55,28 +58,25 @@ class JcaKeyGeneratorGetInstanceTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        /*
-         * Detection Store
-         */
+        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SecretKeyContext.class);
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
-        IValue<Tree> value = detectionStore.getDetectionValues().get(0);
-        assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(KeyContext.class);
+        IValue<Tree> value = detectionStore.getDetectionValues().getFirst();
         assertThat(value).isInstanceOf(Algorithm.class);
-        assertThat(value.asString()).isEqualTo("AES");
-        /*
-         * Translation
-         */
+
         assertThat(nodes).hasSize(1);
-        INode node = nodes.get(0);
+        INode node = nodes.getFirst();
         assertThat(node).isInstanceOf(SecretKey.class);
-        assertThat(node.asString()).isEqualTo("AES");
+        assertThat(node.hasChildOfType(KeyLength.class)).isEmpty();
 
-        INode blockCipher = node.getChildren().get(BlockCipher.class);
-        assertThat(blockCipher).isNotNull();
-        assertThat(blockCipher.asString()).isEqualTo("AES-128");
-
-        INode keyLength = blockCipher.getChildren().get(KeyLength.class);
-        assertThat(keyLength).isNotNull();
-        assertThat(keyLength.asString()).isEqualTo("128");
+        Class<? extends INode> kind =
+                switch (value.asString()) {
+                    case "AES" -> BlockCipher.class;
+                    case "HmacSHA256" -> Mac.class;
+                    case "ML-KEM" -> KeyEncapsulationMechanism.class;
+                    case "ChaCha20" -> StreamCipher.class;
+                    default -> throw new AssertionError(value.asString());
+                };
+        INode algorithm = node.hasChildOfType(kind).orElseThrow();
+        assertThat(algorithm.hasChildOfType(KeyLength.class)).isEmpty();
     }
 }

@@ -22,17 +22,21 @@ package com.ibm.plugin.rules.detection.bc.keygenerationparameters;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcKeyGenerationParameters extends DetectionRuleSet<Tree> {
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return Stream.of(RuleSets.rulesOf(BcRSAKeyGenerationParameters.class).stream())
+        return Stream.of(
+                        RuleSets.rulesOf(BcRSAKeyGenerationParameters.class).stream(),
+                        RuleSets.rulesOf(BcPQCKeyGenerationParameters.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

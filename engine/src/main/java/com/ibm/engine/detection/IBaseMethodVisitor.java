@@ -23,4 +23,12 @@ import javax.annotation.Nonnull;
 
 public interface IBaseMethodVisitor<T> {
     void visitMethodDefinition(@Nonnull T method);
+
+    /**
+     * Visits calls on the result of {@code receiver}. Languages that can follow an inline receiver
+     * directly may narrow the search to its call chain.
+     */
+    default void visitReceiverCalls(@Nonnull T method, @Nonnull T receiver) {
+        visitMethodDefinition(method);
+    }
 }

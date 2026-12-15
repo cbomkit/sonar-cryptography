@@ -44,38 +44,23 @@ public final class Utils {
         return Optional.of(new BigInteger(hex, 16));
     }
 
-    /**
-     * This method converts an integer representing the number of bytes to an integer representing
-     * the number of bits. The conversion is done by multiplying the byte size by 8.
-     *
-     * @param byteSize the integer representing the number of bytes to convert to bits
-     * @return the integer representing the number of bits obtained by multiplying the byte size by
-     *     8
-     */
+    /** A wrapped bit count can look like a valid key length, so check before multiplying. */
     @Nonnull
-    private static Integer byteSizeToBitSize(@Nonnull Integer byteSize) {
-        return byteSize * 8;
+    private static Optional<Integer> byteSizeToBitSize(int byteSize) {
+        if (byteSize < 0 || byteSize > Integer.MAX_VALUE / Byte.SIZE) {
+            return Optional.empty();
+        }
+        return Optional.of(byteSize * Byte.SIZE);
     }
 
-    /**
-     * This method takes in a resolved value object and returns an optional integer that represents
-     * the size of the value in bits. The method first checks if the value is an instance of
-     * Integer. If it is, then the method uses the Utils.byteSizeToBitSize method to convert the
-     * integer's byte size to its bit size and returns an optional of that value. If the value is a
-     * string, the method uses the same method to convert the length of the string's byte
-     * representation to its bit size and returns an optional of that value. If the value is neither
-     * an integer nor a string, the method returns an empty optional.
-     *
-     * @param resolvedValue - Resolved value object
-     * @return Optional<Integer> - Integer representing size of value in bits or empty optional
-     */
+    /** Converts a byte count or the byte length of string content to bits, if representable. */
     @Nonnull
     public static <O, T> Optional<Integer> byteSizeValueToBitSizeInteger(
             @Nonnull ResolvedValue<O, T> resolvedValue) {
         if (resolvedValue.value() instanceof Integer i) {
-            return Optional.of(Utils.byteSizeToBitSize(i));
+            return byteSizeToBitSize(i);
         } else if (resolvedValue.value() instanceof String str) {
-            return Optional.of(Utils.byteSizeToBitSize(str.getBytes().length));
+            return byteSizeToBitSize(str.getBytes().length);
         } else {
             return Optional.empty();
         }
@@ -118,7 +103,7 @@ public final class Utils {
         if (resolvedValue.value() instanceof Integer i) {
             return Optional.of(i);
         } else if (resolvedValue.value() instanceof String str) {
-            return Optional.of(Utils.byteSizeToBitSize(str.getBytes().length));
+            return byteSizeToBitSize(str.getBytes().length);
         } else {
             return Optional.empty();
         }

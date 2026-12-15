@@ -27,11 +27,13 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaKeyFactoryGetInstance extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> KEY_FACTORY_1 =
@@ -42,7 +44,6 @@ public final class JcaKeyFactoryGetInstance extends DetectionRuleSet<Tree> {
                     .withMethodParameter(STRING_TYPE)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(RuleSets.rulesOf(JcaKeyFactoryGenerate.class));
 
     private static final IDetectionRule<Tree> KEY_FACTORY_2 =
@@ -54,7 +55,6 @@ public final class JcaKeyFactoryGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter(STRING_TYPE)
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(RuleSets.rulesOf(JcaKeyFactoryGenerate.class));
 
     private static final IDetectionRule<Tree> KEY_FACTORY_3 =
@@ -66,7 +66,6 @@ public final class JcaKeyFactoryGetInstance extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .withMethodParameter("java.security.Provider")
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withDependingDetectionRules(RuleSets.rulesOf(JcaKeyFactoryGenerate.class));
 
     @Nonnull

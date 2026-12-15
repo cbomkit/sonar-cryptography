@@ -25,12 +25,14 @@ import com.ibm.engine.model.SignatureAction;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.SignatureContext;
+import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -57,6 +59,7 @@ import javax.annotation.Nonnull;
  * regardless of the concrete DSA subclass.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -72,7 +75,6 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -91,7 +93,6 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // dsa.TryCreateSignature(hash, destination, ...)
@@ -103,7 +104,6 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // dsa.SignData(data, hashAlgorithm[, format])
@@ -113,9 +113,14 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("SignData")
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("data", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("hashAlgorithm", "HashAlgorithmName")
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("offset", "int")
+                    .withOptionalNamedMethodParameter("count", "int")
+                    .withOptionalNamedMethodParameter("signatureFormat", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // dsa.TrySignData(data, destination, hashAlgorithm, ...)
@@ -125,9 +130,14 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("TrySignData")
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("data", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("hashAlgorithm", "HashAlgorithmName")
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("signatureFormat", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // dsa.VerifySignature(hash, signature[, format])
@@ -139,7 +149,6 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withAnyParameters()
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // dsa.VerifyData(data, signature, hashAlgorithm[, format])
@@ -149,9 +158,15 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("VerifyData")
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("data", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("hashAlgorithm", "HashAlgorithmName")
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("signature", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("offset", "int")
+                    .withOptionalNamedMethodParameter("count", "int")
+                    .withOptionalNamedMethodParameter("signatureFormat", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // dsa.SignHash(hash, hashAlgorithmName) — legacy CSP-era method, only real on
@@ -163,9 +178,11 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("SignHash")
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("rgbHash", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("str", "string")
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .asChildOfParameterWithId(-1)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // dsa.VerifyHash(hash, hashAlgorithmName, signature) — legacy CSP-era method, only real
@@ -177,9 +194,12 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("VerifyHash")
                     .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
-                    .withAnyParameters()
+                    .withNamedMethodParameter("rgbHash", MethodMatcher.ANY)
+                    .withOptionalNamedMethodParameter("str", "string")
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("rgbSignature", MethodMatcher.ANY)
                     .buildForContext(new SignatureContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -210,9 +230,10 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes("DSA")
                     .forMethods("Create")
                     .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
-                    .withAnyParameters()
+                    .withOptionalNamedMethodParameter("keySizeInBits", "int")
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                    .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(DSA_DEPENDING_RULES);
 
     // new DSACng() / new DSACng(CngKey) / new DSACng(int) — CNG-backed implementation
@@ -222,9 +243,10 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes("DSACng")
                     .forMethods("<init>")
                     .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
-                    .withAnyParameters()
+                    .withOptionalNamedMethodParameter("keySizeInBits", "int")
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                    .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(DSA_DEPENDING_RULES);
 
     // new DSACryptoServiceProvider() / (CspParameters) / (int) / (int, CspParameters)
@@ -234,9 +256,11 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes("DSACryptoServiceProvider")
                     .forMethods("<init>")
                     .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
-                    .withAnyParameters()
+                    .withOptionalNamedMethodParameter("keySizeInBits", "int")
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("parameters", MethodMatcher.ANY)
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(DSA_DEPENDING_RULES);
 
     // new DSAOpenSsl() / (DSAParameters) / (int) / (IntPtr) / (SafeEvpPKeyHandle)
@@ -246,9 +270,10 @@ public final class DotNetDSA extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes("DSAOpenSsl")
                     .forMethods("<init>")
                     .shouldBeDetectedAs(new ValueActionFactory<>("DSA"))
-                    .withAnyParameters()
+                    .withOptionalNamedMethodParameter("keySizeInBits", "int")
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                    .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(DSA_DEPENDING_RULES);
 
     @Nonnull

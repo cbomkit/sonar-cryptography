@@ -27,8 +27,6 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- *
- *
  * <h2>{@value #NAME}</h2>
  *
  * <p>
@@ -55,5 +53,13 @@ public final class ECDH extends Algorithm implements KeyAgreement {
     public ECDH(@Nonnull EllipticCurve ellipticCurve) {
         this(ellipticCurve.getDetectionContext());
         this.put(ellipticCurve);
+    }
+
+    @Nonnull
+    @Override
+    public String asString() {
+        return hasChildOfType(EllipticCurve.class)
+                .map(curve -> NAME + "-" + curve.asString())
+                .orElse(NAME);
     }
 }

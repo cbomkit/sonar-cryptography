@@ -20,10 +20,16 @@
 package com.ibm.plugin.rules.detection.crossfile;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.language.java.JavaDetachedIssueReporter;
+import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
+import com.ibm.engine.model.KeySize;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.SecretKey;
 import com.ibm.plugin.TestBase;
 import java.io.File;
 import java.nio.file.Files;
@@ -34,6 +40,7 @@ import javax.annotation.Nonnull;
 import javax.tools.JavaCompiler;
 import javax.tools.ToolProvider;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIf;
 import org.sonar.java.checks.verifier.CheckVerifier;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
@@ -51,9 +58,8 @@ import org.sonar.plugins.java.api.tree.Tree;
  * to {@code .class} and passing the output directory to {@link CheckVerifier#withClassPath}.
  *
  * <p>This guards the AST-detach work across its three branches: a literal argument and a
- * field-constant argument are detached (asserted via the resolved CBOM values, since a detached
- * cross-file detection produces a node but no tree-based SonarQube issue), while a {@code new
- * byte[]} argument stays on the retained-tree path (asserted via its Noncompliant issue).
+ * field-constant argument are detached and report issues through the project sensor, while a {@code
+ * new byte[]} argument stays on the retained-tree path (asserted via its Noncompliant issue).
  */
 class CrossFileHookDetachTest extends TestBase {
 
@@ -65,9 +71,16 @@ class CrossFileHookDetachTest extends TestBase {
     private static final List<String> resolvedValues = new ArrayList<>();
 
     @Test
+    @DisabledIf(
+            value = "usesPinnedLgplAnalyzer",
+            disabledReason = "The pinned LGPL verifier predates SONARJAVA-5819")
     void crossFileDetectionAcrossDetachedAndRetainedPaths() throws Exception {
+        // Compile both fixtures together so calls resolve across files.
         resolvedValues.clear();
+        JavaDetachedIssueReporter.reset();
         File classes = compileToClasspath(WRAPPER, CALLER);
+
+        // The retained DES call is reported directly at the marked call site.
         CheckVerifier.newVerifier()
                 .onFiles(CALLER, WRAPPER)
                 .withClassPath(List.of(classes))
@@ -75,7 +88,18 @@ class CrossFileHookDetachTest extends TestBase {
                 .verifyIssues();
 
         // All three algorithms resolve cross-file into the CBOM, regardless of detach vs retain:
-        assertThat(resolvedValues).contains("AES", "Blowfish", "DES");
+        assertThat(resolvedValues).containsExactlyInAnyOrder("AES", "Blowfish", "DES");
+
+        // Detached issues are queued for the project sensor against the caller's file.
+        assertThat(JavaDetachedIssueReporter.drain())
+                .extracting(
+                        issue -> issue.inputFile().filename(),
+                        issue -> issue.location().line(),
+                        issue -> issue.location().column(),
+                        JavaDetachedIssueReporter.PendingIssue::message)
+                .containsExactlyInAnyOrder(
+                        tuple("KeyGeneratorCaller.java", 14, 44, "(SecretKey) AES"),
+                        tuple("KeyGeneratorCaller.java", 9, 39, "(SecretKey) Blowfish"));
     }
 
     @Override
@@ -83,15 +107,28 @@ class CrossFileHookDetachTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> detectionStore,
             @Nonnull List<INode> nodes) {
-        collectAlgorithmValues(detectionStore);
-    }
+        // Each caller contributes its own algorithm root and dependent key-size value.
+        assertThat(detectionStore.getDetectionValues())
+                .singleElement()
+                .isInstanceOf(Algorithm.class);
+        String algorithm = detectionStore.getDetectionValues().getFirst().asString();
+        String bits = algorithm.equals("DES") ? "56" : "128";
+        var childValues =
+                detectionStore.getChildren().stream()
+                        .flatMap(child -> child.getDetectionValues().stream())
+                        .toList();
+        assertThat(childValues)
+                .singleElement()
+                .isInstanceOf(KeySize.class)
+                .extracting(IValue::asString)
+                .isEqualTo(bits);
+        resolvedValues.add(algorithm);
 
-    private void collectAlgorithmValues(
-            @Nonnull DetectionStore<JavaCheck, Tree, Symbol, JavaFileScannerContext> store) {
-        for (IValue<Tree> value : store.getDetectionValues()) {
-            resolvedValues.add(value.asString());
-        }
-        store.getChildren().forEach(this::collectAlgorithmValues);
+        // Translation preserves the algorithm and size together on one secret key.
+        assertThat(nodes).singleElement().isInstanceOf(SecretKey.class);
+        INode key = nodes.getFirst();
+        assertThat(key.asString()).isEqualTo(algorithm);
+        assertThat(key.hasChildOfType(KeyLength.class)).map(INode::asString).contains(bits);
     }
 
     private static File compileToClasspath(String... sources) throws Exception {

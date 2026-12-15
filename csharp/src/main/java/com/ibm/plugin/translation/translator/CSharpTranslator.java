@@ -33,9 +33,11 @@ import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.engine.model.context.MacContext;
 import com.ibm.engine.model.context.PRNGContext;
+import com.ibm.engine.model.context.PrivateKeyContext;
 import com.ibm.engine.model.context.ProtocolContext;
+import com.ibm.engine.model.context.PublicKeyContext;
+import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.ITranslator;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -43,7 +45,9 @@ import com.ibm.plugin.translation.translator.contexts.CSharpCipherContextTransla
 import com.ibm.plugin.translation.translator.contexts.CSharpDigestContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpKeyContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpMacContextTranslator;
+import com.ibm.plugin.translation.translator.contexts.CSharpOpenSslContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpPRNGContextTranslator;
+import com.ibm.plugin.translation.translator.contexts.CSharpProtocolContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CSharpSignatureContextTranslator;
 import java.util.List;
 import java.util.Optional;
@@ -60,49 +64,69 @@ public class CSharpTranslator
 
     @Nonnull
     @Override
-    public Optional<INode> translate(
-            @Nonnull final IBundle bundleIdentifier,
+    protected Optional<INode> translate(
             @Nonnull final IValue<CSharpTree> value,
             @Nonnull final DetectionContext detectionValueContext,
             @Nonnull final String filePath) {
-        DetectionLocation detectionLocation =
-                getDetectionContextFrom(value.getLocation(), bundleIdentifier, filePath);
+        DetectionLocation detectionLocation = locationOf(value.getLocation(), filePath);
         if (detectionLocation == null) {
             return Optional.empty();
         }
 
+        // OpenSSL reached through P/Invoke is a flat set of static extern functions, so its rules
+        // span five of the contexts below while sharing one vocabulary and one set of constant
+        // tables. They are routed by the context property their rule sets all carry rather than by
+        // the context class, which keeps all of OpenSSL in one translator instead of adding a case
+        // to each of five. See OpenSslDetectionRules#CONTEXT_KEY.
+        if (detectionValueContext.contains(
+                com.ibm.plugin.rules.detection.openssl.OpenSslDetectionRules.CONTEXT_KEY)) {
+            return new CSharpOpenSslContextTranslator()
+                    .translate(value, detectionValueContext, detectionLocation);
+        }
+
         if (detectionValueContext.is(CipherContext.class)) {
             return new CSharpCipherContextTranslator()
-                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    .translate(value, detectionValueContext, detectionLocation);
         }
 
         if (detectionValueContext.is(DigestContext.class)) {
             return new CSharpDigestContextTranslator()
-                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    .translate(value, detectionValueContext, detectionLocation);
         }
 
         if (detectionValueContext.is(MacContext.class)) {
             return new CSharpMacContextTranslator()
-                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    .translate(value, detectionValueContext, detectionLocation);
         }
 
-        if (detectionValueContext.is(KeyContext.class)) {
+        // All four key contexts share one translator. PrivateKeyContext, PublicKeyContext and
+        // SecretKeyContext carry the same "kind" property as KeyContext — they only additionally
+        // state which kind of key the detected expression yields, which
+        // CSharpKeyContextTranslator turns into a PrivateKey/PublicKey/SecretKey wrapper. They
+        // must be listed explicitly: DetectionContext#is compares the exact class, so a
+        // SecretKeyContext does not satisfy is(KeyContext.class) despite extending it, and
+        // leaving it out drops the finding entirely rather than merely losing the key kind.
+        if (detectionValueContext.is(KeyContext.class)
+                || detectionValueContext.is(PrivateKeyContext.class)
+                || detectionValueContext.is(PublicKeyContext.class)
+                || detectionValueContext.is(SecretKeyContext.class)) {
             return new CSharpKeyContextTranslator()
-                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    .translate(value, detectionValueContext, detectionLocation);
         }
 
         if (detectionValueContext.is(SignatureContext.class)) {
             return new CSharpSignatureContextTranslator()
-                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    .translate(value, detectionValueContext, detectionLocation);
         }
 
         if (detectionValueContext.is(PRNGContext.class)) {
             return new CSharpPRNGContextTranslator()
-                    .translate(bundleIdentifier, value, detectionValueContext, detectionLocation);
+                    .translate(value, detectionValueContext, detectionLocation);
         }
 
         if (detectionValueContext.is(ProtocolContext.class)) {
-            return Optional.empty();
+            return new CSharpProtocolContextTranslator()
+                    .translate(value, detectionValueContext, detectionLocation);
         }
 
         if (detectionValueContext.is(KeyDerivationFunctionContext.class)) {
@@ -127,7 +151,7 @@ public class CSharpTranslator
 
     @Override
     @Nullable protected DetectionLocation getDetectionContextFrom(
-            @Nonnull CSharpTree location, @Nonnull IBundle bundle, @Nonnull String filePath) {
+            @Nonnull CSharpTree location, @Nullable String library, @Nonnull String filePath) {
         int lineNumber = location.getLine();
         int offset = location.getColumn();
 
@@ -138,6 +162,6 @@ public class CSharpTranslator
             keywords = List.of(creation.getTypeName());
         }
 
-        return new DetectionLocation(filePath, lineNumber, offset, keywords, bundle);
+        return new DetectionLocation(filePath, lineNumber, offset, keywords, library);
     }
 }

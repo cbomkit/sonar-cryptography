@@ -20,6 +20,7 @@
 package com.ibm.plugin.translation;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.enricher.Enricher;
 import com.ibm.mapper.ITranslationProcess;
 import com.ibm.mapper.model.INode;
@@ -37,6 +38,8 @@ import org.sonar.plugins.python.api.tree.Tree;
 
 public final class PythonTranslationProcess
         extends ITranslationProcess<PythonCheck, Tree, Symbol, PythonVisitorContext> {
+
+    private static final Enricher ENRICHER = new Enricher();
 
     public PythonTranslationProcess(@Nonnull List<IReorganizerRule> reorganizerRules) {
         super(reorganizerRules);
@@ -59,7 +62,10 @@ public final class PythonTranslationProcess
         Utils.printNodeTree("reorganised ", reorganizedValues);
 
         // 3. Enrich
-        final List<INode> enrichedValues = Enricher.enrich(reorganizedValues).stream().toList();
+        final List<INode> enrichedValues =
+                ENRICHER.enrich(
+                        RuleSets.libraryOf(rootDetectionStore.getDetectionRule()),
+                        reorganizedValues);
         Utils.printNodeTree("  enriched  ", enrichedValues);
 
         return Collections.unmodifiableCollection(enrichedValues).stream().toList();

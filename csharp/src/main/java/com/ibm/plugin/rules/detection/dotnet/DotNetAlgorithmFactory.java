@@ -37,6 +37,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -166,6 +167,7 @@ import javax.annotation.Nonnull;
  *       inventing an unverifiable table.
  * </ul>
  */
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
 
     // =========================================================================
@@ -195,7 +197,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new ModeFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.KeySize = 256  →  synthetic set_KeySize(256)
@@ -207,7 +208,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.Padding = PaddingMode.PKCS7  →  synthetic set_Padding(PaddingMode.PKCS7)
@@ -219,7 +219,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.FeedbackSize = 128  →  synthetic set_FeedbackSize(128)
@@ -231,7 +230,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>>
@@ -251,7 +249,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.CreateEncryptor(byte[] key, byte[] iv)
@@ -264,7 +261,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // key bytes
                     .withMethodParameter(MethodMatcher.ANY) // iv bytes
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.CreateDecryptor()
@@ -276,7 +272,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.CreateDecryptor(byte[] key, byte[] iv)
@@ -289,7 +284,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // key bytes
                     .withMethodParameter(MethodMatcher.ANY) // iv bytes
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCbc(plaintext, iv, padding)
@@ -304,7 +298,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCbc(plaintext, iv, destination, padding)  [output-buffer overload]
@@ -320,7 +313,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCbc(ciphertext, iv, padding)
@@ -335,7 +327,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCbc(ciphertext, iv, destination, padding)
@@ -351,7 +342,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptEcb(plaintext, padding)
@@ -365,7 +355,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptEcb(plaintext, destination, padding)
@@ -380,7 +369,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptEcb(ciphertext, padding)
@@ -394,7 +382,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptEcb(ciphertext, destination, padding)
@@ -409,7 +396,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCfb(plaintext, iv, padding, feedbackSize)
@@ -425,7 +411,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // EncryptCfb(plaintext, iv, destination, padding, feedbackSize)
@@ -442,7 +427,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCfb(ciphertext, iv, padding, feedbackSize)
@@ -458,7 +442,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // DecryptCfb(ciphertext, iv, destination, padding, feedbackSize)
@@ -475,7 +458,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize (int)
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryEncryptCbc(plaintext, iv, destination, out bytesWritten, padding)
@@ -492,7 +474,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptCbc(ciphertext, iv, destination, out bytesWritten, padding)
@@ -509,7 +490,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY) // padding
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryEncryptEcb(plaintext, destination, padding, out bytesWritten)
@@ -525,7 +505,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // out bytesWritten
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptEcb(ciphertext, destination, padding, out bytesWritten)
@@ -541,7 +520,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // out bytesWritten
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryEncryptCfb(plaintext, iv, destination, out bytesWritten, padding, feedbackSize)
@@ -559,7 +537,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // TryDecryptCfb(ciphertext, iv, destination, out bytesWritten, padding, feedbackSize)
@@ -577,7 +554,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new PaddingFactory<>())
                     .withMethodParameter(MethodMatcher.ANY) // feedbackSize
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.GenerateKey() — generates a new random key (size determined by KeySize property)
@@ -589,7 +565,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GenerateKey"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // alg.GenerateIV() — generates a new random initialization vector
@@ -601,7 +576,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("GenerateIV"))
                     .withoutParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     /**
@@ -653,7 +627,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(SYMMETRIC_ALGORITHM_DEPENDING_RULES);
 
     // HashAlgorithm.Create(string hashName) — e.g. HashAlgorithm.Create("SHA256")
@@ -665,7 +638,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new DigestContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // KeyedHashAlgorithm.Create(string algName) — e.g. KeyedHashAlgorithm.Create("HMACSHA256")
@@ -677,7 +649,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // HMAC.Create(string algorithmName) — e.g. HMAC.Create("HMACSHA256")
@@ -689,7 +660,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // AsymmetricAlgorithm.Create(string algName) — e.g. AsymmetricAlgorithm.Create("RSA")
@@ -703,7 +673,6 @@ public final class DotNetAlgorithmFactory extends DetectionRuleSet<CSharpTree> {
                     .withMethodParameter(MethodMatcher.ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new KeyContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     @Nonnull

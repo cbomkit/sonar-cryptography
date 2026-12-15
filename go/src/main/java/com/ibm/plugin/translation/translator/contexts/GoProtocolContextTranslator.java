@@ -25,7 +25,6 @@ import com.ibm.engine.model.Protocol;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.context.ProtocolContext;
-import com.ibm.engine.rule.IBundle;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoTLSVersionMapper;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
@@ -43,7 +42,6 @@ public final class GoProtocolContextTranslator implements IContextTranslation<Tr
     @Nonnull
     @Override
     public Optional<INode> translate(
-            @Nonnull IBundle bundleIdentifier,
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {

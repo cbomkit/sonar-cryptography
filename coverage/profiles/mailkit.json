@@ -1,0 +1,35 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "MailKit transport security entry points",
+  "reviewedVersions": ["4.8.0", "4.9.0", "4.10.0", "4.11.0", "4.12.0", "4.13.0", "4.14.0", "4.15.0", "4.16.0", "4.17.0", "4.18.0", "5.0.0", "5.1.0"],
+  "library": "mailkit",
+  "language": "csharp",
+  "artifact": {
+    "ecosystem": "nuget",
+    "coordinates": "MailKit"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "MailKit", "recursive": false},
+    {"name": "MailKit.Net.Smtp", "recursive": false},
+    {"name": "MailKit.Net.Imap", "recursive": false},
+    {"name": "MailKit.Net.Pop3", "recursive": false}
+  ],
+  "families": {
+    "TLS": ["MailKit.IMailService"]
+  },
+  "explicitTypes": {
+    "MailKit.Net.Smtp.SmtpClient": {"family": "TLS", "methodsOnly": true, "methods": ["Connect", "ConnectAsync"], "reason": "SMTP connection with transport security options"},
+    "MailKit.Net.Imap.ImapClient": {"family": "TLS", "methodsOnly": true, "methods": ["Connect", "ConnectAsync"], "reason": "IMAP connection with transport security options"},
+    "MailKit.Net.Pop3.Pop3Client": {"family": "TLS", "methodsOnly": true, "methods": ["Connect", "ConnectAsync"], "reason": "POP3 connection with transport security options"}
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Each mail client counts once; its Connect and ConnectAsync overloads are its entry points.",
+    "The bool useSsl overloads are listed as partial gaps because the detector rule requires a SecureSocketOptions argument.",
+    "MimeKit, renamed MimeKit.Core in 5.0, is not inspected: it only adds members inherited by SmtpDataFilter, which is outside this profile, so every release is measured from the MailKit package alone."
+  ]
+}

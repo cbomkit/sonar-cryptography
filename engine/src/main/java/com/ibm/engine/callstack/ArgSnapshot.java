@@ -26,9 +26,9 @@ import javax.annotation.Nonnull;
  * Tree-free snapshot of one argument of a detached recorded call: the value(s) it resolved to at
  * record time (while the file was still live) plus, for each, an AST-free location to report on.
  */
-public record ArgSnapshot(int index, @Nonnull List<ResolvedSnapshotValue> values) {
+public record ArgSnapshot<T>(int index, @Nonnull List<ResolvedSnapshotValue<? extends T>> values) {
 
-    /** A single resolved value plus its detached location. */
-    public record ResolvedSnapshotValue(
-            @Nonnull Object value, @Nonnull DetachedSyntaxToken location) {}
+    /** A resolved value and its concrete detached location, such as a language's saved token. */
+    public record ResolvedSnapshotValue<L extends DetachedLocation>(
+            @Nonnull Object value, @Nonnull L location) {}
 }

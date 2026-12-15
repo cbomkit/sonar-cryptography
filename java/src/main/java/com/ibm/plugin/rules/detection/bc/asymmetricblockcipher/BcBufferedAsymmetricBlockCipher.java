@@ -26,12 +26,14 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.bc.cipherparameters.BcCipherParameters;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcBufferedAsymmetricBlockCipher extends DetectionRuleSet<Tree> {
 
     /* Note that BufferedAsymmetricBlockCipher does *not* implement the AsymmetricBlockCipher interface */
@@ -46,7 +48,6 @@ public final class BcBufferedAsymmetricBlockCipher extends DetectionRuleSet<Tree
                     .withMethodParameter("org.bouncycastle.crypto.CipherParameters")
                     .addDependingDetectionRules(RuleSets.rulesOf(BcCipherParameters.class))
                     .buildForContext(new CipherContext(Map.of("kind", "ENCRYPTION_STATUS")))
-                    .inBundle(() -> "Bc")
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONSTRUCTOR =
@@ -59,7 +60,6 @@ public final class BcBufferedAsymmetricBlockCipher extends DetectionRuleSet<Tree
                     .addDependingDetectionRules(RuleSets.rulesOf(BcAsymmetricBlockCipher.class))
                     .buildForContext(
                             new CipherContext(Map.of("kind", "ASYMMETRIC_BUFFERED_BLOCK_CIPHER")))
-                    .inBundle(() -> "Bc")
                     .withDependingDetectionRules(List.of(INIT));
 
     @Nonnull

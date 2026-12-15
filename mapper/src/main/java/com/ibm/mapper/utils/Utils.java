@@ -47,28 +47,27 @@ public final class Utils {
 
     private static void printNodes(
             @Nonnull final String step, int tabs, @Nonnull Collection<INode> nodes) {
-        nodes.forEach(
-                node -> {
-                    LOGGER.debug(
-                            "[{}] {}{}({}) {}",
-                            step,
-                            "   ".repeat(Math.max(0, tabs)),
-                            tabs > 0 ? "└─ " : "",
-                            node.getKind().getSimpleName(),
-                            node.asString());
-                    if (node instanceof IAssetCollection<?>) {
-                        IAssetCollection<INode> collection = (IAssetCollection<INode>) node;
-                        printNodes(step, tabs + 1, collection.getCollection());
-                        if (node.hasChildren()) {
-                            printNodes(step, tabs + 2, node.getChildren().values());
-                        }
-                        return;
-                    }
+        nodes.forEach(node -> {
+            LOGGER.debug(
+                    "[{}] {}{}({}) {}",
+                    step,
+                    "   ".repeat(Math.max(0, tabs)),
+                    tabs > 0 ? "└─ " : "",
+                    node.getKind().getSimpleName(),
+                    node.asString());
+            if (node instanceof IAssetCollection<?>) {
+                IAssetCollection<INode> collection = (IAssetCollection<INode>) node;
+                printNodes(step, tabs + 1, collection.getCollection());
+                if (node.hasChildren()) {
+                    printNodes(step, tabs + 2, node.getChildren().values());
+                }
+                return;
+            }
 
-                    if (node.hasChildren()) {
-                        printNodes(step, tabs + 1, node.getChildren().values());
-                    }
-                });
+            if (node.hasChildren()) {
+                printNodes(step, tabs + 1, node.getChildren().values());
+            }
+        });
     }
 
     @Nonnull

@@ -41,7 +41,6 @@ new DetectionRuleBuilder<T>()
          [.addDependingDetectionRules(detectionRules)]?
      ]+
      .buildForContext(detectionValueContext)
-     .inBundle(bundle)
      .withDependingDetectionRules(detectionRules) | .withoutDependingDetectionRules()
 ```
 
@@ -118,7 +117,6 @@ new DetectionRuleBuilder<Tree>()
     .withNamedMethodParameter("b", "int")
     .withOptionalNamedMethodParameter("c", "str")
     .buildForContext(new DigestContext())
-    .inBundle(() -> "Test")
     .withoutDependingDetectionRules();
 ```
 
@@ -130,12 +128,27 @@ wrong-type optional parameter is skipped while the rest of the rule can still fi
 rules. Extra unknown keyword arguments are ignored. Positional-only rules continue using
 their existing matcher.
 
-The C# binder (`CSharpNamedArgumentBinder`) follows the same keyword-first, positional-fallback
-resolution, using C# named arguments (`Foo.F(a: x, b: y)`). It rejects the call if it has fewer
-arguments than mandatory parameters or if a required named parameter cannot be resolved. Unlike
-the Python binder, it does not check parameter types, since C# detection has no semantic type
-resolution, and a `withMethodParameter` declaration in a mixed rule is matched by index whether
-or not the argument at that index is named.
+The C# binder (`CSharpNamedArgumentBinder`) uses C# named arguments (`Foo.F(a: x, b: y)`) and
+performs the overload resolution the C# frontend has no semantic model for. It fills each declared
+parameter in three steps, first match wins: by keyword, wherever the argument sits in the call; by
+position, but only when that argument carries no keyword of its own and its inferred type is not
+definitely incompatible with the declared type; and failing both, by declared type, when exactly
+one unclaimed argument can supply it. An argument already taken by one parameter is never offered
+to another, so one value can never fill two slots.
+
+The third step is what separates two .NET overloads that share an arity but order their parameters
+differently, which happens throughout `System.Security.Cryptography`: `RSA.SignData` moves the hash
+and padding from indices one and two to three and four depending on the overload. It relies on
+`CSharpTypeInference`, a syntactic type inference with three levels of strictness. The permissive
+one feeds the `MethodMatcher`, where a wrong rejection loses the whole detection; the other two
+feed this binder, where a wrong rejection only leaves one parameter uncaptured while a wrong
+acceptance would attach a value to the wrong parameter.
+
+A call is accepted only when its argument count lies in the band `[required, declared]`, where
+`required` counts the positional and non-optional named parameters. Because .NET overloads are
+distinguished by arity, that band is what keeps one rule per overload from also matching a sibling
+overload. A required parameter that cannot be filled rejects the call outright, since that means
+the call is a different overload than the rule describes.
 
 Then, `buildForContext(DetectionContext detectionValueContext)` defines the detection context ([`DetectionContext`](../engine/src/main/java/com/ibm/engine/model/context/DetectionContext.java)) for all the detected values of your rule (but detections from dependent rules have their own context).
 A detection context is therefore linked to each detected value, and is designed to categorize your findings and to help you carry additional information that is not present in the detected value.
@@ -145,9 +158,7 @@ In the second case, using `buildForContext(new SecretKeyContext())`, you can cap
 Additionally, you can add more precise information in your context if necessary, using the constructor `DetectionContext(@Nonnull Map<String, String> properties)` to add (multiple) properties to any context.
 For example, to specify that your AES cipher is a block cipher, you can use the specific context `buildForContext(new CipherContext(Map.of("kind", "BLOCK_CIPHER"))`. This context first coarsely categorizes your finding as related to ciphers, and specifies more precisely that it is a block cipher.
 
-After, we have `inBundle(IBundle bundle)` that requires us to link our rule to a bundle identifier ([`IBundle`](../engine/src/main/java/com/ibm/engine/rule/IBundle.java)).
-We typically use a short identifier of the cryptography library for the bundle, like "Jca" for JCA and "Bc" for BouncyCastle.
-This will then be useful when we translate the detected findings: we use the bundle identifier to distinguish between the cryptography libraries and apply an adequate translation.
+A rule does not name its library itself: the [`DetectionRuleSet`](../engine/src/main/java/com/ibm/engine/rule/DetectionRuleSet.java) that declares it does, with [`@LibraryVersions`](../engine/src/main/java/com/ibm/engine/rule/version/LibraryVersions.java) (see [below](#rules-for-apis-that-only-some-library-releases-have)). That one annotation is what the engine selects rules by, what translators and enrichers use to tell libraries apart (`DetectionLocation.libraryIfAny()`), and what the CBOM records.
 
 And finally, we can finish the specification of the detection rules by adding top level dependent detection rules with `withDependingDetectionRules(List<IDetectionRule<T>> detectionRules)` (or not, using `withoutDependingDetectionRules()` instead).
 These are similar to the parameter dependent rules, but instead of applying these rules on a parameter, they are applied to the object itself, i.e. to the object with which the rule matched in the first place[^2].
@@ -185,7 +196,6 @@ new DetectionRuleBuilder<Tree>()
         .shouldBeDetectedAs(new BlockSizeFactory<>(Size.UnitType.BIT))
         .asChildOfParameterWithId(-1)
     .buildForContext(context)
-    .inBundle(() -> "Bc")
     .withDependingDetectionRules(RuleSets.rulesOf(BcBlockCipherInit.class));
 ```
 
@@ -216,7 +226,6 @@ new DetectionRuleBuilder<T>()
     .shouldBeDetectedAs(actionFactory)
     .withoutParameters() | withAnyParameters()
     .buildForContext(detectionValueContext)
-    .inBundle(bundle)
     .withDependingDetectionRules(detectionRules) | .withoutDependingDetectionRules()
 ```
 
@@ -225,6 +234,44 @@ You can also use `withAnyParameters()` at the same place, this time to indicate 
 
 With these two special steps, you cannot capture any information related to the parameters.
 This is why these steps are available **only** when you specify a top level detection (using `shouldBeDetectedAs(IActionFactory<T> actionFactory)`).
+
+### Rules for APIs that only some library releases have
+
+Libraries add, move and remove classes between releases. Bouncy Castle 1.84, for example, copied `MLDSASigner` from `org.bouncycastle.pqc.crypto.mldsa` to `org.bouncycastle.crypto.signers`, and 1.86 removed the original. Keep the rules for older releases, because the scanned code may still use one; mark instead which releases each rule set targets, with [`@LibraryVersions`](../engine/src/main/java/com/ibm/engine/rule/version/LibraryVersions.java):
+
+```java
+public final class BcMLDSASigner extends DetectionRuleSet<Tree> {
+
+    @LibraryVersions(library = "bcprov", since = "1.79", until = "1.86", note = "removed from pqc.crypto.mldsa")
+    static final class From179Until186 extends DetectionRuleSet<Tree> { /* rules for pqc.crypto.mldsa.MLDSASigner */ }
+
+    @LibraryVersions(library = "bcprov", since = "1.84", note = "copied to crypto.signers")
+    static final class Since184 extends DetectionRuleSet<Tree> { /* rules for crypto.signers.MLDSASigner */ }
+
+    @Override
+    protected List<IDetectionRule<Tree>> buildRules() {
+        return Stream.of(From179Until186.class, Since184.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+}
+```
+
+- The range is half-open, `[since, until)`: `since` is the first release with the API, `until` the first one without it. Leave a bound out for an open range. Versions are dot-separated numbers.
+- Set `until` only once a release has removed or moved the API, to that release. While the newest release still has the API, leave `until` out. Each bound then records a past change, so a new library release never requires raising one; it only requires adding an `until` where it removes something.
+- Tag every rule set that declares rules, with no bounds where the API never changed (`@LibraryVersions(library = "bcprov", note = "every release")`), so an analysis that does not list the library skips all its rules. The annotation is the only place a rule's library is declared: the engine selects by it, and translators and enrichers that differ by library read it from the location (`DetectionLocation.libraryIfAny()`). Use the library's package-manager name as its id (`spring-security`, `nimbus-jose-jwt`), one id per separately versioned library.
+- Mark an API the runtime provides as a platform: `@LibraryVersions(library = "jdk", platform = true, note = "every release")`. The platform ids are `jdk`, `servlet` and `jax-rs` in Java, `go` in Go, and `dotnet`, `dotnet-framework` (APIs only .NET Framework has) and `windows` in C#. A platform's rule sets run under any selection that does not name the platform, so a scan for `bcprov@1.81` still runs the JCA rules. Naming it, e.g. `go@1.22`, also selects by the set's range, so give a platform's set a `since` where its API was added in a release the platform's range test checks. [`GoPlatformRangeTest`](../go/src/test/java/com/ibm/plugin/rules/detection/version/GoPlatformRangeTest.java) checks the `go` ranges from Go 1.21 on against Go's `api/go1.N.txt` files, and [`DotNetPlatformRangeTest`](../csharp/src/test/java/com/ibm/plugin/rules/detection/version/DotNetPlatformRangeTest.java) the `dotnet` ranges from .NET 6 on against the reference packs, and which types only .NET Framework has. A .NET type that also ships as a NuGet package for earlier targets (`OUT_OF_BAND` there) stays unbounded. Both pin their data by SHA-256 (`go-api.properties`, `dotnet-ref.properties`) and fetch it into the local Maven repository, as the Java test jars are. To check a new release, pin its file or package and add it to the fetch in the module's `pom.xml`. Only registries that just combine other sets may leave the annotation out; a rule set with rules of its own and no annotation does not run once any library is listed.
+- Each rule set carries one range. When a role mixes ranges, give each range a nested class, named after its bounds (`AllReleases`, `Until184`, `Since181`, `From179Until186`), and let the enclosing set list them all. A class that moved appears once per package, each in the nested class of the range it lived there.
+- Build nested sets through `RuleSets.rulesOf` (or `RuleSet.of(...).withOverrides(...)` for a `ContextualDetectionRuleSet`), so each rule stays attributed to the set that declares it: `RuleSets.declaringRuleSet(rule)` then returns that set, and `RuleSets.versionsOf(set)` its range.
+
+For Bouncy Castle, [`BouncyCastleVersionRangeTest`](../java/src/test/java/com/ibm/plugin/rules/detection/bc/BouncyCastleVersionRangeTest.java) checks every range against the classes each release in `BouncyCastleJars.RELEASES` ships. A rule applies to the releases that ship every Bouncy Castle type it names; a set's range must cover exactly those releases, a set without bounds may only name classes every release ships, and every set must name `bcprov`. Each bound must be one of the releases the test checks, so a guessed `until` beyond the newest one fails. To add a release, pin its jar's SHA-256 in [`java/src/test/resources/test-jars.properties`](../java/src/test/resources/test-jars.properties), add a matching `<test-jar>` call to the `fetch-test-jars` execution in [`java/pom.xml`](../java/pom.xml), and append the version to `BouncyCastleJars.RELEASES`; the test then lists every rule set the release affects.
+
+The ranges take effect in two ways:
+
+- **Selection.** When an analysis is given the releases a project uses (`sonar.cryptoScanner.libraries=bcprov@1.81` in the plugin, `ScannerService.setLibraries(...)` in the standalone library), a library's rule set runs only if that library is given and its range includes the given release. A platform's rule set runs unless its platform is given with a release outside its range. With nothing given, every rule runs. The engine applies this wherever it starts or follows a rule: a top-level rule in `DetectionExecutive`, and the rules a finding leads to, through its calls, parameters and hooks, in `Handler.selected(...)`. The selection is held for the running analysis in [`LibrarySelections`](../engine/src/main/java/com/ibm/engine/rule/version/LibrarySelections.java), per language support class where the standalone library scans languages concurrently. The library ids a user can select are the ones the rule sets declare in `@LibraryVersions`, collected while rule sets are built (`RuleSets.declaredLibraries()`), so a new library needs no registration beyond its annotations. A language module therefore exposes `buildDetectionRules()`, which the plugin calls for every available language before it reads the setting.
+- **The CBOM.** Each finding of a library's rule set records the library and range on its location (`DetectionLocation.libraryRange()`), and the CBOM writes it as a `cbomkit:library` component property in Maven range notation, e.g. `bcprov@[1.84,)` or `bcprov@(,1.87)` (`bcprov@*` for a set tagged without a range). Platform findings record no range. A component that a platform rule found too also lists `*`, so the ranges never suggest the asset depends on those releases alone. Translators build locations through `ITranslator.locationOf(...)`, which attaches the range, so a language needs no code of its own for this either.
+
+Detecting the release from the project's build is not supported yet ([#650](https://github.com/cbomkit/sonar-cryptography/issues/650)).
 
 ## Translating findings of a detection rule
 

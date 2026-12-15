@@ -19,7 +19,6 @@
  */
 package com.ibm.plugin.rules.detection;
 
-import com.ibm.common.IObserver;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
 import com.ibm.engine.language.csharp.CSharpCheck;
@@ -47,9 +46,7 @@ import javax.annotation.Nonnull;
  * every method body via {@link CSharpCheck#scan}, and translates findings to {@link INode} objects.
  */
 public abstract class CSharpBaseDetectionRule
-        implements CSharpCheck,
-                IObserver<Finding<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>>,
-                IReportableDetectionRule<CSharpTree> {
+        implements CSharpCheck, IReportableDetectionRule<CSharpTree> {
 
     private final boolean isInventory;
     @Nonnull protected final CSharpTranslationProcess csharpTranslationProcess;
@@ -71,20 +68,38 @@ public abstract class CSharpBaseDetectionRule
         this.csharpTranslationProcess = new CSharpTranslationProcess(reorganizerRules);
     }
 
+    /**
+     * Runs every detection rule against every call site in the block, one detection at a time.
+     *
+     * <p>The dispatch is per statement rather than per block on purpose. A {@code
+     * DetectionExecutive} owns a single root {@link com.ibm.engine.detection.DetectionStore}, and a
+     * store holds the parameters of one call. Handing it a whole method body made every matching
+     * call in that body share one store, so of three {@code ECDsa.Create(ECCurve.NamedCurves.X)}
+     * calls in one method only the first kept its curve and the other two came out bare. Java
+     * subscribes to {@code METHOD_INVOCATION}/{@code NEW_CLASS} nodes and Python to call
+     * expressions, so both already get one store per call site; this brings C# in line.
+     *
+     * <p>Depending rules are unaffected: they are followed from {@code
+     * ILanguageSupport#getEnclosingMethod}, which resolves the block from the call node itself, so
+     * variable tracking still sees the entire method body.
+     */
     @Override
     public void scan(@Nonnull CSharpScanContext scanContext, @Nonnull CSharpBlockTree blockTree) {
-        detectionRules.forEach(
-                rule -> {
-                    DetectionExecutive<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>
-                            detectionExecutive =
-                                    CSharpAggregator.getLanguageSupport()
-                                            .createDetectionExecutive(blockTree, rule, scanContext);
-                    detectionExecutive.subscribe(this);
-                    detectionExecutive.start();
-                });
+        for (CSharpTree statement : blockTree.getStatements()) {
+            detectionRules.forEach(rule -> {
+                // Give each rule its own detection store for this statement.
+                DetectionExecutive<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext>
+                        detectionExecutive =
+                                CSharpAggregator.getLanguageSupport()
+                                        .createDetectionExecutive(statement, rule, scanContext);
+
+                // Attach the finding callback before starting the rule.
+                detectionExecutive.subscribe(this::update);
+                detectionExecutive.start();
+            });
+        }
     }
 
-    @Override
     public void update(
             @Nonnull Finding<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> finding) {
         List<INode> nodes = csharpTranslationProcess.initiate(finding.detectionStore());
@@ -92,11 +107,10 @@ public abstract class CSharpBaseDetectionRule
             CSharpAggregator.addNodes(nodes);
         }
         this.report(finding.getMarkerTree(), nodes)
-                .forEach(
-                        issue ->
-                                finding.detectionStore()
-                                        .getScanContext()
-                                        .reportIssue(this, issue.tree(), issue.message()));
+                .forEach(issue ->
+                        finding.detectionStore()
+                                .getScanContext()
+                                .reportIssue(this, issue.tree(), issue.message()));
     }
 
     @Override

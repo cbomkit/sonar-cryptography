@@ -42,6 +42,12 @@ public abstract class SizeFactory<T> {
     protected Optional<IValue<T>> apply(
             @Nonnull ResolvedValue<Object, T> objectTResolvedValue,
             @Nonnull BiFunction<Integer, T, IValue<T>> createSize) {
+        // A negative length can wrap to zero or a positive value during byte-to-bit conversion.
+        if (objectTResolvedValue.value() instanceof Integer length && length < 0) {
+            return Optional.empty();
+        }
+
+        // Convert the resolved size using the unit declared by the rule.
         return switch (this.interpretAsUnitType) {
             case BYTE ->
                     Utils.byteSizeValueToBitSizeInteger(objectTResolvedValue)

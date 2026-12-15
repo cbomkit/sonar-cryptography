@@ -25,6 +25,7 @@ import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
 import com.ibm.mapper.model.algorithms.ascon.AsconHash;
@@ -54,7 +55,7 @@ import org.junit.jupiter.api.Test;
 class AlgorithmSchemaConformanceTest {
 
     static final DetectionLocation TEST =
-            new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "TEST");
+            new DetectionLocation("testfile", 1, 1, List.of("test"), "TEST");
 
     /** Matches the hash/digest names this project emits (SHA-256, SHA3-512, MD5, RIPEMD-160, …). */
     private static final String HASH =
@@ -91,6 +92,7 @@ class AlgorithmSchemaConformanceTest {
                     Map.entry("padding", "[A-Za-z0-9]+"),
                     Map.entry("kdf", "[A-Za-z0-9\\-]+"),
                     Map.entry("mac", "[A-Za-z0-9\\-]+"),
+                    Map.entry("cost", "\\d+"),
                     Map.entry("namedGroup", "[A-Za-z0-9.\\-]+"));
 
     /** Translates a CycloneDX pattern-format string into an anchored-free Java regex body. */
@@ -214,8 +216,58 @@ class AlgorithmSchemaConformanceTest {
         assertConforms("ECDSA[-{ellipticCurve}][-{hashAlgorithm}]", ecdsa);
 
         assertConforms("ML-DSA-(44|65|87)", new MLDSA(65, TEST));
+        final String hashMlDsa = "HashML-DSA-(44|65|87)[-{hashAlgorithm}]";
+        assertConforms(hashMlDsa, new HashMLDSA(44, new SHA2(512, TEST)));
+        // the digest is optional in the pattern, and not yet known before enrichment
+        assertConforms(hashMlDsa, new HashMLDSA(87, TEST));
+        // a digest hashing the message before pure ML-DSA signs it is not in the name
+        final MLDSA digested = new MLDSA(65, TEST);
+        digested.put(new SHA2(512, TEST));
+        assertConforms("ML-DSA-(44|65|87)", digested);
         assertConforms("ML-KEM-(512|768|1024)", new MLKEM(768, TEST));
         assertConforms("FFMQV[-{namedGroup}]", new MQV(TEST));
+        assertConforms("x25519|x448", new X25519(TEST));
+        assertConforms("x25519|x448", new X448(TEST));
+    }
+
+    @Test
+    void slhDsaConforms() {
+        final String pure = "SLH-DSA-(SHA2|SHAKE)-(128s|128f|192s|192f|256s|256f)";
+        assertConforms(pure, new SPHINCSPlus("SHA2-128s", TEST));
+        assertConforms(pure, new SPHINCSPlus("SHAKE-256f", TEST));
+
+        // a digest hashing the message before pure SLH-DSA signs it is not in the name
+        final SPHINCSPlus digested = new SPHINCSPlus("SHA2-128s", TEST);
+        digested.put(new SHA2(256, TEST));
+        assertConforms(pure, digested);
+
+        final HashSLHDSA preHash = new HashSLHDSA("SHA2-256f", TEST);
+        preHash.put(new SHA2(512, TEST));
+        final String hashPattern =
+                "HashSLH-DSA-(SHA2|SHAKE)-(128s|128f|192s|192f|256s|256f)[-{hashAlgorithm}]";
+        assertConforms(hashPattern, preHash);
+
+        final HashSLHDSA shakePreHash = new HashSLHDSA("SHAKE-128s", TEST);
+        shakePreHash.put(new SHAKE(128, TEST));
+        assertConforms(hashPattern, shakePreHash);
+
+        // the digest is optional in the pattern, and not yet known before enrichment
+        assertConforms(hashPattern, new HashSLHDSA("SHA2-128s", TEST));
+    }
+
+    @Test
+    void passwordHashesConform() {
+        final BCrypt bcrypt = new BCrypt(TEST);
+        bcrypt.put(new ParameterSetIdentifier("12", TEST));
+        assertConforms("bcrypt[-{cost}]", bcrypt);
+        assertConforms("bcrypt[-{cost}]", new BCrypt(TEST));
+
+        final String argon2 =
+                "Argon2(id|i|d)[-{memoryKiB}][-{passes}][-{parallelism}][-{saltLenBytes}]"
+                        + "[-{secretLenBytes}][-{associatedDataLenBytes}][-{tagLenBytes}]";
+        assertConforms(argon2, new Argon2("id", TEST));
+        assertConforms(argon2, new Argon2("i", TEST));
+        assertConforms(argon2, new Argon2("d", TEST));
     }
 
     @Test

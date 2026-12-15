@@ -20,8 +20,9 @@
 package com.ibm.engine.detection;
 
 import com.ibm.engine.model.IValue;
-import com.ibm.engine.rule.IBundle;
+import com.ibm.engine.rule.RuleSets;
 import java.util.List;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 
 public record Finding<R, T, S, P>(@Nonnull DetectionStore<R, T, S, P> detectionStore) {
@@ -30,9 +31,10 @@ public record Finding<R, T, S, P>(@Nonnull DetectionStore<R, T, S, P> detectionS
         return detectionStore.getLevel();
     }
 
+    /** The library or platform of the rule set that declares the finding's rule. */
     @Nonnull
-    public IBundle bundle() {
-        return detectionStore.getDetectionRule().bundle();
+    public Optional<String> library() {
+        return RuleSets.libraryOf(detectionStore.getDetectionRule());
     }
 
     @Nonnull
@@ -59,10 +61,8 @@ public record Finding<R, T, S, P>(@Nonnull DetectionStore<R, T, S, P> detectionS
 
     private int calculateHashCodeForChildren(@Nonnull List<DetectionStore<R, T, S, P>> children) {
         return children.stream()
-                .map(
-                        store ->
-                                31 * store.hashCode()
-                                        + calculateHashCodeForChildren(store.getChildren()))
+                .map(store ->
+                        31 * store.hashCode() + calculateHashCodeForChildren(store.getChildren()))
                 .mapToInt(Integer::intValue)
                 .sum();
     }

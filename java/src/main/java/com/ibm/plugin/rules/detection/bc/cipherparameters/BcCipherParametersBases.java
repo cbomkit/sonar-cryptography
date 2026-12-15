@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection.bc.cipherparameters;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -33,6 +34,7 @@ import org.sonar.plugins.java.api.tree.Tree;
  * the full set that contains those same wrapper rules. This replaces the former {@code
  * BcCipherParameters.bases()} accessor.
  */
+@LibraryVersions(library = "bcprov", note = "every release")
 public final class BcCipherParametersBases extends DetectionRuleSet<Tree> {
 
     @Nonnull
@@ -54,7 +56,9 @@ public final class BcCipherParametersBases extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(BcMLKEMPublicKeyParameters.class).stream(),
                         RuleSets.rulesOf(BcMLDSAKeyParameters.class).stream(),
                         RuleSets.rulesOf(BcMLDSAPrivateKeyParameters.class).stream(),
-                        RuleSets.rulesOf(BcMLDSAPublicKeyParameters.class).stream())
+                        RuleSets.rulesOf(BcMLDSAPublicKeyParameters.class).stream(),
+                        RuleSets.rulesOf(BcPQCSignerKeyParameters.class).stream(),
+                        RuleSets.rulesOf(BcRelocatedMLKeyParameters.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

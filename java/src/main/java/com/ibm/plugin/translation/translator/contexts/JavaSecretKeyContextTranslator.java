@@ -51,16 +51,15 @@ public final class JavaSecretKeyContextTranslator extends JavaAbstractLibraryTra
             return jcaAlgorithmMapper
                     .parse(algorithm.asString(), detectionLocation)
                     .map(com.ibm.mapper.model.Algorithm.class::cast)
-                    .map(
-                            algo -> {
-                                // Add appropriate functionality based on algorithm type
-                                if (algo instanceof KeyDerivationFunction) {
-                                    algo.put(new KeyDerivation(detectionLocation));
-                                } else {
-                                    algo.put(new KeyGeneration(detectionLocation));
-                                }
-                                return algo;
-                            })
+                    .map(algo -> {
+                        // Add appropriate functionality based on algorithm type
+                        if (algo instanceof KeyDerivationFunction) {
+                            algo.put(new KeyDerivation(detectionLocation));
+                        } else {
+                            algo.put(new KeyGeneration(detectionLocation));
+                        }
+                        return algo;
+                    })
                     .map(SecretKey::new);
         } else if (value instanceof KeySize<Tree> keySize) {
             KeyLength keyLength = new KeyLength(keySize.getValue(), detectionLocation);

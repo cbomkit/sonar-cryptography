@@ -27,6 +27,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.ibm.engine.language.csharp.antlr.CSharpLexer;
 import com.ibm.engine.language.csharp.antlr.CSharpParser;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.TestInputFileBuilder;
 import java.nio.charset.StandardCharsets;
 import org.antlr.v4.runtime.CharStreams;
 import org.antlr.v4.runtime.CommonTokenStream;
@@ -35,7 +36,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.batch.fs.InputFile;
-import org.sonar.api.batch.fs.internal.TestInputFileBuilder;
 
 /**
  * Verifies that {@link CSharpParserErrorListener} emits a WARN log when the ANTLR parser encounters
@@ -60,8 +60,13 @@ class CSharpParserErrorListenerTest {
     }
 
     @Test
-    void warningIsLoggedForMalformedCSharp() {
-        // Incomplete C# — missing closing braces triggers a parse error
+    void errorsAreCollectedAndLoggedOnFlush() {
+        // Incomplete C# — missing closing braces triggers a parse error.
+        //
+        // The listener collects rather than logs on the spot, because a file may be parsed twice:
+        // once with every conditional branch active and, if that fails, once with a single branch
+        // per chain. Only the attempt that is kept should report, so the caller flushes that one.
+        // See CryptoCSharpSensor#parseContent and CSharpConditionalDirectives.
         String brokenCode = "class Foo { void Bar() { Aes.Create();";
 
         InputFile inputFile =
@@ -72,24 +77,31 @@ class CSharpParserErrorListenerTest {
                         .setType(InputFile.Type.MAIN)
                         .build();
 
+        CSharpParserErrorListener listener = new CSharpParserErrorListener(inputFile);
+
         CSharpLexer lexer =
                 new CSharpLexer(CharStreams.fromString(brokenCode, inputFile.toString()));
         lexer.removeErrorListeners();
-        lexer.addErrorListener(new CSharpParserErrorListener(inputFile));
+        lexer.addErrorListener(listener);
 
         CommonTokenStream tokens = new CommonTokenStream(lexer);
         CSharpParser parser = new CSharpParser(tokens);
         parser.removeErrorListeners();
-        parser.addErrorListener(new CSharpParserErrorListener(inputFile));
+        parser.addErrorListener(listener);
 
         parser.compilation_unit();
 
+        // Collected, so the caller can compare two parse attempts, and nothing logged yet.
+        assertThat(listener.errorCount()).isPositive();
+        assertThat(listAppender.list).isEmpty();
+
+        listener.flushToLog();
+
         assertThat(listAppender.list)
                 .isNotEmpty()
-                .anyMatch(
-                        event ->
-                                event.getLevel() == Level.WARN
-                                        && event.getFormattedMessage().contains("Parse error"));
+                .anyMatch(event ->
+                        event.getLevel() == Level.WARN
+                                && event.getFormattedMessage().contains("Parse error"));
     }
 
     @Test

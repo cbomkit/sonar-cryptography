@@ -22,9 +22,12 @@ package com.ibm.plugin.rules.detection.jca;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.jca.algorithmparametergenerator.JcaAlgorithmParameterGeneratorGetInstance;
 import com.ibm.plugin.rules.detection.jca.cipher.JcaCipherGetInstance;
 import com.ibm.plugin.rules.detection.jca.digest.JcaDigest;
+import com.ibm.plugin.rules.detection.jca.kdf.JcaKDFGetInstance;
+import com.ibm.plugin.rules.detection.jca.kem.JcaKEMGetInstance;
 import com.ibm.plugin.rules.detection.jca.keyagreement.JcaKeyAgreementGetInstance;
 import com.ibm.plugin.rules.detection.jca.keyfactory.JcaKeyFactoryGetInstance;
 import com.ibm.plugin.rules.detection.jca.keyfactory.JcaSecretKeyFactoryGetInstance;
@@ -38,6 +41,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaDetectionRules extends DetectionRuleSet<Tree> {
 
     @Nonnull
@@ -62,7 +66,11 @@ public final class JcaDetectionRules extends DetectionRuleSet<Tree> {
                         // algorithm
                         RuleSets.rulesOf(JcaAlgorithmParameterGeneratorGetInstance.class).stream(),
                         // key agreement
-                        RuleSets.rulesOf(JcaKeyAgreementGetInstance.class).stream())
+                        RuleSets.rulesOf(JcaKeyAgreementGetInstance.class).stream(),
+                        // key encapsulation
+                        RuleSets.rulesOf(JcaKEMGetInstance.class).stream(),
+                        // key derivation
+                        RuleSets.rulesOf(JcaKDFGetInstance.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

@@ -30,6 +30,7 @@ import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.curves.Secp384r1;
 import com.ibm.mapper.model.curves.Secp521r1;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -44,10 +45,15 @@ public final class JcaCurveMapper implements IMapper {
             return Optional.empty();
         }
 
-        return switch (str.toUpperCase().trim()) {
+        return switch (str.toUpperCase(Locale.ROOT).trim()) {
             case "ED25519" -> Optional.of(new Ed25519(detectionLocation));
             case "ED448" -> Optional.of(new Ed448(detectionLocation));
-            case "SECP256R1" ->
+            case "SECP256R1",
+                    "NIST P-256",
+                    "X9.62 PRIME256V1",
+                    "1.2.840.10045.3.1.7",
+                    "PRIME256V1",
+                    "P-256" ->
                     Optional.of(new EllipticCurveAlgorithm(new Secp256r1(detectionLocation)));
             case "SECP384R1" ->
                     Optional.of(new EllipticCurveAlgorithm(new Secp384r1(detectionLocation)));

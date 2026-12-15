@@ -12,8 +12,6 @@
   <artifactId>csharp</artifactId>
 
   <properties>
-    <maven.compiler.source>17</maven.compiler.source>
-    <maven.compiler.target>17</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
 
@@ -39,6 +37,108 @@
       <version>2.0.0-SNAPSHOT</version>
       <scope>compile</scope>
     </dependency>
+    <!-- ANTLR4 runtime for C# parsing -->
+    <dependency>
+      <groupId>org.antlr</groupId>
+      <artifactId>antlr4-runtime</artifactId>
+      <version>4.13.2</version>
+    </dependency>
+    <!-- Pre-built C# ANTLR lexer/parser (published from github.com/fynnth/cbomkit-csharp-parser) -->
+    <dependency>
+      <groupId>io.github.fynnth</groupId>
+      <artifactId>cbomkit-csharp-parser</artifactId>
+      <version>0.1.3</version>
+    </dependency>
+    <dependency>
+      <groupId>org.sonarsource.scanner.engine</groupId>
+      <artifactId>sensor-test-fixtures</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
+
+  <build>
+    <plugins>
+      <plugin>
+        <!-- The .NET reference packs, which DotNetPlatformRangeTest checks the dotnet rule sets'
+             ranges against. None is checked in: each is pinned by SHA-256 in
+             src/test/resources/dotnet-ref.properties, cached in the local Maven repository at
+             nuget/<package>/<version>/ and copied from there into target/dotnet-ref, as
+             java/pom.xml does for its test jars. It is downloaded from nuget.org only when the
+             cached copy is missing or does not match its pin, through a .part file moved into the
+             cache only once its digest matches. After one online build, offline builds (-o) need
+             no network. -->
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-antrun-plugin</artifactId>
+        <version>3.2.0</version>
+        <executions>
+          <execution>
+            <id>fetch-dotnet-ref</id>
+            <phase>generate-test-resources</phase>
+            <goals>
+              <goal>run</goal>
+            </goals>
+            <configuration>
+              <target xmlns:if="ant:if" xmlns:unless="ant:unless">
+                <loadproperties srcFile="${project.basedir}/src/test/resources/dotnet-ref.properties"
+                                prefix="dotnet-ref.sha256."/>
+                <mkdir dir="${project.build.directory}/dotnet-ref"/>
+                <macrodef name="nupkg">
+                  <attribute name="package"/>
+                  <attribute name="version"/>
+                  <sequential>
+                    <local name="np.dir"/>
+                    <local name="np.path"/>
+                    <local name="np.sha256"/>
+                    <local name="np.cached"/>
+                    <local name="np.fetched"/>
+                    <fail message="@{package}.@{version}.nupkg has no SHA-256 in src/test/resources/dotnet-ref.properties">
+                      <condition>
+                        <not><isset property="dotnet-ref.sha256.@{package}.@{version}.nupkg"/></not>
+                      </condition>
+                    </fail>
+                    <property name="np.sha256" value="${dotnet-ref.sha256.@{package}.@{version}.nupkg}"/>
+                    <property name="np.dir" value="${settings.localRepository}/nuget/@{package}/@{version}"/>
+                    <property name="np.path" value="${np.dir}/@{package}.@{version}.nupkg"/>
+                    <condition property="np.cached">
+                      <and>
+                        <available file="${np.path}"/>
+                        <checksum file="${np.path}" algorithm="SHA-256" property="${np.sha256}"/>
+                      </and>
+                    </condition>
+                    <sequential unless:set="np.cached">
+                      <mkdir dir="${np.dir}"/>
+                      <delete file="${np.path}.part" quiet="true"/>
+                      <get src="https://api.nuget.org/v3-flatcontainer/@{package}/@{version}/@{package}.@{version}.nupkg"
+                           dest="${np.path}.part" ignoreerrors="true" maxtime="300" retries="3"/>
+                      <condition property="np.fetched">
+                        <and>
+                          <available file="${np.path}.part"/>
+                          <checksum file="${np.path}.part" algorithm="SHA-256" property="${np.sha256}"/>
+                        </and>
+                      </condition>
+                      <move file="${np.path}.part" tofile="${np.path}" overwrite="true" if:set="np.fetched"/>
+                      <delete file="${np.path}.part" quiet="true"/>
+                      <fail unless:set="np.fetched"
+                            message="@{package}.@{version}.nupkg is not in the local Maven repository and could not be fetched from nuget.org, or did not match its SHA-256 in src/test/resources/dotnet-ref.properties. Build once with network access."/>
+                    </sequential>
+                    <copy todir="${project.build.directory}/dotnet-ref" file="${np.path}" preservelastmodified="true"/>
+                  </sequential>
+                </macrodef>
+
+                <!-- every package dotnet-ref.properties pins; DotNetRefManifestTest keeps the two in step -->
+                <nupkg package="microsoft.netcore.app.ref" version="6.0.0"/>
+                <nupkg package="microsoft.netcore.app.ref" version="7.0.0"/>
+                <nupkg package="microsoft.netcore.app.ref" version="8.0.0"/>
+                <nupkg package="microsoft.netcore.app.ref" version="9.0.0"/>
+                <nupkg package="microsoft.netcore.app.ref" version="10.0.0"/>
+                <nupkg package="microsoft.netcore.app.ref" version="11.0.0"/>
+                <nupkg package="microsoft.netframework.referenceassemblies.net481" version="1.0.3"/>
+              </target>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+    </plugins>
+  </build>
 
 </project>

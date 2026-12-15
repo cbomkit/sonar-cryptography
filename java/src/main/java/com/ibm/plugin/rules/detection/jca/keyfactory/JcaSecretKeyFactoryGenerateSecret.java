@@ -28,12 +28,14 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.plugin.rules.detection.jca.keyspec.JcaKeySpec;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class JcaSecretKeyFactoryGenerateSecret extends DetectionRuleSet<Tree> {
 
     private static final IDetectionRule<Tree> GENERATE_SECRET_1 =
@@ -46,7 +48,6 @@ public final class JcaSecretKeyFactoryGenerateSecret extends DetectionRuleSet<Tr
                     .withMethodParameter(KEY_SPEC_TYPE)
                     .addDependingDetectionRules(RuleSets.rulesOf(JcaKeySpec.class))
                     .buildForContext(new SecretKeyContext(Map.of("kind", "NONE")))
-                    .inBundle(() -> "Jca")
                     .withoutDependingDetectionRules();
 
     @Nonnull

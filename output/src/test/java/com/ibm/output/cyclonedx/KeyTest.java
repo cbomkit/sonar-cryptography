@@ -22,17 +22,23 @@ package com.ibm.output.cyclonedx;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.AuthenticatedEncryption;
+import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
+import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.mode.GCM;
+import java.util.function.Supplier;
+import javax.annotation.Nonnull;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
@@ -72,6 +78,47 @@ class KeyTest extends TestBase {
                                     cryptoProperties.getRelatedCryptoMaterialProperties();
                             assertThat(relatedCryptoMaterialProperties.getType())
                                     .isEqualTo(RelatedCryptoMaterialType.PUBLIC_KEY);
+                        } else {
+                            throw new AssertionError();
+                        }
+                    }
+                });
+    }
+
+    /**
+     * A certificate-backed private key: the algorithm is known, the length is not.
+     *
+     * <p>{@code cert.GetRSAPrivateKey()} in C# produces exactly this node. The point of the
+     * assertion is the pair of outcomes — a {@code private-key} related-crypto-material component
+     * whose {@code size} is absent, next to a full RSA algorithm component. An absent size here is
+     * the truth (the length is whatever the certificate holds), and it is only readable as such
+     * because the key kind is present.
+     */
+    @Test
+    void privateKeyWithoutSize() {
+        this.assertsNode(
+                () -> new PrivateKey((PublicKeyEncryption) new RSA(detectionLocation)),
+                bom -> {
+                    assertThat(bom.getComponents()).hasSize(2);
+                    for (Component component : bom.getComponents()) {
+                        asserts(component.getEvidence());
+                        assertThat(component.getCryptoProperties()).isNotNull();
+                        final CryptoProperties cryptoProperties = component.getCryptoProperties();
+
+                        if (cryptoProperties.getAssetType().equals(AssetType.ALGORITHM)) {
+                            assertThat(component.getName()).isEqualTo("RSA");
+                            assertThat(cryptoProperties.getAlgorithmProperties()).isNotNull();
+                            assertThat(cryptoProperties.getAlgorithmProperties().getPrimitive())
+                                    .isEqualTo(Primitive.PKE);
+                        } else if (cryptoProperties
+                                .getAssetType()
+                                .equals(AssetType.RELATED_CRYPTO_MATERIAL)) {
+                            final RelatedCryptoMaterialProperties related =
+                                    cryptoProperties.getRelatedCryptoMaterialProperties();
+                            assertThat(related).isNotNull();
+                            assertThat(related.getType())
+                                    .isEqualTo(RelatedCryptoMaterialType.PRIVATE_KEY);
+                            assertThat(related.getSize()).isNull();
                         } else {
                             throw new AssertionError();
                         }
@@ -171,5 +218,42 @@ class KeyTest extends TestBase {
                         }
                     }
                 });
+    }
+
+    @Test
+    void plainKeyKeepsItsUnspecifiedKindRegardlessOfAlgorithm() {
+        assertsRelatedCryptoMaterialType(
+                () -> new Key(new RSA(2048, detectionLocation)), RelatedCryptoMaterialType.KEY);
+        assertsRelatedCryptoMaterialType(
+                () -> new Key(new MLKEM(768, detectionLocation)), RelatedCryptoMaterialType.KEY);
+        assertsRelatedCryptoMaterialType(
+                () -> new Key(new AES(128, detectionLocation)), RelatedCryptoMaterialType.KEY);
+    }
+
+    @Test
+    void secretKeyKeepsItsKindRegardlessOfAlgorithm() {
+        assertsRelatedCryptoMaterialType(
+                () -> new SecretKey(new AES(128, detectionLocation)),
+                RelatedCryptoMaterialType.SECRET_KEY);
+        assertsRelatedCryptoMaterialType(
+                () -> new SecretKey(new MLKEM(768, detectionLocation)),
+                RelatedCryptoMaterialType.SECRET_KEY);
+    }
+
+    private void assertsRelatedCryptoMaterialType(
+            @Nonnull Supplier<INode> node, @Nonnull RelatedCryptoMaterialType expected) {
+        this.assertsNode(
+                node,
+                bom ->
+                        assertThat(bom.getComponents())
+                                .map(Component::getCryptoProperties)
+                                .filteredOn(properties ->
+                                        properties
+                                                .getAssetType()
+                                                .equals(AssetType.RELATED_CRYPTO_MATERIAL))
+                                .singleElement()
+                                .extracting(properties ->
+                                        properties.getRelatedCryptoMaterialProperties().getType())
+                                .isEqualTo(expected));
     }
 }

@@ -38,7 +38,7 @@ class JcaMacMapperTest {
     @Test
     void truncatedDigest() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaMacMapper jcaMacMapper = new JcaMacMapper();
         Optional<? extends IAlgorithm> macOptional =
@@ -62,7 +62,7 @@ class JcaMacMapperTest {
     @Test
     void md5() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaMacMapper jcaMacMapper = new JcaMacMapper();
         Optional<? extends IAlgorithm> macOptional =
@@ -89,7 +89,7 @@ class JcaMacMapperTest {
     @Test
     void pbe() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaMacMapper jcaMacMapper = new JcaMacMapper();
         Optional<? extends IAlgorithm> macOptional =

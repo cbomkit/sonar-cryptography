@@ -44,7 +44,7 @@ class JcaCipherMapperTest {
     @Test
     void base() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaCipherMapper jcaCipherMapper = new JcaCipherMapper();
         Optional<? extends IAlgorithm> cipherOptional =
@@ -68,7 +68,7 @@ class JcaCipherMapperTest {
     @Test
     void pbe() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaCipherMapper jcaCipherMapper = new JcaCipherMapper();
         Optional<? extends IAlgorithm> cipherOptional =
@@ -100,7 +100,7 @@ class JcaCipherMapperTest {
     @Test
     void blockSize() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaCipherMapper jcaCipherMapper = new JcaCipherMapper();
         Optional<? extends IAlgorithm> cipherOptional =
@@ -124,7 +124,7 @@ class JcaCipherMapperTest {
     @Test
     void rsa() {
         DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), () -> "SSL");
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
         JcaCipherMapper jcaAlgorithmMapper = new JcaCipherMapper();
         Optional<? extends IAlgorithm> algorithm =

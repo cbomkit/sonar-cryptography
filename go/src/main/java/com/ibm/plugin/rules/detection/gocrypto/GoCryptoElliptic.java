@@ -24,6 +24,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -41,6 +42,7 @@ import org.sonar.plugins.go.api.Tree;
  *   <li>elliptic.P521() - returns a Curve implementing NIST P-521
  * </ul>
  */
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoElliptic extends DetectionRuleSet<Tree> {
 
     // elliptic.P224() elliptic.Curve
@@ -53,7 +55,6 @@ public final class GoCryptoElliptic extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("P-224"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // elliptic.P256() elliptic.Curve
@@ -66,7 +67,6 @@ public final class GoCryptoElliptic extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("P-256"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // elliptic.P384() elliptic.Curve
@@ -79,7 +79,6 @@ public final class GoCryptoElliptic extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("P-384"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // elliptic.P521() elliptic.Curve
@@ -92,7 +91,6 @@ public final class GoCryptoElliptic extends DetectionRuleSet<Tree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("P-521"))
                     .withoutParameters()
                     .buildForContext(new KeyContext(Map.of("kind", "EC")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

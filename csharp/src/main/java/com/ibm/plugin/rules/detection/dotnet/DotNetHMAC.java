@@ -19,13 +19,19 @@
  */
 package com.ibm.plugin.rules.detection.dotnet;
 
+import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
+import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.MacContext;
+import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -88,9 +94,10 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                 .forObjectTypes(className)
                 .forMethods("<init>")
                 .shouldBeDetectedAs(new ValueActionFactory<>(className.toUpperCase()))
-                .withAnyParameters()
+                .withOptionalNamedMethodParameter("key", MethodMatcher.ANY)
+                .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                .asChildOfParameterWithId(-1)
                 .buildForContext(new MacContext())
-                .inBundle(() -> "DotNet")
                 .withDependingDetectionRules(List.of());
     }
 
@@ -104,24 +111,85 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
                     .forObjectTypes("MACTripleDES")
                     .forMethods("<init>")
                     .shouldBeDetectedAs(new ValueActionFactory<>("MACTRIPLEDES"))
-                    .withAnyParameters()
+                    .withOptionalNamedMethodParameter("rgbKey", MethodMatcher.ANY)
+                    .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                    .asChildOfParameterWithId(-1)
+                    .withOptionalNamedMethodParameter("strAlgName", "string")
                     .buildForContext(new MacContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(List.of());
+
+    /**
+     * {@code HMACSHA256.HashData(key, source)} and its {@code TryHashData} sibling — the static
+     * one-shot helpers. Like the hash one-shots in {@link DotNetSHA} these have no creation step,
+     * so without a rule the MAC is invisible in a file that only uses them. The key length is read
+     * where the call states it as an array.
+     */
+    @Nonnull
+    private static IDetectionRule<CSharpTree> oneShotRule(@Nonnull String className) {
+        return new DetectionRuleBuilder<CSharpTree>()
+                .createDetectionRule()
+                .forObjectTypes(className)
+                .forMethods("HashData", "TryHashData")
+                .shouldBeDetectedAs(new ValueActionFactory<>(className.toUpperCase()))
+                .withNamedMethodParameter("key", MethodMatcher.ANY)
+                .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BYTE))
+                .asChildOfParameterWithId(-1)
+                .withOptionalNamedMethodParameter("source", MethodMatcher.ANY)
+                .withOptionalNamedMethodParameter("destination", MethodMatcher.ANY)
+                .withOptionalNamedMethodParameter("bytesWritten", MethodMatcher.ANY)
+                .buildForContext(new MacContext())
+                .withoutDependingDetectionRules();
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    hmacRule("HMACSHA1"),
+                    hmacRule("HMACSHA256"),
+                    hmacRule("HMACSHA384"),
+                    hmacRule("HMACSHA512"),
+                    hmacRule("HMACMD5"),
+                    oneShotRule("HMACMD5"),
+                    oneShotRule("HMACSHA1"),
+                    oneShotRule("HMACSHA256"),
+                    oneShotRule("HMACSHA384"),
+                    oneShotRule("HMACSHA512"));
+        }
+    }
+
+    @LibraryVersions(library = "dotnet", platform = true, since = "8", note = "added")
+    static final class Since8 extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    hmacRule("HMACSHA3_256"),
+                    hmacRule("HMACSHA3_384"),
+                    hmacRule("HMACSHA3_512"),
+                    oneShotRule("HMACSHA3_256"),
+                    oneShotRule("HMACSHA3_384"),
+                    oneShotRule("HMACSHA3_512"));
+        }
+    }
+
+    /** {@code HMACRIPEMD160} and {@code MACTripleDES} were never ported from .NET Framework. */
+    @LibraryVersions(library = "dotnet-framework", platform = true, note = "every release")
+    static final class Framework extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(hmacRule("HMACRIPEMD160"), MAC_TRIPLE_DES);
+        }
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(
-                hmacRule("HMACSHA1"),
-                hmacRule("HMACSHA256"),
-                hmacRule("HMACSHA384"),
-                hmacRule("HMACSHA512"),
-                hmacRule("HMACMD5"),
-                hmacRule("HMACRIPEMD160"),
-                hmacRule("HMACSHA3_256"),
-                hmacRule("HMACSHA3_384"),
-                hmacRule("HMACSHA3_512"),
-                MAC_TRIPLE_DES);
+        return Stream.of(AllReleases.class, Since8.class, Framework.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
     }
 }

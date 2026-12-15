@@ -29,6 +29,7 @@ import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
 import javax.annotation.Nonnull;
@@ -49,6 +50,7 @@ import org.sonar.plugins.go.api.Tree;
  * <p>Note: DSA is deprecated in Go. FIPS 186-5 no longer approves DSA for signature generation.
  */
 @SuppressWarnings("java:S1192")
+@LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoDSA extends DetectionRuleSet<Tree> {
 
     // dsa.GenerateParameters(params *Parameters, rand io.Reader, sizes ParameterSizes) error
@@ -65,7 +67,6 @@ public final class GoCryptoDSA extends DetectionRuleSet<Tree> {
                             new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.DSA_L_AND_N))
                     .asChildOfParameterWithId(-1)
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // dsa.GenerateKey(priv *PrivateKey, rand io.Reader) error
@@ -80,7 +81,6 @@ public final class GoCryptoDSA extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(GENERATE_PARAMETERS))
                     .withMethodParameter("io.Reader")
                     .buildForContext(new KeyContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // dsa.Sign(rand io.Reader, priv *PrivateKey, hash []byte) (r, s *big.Int, err error)
@@ -96,7 +96,6 @@ public final class GoCryptoDSA extends DetectionRuleSet<Tree> {
                     .addDependingDetectionRules(List.of(GENERATE_KEY))
                     .withMethodParameter("[]byte")
                     .buildForContext(new SignatureContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     // dsa.Verify(pub *PublicKey, hash []byte, r, s *big.Int) bool
@@ -113,7 +112,6 @@ public final class GoCryptoDSA extends DetectionRuleSet<Tree> {
                     .withMethodParameter("*big.Int")
                     .withMethodParameter("*big.Int")
                     .buildForContext(new SignatureContext(Map.of("kind", "DSA")))
-                    .inBundle(() -> "GoCrypto")
                     .withoutDependingDetectionRules();
 
     @Nonnull

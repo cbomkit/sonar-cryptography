@@ -22,12 +22,14 @@ package com.ibm.plugin.rules.detection.ssl;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 // https://www.baeldung.com/java-7-tls-v12
+@LibraryVersions(library = "jdk", platform = true, note = "every release")
 public final class SSLDetectionRules extends DetectionRuleSet<Tree> {
 
     @Nonnull
@@ -37,7 +39,8 @@ public final class SSLDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(SSLServerSocketSetEnabledProtocols.class).stream(),
                         RuleSets.rulesOf(SSLSetParameters.class).stream(),
                         RuleSets.rulesOf(SSLContext.class).stream(),
-                        RuleSets.rulesOf(SSLServerSocketSetEnabledCipherSuites.class).stream())
+                        RuleSets.rulesOf(SSLServerSocketSetEnabledCipherSuites.class).stream(),
+                        RuleSets.rulesOf(SSLEnabledSettings.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

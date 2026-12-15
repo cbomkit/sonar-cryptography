@@ -43,7 +43,6 @@ public final class ResolveInnerFunctionCall {
                     .withMethodParameter(ANY)
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .buildForContext(new PrivateKeyContext(Map.of("kind", "UNKNOWN")))
-                    .inBundle(() -> "ResolveInnerFunctionCall")
                     .withoutDependingDetectionRules();
 
     private ResolveInnerFunctionCall() {

@@ -21,8 +21,10 @@ package com.ibm.mapper.mapper.jca;
 
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.algorithms.DHKEM;
 import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -30,16 +32,21 @@ import javax.annotation.Nullable;
 public class JcaKemMapper implements IMapper {
     @Nonnull
     @Override
-    public Optional<? extends INode> parse(
+    public Optional<INode> parse(
             @Nullable String str, @Nonnull DetectionLocation detectionLocation) {
         if (str == null) {
             return Optional.empty();
         }
 
-        return switch (str.toUpperCase().trim()) {
-            case "ML-KEM", "ML-KEM-768" -> Optional.of(new MLKEM(768, detectionLocation));
-            case "ML-KEM-512" -> Optional.of(new MLKEM(512, detectionLocation));
-            case "ML-KEM-1024" -> Optional.of(new MLKEM(1024, detectionLocation));
+        return switch (str.trim().toUpperCase(Locale.ROOT)) {
+            case "DHKEM" -> Optional.of(new DHKEM(detectionLocation));
+            case "ML-KEM" -> Optional.of(new MLKEM(detectionLocation));
+            case "ML-KEM-512", "2.16.840.1.101.3.4.4.1", "OID.2.16.840.1.101.3.4.4.1" ->
+                    Optional.of(new MLKEM(512, detectionLocation));
+            case "ML-KEM-768", "2.16.840.1.101.3.4.4.2", "OID.2.16.840.1.101.3.4.4.2" ->
+                    Optional.of(new MLKEM(768, detectionLocation));
+            case "ML-KEM-1024", "2.16.840.1.101.3.4.4.3", "OID.2.16.840.1.101.3.4.4.3" ->
+                    Optional.of(new MLKEM(1024, detectionLocation));
             default -> Optional.empty();
         };
     }

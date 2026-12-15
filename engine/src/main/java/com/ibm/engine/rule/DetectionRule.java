@@ -34,7 +34,6 @@ public record DetectionRule<T>(
         @Nonnull List<Parameter<T>> parameters,
         @Nullable IActionFactory<T> actionFactory,
         @Nonnull DetectionContext detectionValueContext,
-        @Nonnull IBundle bundle,
         @Nonnull List<IDetectionRule<T>> nextDetectionRules)
         implements IDetectionRule<T> {
     @Override

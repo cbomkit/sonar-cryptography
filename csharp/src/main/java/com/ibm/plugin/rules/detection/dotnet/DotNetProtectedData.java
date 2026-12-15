@@ -27,8 +27,11 @@ import com.ibm.engine.model.factory.CipherActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -160,7 +163,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DPAPI_PROTECT"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ProtectedData.Unprotect(...) — same overload shapes as Protect, mirrored.
@@ -172,7 +174,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DPAPI_UNPROTECT"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ProtectedData.TryProtect(ReadOnlySpan<byte>, DataProtectionScope, Span<byte>, out int,
@@ -185,7 +186,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DPAPI_PROTECT"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ProtectedData.TryUnprotect(...) — mirrors TryProtect.
@@ -197,7 +197,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DPAPI_UNPROTECT"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -213,7 +212,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DPAPI_PROTECT"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // ProtectedMemory.Unprotect(byte[] encryptedData, MemoryProtectionScope scope)
@@ -225,7 +223,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DPAPI_UNPROTECT"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // =========================================================================
@@ -243,7 +240,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     // protector.Unprotect(byte[] encryptedData) — instance method inherited from DataProtector.
@@ -255,7 +251,6 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.DECRYPT))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withoutDependingDetectionRules();
 
     private static final List<IDetectionRule<CSharpTree>> DPAPI_INSTANCE_DEPENDING_RULES =
@@ -272,19 +267,41 @@ public final class DotNetProtectedData extends DetectionRuleSet<CSharpTree> {
                     .shouldBeDetectedAs(new ValueActionFactory<>("DPAPI"))
                     .withAnyParameters()
                     .buildForContext(new CipherContext())
-                    .inBundle(() -> "DotNet")
                     .withDependingDetectionRules(DPAPI_INSTANCE_DEPENDING_RULES);
 
     @Nonnull
     @Override
     protected List<IDetectionRule<CSharpTree>> buildRules() {
-        return List.of(
-                PROTECTED_DATA_PROTECT,
-                PROTECTED_DATA_UNPROTECT,
-                PROTECTED_DATA_TRY_PROTECT,
-                PROTECTED_DATA_TRY_UNPROTECT,
-                PROTECTED_MEMORY_PROTECT,
-                PROTECTED_MEMORY_UNPROTECT,
-                DPAPI_DATA_PROTECTOR_CTOR);
+        return Stream.of(AllReleases.class, Framework.class)
+                .flatMap(set -> RuleSets.rulesOf(set).stream())
+                .toList();
+    }
+
+    /**
+     * ProtectedData and DpapiDataProtector also ship as the System.Security.Cryptography
+     * .ProtectedData package, for .NET as well as .NET Framework, so they apply to every release.
+     */
+    @LibraryVersions(library = "dotnet", platform = true, note = "every release")
+    static final class AllReleases extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(
+                    PROTECTED_DATA_PROTECT,
+                    PROTECTED_DATA_UNPROTECT,
+                    PROTECTED_DATA_TRY_PROTECT,
+                    PROTECTED_DATA_TRY_UNPROTECT,
+                    DPAPI_DATA_PROTECTOR_CTOR);
+        }
+    }
+
+    /** ProtectedMemory was never ported from .NET Framework. */
+    @LibraryVersions(library = "dotnet-framework", platform = true, note = "every release")
+    static final class Framework extends DetectionRuleSet<CSharpTree> {
+        @Nonnull
+        @Override
+        protected List<IDetectionRule<CSharpTree>> buildRules() {
+            return List.of(PROTECTED_MEMORY_PROTECT, PROTECTED_MEMORY_UNPROTECT);
+        }
     }
 }
