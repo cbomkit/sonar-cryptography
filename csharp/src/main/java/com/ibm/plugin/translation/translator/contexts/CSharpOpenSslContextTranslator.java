@@ -90,6 +90,7 @@ import com.ibm.mapper.model.padding.PKCS1;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.plugin.rules.detection.openssl.OpenSslApi;
+import com.ibm.plugin.rules.detection.openssl.OpenSslCipher;
 import com.ibm.plugin.rules.detection.openssl.OpenSslDetectionRules;
 import com.ibm.plugin.rules.detection.openssl.OpenSslDigest;
 import com.ibm.plugin.rules.detection.openssl.OpenSslKey;
@@ -109,10 +110,11 @@ import javax.annotation.Nonnull;
  *
  * <p>All OpenSSL rules match on an {@code ANY} receiver, since a {@code static extern} call has no
  * type to match on, so the guard that keeps them honest is not in the rule but here: a name that is
- * not in {@link OpenSslApi}'s tables, or a cipher list with no suite that {@link OpenSslTlsMapper}
- * recognizes, yields {@code Optional.empty()} and the detection contributes nothing. That is the
- * same mechanism {@code CSharpProtocolContextTranslator#dotNetProtocol} uses for the .NET protocol
- * enums, and it is what makes it safe to read a value out of a call that could belong to anybody.
+ * not in {@link OpenSslApi}'s tables or {@link OpenSslCipherMapper}'s, or a cipher list with no
+ * suite that {@link OpenSslTlsMapper} recognizes, yields {@code Optional.empty()} and the detection
+ * contributes nothing. That is the same mechanism {@code
+ * CSharpProtocolContextTranslator#dotNetProtocol} uses for the .NET protocol enums, and it is what
+ * makes it safe to read a value out of a call that could belong to anybody.
  *
  * <p>Two shapes are refused on purpose rather than by accident, and they are worth naming because
  * they look like losses:
@@ -139,9 +141,9 @@ import javax.annotation.Nonnull;
  * <p>It was first written as three rules over the whole name list, with the name read back out of
  * {@code DetectionLocation#keywords()}. That worked, but it was a coupling nothing else in the
  * project relies on, and the keyword is filled for a different purpose (the CBOM writer uses it as
- * a finding's additional context). One rule per function costs 189 more rules in a scan's
- * per-statement loop -- 255 to 441 for C# -- and buys an architecture a reader can follow from the
- * rule to the node without knowing what a keyword is.
+ * a finding's additional context). One rule per function costs about 195 more rules in a scan's
+ * per-statement loop and buys an architecture a reader can follow from the rule to the node without
+ * knowing what a keyword is.
  */
 @SuppressWarnings({"java:S1200", "java:S6539"})
 public final class CSharpOpenSslContextTranslator implements IContextTranslation<CSharpTree> {
@@ -335,7 +337,9 @@ public final class CSharpOpenSslContextTranslator implements IContextTranslation
             @Nonnull String name,
             @Nonnull DetectionLocation detectionLocation) {
         return switch (kind) {
-            case "CIPHER" -> CIPHER_MAPPER.parse(name, detectionLocation);
+            case OpenSslCipher.CIPHER -> CIPHER_MAPPER.parse(name, detectionLocation);
+            case OpenSslCipher.CIPHER_BY_NAME_KIND ->
+                    CIPHER_MAPPER.parseByName(name, detectionLocation);
             case "DIGEST" ->
                     OpenSslApi.digestAlgorithmName(name)
                             .flatMap(spec -> digest(spec, detectionLocation));

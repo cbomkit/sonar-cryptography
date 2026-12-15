@@ -101,18 +101,32 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
      */
     public static final String EVP_CIPHER_FUNCTION = "EVP_CIPHER_FUNCTION";
 
+    /** The kind of a cipher a function returns or {@code EVP_CIPHER_fetch} fetches by name. */
+    public static final String CIPHER = "CIPHER";
+
+    /**
+     * The kind of a cipher {@code EVP_get_cipherbyname} looks up, which accepts fewer names than
+     * {@code EVP_CIPHER_fetch}.
+     */
+    public static final String CIPHER_BY_NAME_KIND = "CIPHER_BY_NAME";
+
     @Nonnull
     private static CipherContext context() {
-        return new CipherContext(Map.of(OpenSslDetectionRules.CONTEXT_KEY, "CIPHER"));
+        return context(CIPHER);
+    }
+
+    @Nonnull
+    private static CipherContext context(@Nonnull String kind) {
+        return new CipherContext(Map.of(OpenSslDetectionRules.CONTEXT_KEY, kind));
     }
 
     /**
      * One rule per function, built in a loop from the same table the translator reads -- every
-     * EVP_CIPHER function OpenSSL ships, each carrying its own name as the action constant. Written
-     * this way rather than as one rule over the whole name list so that the matched function
-     * arrives as a value, which is how every other rule set in this project states what it found;
-     * the alternative read the name back out of the detection location's keywords, a coupling
-     * nothing else relies on.
+     * EVP_CIPHER function OpenSSL ships but {@code EVP_enc_null}, each carrying its own name as the
+     * action constant. Written this way rather than as one rule over the whole name list so that
+     * the matched function arrives as a value, which is how every other rule set in this project
+     * states what it found; the alternative read the name back out of the detection location's
+     * keywords, a coupling nothing else relies on.
      */
     @Nonnull
     private static List<IDetectionRule<CSharpTree>> cipher_functions() {
@@ -151,7 +165,10 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                     .buildForContext(context())
                     .withoutDependingDetectionRules();
 
-    /** {@code EVP_get_cipherbyname(const char *name)} -- the pre-3.0 lookup by name. */
+    /**
+     * {@code EVP_get_cipherbyname(const char *name)} -- the pre-3.0 lookup by name, which returns
+     * only the ciphers of the built-in table and NULL for one only a provider implements.
+     */
     private static final IDetectionRule<CSharpTree> CIPHER_BY_NAME =
             new DetectionRuleBuilder<CSharpTree>()
                     .createDetectionRule()
@@ -159,7 +176,7 @@ public final class OpenSslCipher extends DetectionRuleSet<CSharpTree> {
                     .forMethods("EVP_get_cipherbyname")
                     .withMethodParameter("string")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .buildForContext(context())
+                    .buildForContext(context(CIPHER_BY_NAME_KIND))
                     .withoutDependingDetectionRules();
 
     @Nonnull

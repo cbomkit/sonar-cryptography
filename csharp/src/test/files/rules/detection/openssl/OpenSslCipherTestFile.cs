@@ -103,4 +103,13 @@ public class OpenSslCipherUsage
 
     /* A stitched cipher: AES-CBC and HMAC-SHA1 in one pass. */
     public IntPtr Stitched() => Native.EVP_aes_256_cbc_hmac_sha1();
+
+    /* The pre-3.0 lookup by an alias of a cipher of the built-in table. */
+    public IntPtr ByAlias() => Native.EVP_get_cipherbyname("des3");
+
+    /* Counter-check: EVP_get_cipherbyname returns NULL for a cipher only a provider implements. */
+    public IntPtr ByNameProviderOnly() => Native.EVP_get_cipherbyname("AES-128-SIV");
+
+    /* Counter-check: an IDEA key is 128 bits, and the function says so. */
+    public IntPtr Idea() => Native.EVP_idea_cbc();
 }

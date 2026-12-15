@@ -55,6 +55,7 @@ import com.ibm.mapper.model.mode.OFB;
 import com.ibm.mapper.model.padding.OAEP;
 import java.util.List;
 import org.cyclonedx.model.Component;
+import org.cyclonedx.model.Dependency;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
@@ -484,7 +485,7 @@ class AlgorithmTest extends TestBase {
                             .singleElement()
                             .satisfies(dependency ->
                                     assertThat(dependency.getDependencies())
-                                            .extracting(org.cyclonedx.model.Dependency::getRef)
+                                            .extracting(Dependency::getRef)
                                             .containsExactlyInAnyOrder(
                                                     componentByName(bom, "AES-128-CBC").getBomRef(),
                                                     componentByName(bom, "HMAC-SHA-1")

@@ -38,11 +38,15 @@ import javax.annotation.Nonnull;
  * single ciphers, {@code AES-128-CBC-HMAC-SHA1} ({@code EVP_aes_128_cbc_hmac_sha1}) and the others.
  * The cipher and the HMAC are the children, and the name is OpenSSL's: the cipher's, then {@code
  * HMAC} and the digest, e.g. {@code AES-128-CBC-HMAC-SHA1} or {@code RC4-HMAC-MD5}.
+ *
+ * <p>OpenSSL authenticates with these ciphers only in the TLS mode that {@code
+ * EVP_CTRL_AEAD_TLS1_AAD} selects, and provides the AES ones only where the processor has the AES
+ * instructions; {@code EVP_aes_128_cbc_hmac_sha1} returns NULL elsewhere.
  */
 public final class StitchedCipher extends Algorithm implements AuthenticatedEncryption {
 
     public StitchedCipher(@Nonnull Algorithm cipher, @Nonnull HMAC mac) {
-        super(cipher.getName(), AuthenticatedEncryption.class, cipher.getDetectionContext());
+        super(name(cipher, mac), AuthenticatedEncryption.class, cipher.getDetectionContext());
         this.put(cipher);
         this.put(mac);
     }
@@ -67,20 +71,18 @@ public final class StitchedCipher extends Algorithm implements AuthenticatedEncr
     @Nonnull
     @Override
     public String asString() {
-        final StringBuilder name =
-                new StringBuilder(getCipher().map(INode::asString).orElse(getName()));
-        getMac().ifPresent(mac -> {
-            name.append("-HMAC");
-            mac.hasChildOfType(MessageDigest.class)
-                    .map(StitchedCipher::digestName)
-                    .ifPresent(digest -> name.append('-').append(digest));
-        });
-        return name.toString();
+        return getName();
     }
 
-    /** The digest as OpenSSL writes it in the names of the stitched ciphers: SHA1, SHA256, MD5. */
+    /**
+     * The name OpenSSL gives the pair: the cipher's, then {@code HMAC} and the digest as it writes
+     * it in these names, e.g. SHA1, SHA256 or MD5.
+     */
     @Nonnull
-    private static String digestName(@Nonnull INode digest) {
-        return digest.asString().replace("-", "");
+    private static String name(@Nonnull Algorithm cipher, @Nonnull HMAC mac) {
+        final StringBuilder name = new StringBuilder(cipher.asString()).append("-HMAC");
+        mac.hasChildOfType(MessageDigest.class)
+                .ifPresent(digest -> name.append('-').append(digest.asString().replace("-", "")));
+        return name.toString();
     }
 }

@@ -219,9 +219,16 @@ class OpenSslCipherMapperTest {
     void aFunctionIsTheCipherOfItsName() {
         for (String function : OpenSslCipherMapper.functions()) {
             final String name = OpenSslCipherMapper.nameOfFunction(function).orElseThrow();
-            assertThat(mapper.parseFunction(function, LOCATION).map(INode::asString))
+            final Optional<String> byFunction =
+                    mapper.parseFunction(function, LOCATION).map(INode::asString);
+            assertThat(byFunction).as(function).isPresent();
+            assertThat(byFunction)
                     .as(function)
                     .isEqualTo(mapper.parse(name, LOCATION).map(INode::asString));
+            // the cipher a function returns is in the built-in table, by its name
+            assertThat(mapper.parseByName(name, LOCATION).map(INode::asString))
+                    .as(function)
+                    .isEqualTo(byFunction);
         }
     }
 
@@ -284,6 +291,7 @@ class OpenSslCipherMapperTest {
                 "AES-128-CBC-HMAC-SHA1-ETM",
                 "AES-192-CBC-HMAC-SHA1",
                 "EVP_aes_128_cbc",
+                " AES-128-CBC",
                 ""
             })
     void mapsNoOtherName(String name) {
@@ -300,6 +308,70 @@ class OpenSslCipherMapperTest {
     void mapsNull() {
         assertThat(mapper.parse(null, LOCATION)).isEmpty();
         assertThat(mapper.parseFunction(null, LOCATION)).isEmpty();
+    }
+
+    /**
+     * {@code EVP_get_cipherbyname} returns NULL for a cipher only a provider implements, which
+     * {@code EVP_CIPHER_fetch} returns.
+     */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "AES-128-SIV",
+                "AES-192-GCM-SIV",
+                "AES-256-CBC-CTS",
+                "CAMELLIA-128-CBC-CTS",
+                "SM4-GCM",
+                "SM4-CCM",
+                "SM4-XTS"
+            })
+    void getCipherByNameMapsNoCipherOnlyAProviderImplements(String name) {
+        assertThat(mapper.parse(name, LOCATION)).isPresent();
+        assertThat(mapper.parseByName(name, LOCATION)).isEmpty();
+    }
+
+    /** 3.x looks an alias up in the names of the providers, which return the built-in cipher. */
+    @ParameterizedTest
+    @CsvSource({
+        "aes128, AES-128-CBC",
+        "id-aes256-GCM, AES-256-GCM",
+        "DES3, DESede168-CBC",
+        "SM4-OFB128, SM4-OFB",
+        "IDEA-CFB64, IDEA-CFB",
+        "RC4-HMAC-MD5, RC4-HMAC-MD5"
+    })
+    void getCipherByNameMapsTheAliasesOfABuiltInCipher(String alias, String cipher) {
+        assertThat(mapper.parseByName(alias, LOCATION).map(INode::asString)).contains(cipher);
+    }
+
+    @Test
+    void getCipherByNameMapsNoOtherName() {
+        assertThat(mapper.parseByName("AES-128-CFB128", LOCATION)).isEmpty();
+        assertThat(mapper.parseByName("NULL", LOCATION)).isEmpty();
+        assertThat(mapper.parseByName(null, LOCATION)).isEmpty();
+    }
+
+    /** A cipher whose key length is fixed, or named, states it. */
+    @ParameterizedTest
+    @CsvSource({
+        "IDEA-CBC, 128",
+        "SM4-GCM, 128",
+        "SEED-CBC, 128",
+        "ChaCha20, 256",
+        "ChaCha20-Poly1305, 256",
+        "DES-EDE-CBC, 112",
+        "DES-EDE3-CBC, 168",
+        "DES-CBC, 56",
+        "DESX-CBC, 184",
+        "RC2-40-CBC, 40",
+        "RC2-64-CBC, 64",
+        "RC4-40, 40",
+        "AES-192-GCM, 192"
+    })
+    void statesAFixedKeyLength(String name, int keyLength) {
+        final INode cipher = mapper.parse(name, LOCATION).orElseThrow();
+        assertThat(cipher.hasChildOfType(KeyLength.class).map(INode::asString))
+                .contains(String.valueOf(keyLength));
     }
 
     /** A cipher whose key OpenSSL lets the program choose has no key length. */
