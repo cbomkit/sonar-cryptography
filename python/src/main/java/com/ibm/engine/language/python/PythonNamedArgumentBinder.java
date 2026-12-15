@@ -104,6 +104,11 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
             return true;
         }
         if (rule.shouldMatchExactTypes()) {
+            if (parameter.isKeywordOptional() && PythonSslContext.handles(parameter)) {
+                // Validate the context at resolution. A factory may return an SSLContext and
+                // the (context, hostname) pair may be a list despite its tuple annotation.
+                return true;
+            }
             if (type.contains(".")) {
                 // A wildcard type cannot disambiguate overloads selected by a key's module.
                 return PythonExpressionResolver.traceVariable(argument)
@@ -195,9 +200,16 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
                 .orElse(true);
     }
 
+    /** An explicitly supplied argument still selects the overload when its value is unknown. */
+    public static boolean hasArgument(
+            @Nonnull Tree tree, @Nonnull String name, int positionalIndex) {
+        return tree instanceof CallExpression call
+                && findArgumentByKeyword(name, positionalIndex, call.arguments()).isPresent();
+    }
+
     /** Finds the explicit keyword or its positional argument, even when its value is unknown. */
     @Nonnull
-    public static Optional<Argument> findArgumentByKeyword(
+    static Optional<Argument> findArgumentByKeyword(
             @Nonnull String name, int positionalIndex, @Nonnull List<Argument> arguments) {
         int index = findArgumentIndex(name, positionalIndex, arguments);
         return index < 0 ? Optional.empty() : Optional.of(arguments.get(index));

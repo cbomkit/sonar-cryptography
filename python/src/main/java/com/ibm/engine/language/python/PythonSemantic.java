@@ -105,7 +105,7 @@ public final class PythonSemantic {
     }
 
     @Nonnull
-    public static Optional<String> resolveStringLiteral(@Nonnull Expression expression) {
+    static Optional<String> resolveStringLiteral(@Nonnull Expression expression) {
         if (!(expression instanceof StringLiteral literal)) {
             return Optional.empty();
         }

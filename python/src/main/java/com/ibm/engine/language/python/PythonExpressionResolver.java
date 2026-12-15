@@ -50,7 +50,7 @@ import org.sonar.plugins.python.api.tree.Tree;
  * that created {@code cipher}. Two assignments can share the same symbol, so the engine needs both
  * checks before it can attach the action to the constructor.
  */
-public final class PythonExpressionResolver {
+final class PythonExpressionResolver {
     // A wrapper can call itself. Bound the entire chain, including aliases and parentheses.
     private static final int MAX_TRACE_DEPTH = 32;
 
@@ -62,7 +62,7 @@ public final class PythonExpressionResolver {
      * {@code SHA256.new(data)}. The caller decides how to interpret that expression.
      */
     @Nonnull
-    public static Optional<Expression> traceVariable(@Nonnull Expression expression) {
+    static Optional<Expression> traceVariable(@Nonnull Expression expression) {
         Expression current = expression;
         for (int depth = 0; depth < MAX_TRACE_DEPTH; depth++) {
             if (current instanceof ParenthesizedExpression parens) {
@@ -122,7 +122,7 @@ public final class PythonExpressionResolver {
         return precedes(value, use) ? Optional.of(value) : Optional.empty();
     }
 
-    public static boolean precedes(@Nonnull Tree value, @Nonnull Tree use) {
+    static boolean precedes(@Nonnull Tree value, @Nonnull Tree use) {
         Token end = value.lastToken();
         Token start = use.firstToken();
         return end.line() < start.line()
@@ -232,7 +232,7 @@ public final class PythonExpressionResolver {
      * D}, {@code D} resolves to {@code Crypto.Hash.SHA256}.
      */
     @Nonnull
-    public static Optional<String> getQualifiedName(@Nonnull Expression expression) {
+    static Optional<String> getQualifiedName(@Nonnull Expression expression) {
         Symbol symbol = null;
         if (expression instanceof Name name) {
             symbol = name.symbol();

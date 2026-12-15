@@ -12,3 +12,13 @@ def legacy_defaults():
 
 def longer_prefix():
     generate_uid("1.2345678901234567890123456789012345678901234567890123.", [])  # Noncompliant {{(MessageDigest) SHA-512}}
+
+
+def only_known_defaults(sources, kwargs):
+    default = None
+    generate_uid(entropy_srcs=default)  # Noncompliant {{(MessageDigest) SHA-512}}
+    generate_uid(entropy_srcs=sources)
+    generate_uid(**kwargs)
+    generate_uid(other=["x"])
+    generate_uid("1.2.", prefix="1.3.")
+    generate_uid("1.2.", ["x"], "extra")

@@ -37,7 +37,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
-import org.sonar.plugins.python.api.tree.CallExpression;
 import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1192")
@@ -52,17 +51,10 @@ public final class PythonCryptoHash extends DetectionRuleSet<Tree> {
     // Dispatch by argument presence so an unfiltered scan reports exactly one finding per call.
     @Nonnull
     private static IActionFactory<Tree> sha512Action(boolean withTruncate) {
-        return tree -> {
-            if (!(tree instanceof CallExpression call)) {
-                return Optional.empty();
-            }
-            boolean hasTruncate =
-                    PythonNamedArgumentBinder.findArgumentByKeyword("truncate", 1, call.arguments())
-                            .isPresent();
-            return hasTruncate == withTruncate
-                    ? Optional.of(new ValueAction<>("SHA512", tree))
-                    : Optional.empty();
-        };
+        return call ->
+                PythonNamedArgumentBinder.hasArgument(call, "truncate", 1) == withTruncate
+                        ? Optional.of(new ValueAction<>("SHA512", call))
+                        : Optional.empty();
     }
 
     private static final IDetectionRule<Tree> SHA512 =

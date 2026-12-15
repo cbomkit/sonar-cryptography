@@ -17,16 +17,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.ibm.plugin.rules.detection.pynetdicom;
+package com.ibm.engine.language.python;
 
 import static com.ibm.engine.language.python.PythonExpressionResolver.getQualifiedName;
 import static com.ibm.engine.language.python.PythonExpressionResolver.precedes;
 import static com.ibm.engine.language.python.PythonExpressionResolver.traceVariable;
 
-import com.ibm.engine.language.python.PythonExpressionFactory;
-import com.ibm.engine.language.python.PythonNamedArgumentBinder;
-import com.ibm.engine.model.IValue;
-import com.ibm.engine.model.Protocol;
+import com.ibm.engine.model.factory.ProtocolFactory;
+import com.ibm.engine.rule.DetectableParameter;
+import com.ibm.engine.rule.Parameter;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -46,48 +45,61 @@ import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.plugins.python.api.tree.Tuple;
 
-/** Recognize the context handed to pynetdicom, then check whether it pins a single version. */
-enum TlsContextFactory implements PythonExpressionFactory {
-    CLIENT,
-    SERVER;
+/** Resolve a Python ssl context at its use site, including any unambiguous version settings. */
+final class PythonSslContext {
+    private static final String TYPE = "ssl.SSLContext";
 
     private static final Set<String> VERSIONS =
             Set.of("TLSv1", "TLSv1_1", "TLSv1_2", "TLSv1_3", "SSLv2", "SSLv3");
 
+    private PythonSslContext() {}
+
+    static boolean handles(@Nonnull Parameter<Tree> parameter) {
+        return parameter instanceof DetectableParameter<Tree> detectable
+                && detectable.getiValueFactory() instanceof ProtocolFactory<?>
+                && (TYPE.equals(parameter.getParameterType())
+                        || "tuple".equals(parameter.getParameterType()));
+    }
+
+    /** A (context, hostname) pair can also be supplied as a two-element list. */
     @Nonnull
-    @Override
-    public Optional<IValue<Tree>> fromExpression(@Nonnull Expression argument) {
-        Expression context = argument;
-        if (this == CLIENT) {
-            List<Expression> pair =
-                    switch (traceVariable(argument).orElse(null)) {
-                        case Tuple tuple -> tuple.elements();
-                        case ListLiteral list -> list.elements().expressions();
-                        case null, default -> List.of();
-                    };
-            if (pair.size() != 2) {
-                return Optional.empty();
-            }
-            context = pair.getFirst();
+    private static Optional<Expression> fromPair(@Nonnull Expression source) {
+        List<Expression> pair =
+                switch (source) {
+                    case Tuple tuple -> tuple.elements();
+                    case ListLiteral list -> list.elements().expressions();
+                    default -> List.of();
+                };
+        return pair.size() == 2 ? Optional.of(pair.getFirst()) : Optional.empty();
+    }
+
+    @Nonnull
+    static Optional<String> protocol(
+            @Nonnull String type, @Nonnull Expression source, @Nonnull Expression argument) {
+        Expression context = "tuple".equals(type) ? fromPair(source).orElse(null) : argument;
+        if (context == null) {
+            return Optional.empty();
         }
-        if (!(traceVariable(context).orElse(null) instanceof CallExpression call)) {
+        Expression origin = context == argument ? source : traceVariable(context).orElse(null);
+        if (!(origin instanceof CallExpression call)) {
             return Optional.empty();
         }
         String factory = getQualifiedName(call).orElse("");
-        if (!"ssl.SSLContext".equals(factory) && !"ssl.create_default_context".equals(factory)) {
+        if (!TYPE.equals(factory) && !"ssl.create_default_context".equals(factory)) {
             return Optional.empty();
         }
         Optional<String> version =
-                "ssl.SSLContext".equals(factory) ? constructorVersion(call) : Optional.empty();
+                TYPE.equals(factory) ? constructorVersion(call) : Optional.empty();
         if (version.isEmpty() && context instanceof Name name && name.symbol() != null) {
             version = pinnedVersion(name.symbol(), argument);
         }
-        return Optional.of(new Protocol<>(version.orElse("TLS"), argument));
+        return Optional.of(version.orElse("TLS"));
     }
 
     @Nonnull
     private static Optional<String> constructorVersion(@Nonnull CallExpression call) {
         return PythonNamedArgumentBinder.findArgumentByKeyword("protocol", 0, call.arguments())
+                .filter(RegularArgument.class::isInstance)
                 .map(RegularArgument.class::cast)
                 .map(RegularArgument::expression)
                 .flatMap(expression -> version(expression, "ssl.PROTOCOL_"));

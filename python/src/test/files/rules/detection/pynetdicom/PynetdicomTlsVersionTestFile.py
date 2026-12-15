@@ -189,3 +189,12 @@ def sslv3_bounds():
     ctx = ssl.create_default_context()
     ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.SSLv3
     return AE().make_server(("", 11112), ssl_context=ctx)  # Noncompliant {{(Protocol) DICOM}}
+
+
+def configure_after_pair_creation():
+    ctx: ssl.SSLContext = ssl.create_default_context()
+    pair = (ctx, "localhost")
+    ae = AE()
+    ae.associate("localhost", 11112, tls_args=pair)  # Noncompliant {{(Protocol) DICOM}}
+    ctx.minimum_version = ctx.maximum_version = ssl.TLSVersion.TLSv1_2
+    ae.associate("localhost", 11112, tls_args=pair)  # Noncompliant {{(Protocol) DICOM}}

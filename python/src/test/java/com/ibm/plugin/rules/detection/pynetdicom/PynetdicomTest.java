@@ -120,7 +120,9 @@ class PynetdicomTest extends TestBase {
                         "TLSv1.3", // chained bounds and aliased TLSVersion
                         "TLS", // conditional chained override
                         "TLS", // widened through an alias
-                        "SSLv3");
+                        "SSLv3",
+                        "TLS", // same pair before and after configuring its context
+                        "TLSv1.2");
     }
 
     @Test

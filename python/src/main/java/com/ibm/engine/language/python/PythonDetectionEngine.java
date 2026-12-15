@@ -218,10 +218,18 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                 clazz, tree, new LinkedList<>(), null, returnEnclosingParam, this);
     }
 
-    /** Exact rules accept only a single value at the traced argument's source. */
+    /** Resolve one value for an exact parameter, retaining the location to report. */
     @Nonnull
-    private List<ResolvedValue<Object, Tree>> resolveVariableValues(
-            @Nonnull DetectableParameter<Tree> parameter, @Nonnull Expression tree) {
+    private Optional<ResolvedValue<Object, Tree>> resolveVariableValue(
+            @Nonnull DetectableParameter<Tree> parameter,
+            @Nonnull Expression tree,
+            @Nonnull Expression argument,
+            @Nonnull CallExpression call) {
+        if (PythonSslContext.handles(parameter)) {
+            // A context may have been configured after construction, up to this use.
+            return PythonSslContext.protocol(parameter.getParameterType(), tree, argument)
+                    .map(protocol -> new ResolvedValue<>(protocol, argument));
+        }
         Optional<?> value;
         if (parameter.getParameterType().equals("int")) {
             boolean positive =
@@ -245,8 +253,7 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                             ? Optional.of(resolvedValues.get(0).value())
                             : Optional.empty();
         }
-        return value.map(v -> List.of(new ResolvedValue<Object, Tree>(v, tree)))
-                .orElse(Collections.emptyList());
+        return value.map(v -> new ResolvedValue<>(v, call));
     }
 
     @Override
@@ -510,6 +517,10 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
         if (detectionRule.hasNamedMethodParameters() && bindings.isEmpty()) {
             return;
         }
+        if (detectionRule.actionFactory() instanceof PythonConditionalAction action
+                && !action.matches(detectionRule, expressionTree, bindings.orElse(Map.of()))) {
+            return;
+        }
 
         if (detectionRule.actionFactory() != null) {
             MethodDetection<Tree> methodDetection =
@@ -564,15 +575,6 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             @Nonnull Parameter<Tree> parameter,
             @Nonnull Expression argument,
             @Nonnull CallExpression call) {
-        // An expression factory validates the bound argument itself. Keep the use site so
-        // configuration changes between the definition and this call can be taken into account.
-        if (parameter instanceof DetectableParameter<Tree> detectable
-                && detectable.getiValueFactory() instanceof PythonExpressionFactory) {
-            detectionStore.onReceivingNewDetection(
-                    new ValueDetection<>(
-                            new ResolvedValue<>(argument, argument), detectable, call, argument));
-            return;
-        }
         // Only the call producing this argument can supply its dependencies.
         Expression source = PythonExpressionResolver.traceVariable(argument).orElse(null);
         if (source == null) {
@@ -582,10 +584,11 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             detectionStore.onDetectedDependingParameter(
                     parameter, source, DetectionStore.Scope.EXPRESSION);
         } else if (parameter instanceof DetectableParameter<Tree> detectableParameter) {
-            for (var value : resolveVariableValues(detectableParameter, source)) {
-                detectionStore.onReceivingNewDetection(
-                        new ValueDetection<>(value, detectableParameter, call, call));
-            }
+            resolveVariableValue(detectableParameter, source, argument, call)
+                    .ifPresent(value ->
+                            detectionStore.onReceivingNewDetection(
+                                    new ValueDetection<>(
+                                            value, detectableParameter, call, value.tree())));
         }
     }
 
