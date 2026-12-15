@@ -29,6 +29,9 @@ import javax.annotation.Nonnull;
  * OpenSSH's {@code bcrypt} KDF is <a
  * href="https://man.openbsd.org/bcrypt_pbkdf.3">bcrypt_pbkdf</a>. Its parameter set is the number
  * of rounds, not the logarithmic cost of a {@link BCrypt} hash.
+ *
+ * <p>For an OpenSSH private key, report it alongside the cipher with {@code
+ * SecuredBy.withKdf(cipher, new BCryptPBKDF(rounds, location))}.
  */
 public final class BCryptPBKDF extends Algorithm implements PasswordBasedKeyDerivationFunction {
     private static final String NAME = "bcrypt_pbkdf";

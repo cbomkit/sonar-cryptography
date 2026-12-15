@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.PBES2;
 import com.ibm.mapper.model.algorithms.PBKDF2;
@@ -251,6 +252,25 @@ class KeyTest {
             assertThat(retained.getAlgorithm()).containsSame(scheme);
             assertThat(retained.getMechanism()).contains("Software");
         }
+    }
+
+    @Test
+    void copyingProtectionKeepsTheKdfIndependentOfTheCipher() {
+        DetectionLocation location = new DetectionLocation("keys/id_ed25519");
+        AES cipher = new AES(256, new CTR(location), location);
+        BCryptPBKDF kdf = new BCryptPBKDF(16, location);
+        SecuredBy original = new SecuredBy(cipher, "Software", kdf);
+        SecuredBy copy = original.deepCopy();
+
+        assertThat(copy).isEqualTo(original);
+        assertThat(copy.getMechanism()).contains("Software");
+        assertThat(copy.getKdf().orElseThrow()).isNotSameAs(kdf);
+        // Removing the cipher must not promote the KDF to the protecting algorithm.
+        copy.removeChildOfType(BlockCipher.class);
+        assertThat(copy.getAlgorithm()).isEmpty();
+        assertThat(copy.getKdf().map(INode::asString)).contains("bcrypt_pbkdf-16");
+        assertThat(original.getAlgorithm()).containsSame(cipher);
+        assertThat(original.getKdf()).containsSame(kdf);
     }
 
     @Test

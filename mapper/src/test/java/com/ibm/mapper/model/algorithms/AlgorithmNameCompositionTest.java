@@ -20,7 +20,6 @@
 package com.ibm.mapper.model.algorithms;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mac;
@@ -89,14 +88,6 @@ class AlgorithmNameCompositionTest {
     void keyLengthOnlyCiphers() {
         assertThat(new RC4(128, TEST).asString()).isEqualTo("RC4-128");
         assertThat(new ElGamal(2048, TEST).asString()).isEqualTo("ElGamal-2048");
-    }
-
-    @Test
-    void openSshProtectionRequiresAnAlgorithmInItsCipherRole() {
-        // AES can also represent a MAC, which cannot serve as the container's cipher.
-        AES mac = new AES(Mac.class, TEST);
-        assertThatThrownBy(() -> new OpenSSHPBE(new BCryptPBKDF(TEST), mac))
-                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

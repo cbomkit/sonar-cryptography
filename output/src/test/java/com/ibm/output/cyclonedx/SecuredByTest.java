@@ -36,7 +36,6 @@ import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.ChaCha20Poly1305;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.HMAC;
-import com.ibm.mapper.model.algorithms.OpenSSHPBE;
 import com.ibm.mapper.model.algorithms.PBES2;
 import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.RSA;
@@ -112,7 +111,7 @@ class SecuredByTest {
 
         JsonNode document = document(key, backup);
 
-        // The two schemes share AES-256-CTR, but each depends on just its own KDF.
+        // The two keys share AES-256-CTR, but each depends on just its own KDF.
         assertOpenSshProtection(document, key, "AES-256-CTR", "bcrypt_pbkdf-64", "64");
         assertOpenSshProtection(document, backup, "AES-256-CTR", "bcrypt_pbkdf-16", "16");
         assertReferencesResolve(document);
@@ -261,26 +260,24 @@ class SecuredByTest {
 
     private static PrivateKey openSshKey(BCryptPBKDF kdf, Algorithm cipher) {
         DetectionLocation location = kdf.getDetectionContext();
-        OpenSSHPBE scheme = new OpenSSHPBE(kdf, cipher);
-        return new PrivateKey(location, "OpenSSH", new Ed25519(location), new SecuredBy(scheme));
+        return new PrivateKey(
+                location, "OpenSSH", new Ed25519(location), SecuredBy.withKdf(cipher, kdf));
     }
 
     private void assertOpenSshProtection(
             JsonNode document, PrivateKey key, String cipherName, String kdfName, String rounds) {
         JsonNode emittedKey = component(document, key);
-        JsonNode scheme = named(document, "OpenSSH-PBE-" + cipherName + "-" + kdfName);
-        String schemeRef = scheme.required("bom-ref").asText();
+        JsonNode cipher = named(document, cipherName);
+        JsonNode kdf = named(document, kdfName);
+        String cipherRef = cipher.required("bom-ref").asText();
+        String kdfRef = kdf.required("bom-ref").asText();
         String ed25519 = named(document, "Ed25519").required("bom-ref").asText();
         assertThat(rcm(emittedKey).required("algorithmRef").asText()).isEqualTo(ed25519);
-        assertThat(rcm(emittedKey).at("/securedBy/algorithmRef").asText()).isEqualTo(schemeRef);
-        assertThat(dependsOn(document, emittedKey)).containsExactlyInAnyOrder(ed25519, schemeRef);
-        assertThat(scheme.required("cryptoProperties").has("oid")).isFalse();
+        assertThat(rcm(emittedKey).at("/securedBy/algorithmRef").asText()).isEqualTo(cipherRef);
+        assertThat(dependsOn(document, emittedKey))
+                .containsExactlyInAnyOrder(ed25519, cipherRef, kdfRef);
+        assertThat(dependsOn(document, cipher)).doesNotContain(kdfRef);
 
-        JsonNode kdf = named(document, kdfName);
-        JsonNode cipher = named(document, cipherName);
-        assertThat(dependsOn(document, scheme))
-                .containsExactlyInAnyOrder(
-                        kdf.required("bom-ref").asText(), cipher.required("bom-ref").asText());
         JsonNode properties = kdf.at("/cryptoProperties/algorithmProperties");
         assertThat(properties.required("primitive").asText()).isEqualTo("kdf");
         if (rounds == null) {

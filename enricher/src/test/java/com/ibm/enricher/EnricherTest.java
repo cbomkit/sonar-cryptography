@@ -39,6 +39,7 @@ import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDH;
@@ -289,18 +290,20 @@ class EnricherTest {
         // An OpenSSH container encrypted with aes256-gcm@openssh.com.
         final DetectionLocation location = location("jdk");
         final AES cipher = new AES(256, new GCM(location), location);
-        final PrivateKey key = new PrivateKey(location, "OpenSSH", null, new SecuredBy(cipher));
+        final BCryptPBKDF kdf = new BCryptPBKDF(16, location);
+        final PrivateKey key =
+                new PrivateKey(location, "OpenSSH", null, SecuredBy.withKdf(cipher, kdf));
 
-        // AES-GCM becomes an authenticated encryption, and only that one remains.
+        // AES-GCM changes kind without displacing the separately reported KDF.
         new Enricher().enrich(Optional.of("jdk"), List.of(key));
         final SecuredBy securedBy = key.getSecuredBy().orElseThrow();
-        assertThat(securedBy.getChildren().values())
-                .filteredOn(Algorithm.class::isInstance)
-                .singleElement()
-                .satisfies(algorithm -> {
+        assertThat(securedBy.hasChildOfType(BlockCipher.class)).isEmpty();
+        assertThat(securedBy.getAlgorithm())
+                .hasValueSatisfying(algorithm -> {
                     assertThat(algorithm.getKind()).isEqualTo(AuthenticatedEncryption.class);
                     assertThat(algorithm.asString()).isEqualTo("AES-256-GCM");
                 });
+        assertThat(securedBy.getKdf()).containsSame(kdf);
         assertThat(key.hasChildOfType(AuthenticatedEncryption.class)).isEmpty();
     }
 
