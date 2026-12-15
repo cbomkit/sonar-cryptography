@@ -22,6 +22,7 @@ package com.ibm.mapper.mapper.openssl;
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.Aria;
@@ -60,6 +61,8 @@ import com.ibm.mapper.model.mode.SIV;
 import com.ibm.mapper.model.mode.XTS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -70,46 +73,71 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * Maps OpenSSL's symmetric ciphers to the model, from either of the two ways a program names one.
+ * Maps OpenSSL's symmetric ciphers to the model, from the ways a program names one.
  *
  * <ul>
- *   <li>{@link #parse}: a name {@code EVP_CIPHER_fetch} or {@code EVP_get_cipherbyname} accepts,
- *       such as {@code AES-256-GCM}, {@code id-aes256-GCM} or {@code AES256}, compared without case
- *       as OpenSSL compares them.
+ *   <li>{@link #parse}: a name {@code EVP_CIPHER_fetch} accepts, such as {@code AES-256-GCM},
+ *       {@code id-aes256-GCM} or {@code AES256}.
+ *   <li>{@link #parseByName}: a name {@code EVP_get_cipherbyname} accepts. It returns only a cipher
+ *       of the built-in table that {@code EVP_add_cipher} fills, so a cipher only a provider
+ *       implements, such as {@code AES-128-SIV}, {@code AES-128-GCM-SIV}, the {@code CBC-CTS}
+ *       ciphers or {@code SM4-GCM}, maps to nothing.
  *   <li>{@link #parseFunction}: a function that returns the cipher, such as {@code
- *       EVP_aes_256_gcm}. Each function is the cipher of one name, its short name in {@code
- *       obj_mac.h}, so a function is mapped as that name.
+ *       EVP_aes_256_gcm}, as the name of the cipher it returns.
  * </ul>
  *
  * <p>The names are those the providers of OpenSSL 3.6.0 register, read from the cipher tables of
  * {@code providers/defltprov.c} and {@code providers/legacyprov.c} with the names of {@code
  * providers/implementations/include/prov/names.h}, together with the short and long names of the
- * cipher objects and the aliases of {@code crypto/evp/c_allc.c}, which {@code EVP_get_cipherbyname}
- * also accepts in 1.1.0 and later. A name OpenSSL does not register maps to nothing, as {@code
- * EVP_CIPHER_fetch} then returns NULL.
+ * cipher objects and the aliases of {@code crypto/evp/c_allc.c}. Names are compared without case,
+ * as OpenSSL compares them since 1.1.1; 1.1.0 compared them with case. {@code EVP_get_cipherbyname}
+ * of 3.x also accepts the names of the providers, which 1.1.x does not know, such as {@code
+ * SM4-OFB128}. A name OpenSSL does not register maps to nothing, as the call then returns NULL. The
+ * OIDs the providers register as names, such as {@code 2.16.840.1.101.3.4.1.2}, are not mapped yet.
  *
- * <p>A cipher states a key length only where OpenSSL fixes it. RC2, RC4 (but RC4-40), RC5, Blowfish
- * and CAST5 take a key of variable length, which {@code EVP_CIPHER_CTX_set_key_length} sets, so
- * they have none. A CFB or OFB mode records its feedback width where it is not the block of the
- * cipher, such as {@code CFB8}.
+ * <p>A cipher states a key length where it is fixed, as for IDEA, SEED, SM4 and ChaCha20, or where
+ * its name states one, as for RC2-40, RC2-64 and RC4-40, although OpenSSL lets a program change the
+ * key length of those. RC2, RC4, RC5, Blowfish and CAST5 take a key of variable length, which
+ * {@code EVP_CIPHER_CTX_set_key_length} sets, so they have none. A CFB or OFB mode records its
+ * feedback width where it is not the block of the cipher, such as {@code CFB8}.
  *
  * <p>Not mapped: {@code NULL} ({@code EVP_enc_null}), which encrypts nothing; the inverse key wrap
  * ciphers, such as {@code AES-128-WRAP-INV}; and the encrypt-then-MAC stitched ciphers of 3.5, such
- * as {@code AES-128-CBC-HMAC-SHA1-ETM}, which a program fetches only with the parameters that
- * select its MAC.
+ * as {@code AES-128-CBC-HMAC-SHA1-ETM}, which {@link StitchedCipher}, MAC-then-encrypt, does not
+ * describe.
  */
 public final class OpenSslCipherMapper implements IMapper {
 
     private static final Map<String, Function<DetectionLocation, Algorithm>> CIPHERS = ciphers();
 
-    /** The functions that return a cipher, with the short name of the cipher each returns. */
+    /** The functions that return a cipher, with the name of the cipher each returns. */
     private static final Map<String, String> FUNCTIONS = cipherFunctions();
+
+    /**
+     * The names, in upper case, of the ciphers of the built-in table, which {@code
+     * EVP_get_cipherbyname} returns: the ciphers a function returns, by any of their names.
+     */
+    private static final Set<String> BUILT_IN = builtInCiphers();
 
     @Nonnull
     @Override
     public Optional<INode> parse(
             @Nullable final String str, @Nonnull DetectionLocation detectionLocation) {
         return cipher(str, detectionLocation).map(INode.class::cast);
+    }
+
+    /**
+     * Maps a name {@code EVP_get_cipherbyname} accepts: one {@link #parse} maps, of a cipher a
+     * function returns. A cipher only a provider implements maps to nothing, as {@code
+     * EVP_get_cipherbyname} returns NULL for it.
+     */
+    @Nonnull
+    public Optional<INode> parseByName(
+            @Nullable final String name, @Nonnull DetectionLocation detectionLocation) {
+        if (name == null || !BUILT_IN.contains(name.toUpperCase(Locale.ROOT))) {
+            return Optional.empty();
+        }
+        return cipher(name, detectionLocation).map(INode.class::cast);
     }
 
     /**
@@ -145,8 +173,24 @@ public final class OpenSslCipherMapper implements IMapper {
         if (name == null) {
             return Optional.empty();
         }
-        return Optional.ofNullable(CIPHERS.get(name.trim().toUpperCase(Locale.ROOT)))
+        return Optional.ofNullable(CIPHERS.get(name.toUpperCase(Locale.ROOT)))
                 .map(cipher -> cipher.apply(detectionLocation));
+    }
+
+    @Nonnull
+    private static Set<String> builtInCiphers() {
+        final Set<Function<DetectionLocation, Algorithm>> builtIn =
+                Collections.newSetFromMap(new IdentityHashMap<>());
+        for (String name : FUNCTIONS.values()) {
+            builtIn.add(CIPHERS.get(name.toUpperCase(Locale.ROOT)));
+        }
+        final Set<String> names = new HashSet<>();
+        CIPHERS.forEach((name, cipher) -> {
+            if (builtIn.contains(cipher)) {
+                names.add(name);
+            }
+        });
+        return Collections.unmodifiableSet(names);
     }
 
     @Nonnull
@@ -253,15 +297,15 @@ public final class OpenSslCipherMapper implements IMapper {
         table.add(l -> new DESede(168, new CFB(8, l), l), "DES-EDE3-CFB8");
         table.add(l -> new DESede(168, new KW(l), l), "DES3-WRAP", "id-smime-alg-CMS3DESwrap");
 
-        // SM4 and SEED, with a 128-bit key
-        table.add(l -> new SM4(new ECB(l), l), "SM4-ECB");
-        table.add(l -> new SM4(new CBC(l), l), "SM4-CBC", "SM4");
-        table.add(l -> new SM4(new CTR(l), l), "SM4-CTR");
-        table.add(l -> new SM4(new OFB(l), l), "SM4-OFB", "SM4-OFB128");
-        table.add(l -> new SM4(new CFB(l), l), "SM4-CFB", "SM4-CFB128");
-        table.add(l -> new SM4(new GCM(l), l), "SM4-GCM");
-        table.add(l -> new SM4(new CCM(l), l), "SM4-CCM");
-        table.add(l -> new SM4(new XTS(l), l), "SM4-XTS");
+        // SM4 and SEED, with a 128-bit key, which the model of SEED states itself
+        table.add(l -> sm4(new ECB(l), l), "SM4-ECB");
+        table.add(l -> sm4(new CBC(l), l), "SM4-CBC", "SM4");
+        table.add(l -> sm4(new CTR(l), l), "SM4-CTR");
+        table.add(l -> sm4(new OFB(l), l), "SM4-OFB", "SM4-OFB128");
+        table.add(l -> sm4(new CFB(l), l), "SM4-CFB", "SM4-CFB128");
+        table.add(l -> sm4(new GCM(l), l), "SM4-GCM");
+        table.add(l -> sm4(new CCM(l), l), "SM4-CCM");
+        table.add(l -> sm4(new XTS(l), l), "SM4-XTS");
         table.add(l -> new SEED(new ECB(l), l), "SEED-ECB");
         table.add(l -> new SEED(new CBC(l), l), "SEED-CBC", "SEED");
         table.add(l -> new SEED(new OFB(l), l), "SEED-OFB", "SEED-OFB128");
@@ -269,14 +313,14 @@ public final class OpenSslCipherMapper implements IMapper {
 
         // ChaCha20, whose key is always 256 bits
         table.add(l -> new ChaCha20(256, l), "ChaCha20");
-        table.add(ChaCha20Poly1305::new, "ChaCha20-Poly1305");
+        table.add(l -> withKeyLength(new ChaCha20Poly1305(l), 256, l), "ChaCha20-Poly1305");
 
         // The ciphers of the legacy provider. IDEA has a 128-bit key; the others take a key of
-        // variable length but RC2-40, RC2-64 and RC4-40, which name theirs.
-        table.add(l -> new IDEA(new ECB(l), l), "IDEA-ECB");
-        table.add(l -> new IDEA(new CBC(l), l), "IDEA-CBC", "IDEA");
-        table.add(l -> new IDEA(new OFB(l), l), "IDEA-OFB", "IDEA-OFB64");
-        table.add(l -> new IDEA(new CFB(l), l), "IDEA-CFB", "IDEA-CFB64");
+        // variable length, of which RC2-40, RC2-64 and RC4-40 name one.
+        table.add(l -> idea(new ECB(l), l), "IDEA-ECB");
+        table.add(l -> idea(new CBC(l), l), "IDEA-CBC", "IDEA");
+        table.add(l -> idea(new OFB(l), l), "IDEA-OFB", "IDEA-OFB64");
+        table.add(l -> idea(new CFB(l), l), "IDEA-CFB", "IDEA-CFB64");
         table.add(l -> withMode(new Blowfish(l), new ECB(l)), "BF-ECB");
         table.add(l -> withMode(new Blowfish(l), new CBC(l)), "BF-CBC", "BF", "BLOWFISH");
         table.add(l -> withMode(new Blowfish(l), new OFB(l)), "BF-OFB");
@@ -381,6 +425,12 @@ public final class OpenSslCipherMapper implements IMapper {
         map.put("EVP_rc4", "RC4");
         map.put("EVP_rc4_40", "RC4-40");
         map.put("EVP_rc4_hmac_md5", "RC4-HMAC-MD5");
+        for (Map.Entry<String, String> function : map.entrySet()) {
+            if (!CIPHERS.containsKey(function.getValue().toUpperCase(Locale.ROOT))) {
+                throw new IllegalStateException(
+                        function.getKey() + " returns no known cipher: " + function.getValue());
+            }
+        }
         return Collections.unmodifiableMap(map);
     }
 
@@ -388,6 +438,23 @@ public final class OpenSslCipherMapper implements IMapper {
     private static Algorithm withMode(@Nonnull Algorithm cipher, @Nonnull Mode mode) {
         cipher.put(mode);
         return cipher;
+    }
+
+    @Nonnull
+    private static Algorithm withKeyLength(
+            @Nonnull Algorithm cipher, int keyLength, @Nonnull DetectionLocation location) {
+        cipher.put(new KeyLength(keyLength, location));
+        return cipher;
+    }
+
+    @Nonnull
+    private static Algorithm sm4(@Nonnull Mode mode, @Nonnull DetectionLocation location) {
+        return withKeyLength(new SM4(mode, location), 128, location);
+    }
+
+    @Nonnull
+    private static Algorithm idea(@Nonnull Mode mode, @Nonnull DetectionLocation location) {
+        return withKeyLength(new IDEA(mode, location), 128, location);
     }
 
     /** The names of the ciphers, compared without case, each with a new model per lookup. */

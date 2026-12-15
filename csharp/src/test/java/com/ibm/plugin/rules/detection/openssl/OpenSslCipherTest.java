@@ -26,8 +26,10 @@ import com.ibm.engine.language.csharp.CSharpCheck;
 import com.ibm.engine.language.csharp.CSharpScanContext;
 import com.ibm.engine.language.csharp.CSharpSymbol;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
+import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.Mode;
 import com.ibm.plugin.CSharpVerifier;
 import com.ibm.plugin.TestBase;
@@ -72,7 +74,9 @@ class OpenSslCipherTest extends TestBase {
                         "AES-128-CBC", // EVP_CIPHER_fetch("aes128"), an alias OpenSSL registers
                         "RC5-CBC", // RC5 takes a key of variable length
                         "DESX-184-CBC", // DES-X, its own cipher
-                        "AES-256-CBC-HMAC-SHA1"); // the stitched cipher, AES-CBC with HMAC-SHA1
+                        "AES-256-CBC-HMAC-SHA1", // the stitched cipher, AES-CBC with HMAC-SHA1
+                        "DESede168-CBC", // EVP_get_cipherbyname("des3"), an alias
+                        "IDEA-CBC"); // the 128-bit key is not in the name
     }
 
     @Override
@@ -98,8 +102,15 @@ class OpenSslCipherTest extends TestBase {
             }
             case 6 -> assertChild(nodes.get(0), KeyLength.class, 40);
             case 8 -> assertChild(nodes.get(0), Mode.class, "WRAP");
-            // EVP_CIPHER_fetch with a string that is not a cipher name.
-            case 12 -> assertThat(nodes).isEmpty();
+            // EVP_CIPHER_fetch with a string that is not a cipher name, and with one OpenSSL does
+            // not register, and EVP_get_cipherbyname with one only a provider implements.
+            case 12, 14, 19 -> assertThat(nodes).isEmpty();
+            case 15 -> assertNoChild(nodes.get(0), KeyLength.class);
+            case 17 -> {
+                assertChild(nodes.get(0), BlockCipher.class, "AES-256-CBC");
+                assertChild(nodes.get(0), Mac.class, "HMAC-SHA-1");
+            }
+            case 20 -> assertChild(nodes.get(0), KeyLength.class, 128);
             default -> {
                 /* covered by containsExactly above */
             }
