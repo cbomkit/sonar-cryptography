@@ -19,6 +19,11 @@
  */
 package com.ibm.output;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.Properties;
+import javax.annotation.Nonnull;
+
 public final class Constants {
 
     private Constants() {
@@ -27,4 +32,20 @@ public final class Constants {
 
     public static final String SCANNER_NAME = "Sonar Cryptography Plugin";
     public static final String SCANNER_VENDOR = "IBM";
+    public static final String SCANNER_VERSION = scannerVersion();
+
+    @Nonnull
+    private static String scannerVersion() {
+        // The plugin and the library supply this resource; the standalone output module does not.
+        try (InputStream stream = Constants.class.getResourceAsStream("/plugin.properties")) {
+            if (stream != null) {
+                final Properties properties = new Properties();
+                properties.load(stream);
+                return properties.getProperty("plugin.version", "0.0.0");
+            }
+        } catch (IOException | IllegalArgumentException e) {
+            // Use the same fallback as for a missing resource.
+        }
+        return "0.0.0";
+    }
 }

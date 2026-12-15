@@ -44,7 +44,7 @@ import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** The document metadata of a CBOM: its lifecycle phase, subject and coverage. */
+/** The document metadata of a CBOM: its tool, lifecycle phase, subject and coverage. */
 class CBOMMetadataTest {
 
     private final DetectionLocation location =
@@ -101,7 +101,7 @@ class CBOMMetadataTest {
     }
 
     @Test
-    void everyCbomStatesTheBuildPhaseButOnlyANamedOneASubject() {
+    void aSourceScanDefaultsToTheBuildPhaseEvenWithoutASubject() {
         CBOMOutputFile output = new CBOMOutputFile();
         output.add(List.of(new AES(location)));
         Bom bom = output.getBom();
@@ -113,6 +113,33 @@ class CBOMMetadataTest {
         assertThat(output.getOptions().getSubject()).isEmpty();
         assertThat(bom.getMetadata().getComponent()).isNull();
         assertThat(bom.getCompositions()).isNull();
+    }
+
+    @Test
+    void anImageScanWritesOnlyItsOwnPhaseAndTool() throws Exception {
+        CBOMOptions options =
+                CBOMOptions.builder()
+                        .phase(LifecycleChoice.Phase.POST_BUILD)
+                        .tool(new CBOMOptions.Tool("Image Scanner", "Example", "1.2.3"))
+                        .build();
+        CBOMOutputFile output = new CBOMOutputFileFactory(options).createOutputFormat(List.of());
+        Path file = tempDir.resolve("image.cdx.json");
+        output.saveTo(file.toFile());
+
+        ObjectMapper mapper = new ObjectMapper();
+        JsonNode metadata = mapper.readTree(file.toFile()).path("metadata");
+        assertThat(metadata.path("lifecycles"))
+                .isEqualTo(mapper.readTree("[{\"phase\":\"post-build\"}]"));
+        assertThat(metadata.path("tools"))
+                .isEqualTo(
+                        mapper.readTree(
+                                """
+                                {"services": [{
+                                  "provider": {"name": "Example"},
+                                  "name": "Image Scanner",
+                                  "version": "1.2.3"
+                                }]}
+                                """));
     }
 
     @Test

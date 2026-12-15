@@ -85,9 +85,12 @@ import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.BomReference;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Composition;
+import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Property;
+import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.evidence.Occurrence;
+import org.cyclonedx.model.metadata.ToolInformation;
 
 /** A CBOM in CycloneDX 1.6, built from the detected nodes with the component builders. */
 public class CBOMOutputFile extends AbstractCBOMOutputFile {
@@ -368,6 +371,19 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     @Override
     protected Version schemaVersion() {
         return Version.VERSION_16;
+    }
+
+    @Override
+    protected void writeTool(@Nonnull Bom bom, @Nonnull CBOMOptions.Tool tool) {
+        final OrganizationalEntity provider = new OrganizationalEntity();
+        provider.setName(tool.vendor());
+        final Service service = new Service();
+        service.setProvider(provider);
+        service.setName(tool.name());
+        service.setVersion(tool.version());
+        final ToolInformation tools = new ToolInformation();
+        tools.setServices(List.of(service));
+        bom.getMetadata().setToolChoice(tools);
     }
 
     /**

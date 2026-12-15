@@ -22,7 +22,6 @@ package com.ibm.output.cyclondx;
 import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.INode;
 import com.ibm.output.AbstractOutputFile;
-import com.ibm.output.Constants;
 import com.ibm.output.behavior.BehaviorCollector;
 import com.ibm.output.behavior.CryptoBehavior;
 import java.io.File;
@@ -30,7 +29,6 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.util.List;
-import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import javax.annotation.Nonnull;
@@ -43,19 +41,15 @@ import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.LifecycleChoice;
 import org.cyclonedx.model.Lifecycles;
 import org.cyclonedx.model.Metadata;
-import org.cyclonedx.model.OrganizationalEntity;
-import org.cyclonedx.model.Service;
-import org.cyclonedx.model.metadata.ToolInformation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
  * A CBOM document, independent of the CycloneDX version it is written in. It states what every
- * version records about the document: its serial number, timestamp, the scanner as its tool, the
- * lifecycle phase of a source scan and, if {@link CBOMOptions#subject()} names it, the software it
- * describes. With {@link CBOMOptions#behaviorsEnabled()}, it also collects the security behaviors
- * of the findings. A subclass places the subject, the findings and the behaviors where its version
- * keeps them.
+ * version records about the document: its serial number, timestamp, tool, lifecycle phase and, if
+ * {@link CBOMOptions#subject()} names it, the software it describes. With {@link
+ * CBOMOptions#behaviorsEnabled()}, it also collects the security behaviors of the findings. A
+ * subclass places the tool, subject, findings and behaviors where its version keeps them.
  *
  * <p>The subject and coverage are stated as the PKI Consortium's CBOM profiles read them
  * (https://pkic.github.io/cbom/): the subject is a product, and the inventory of it is incomplete,
@@ -80,6 +74,9 @@ public abstract class AbstractCBOMOutputFile extends AbstractOutputFile {
     /** The CycloneDX version the document is written in. */
     @Nonnull
     protected abstract Version schemaVersion();
+
+    /** Names the tool that produced the document. */
+    protected abstract void writeTool(@Nonnull Bom bom, @Nonnull CBOMOptions.Tool tool);
 
     /** Names the software the document describes and states that its inventory is incomplete. */
     protected abstract void writeSubject(@Nonnull Bom bom, @Nonnull PackageURL subject);
@@ -113,20 +110,17 @@ public abstract class AbstractCBOMOutputFile extends AbstractOutputFile {
         final Bom bom = new Bom();
         bom.setSerialNumber("urn:uuid:" + UUID.randomUUID());
 
-        // Name the scanner that produced the document.
         final Metadata metadata = new Metadata();
         metadata.setTimestamp(new Date());
-        final ToolInformation scannerInfo = new ToolInformation();
-        scannerInfo.setServices(List.of(scannerService()));
-        metadata.setToolChoice(scannerInfo);
 
-        // Source analysis reports what the code implements, which CycloneDX calls the build phase.
-        final LifecycleChoice buildPhase = new LifecycleChoice();
-        buildPhase.setPhase(LifecycleChoice.Phase.BUILD);
+        // The PKIC profiles read exactly one lifecycle phase for the whole document.
+        final LifecycleChoice lifecycle = new LifecycleChoice();
+        lifecycle.setPhase(options.phase());
         final Lifecycles lifecycles = new Lifecycles();
-        lifecycles.setLifecycleChoice(List.of(buildPhase));
+        lifecycles.setLifecycleChoice(List.of(lifecycle));
         metadata.setLifecycles(lifecycles);
         bom.setMetadata(metadata);
+        writeTool(bom, options.tool());
 
         // Name the scanned software first, so that the findings and behaviors can refer to it.
         options.getSubject().ifPresent(subject -> writeSubject(bom, subject));
@@ -152,23 +146,5 @@ public abstract class AbstractCBOMOutputFile extends AbstractOutputFile {
         } catch (GeneratorException e) {
             LOGGER.error("Could not generate CBOM: {}", e.getMessage());
         }
-    }
-
-    @Nonnull
-    private Service scannerService() {
-        final Service scannerService = new Service();
-        scannerService.setName(Constants.SCANNER_NAME);
-        final OrganizationalEntity organization = new OrganizationalEntity();
-        organization.setName(Constants.SCANNER_VENDOR);
-        scannerService.setProvider(organization);
-        try {
-            final Properties properties = new Properties();
-            properties.load(
-                    this.getClass().getClassLoader().getResourceAsStream("plugin.properties"));
-            scannerService.setVersion(properties.getProperty("plugin.version"));
-        } catch (Exception e) {
-            scannerService.setVersion("0.0.0");
-        }
-        return scannerService;
     }
 }
