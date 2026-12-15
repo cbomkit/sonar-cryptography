@@ -21,7 +21,6 @@ package org.pqca.scanning;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.ibm.engine.language.EvidencePath;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.version.LibrarySelection;
@@ -31,8 +30,6 @@ import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -162,8 +159,8 @@ public abstract class ScannerService implements IScannerService {
         // Report each new occurrence once, with a path relative to the project.
         final CBOMOutputFileFactory fileFactory = new CBOMOutputFileFactory();
         final CBOMOutputFile findingsAsCBOM = fileFactory.createOutputFormat(nodes);
+        findingsAsCBOM.relativizeEvidence(projectDirectory.toPath());
         for (Component component : findingsAsCBOM.getBom().getComponents()) {
-            sanitizeOccurrence(projectDirectory, component);
             Optional<Component> deduplicated = deduplicateFindings(component);
             if (deduplicated.isEmpty()) {
                 continue;
@@ -212,9 +209,8 @@ public abstract class ScannerService implements IScannerService {
     @Nonnull
     protected synchronized Optional<Bom> getBOM() {
         // Callers can also pass nodes with absolute locations directly to accept().
-        final Bom bom = this.cbomOutputFile.getBom();
-        bom.getComponents().forEach(component -> sanitizeOccurrence(projectDirectory, component));
-        return Optional.of(bom);
+        this.cbomOutputFile.relativizeEvidence(projectDirectory.toPath());
+        return Optional.of(this.cbomOutputFile.getBom());
     }
 
     /**
@@ -222,24 +218,6 @@ public abstract class ScannerService implements IScannerService {
      */
     public static void sanitizeOccurrence(
             @Nonnull final File baseDirectory, @Nonnull Component component) {
-        // A component may have no source locations to make relative.
-        List<Occurrence> occurrenceList =
-                Optional.ofNullable(component.getEvidence())
-                        .map(Evidence::getOccurrences)
-                        .orElseGet(List::of);
-        for (Occurrence occurrence : occurrenceList) {
-            String location = occurrence.getLocation();
-            if (location == null) {
-                continue;
-            }
-            try {
-                Path file = Path.of(location);
-                if (file.isAbsolute()) {
-                    occurrence.setLocation(EvidencePath.relativeTo(baseDirectory.toPath(), file));
-                }
-            } catch (InvalidPathException ignored) {
-                // An externally supplied occurrence need not be a local file.
-            }
-        }
+        CBOMOutputFile.relativizeOccurrences(baseDirectory.toPath(), component);
     }
 }

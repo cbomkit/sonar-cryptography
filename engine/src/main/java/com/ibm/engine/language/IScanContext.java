@@ -34,15 +34,14 @@ public interface IScanContext<R, T> {
     @Nonnull
     String getFilePath();
 
-    /** The standalone scanner's root, or {@code null} when Sonar supplies the project path. */
+    /** The standalone scan root, or {@code null} to defer to Sonar's project-level post-job. */
     @Nullable default Path projectDirectory() {
         return null;
     }
 
-    /** The evidence location, relative to the project for files in it. */
+    /** The source location, relative to the scan root when available. */
     @Nonnull
     default String getRelativePath() {
-        InputFile file = getInputFile();
-        return EvidencePath.forSource(file.uri(), file.toString(), projectDirectory());
+        return EvidencePath.forSource(getInputFile().uri(), projectDirectory());
     }
 }

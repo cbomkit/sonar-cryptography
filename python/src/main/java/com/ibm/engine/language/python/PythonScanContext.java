@@ -58,7 +58,6 @@ public record PythonScanContext(
 
     @Override
     public @Nonnull String getRelativePath() {
-        var file = pythonVisitorContext.pythonFile();
-        return EvidencePath.forSource(file.uri(), file.toString(), projectDirectory);
+        return EvidencePath.forSource(pythonVisitorContext.pythonFile().uri(), projectDirectory);
     }
 }

@@ -29,31 +29,21 @@ import javax.annotation.Nullable;
 public final class EvidencePath {
     private EvidencePath() {}
 
+    /** Plugin findings keep their absolute paths until the project-level post-job runs. */
     @Nonnull
-    public static String forSource(
-            @Nonnull URI source, @Nonnull String sonarPath, @Nullable Path projectDirectory) {
-        String path = source.getPath();
-        if (path == null || path.isEmpty()) {
-            return source.toString();
-        }
-        if (!"file".equalsIgnoreCase(source.getScheme())) {
-            return path;
-        }
-        if (projectDirectory != null) {
+    public static String forSource(@Nonnull URI source, @Nullable Path projectDirectory) {
+        if ("file".equalsIgnoreCase(source.getScheme())) {
             try {
-                return relativeTo(projectDirectory, Path.of(source));
+                Path sourcePath = Path.of(source);
+                return projectDirectory == null
+                        ? sourcePath.toString()
+                        : relativeTo(projectDirectory, sourcePath);
             } catch (IllegalArgumentException ignored) {
-                // An analyzer URI need not identify a file on this filesystem.
-                return path;
+                // Fall back to the URI path for sources outside the local filesystem.
             }
         }
-
-        // Sonar's InputFile and PythonFile render the project path, whereas relativePath()
-        // can be module-relative. Only use a rendering that matches the actual source.
-        if (!sonarPath.isEmpty() && !sonarPath.startsWith("/") && path.endsWith("/" + sonarPath)) {
-            return sonarPath;
-        }
-        return path;
+        String path = source.getPath();
+        return path == null || path.isEmpty() ? source.toString() : path;
     }
 
     /** Compare logical path segments without resolving symbolic links. */

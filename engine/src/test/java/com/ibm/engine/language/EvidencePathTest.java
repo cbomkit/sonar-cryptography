@@ -34,23 +34,21 @@ class EvidencePathTest {
         URI inside = root.resolve("module/src/../Hash #1.java").toUri();
         Path sibling = directory.resolve("project-other/Hash.java");
 
-        assertThat(EvidencePath.forSource(inside, "Hash #1.java", root.resolve(".")))
+        assertThat(EvidencePath.forSource(inside, root.resolve(".")))
                 .isEqualTo("module/Hash #1.java");
-        assertThat(
-                        EvidencePath.forSource(
-                                root.resolve("../project-other/Hash.java").toUri(),
-                                "Hash.java",
-                                root))
+        assertThat(EvidencePath.forSource(root.resolve("../project-other/Hash.java").toUri(), root))
                 .isEqualTo(sibling.toString().replace(File.separatorChar, '/'));
     }
 
     @Test
-    void preservesTheSourceForVirtualFilesAndUnrecognizedSonarPaths() {
-        URI source = URI.create("file:///project/first/src/Hash.java");
-        assertThat(EvidencePath.forSource(source, "other/src/Hash.java", null))
-                .isEqualTo("/project/first/src/Hash.java");
+    void keepsAbsoluteFilePathsUntilThePluginHasTheProjectRoot(@TempDir Path project) {
+        Path source = project.resolve("first/src/Hash #1.java");
+        assertThat(EvidencePath.forSource(source.toUri(), null)).isEqualTo(source.toString());
+    }
+
+    @Test
+    void preservesTheSourcePathForVirtualFiles() {
         URI virtual = URI.create("memory:///generated/Hash.java");
-        assertThat(EvidencePath.forSource(virtual, "Hash.java", null))
-                .isEqualTo("/generated/Hash.java");
+        assertThat(EvidencePath.forSource(virtual, null)).isEqualTo("/generated/Hash.java");
     }
 }
