@@ -55,6 +55,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `nimbus-jose-jwt` | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
 | Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
 | | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.2.1 to 4.8.0 | 64.06% |
+| | `pydicom` | [UID generation](coverage/profiles/pydicom.json) | 1.0.1 to 3.0.0 | 100% |
+| | `pynetdicom` | [DICOM associations and servers](coverage/profiles/pynetdicom.json)[^dicom-python] | 1.0.0 to 3.0.0 | 100% |
 | Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
 | | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 to v0.61.0 | 16.44% |
 | C# | `dotnet` | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
@@ -73,6 +75,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 [^cpp-coverage]: The scope is libcrypto's cryptography API: EVP digests, ciphers, MACs, KDFs, keys, signatures, key agreement and KEM, random numbers, HPKE, and the legacy per-algorithm APIs, 828 entry points in 3.6.0. The rules cover the EVP message digests so far: the digest functions such as `EVP_sha256()`, and `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256` or `NID_sha256`, are not resolved. OpenSSL 4.x is not measured yet ([cbomkit/cribrate#21](https://github.com/cbomkit/cribrate/issues/21)).
 
 [^pycryptodome]: Detection covers `Crypto.*` and `Cryptodome.*`; the profile measures `Crypto.*` once. See [measurement limits](coverage/README.md#pycryptodome). RSA, DSA and ECC keys are detected as dependencies of supported operations. Standalone key calls are covered for ElGamal only. A generated peer's `public_key()` may be reported as generic ECDH instead of X25519 or X448. Cipher and signature actions require an unambiguous assigned receiver. bcrypt and HPKE are not covered.
+
+[^dicom-python]: The [Python DICOM profiles](coverage/README.md#python-dicom) count one UID generator and three networking methods in 3.0.0. Whether a call uses SHA-512 or TLS depends on its arguments and the library release.
 
 <details>
 <summary>Coverage by release</summary>
@@ -124,6 +128,15 @@ newer release can measure lower because it adds API the rules do not cover yet.
 | | | 4.6.0 | 70.69% |
 | | | 4.7.0 | 68.33% |
 | | | 4.8.0 | 64.06% |
+| `pynetdicom` | [DICOM associations and servers](coverage/profiles/pynetdicom.json) | 1.0.0 | 50% |
+| | | 1.1.0 | 50% |
+| | | 1.2.0 | 66.67% |
+| | | 1.3.0 | 100% |
+| | | 1.4.0 | 100% |
+| | | 1.5.0 | 100% |
+| | | 2.0.0 | 100% |
+| | | 2.1.0 | 100% |
+| | | 3.0.0 | 100% |
 | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 | 79.61% |
 | | | 1.25.0 | 78.1% |
 | | | 1.26.0 | 66.13% |

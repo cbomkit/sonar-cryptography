@@ -112,6 +112,8 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `random.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.0 to 51.0.0 |
 | `pycryptodome.json` | python | `pycryptodome` | PyPI `pycryptodome` | 3.2.1 to 4.8.0 |
+| `pydicom.json` | python | `pydicom` | PyPI `pydicom` | 1.0.1 to 3.0.0 |
+| `pynetdicom.json` | python | `pynetdicom` | PyPI `pynetdicom` | 1.0.0 to 3.0.0 |
 | `go-std-crypto.json` | go | `go` | Go standard library | 1.24.0 to 1.27.0 |
 | `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 to v0.61.0 |
 | `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
@@ -162,6 +164,24 @@ differ from the runtime API:
 - Open-ended `**kwargs` can leave a named-argument match in review, such as
   `pss.new` in 3.x. The 3.15 and 3.16 EdDSA stubs declare `mode` as `bytes`,
   although the implementation expects the string `"rfc8032"`.
+
+### Python DICOM
+
+The [pydicom profile](profiles/pydicom.json) measures
+[`pydicom.uid.generate_uid`](https://pydicom.github.io/pydicom/stable/reference/generated/pydicom.uid.generate_uid.html).
+The first PyPI wheel in the 1.0 line is 1.0.1. A match means the rule recognizes
+the generator. It reports SHA-512 only on the hashing path: `prefix=None` selects
+a UUID since 1.3, and omitted or `None` entropy sources select a random suffix
+since 3.0. An empty list still hashes the empty string.
+
+The [pynetdicom profile](profiles/pynetdicom.json) counts association and server
+entry points on
+[`pynetdicom.ae.ApplicationEntity`](https://pydicom.github.io/pynetdicom/stable/reference/generated/pynetdicom.ae.ApplicationEntity.html)
+once, including its `AE` alias.
+The rules cover `associate`, `start_server` (added in 1.2) and `make_server`
+(added in 1.5). The uncovered `start` method was deprecated in 1.2 and removed
+in 1.3. The score measures method recognition; TLS detection additionally
+requires a recognizable SSL context.
 
 ### Review a new library release
 
