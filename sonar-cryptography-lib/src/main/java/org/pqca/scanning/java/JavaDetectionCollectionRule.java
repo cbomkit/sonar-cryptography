@@ -23,6 +23,7 @@ import com.ibm.engine.detection.Finding;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.rules.JavaInventoryRule;
 import jakarta.annotation.Nonnull;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 import org.sonar.plugins.java.api.JavaCheck;
@@ -32,9 +33,18 @@ import org.sonar.plugins.java.api.tree.Tree;
 
 public class JavaDetectionCollectionRule extends JavaInventoryRule {
     private final Consumer<List<INode>> handler;
+    @Nonnull private final Path projectDirectory;
 
-    public JavaDetectionCollectionRule(@Nonnull Consumer<List<INode>> findingConsumer) {
+    public JavaDetectionCollectionRule(
+            @Nonnull Consumer<List<INode>> findingConsumer, @Nonnull Path projectDirectory) {
         this.handler = findingConsumer;
+        this.projectDirectory = projectDirectory;
+    }
+
+    @Override
+    @Nonnull
+    public Path projectDirectory() {
+        return projectDirectory;
     }
 
     @Override

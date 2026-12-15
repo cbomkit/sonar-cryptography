@@ -57,7 +57,7 @@ class CallTargetReplayTest {
     private final IMethodInvocationHook<Object, String, Object, Object> returnHook =
             new MethodInvocationHookWithReturnResolvement<>("definition", parameter, context);
     private final DetachedScanContext<Object, String> caller =
-            new DetachedScanContext<>(mock(InputFile.class), "caller.cpp", null);
+            new DetachedScanContext<>(mock(InputFile.class), "caller.cpp", null, null);
     private final CallStackAgent<Object, String, Object, Object> agent =
             new CallStackAgent<>(support);
     private final List<CallContext<Object, String>> observed = new ArrayList<>();
@@ -92,7 +92,7 @@ class CallTargetReplayTest {
         // Interleave two callers of the same method in the same bucket.
         var otherFile = mock(InputFile.class);
         var otherCaller =
-                spy(new DetachedScanContext<Object, String>(otherFile, "other.cpp", null));
+                spy(new DetachedScanContext<Object, String>(otherFile, "other.cpp", null, null));
         var firstSnapshot = new DetachedCall<>(owner, TARGETS, parameters, List.of(), caller);
         var lastSnapshot =
                 new DetachedCall<>(

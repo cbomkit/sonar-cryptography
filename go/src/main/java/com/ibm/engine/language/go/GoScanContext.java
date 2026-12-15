@@ -20,7 +20,9 @@
 package com.ibm.engine.language.go;
 
 import com.ibm.engine.language.IScanContext;
+import java.nio.file.Path;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.CheckContext;
@@ -32,7 +34,7 @@ import org.sonar.plugins.go.api.checks.GoCheck;
  * <p>Note: In the Go API, reportIssue doesn't take a rule parameter since the rule is inferred from
  * the check that registered the handler. The rule parameter is ignored in this implementation.
  */
-public record GoScanContext(@Nonnull CheckContext checkContext)
+public record GoScanContext(@Nonnull CheckContext checkContext, @Nullable Path projectDirectory)
         implements IScanContext<GoCheck, Tree> {
 
     @Override

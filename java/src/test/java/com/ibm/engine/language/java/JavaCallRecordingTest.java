@@ -33,12 +33,17 @@ import com.ibm.engine.detection.Handler;
 import com.ibm.engine.detection.IType;
 import com.ibm.engine.detection.MatchContext;
 import com.ibm.engine.detection.MethodDetection;
+import com.ibm.engine.detection.MethodMatcher;
+import com.ibm.engine.hooks.MethodInvocationHookWithReturnResolvement;
 import com.ibm.engine.language.IScanContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
@@ -49,7 +54,7 @@ import org.sonar.plugins.java.api.tree.Tree;
 
 class JavaCallRecordingTest {
     @Test
-    void threeRulesAnalyzeBothCallSitesButPrepareEachSnapshotOnce() {
+    void threeRulesAnalyzeBothCallSitesButPrepareEachSnapshotOnce(@TempDir Path checkout) {
         // The two sites invoke the same method in one file and share a scan-wide call stack.
         JavaLanguageTranslation translation = mock();
         JavaLanguageSupport support = mock();
@@ -58,8 +63,11 @@ class JavaCallRecordingTest {
         var handler = new Handler<>(support);
         IScanContext<JavaCheck, Tree> caller = mock();
         InputFile file = mock();
+        var source = checkout.resolve("module/Caller.java").toUri();
+        when(file.uri()).thenReturn(source);
         when(caller.getInputFile()).thenReturn(file);
-        when(caller.getFilePath()).thenReturn("Caller.java");
+        when(caller.getFilePath()).thenReturn(source.getPath());
+        when(caller.projectDirectory()).thenReturn(checkout);
         var sites = List.of(mock(MethodInvocationTree.class), mock(MethodInvocationTree.class));
         var context = MatchContext.createForHookContext();
         IType owner = "Factory"::equals;
@@ -94,5 +102,16 @@ class JavaCallRecordingTest {
         for (var site : sites) {
             verify(translation).getMethodParameterTypes(context, site);
         }
+
+        // A hook in another file replays both sites with the original scan root.
+        List<String> replayed = new ArrayList<>();
+        handler.subscribeToCallStackAgent(call -> replayed.add(call.publisher().getRelativePath()));
+        Tree definition = mock();
+        when(support.createMethodMatcherBasedOn(definition))
+                .thenReturn(new MethodMatcher<>("Factory", "create", List.of()));
+        handler.onNewHookSubscription(
+                new MethodInvocationHookWithReturnResolvement<>(definition, mock(), context),
+                mock());
+        assertThat(replayed).containsExactly("module/Caller.java", "module/Caller.java");
     }
 }

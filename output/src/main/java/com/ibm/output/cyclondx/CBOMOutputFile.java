@@ -61,8 +61,8 @@ import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.AbstractOutputFile;
 import com.ibm.output.Constants;
-import com.ibm.output.IOutputFile;
 import com.ibm.output.behavior.BehaviorCollector;
 import com.ibm.output.cyclondx.builder.AlgorithmComponentBuilder;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
@@ -73,6 +73,7 @@ import com.ibm.output.util.Utils;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.HashMap;
@@ -112,7 +113,7 @@ import org.cyclonedx.model.metadata.ToolInformation;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-public class CBOMOutputFile implements IOutputFile {
+public class CBOMOutputFile extends AbstractOutputFile {
     private static final Logger LOGGER = LoggerFactory.getLogger(CBOMOutputFile.class);
     private static final Version schema = Version.VERSION_16;
 
@@ -124,10 +125,11 @@ public class CBOMOutputFile implements IOutputFile {
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
 
     public CBOMOutputFile() {
-        this(false);
+        this(null, false);
     }
 
-    public CBOMOutputFile(boolean behaviorsEnabled) {
+    CBOMOutputFile(@Nullable Path projectDirectory, boolean behaviorsEnabled) {
+        super(projectDirectory);
         this.behaviorsEnabled = behaviorsEnabled;
         this.components = new HashMap<>();
         this.dependencies = new HashMap<>();
@@ -733,7 +735,7 @@ public class CBOMOutputFile implements IOutputFile {
     @Nonnull
     private Occurrence createOccurrenceForm(@Nonnull DetectionLocation detectionLocation) {
         final Occurrence occurrence = new Occurrence();
-        occurrence.setLocation(detectionLocation.filePath());
+        occurrence.setLocation(evidencePath(detectionLocation));
         occurrence.setLine(detectionLocation.lineNumber());
         occurrence.setOffset(detectionLocation.offSet());
         if (!detectionLocation.keywords().isEmpty()) {

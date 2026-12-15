@@ -52,8 +52,8 @@ class GoScannerServiceTest {
                                         tuple("digest.go", "go"),
                                         tuple("source.go", "go")));
 
-        // Run the native package analyzer through the library's public scanner entry point.
-        ScanResultDTO result = new GoScannerService(directory).scan(index);
+        // The scanner root can be above both the index root and the Go package.
+        ScanResultDTO result = new GoScannerService(directory.getParentFile()).scan(index);
 
         // Only source files contribute to the scan totals and inventory.
         assertThat(result.numberOfScannedFiles()).isEqualTo(2);
@@ -63,7 +63,7 @@ class GoScannerServiceTest {
                     assertThat(component.getName()).isEqualTo("SHA-256");
                     assertThat(component.getEvidence().getOccurrences())
                             .extracting(Occurrence::getLocation, Occurrence::getLine)
-                            .containsExactly(tuple("src/test/files/go/digest.go", 6));
+                            .containsExactly(tuple("go/digest.go", 6));
                 });
     }
 }

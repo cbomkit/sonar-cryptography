@@ -21,10 +21,17 @@ package com.ibm.rules;
 
 import com.ibm.mapper.model.INode;
 import com.ibm.rules.issue.Issue;
+import java.nio.file.Path;
 import java.util.List;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public interface IReportableDetectionRule<T> {
+
+    /** Standalone collection rules supply the same root for every module they visit. */
+    @Nullable default Path projectDirectory() {
+        return null;
+    }
 
     @Nonnull
     List<Issue<T>> report(@Nonnull T markerTree, @Nonnull List<INode> translatedNodes);

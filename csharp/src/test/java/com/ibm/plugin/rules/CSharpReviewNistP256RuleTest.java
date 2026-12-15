@@ -51,7 +51,7 @@ class CSharpReviewNistP256RuleTest {
         context.fileSystem().add(inputFile);
 
         // Run the same sensor that publishes the rule findings in SonarQube.
-        CryptoCSharpSensor.execute(context, List.of(new CSharpReviewNistP256Rule()));
+        CryptoCSharpSensor.execute(context, List.of(new CSharpReviewNistP256Rule()), null);
 
         // Assert the registered key and the exact set of source lines with findings.
         var ruleKey =

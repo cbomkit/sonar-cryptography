@@ -62,7 +62,8 @@ class CryptoBehaviorMetadataTest {
 
     private Bom bomOf(List<INode> nodes) {
         // Behavior-specific tests opt in explicitly; the default output remains inventory-only.
-        final CBOMOutputFile outputFile = new CBOMOutputFile(true);
+        final CBOMOutputFile outputFile =
+                new CBOMOutputFileFactory(true).createOutputFormat(List.of());
         nodes.forEach(node -> outputFile.add(List.of(node)));
 
         return outputFile.getBom();

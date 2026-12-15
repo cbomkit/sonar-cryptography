@@ -21,23 +21,28 @@ package com.ibm.plugin;
 
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.sonar.api.batch.fs.FileSystem;
 import org.sonar.api.batch.postjob.PostJob;
 import org.sonar.api.batch.postjob.PostJobContext;
 import org.sonar.api.batch.postjob.PostJobDescriptor;
 
 public class OutputFileJob implements PostJob {
     private static final Logger LOGGER = LoggerFactory.getLogger(OutputFileJob.class);
+    private final Path projectDirectory;
     private final List<LanguageRegistration> modules;
 
-    public OutputFileJob() {
-        this(GeneratedLanguageModules.MODULES);
+    public OutputFileJob(@Nonnull FileSystem fileSystem) {
+        this(fileSystem, GeneratedLanguageModules.MODULES);
     }
 
-    OutputFileJob(@Nonnull List<LanguageRegistration> modules) {
+    OutputFileJob(@Nonnull FileSystem fileSystem, @Nonnull List<LanguageRegistration> modules) {
+        // Sonar loads post-jobs in the project container, above the individual module sensors.
+        this.projectDirectory = fileSystem.baseDir().toPath();
         this.modules = List.copyOf(modules);
     }
 
@@ -61,7 +66,7 @@ public class OutputFileJob implements PostJob {
         // Collect the scanners available for this analysis.
         ScannerManager scannerManager =
                 new ScannerManager(
-                        new CBOMOutputFileFactory(behaviorsEnabled),
+                        new CBOMOutputFileFactory(projectDirectory, behaviorsEnabled),
                         LanguageRegistration.availableScanners(modules));
 
         // Write the CBOM and report the results of the analysis.

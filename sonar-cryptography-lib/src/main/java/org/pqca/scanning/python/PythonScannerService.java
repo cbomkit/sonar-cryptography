@@ -73,7 +73,8 @@ public final class PythonScannerService extends ScannerService {
     private ScanResultDTO scanProjects(
             @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
-        final PythonCheck visitor = new PythonDetectionCollectionRule(findings);
+        final PythonCheck visitor =
+                new PythonDetectionCollectionRule(findings, projectDirectory.toPath());
         LOGGER.info("Start scanning {} python projects", index.size());
 
         // Scan each module and report progress as its files are parsed.

@@ -189,6 +189,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                 new DetachedScanContext<>(
                         inputFile,
                         scanContext.getFilePath(),
+                        scanContext.projectDirectory(),
                         new JavaDetachedIssueReporter(inputFile));
         return new DetachedCall<>(
                 invokedType.get(), callTargetNames, parameterTypes, arguments, detachedScanContext);

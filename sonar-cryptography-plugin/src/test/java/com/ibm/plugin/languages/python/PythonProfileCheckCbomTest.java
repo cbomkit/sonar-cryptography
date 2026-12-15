@@ -22,14 +22,11 @@ package com.ibm.plugin.languages.python;
 import com.ibm.plugin.PythonAggregator;
 import com.ibm.plugin.languages.ProfileCheckCbom;
 import com.ibm.plugin.rules.PythonInventoryRule;
-import java.io.IOException;
-import java.io.UncheckedIOException;
-import java.net.URI;
-import javax.annotation.Nonnull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.sonar.api.batch.fs.InputFile;
+import org.sonar.plugins.python.SonarQubePythonFile;
 import org.sonar.plugins.python.api.PythonFile;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.python.parser.PythonParser;
@@ -48,7 +45,7 @@ class PythonProfileCheckCbomTest {
     void writesThePluginCbom() throws Exception {
         // Parse the fixture and run the plugin's inventory check on it, as the Python sensor does.
         InputFile file = ProfileCheckCbom.inputFile("python", "profile_check_fixture.py", "py");
-        PythonFile source = new SourceFile(file);
+        PythonFile source = SonarQubePythonFile.create(file);
         PythonVisitorContext context =
                 new PythonVisitorContext.Builder(
                                 new PythonTreeMaker()
@@ -60,31 +57,5 @@ class PythonProfileCheckCbomTest {
         new PythonInventoryRule().scanFile(context);
 
         ProfileCheckCbom.write("python", "SHA-256", "AES-256-GCM", "EC-secp384r1");
-    }
-
-    private record SourceFile(@Nonnull InputFile file) implements PythonFile {
-        @Override
-        public String content() {
-            try {
-                return file.contents();
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-
-        @Override
-        public String fileName() {
-            return file.filename();
-        }
-
-        @Override
-        public URI uri() {
-            return file.uri();
-        }
-
-        @Override
-        public String key() {
-            return file.key();
-        }
     }
 }

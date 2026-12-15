@@ -21,6 +21,7 @@ package org.pqca.scanning;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.engine.language.EvidencePath;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.version.LibrarySelection;
@@ -30,7 +31,6 @@ import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
-import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -64,6 +64,7 @@ public abstract class ScannerService implements IScannerService {
 
     @Nullable protected final IProgressDispatcher progressDispatcher;
     @Nonnull protected final File projectDirectory;
+    @Nonnull private final CBOMOutputFileFactory outputFactory;
     @Nonnull protected final CBOMOutputFile cbomOutputFile;
     @Nonnull Set<Integer> findings;
     @Nonnull protected LibrarySelection librarySelection = LibrarySelection.ALL;
@@ -71,9 +72,10 @@ public abstract class ScannerService implements IScannerService {
     protected ScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
         this.progressDispatcher = progressDispatcher;
-        this.projectDirectory = projectDirectory;
+        this.projectDirectory = projectDirectory.toPath().toAbsolutePath().normalize().toFile();
         this.findings = new HashSet<>();
-        this.cbomOutputFile = new CBOMOutputFile();
+        this.outputFactory = new CBOMOutputFileFactory(this.projectDirectory.toPath(), false);
+        this.cbomOutputFile = outputFactory.createOutputFormat(List.of());
     }
 
     /**
@@ -158,15 +160,13 @@ public abstract class ScannerService implements IScannerService {
         }
 
         // Report each new occurrence once, with a path relative to the project.
-        final CBOMOutputFileFactory fileFactory = new CBOMOutputFileFactory();
-        final CBOMOutputFile findingsAsCBOM = fileFactory.createOutputFormat(nodes);
+        final CBOMOutputFile findingsAsCBOM = outputFactory.createOutputFormat(nodes);
         for (Component component : findingsAsCBOM.getBom().getComponents()) {
             Optional<Component> deduplicated = deduplicateFindings(component);
             if (deduplicated.isEmpty()) {
                 continue;
             }
             Component finding = deduplicated.get();
-            sanitizeOccurrence(projectDirectory, finding);
             try {
                 this.progressDispatcher.send(
                         new ProgressMessage(
@@ -209,38 +209,25 @@ public abstract class ScannerService implements IScannerService {
 
     @Nonnull
     protected synchronized Optional<Bom> getBOM() {
-        // Store source locations relative to the scanned directory.
-        final Bom bom = this.cbomOutputFile.getBom();
-        bom.getComponents().forEach(component -> sanitizeOccurrence(projectDirectory, component));
-        return Optional.of(bom);
+        return Optional.of(this.cbomOutputFile.getBom());
     }
 
+    /**
+     * @deprecated Both scan methods already report project-relative locations. Callers supplying
+     *     their own nodes can configure the project root on {@link CBOMOutputFileFactory}.
+     */
+    @Deprecated(since = "2.0.0")
     public static void sanitizeOccurrence(
             @Nonnull final File baseDirectory, @Nonnull Component component) {
-        // A component may have no source locations to make relative.
-        List<Occurrence> occurrenceList =
-                Optional.ofNullable(component.getEvidence())
-                        .map(Evidence::getOccurrences)
-                        .orElseGet(List::of);
-        if (occurrenceList.isEmpty()) {
+        Evidence evidence = component.getEvidence();
+        if (evidence == null || evidence.getOccurrences() == null) {
             return;
         }
-
-        // Strip the base path from occurrences inside the scanned directory.
-        try {
-            final String baseDirPath = baseDirectory.getCanonicalPath();
-            final String prefix =
-                    baseDirPath.endsWith(File.separator)
-                            ? baseDirPath
-                            : baseDirPath + File.separator;
-            for (Occurrence occurrence : occurrenceList) {
-                String location = occurrence.getLocation();
-                if (location != null && location.startsWith(prefix)) {
-                    occurrence.setLocation(location.substring(prefix.length()));
-                }
+        for (Occurrence occurrence : evidence.getOccurrences()) {
+            String location = occurrence.getLocation();
+            if (location != null) {
+                occurrence.setLocation(EvidencePath.forLocation(location, baseDirectory.toPath()));
             }
-        } catch (IOException ioe) {
-            LOGGER.debug("Could not resolve scan directory {}", baseDirectory, ioe);
         }
     }
 }

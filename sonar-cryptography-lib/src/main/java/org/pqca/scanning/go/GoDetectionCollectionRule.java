@@ -24,6 +24,7 @@ import com.ibm.engine.language.go.GoScanContext;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.rules.GoInventoryRule;
 import jakarta.annotation.Nonnull;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 import org.sonar.go.symbols.Symbol;
@@ -32,9 +33,18 @@ import org.sonar.plugins.go.api.checks.GoCheck;
 
 public final class GoDetectionCollectionRule extends GoInventoryRule {
     private final Consumer<List<INode>> findingConsumer;
+    @Nonnull private final Path projectDirectory;
 
-    public GoDetectionCollectionRule(@Nonnull Consumer<List<INode>> findingConsumer) {
+    public GoDetectionCollectionRule(
+            @Nonnull Consumer<List<INode>> findingConsumer, @Nonnull Path projectDirectory) {
         this.findingConsumer = findingConsumer;
+        this.projectDirectory = projectDirectory;
+    }
+
+    @Override
+    @Nonnull
+    public Path projectDirectory() {
+        return projectDirectory;
     }
 
     @Override

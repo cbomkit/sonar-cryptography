@@ -104,6 +104,16 @@
                 <targetPath>META-INF</targetPath>
             </resource>
         </resources>
+        <testResources>
+            <testResource>
+                <directory>src/test/files</directory>
+                <!-- Keep the checkout under src/test/ when indexer tests scan the whole module. -->
+                <targetPath>src/test/files</targetPath>
+                <includes>
+                    <include>checkout/**</include>
+                </includes>
+            </testResource>
+        </testResources>
         <plugins>
             <plugin>
                 <groupId>org.codehaus.gmavenplus</groupId>

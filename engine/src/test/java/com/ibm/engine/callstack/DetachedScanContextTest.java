@@ -39,7 +39,7 @@ class DetachedScanContextTest {
     void exposesFilePathAndInputFileWithoutPinningAst() {
         InputFile inputFile = mock(InputFile.class);
         DetachedScanContext<Object, Object> ctx =
-                new DetachedScanContext<>(inputFile, "/abs/path/CrossFileUsage.java", null);
+                new DetachedScanContext<>(inputFile, "/abs/path/CrossFileUsage.java", null, null);
 
         assertThat(ctx.getFilePath()).isEqualTo("/abs/path/CrossFileUsage.java");
         assertThat(ctx.getInputFile()).isSameAs(inputFile);
@@ -50,7 +50,7 @@ class DetachedScanContextTest {
         // A detached context has no live scanner context, so it cannot raise a tree-based issue; it
         // silently skips rather than failing the analysis. The CBOM node is still produced.
         DetachedScanContext<Object, Object> ctx =
-                new DetachedScanContext<>(mock(InputFile.class), "/p/F.java", null);
+                new DetachedScanContext<>(mock(InputFile.class), "/p/F.java", null, null);
         assertThatCode(() -> ctx.reportIssue(new Object(), new SavedPosition(7), "msg"))
                 .doesNotThrowAnyException();
     }
@@ -69,6 +69,7 @@ class DetachedScanContextTest {
                 new DetachedScanContext<>(
                         mock(InputFile.class),
                         "/example",
+                        null,
                         (rule, tree, message) -> reported.add(tree));
         DetachedCall<String, TestTree> call =
                 new DetachedCall<>(

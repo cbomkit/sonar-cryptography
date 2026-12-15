@@ -29,6 +29,7 @@ import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import java.io.File;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -42,6 +43,7 @@ import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.sonar.api.batch.postjob.PostJobContext;
 import org.sonar.api.config.Configuration;
+import org.sonar.api.config.internal.MapSettings;
 
 class OutputFileJobTest {
 
@@ -65,6 +67,30 @@ class OutputFileJobTest {
         assertThat(expectedCbomFile)
                 .as("CBOM file must not be written when no cryptographic assets were detected")
                 .doesNotExist();
+    }
+
+    @Test
+    void keepsModulePrefixesAndAbsolutePathsOutsideTheProject() throws Exception {
+        Path outside = tempDir.resolveSibling("outside").resolve("Hash.java");
+        for (Path file :
+                List.of(
+                        tempDir.resolve("first/src/Hash.java"),
+                        tempDir.resolve("second/src/Hash.java"),
+                        outside)) {
+            findings.add(new AES(new DetectionLocation(file.toString(), 5, 0, List.of(), "jdk")));
+        }
+        var settings =
+                new MapSettings()
+                        .setProperty(
+                                Constants.CBOM_OUTPUT_NAME, tempDir.resolve("report").toString());
+        jobWithScanner().execute(settings::asConfig);
+
+        JsonNode report = new ObjectMapper().readTree(tempDir.resolve("report.json").toFile());
+        assertThat(report.path("components").findValuesAsText("location"))
+                .containsExactlyInAnyOrder(
+                        "first/src/Hash.java",
+                        "second/src/Hash.java",
+                        outside.toString().replace(File.separatorChar, '/'));
     }
 
     @ParameterizedTest
@@ -91,6 +117,8 @@ class OutputFileJobTest {
         ObjectMapper json = new ObjectMapper();
         JsonNode document = json.readTree(cbomFile.toFile());
         assertThat(document.path("components").findValuesAsText("name")).containsExactly("AES");
+        assertThat(document.path("components").findValuesAsText("location"))
+                .containsExactly("Test.java");
         JsonNode properties = document.at("/metadata/component/properties");
         if (Boolean.TRUE.equals(enabled)) {
             assertThat(properties.findValuesAsText("name")).containsExactly("cbomkit:behaviors");
@@ -111,6 +139,7 @@ class OutputFileJobTest {
                 new ScannerRegistration(
                         List.of(), () -> findings, findings::clear, Optional::empty, () -> {});
         return new OutputFileJob(
+                SensorContextTester.create(tempDir).fileSystem(),
                 List.of(new LanguageRegistration(List.of(), () -> Optional.of(scanner))));
     }
 }
