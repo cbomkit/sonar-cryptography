@@ -34,7 +34,9 @@ import com.ibm.mapper.model.NumberOfIterations;
 import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SaltLength;
+import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.TagLength;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
@@ -92,14 +94,16 @@ class CSharpProductionShapeTest extends TestBase {
                 assertChild(node, SaltLength.class, 128);
                 assertChild(node, KeyLength.class, 256);
             }
-            // using var rsa = RSA.Create(2048) inside a for loop, then SignData with SHA-256/PKCS1
+            // using var rsa = RSA.Create(2048) inside a for loop, then SignData with SHA-256/PKCS1.
+            // The padding names the signature scheme, which then carries the signed digest.
             case 2 -> {
-                assertThat(node.asString()).isEqualTo("RSA-2048");
+                assertThat(node.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+                assertThat(node.getKind()).isEqualTo(Signature.class);
                 assertChild(node, KeyLength.class, 2048);
                 INode sign = node.getChildren().get(Sign.class);
                 assertThat(sign).isNotNull();
-                assertChild(sign, MessageDigest.class, "SHA-256");
-                // lifted onto the algorithm by the reorganizer
+                assertNoChild(sign, MessageDigest.class);
+                assertChild(node, MessageDigest.class, "SHA-256");
                 assertChild(node, Padding.class, "PKCS1");
             }
             // certificate.GetRSAPublicKey() then VerifyData with SHA-256/PKCS1
@@ -107,13 +111,15 @@ class CSharpProductionShapeTest extends TestBase {
                 assertThat(node.asString()).isEqualTo("RSA");
                 INode verify = node.getChildren().get(Verify.class);
                 assertThat(verify).isNotNull();
-                assertChild(verify, MessageDigest.class, "SHA-256");
                 // A certificate key wraps its algorithm, so the finding is the PublicKey and the
-                // RSA node is its child. The reorganizer lifts the padding onto that algorithm,
-                // which is where the CBOM reads it from; the signature digest stays on the
-                // operation, where it describes the signature rather than the padding.
-                assertChild(
-                        node.getChildren().get(PublicKeyEncryption.class), Padding.class, "PKCS1");
+                // RSA node is its child. The padding on that algorithm and the verification on
+                // the key make it a PKCS1 signature, which takes the verified digest.
+                INode signature = node.getChildren().get(Signature.class);
+                assertThat(signature).isNotNull();
+                assertThat(signature.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+                assertChild(signature, Padding.class, "PKCS1");
+                assertNoChild(node, PublicKeyEncryption.class);
+                assertNoChild(verify, MessageDigest.class);
             }
             // RandomNumberGenerator.Fill(stackalloc byte[32])
             case 4 -> {
@@ -124,13 +130,14 @@ class CSharpProductionShapeTest extends TestBase {
             // across its branches. Before the parse fallback this produced nothing at all, because
             // the broken region cost the rest of the file.
             case 5 -> {
-                assertThat(node.asString()).isEqualTo("RSA-4096");
+                assertThat(node.asString()).isEqualTo("RSA-PSS");
+                assertThat(node).isInstanceOf(RSAssaPSS.class);
                 assertChild(node, KeyLength.class, 4096);
                 INode sign = node.getChildren().get(Sign.class);
                 assertThat(sign).isNotNull();
-                assertChild(sign, MessageDigest.class, "SHA-512");
-                // lifted onto the algorithm by the reorganizer
-                assertChild(node, Padding.class, "PSS");
+                assertNoChild(sign, MessageDigest.class);
+                assertChild(node, MessageDigest.class, "SHA-512");
+                assertNoChild(node, Padding.class);
             }
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }

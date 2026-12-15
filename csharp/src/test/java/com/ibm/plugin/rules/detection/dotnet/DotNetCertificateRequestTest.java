@@ -66,7 +66,7 @@ class DotNetCertificateRequestTest extends TestBase {
             // new CertificateRequest("CN=test", rsa, SHA256, Pkcs1)
             case 0 -> assertSigning(node, "RSA-PKCS1-1.5-SHA-256", "PKCS1", "SHA-256");
             // X500DistinguishedName subject, SHA384 and PSS
-            case 1 -> assertSigning(node, "RSA-PSS", "PSS", "SHA-384");
+            case 1 -> assertSigning(node, "RSA-PSS", null, "SHA-384");
             // the ECDsa overload has no padding, so the algorithm is not knowable and none is
             // invented: the digest becomes the root and records that it is used to sign.
             case 2 -> assertSigning(node, "SHA-256", null, null);
@@ -75,7 +75,7 @@ class DotNetCertificateRequestTest extends TestBase {
             // a weak hash is reported as written, not corrected
             case 4 -> assertSigning(node, "RSA-PKCS1-1.5-SHA-1", "PKCS1", "SHA-1");
             // keyword arguments written padding, hashAlgorithm, key — not the declared order
-            case 5 -> assertSigning(node, "RSA-PSS", "PSS", "SHA-256");
+            case 5 -> assertSigning(node, "RSA-PSS", null, "SHA-256");
             // the hash is a method parameter: absent, the padding still names the algorithm
             case 6 -> assertSigning(node, "RSA-PKCS1-1.5", "PKCS1", null);
             // RSA.Create(3072) written inside the call is its own finding, reported first
@@ -84,7 +84,7 @@ class DotNetCertificateRequestTest extends TestBase {
             case 8 -> assertSigning(node, "RSA-PKCS1-1.5-SHA-256", "PKCS1", "SHA-256");
             // X509SignatureGenerator.CreateForRSA(rsa, Pss): padding only, which still identifies
             // RSA — before this was rooted at a Sign and reached the CBOM as nothing at all.
-            case 9 -> assertSigning(node, "RSA-PSS", "PSS", null);
+            case 9 -> assertSigning(node, "RSA-PSS", null, null);
             // X509SignatureGenerator.CreateForECDsa(ecdsa)
             case 10 -> assertThat(node.asString()).isEqualTo("ECDSA");
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
@@ -93,7 +93,7 @@ class DotNetCertificateRequestTest extends TestBase {
 
     /**
      * Asserts the algorithm a signing call resolves to, plus its padding and digest children, where
-     * {@code null} means absent.
+     * {@code null} means absent. RSA-PSS carries no padding: the scheme already states it.
      *
      * <p>The node is rooted at the algorithm rather than at the {@code Sign}, because a
      * functionality is not something either output can carry: see {@code

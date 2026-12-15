@@ -117,7 +117,8 @@ public final class SignatureReorganizer {
         if (digest != null && replacement != digest) {
             replacement.put(digest);
         }
-        if (padding != null && replacement != digest) {
+        // RSAssaPSS states the scheme, which is not a padding of its own.
+        if (padding != null && replacement != digest && !(replacement instanceof RSAssaPSS)) {
             replacement.put(padding);
         }
         replacement.put(new Sign(location));

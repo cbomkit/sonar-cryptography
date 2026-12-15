@@ -32,6 +32,7 @@ import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.NumberOfIterations;
 import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.SaltLength;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.plugin.CSharpVerifier;
 import com.ibm.plugin.TestBase;
 import java.util.ArrayList;
@@ -84,12 +85,12 @@ class OpenSslKeyTest extends TestBase {
                         "RSA-OAEP", // set_rsa_padding(RSA_PKCS1_OAEP_PADDING)
                         "RSA", // set_rsa_padding(RSA_PKCS1_PADDING)
                         "RSA", // set_rsa_padding(RSA_NO_PADDING)
-                        "RSA", // set_rsa_padding(RSA_PKCS1_PSS_PADDING)
+                        "RSA-PSS", // set_rsa_padding(RSA_PKCS1_PSS_PADDING)
                         "RSA", // set_rsa_padding(RSA_X931_PADDING)
                         "RSA-OAEP", // RSA_public_encrypt
                         "RSA-OAEP", // RSA_private_decrypt
-                        "RSA", // RSA_private_encrypt
-                        "RSA", // RSA_public_decrypt
+                        "RSA-PKCS1-1.5", // RSA_private_encrypt: a raw PKCS1 signature
+                        "RSA-PKCS1-1.5", // RSA_public_decrypt: its verification
                         "SHA-256", // the EVP_sha256() written inside the PBKDF2 call
                         "PBKDF2",
                         "PBKDF2-SHA-1", // the name states the pseudo-random function
@@ -122,7 +123,11 @@ class OpenSslKeyTest extends TestBase {
                 assertNoChild(nodes.get(0), KeyLength.class);
             }
             case 17 -> assertChild(nodes.get(0), Padding.class, "NONE");
-            case 18 -> assertChild(nodes.get(0), Padding.class, "PSS");
+            // PSS only signs, so the padding names the scheme rather than staying a padding.
+            case 18 -> {
+                assertThat(nodes.get(0)).isInstanceOf(RSAssaPSS.class);
+                assertNoChild(nodes.get(0), Padding.class);
+            }
             case 19 -> assertChild(nodes.get(0), Padding.class, "X9.31");
             // PBKDF2: 600000 iterations, a 16-byte salt and a 32-byte key, in bits.
             case 25 -> {

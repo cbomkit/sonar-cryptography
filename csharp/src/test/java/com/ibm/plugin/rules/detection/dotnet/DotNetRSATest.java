@@ -34,7 +34,10 @@ import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Padding;
+import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.PublicKeyEncryption;
+import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.Sign;
@@ -95,18 +98,22 @@ class DotNetRSATest extends TestBase {
 
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
-        assertThat(node.getKind()).isEqualTo(PublicKeyEncryption.class);
+        // A padding on a signing call names the signature scheme. Every other finding stays the
+        // encryption algorithm that RSA.Create() returns.
+        assertThat(node.getKind())
+                .isEqualTo(
+                        node instanceof RSAssaPSS
+                                ? ProbabilisticSignatureScheme.class
+                                : node.asString().startsWith("RSA-PKCS1-1.5")
+                                        ? Signature.class
+                                        : PublicKeyEncryption.class);
 
         INode oid = node.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();
-        // RSAES-OAEP has an OID of its own. Once the padding sits on the algorithm rather than
-        // under the operation, the enricher recognises the combination and the component carries
-        // 1.2.840.113549.1.1.7 instead of the generic RSA OID.
-        assertThat(oid.asString())
-                .isEqualTo(
-                        node.asString().contains("OAEP")
-                                ? "1.2.840.113549.1.1.7"
-                                : "1.2.840.113549.1.1.1");
+        // RSAES-OAEP and RSASSA-PSS have OIDs of their own, and a PKCS1 signature has one per
+        // digest. Once the padding sits on the algorithm rather than under the operation, the
+        // enricher recognises the combination.
+        assertThat(oid.asString()).isEqualTo(expectedOid(node));
 
         switch (findingId) {
             // RSA.Create() and the three parameterless constructors
@@ -123,11 +130,11 @@ class DotNetRSATest extends TestBase {
             case 9 -> assertOperation(node, Encrypt.class, "PKCS1", null);
             case 10 -> assertOperation(node, Decrypt.class, "PKCS1", null);
             // SignData / TrySignData / VerifyData with SHA256 and Pkcs1
-            case 11, 12 -> assertOperation(node, Sign.class, "PKCS1", "SHA-256");
-            case 13 -> assertOperation(node, Verify.class, "PKCS1", "SHA-256");
+            case 11, 12 -> assertSignature(node, Sign.class, "PKCS1", "SHA-256");
+            case 13 -> assertSignature(node, Verify.class, "PKCS1", "SHA-256");
             // SignHash / TrySignHash / VerifyHash: these name the hash too
-            case 14, 15 -> assertOperation(node, Sign.class, "PKCS1", "SHA-256");
-            case 16 -> assertOperation(node, Verify.class, "PKCS1", "SHA-256");
+            case 14, 15 -> assertSignature(node, Sign.class, "PKCS1", "SHA-256");
+            case 16 -> assertSignature(node, Verify.class, "PKCS1", "SHA-256");
             // new RSACng(3072) followed by Encrypt with OaepSHA256
             case 17 -> {
                 // With an OAEP padding on the algorithm the model names the node after the
@@ -137,8 +144,8 @@ class DotNetRSATest extends TestBase {
                 assertChild(node, KeyLength.class, 3072);
                 assertOperation(node, Encrypt.class, "OAEP", "SHA-256");
             }
-            case 18 -> assertOperation(node, Sign.class, "PKCS1", "SHA-256");
-            case 19 -> assertOperation(node, Verify.class, "PKCS1", "SHA-256");
+            case 18 -> assertSignature(node, Sign.class, "PKCS1", "SHA-256");
+            case 19 -> assertSignature(node, Verify.class, "PKCS1", "SHA-256");
             // single-argument constructor overloads carrying a key size
             case 20 -> assertKeySize(node, 3072);
             case 21 -> assertKeySize(node, 4096);
@@ -147,11 +154,11 @@ class DotNetRSATest extends TestBase {
             // Bitwarden pattern
             case 23 -> assertKeySize(node, 2048);
             // SignData(data, 0, 32, SHA384, Pss): hash and padding at indices three and four
-            case 24 -> assertOperation(node, Sign.class, "PSS", "SHA-384");
+            case 24 -> assertSignature(node, Sign.class, null, "SHA-384");
             // VerifyData(data, 0, 32, signature, SHA384, Pkcs1): the six-parameter form
-            case 25 -> assertOperation(node, Verify.class, "PKCS1", "SHA-384");
+            case 25 -> assertSignature(node, Verify.class, "PKCS1", "SHA-384");
             // SignData(data, padding: Pss, hashAlgorithm: SHA512): keywords in reverse order
-            case 26 -> assertOperation(node, Sign.class, "PSS", "SHA-512");
+            case 26 -> assertSignature(node, Sign.class, null, "SHA-512");
             // Encrypt(data, RSAEncryptionPadding.OaepSHA512)
             case 27 -> assertOperation(node, Encrypt.class, "OAEP", "SHA-512");
             // RSA.Create(ConfiguredKeySize) with a const field
@@ -161,7 +168,7 @@ class DotNetRSATest extends TestBase {
             // Encrypt(data, padding) where padding comes from a helper: no padding may be reported
             case 30 -> assertOperation(node, Encrypt.class, null, null);
             // SignData(data, algorithm, Pkcs1) with disagreeing callers: padding yes, digest no
-            case 31 -> assertOperation(node, Sign.class, "PKCS1", null);
+            case 31 -> assertSignature(node, Sign.class, "PKCS1", null);
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }
     }
@@ -170,6 +177,27 @@ class DotNetRSATest extends TestBase {
     private static void assertKeySize(@Nonnull INode node, @Nullable Integer expectedBits) {
         assertThat(node.asString()).isEqualTo(expectedBits == null ? "RSA" : "RSA-" + expectedBits);
         assertChild(node, KeyLength.class, expectedBits);
+    }
+
+    /**
+     * The OID the enricher gives each shape: one for OAEP, one for PSS, one per digest for a PKCS1
+     * signature, and the generic RSA OID otherwise.
+     */
+    @Nonnull
+    private static String expectedOid(@Nonnull INode node) {
+        if (node.asString().contains("OAEP")) {
+            return "1.2.840.113549.1.1.7";
+        }
+        if (node instanceof RSAssaPSS) {
+            return "1.2.840.113549.1.1.10";
+        }
+        final String digest =
+                node.hasChildOfType(MessageDigest.class).map(INode::asString).orElse("");
+        return switch (digest) {
+            case "SHA-256" -> "1.2.840.113549.1.1.11";
+            case "SHA-384" -> "1.2.840.113549.1.1.12";
+            default -> "1.2.840.113549.1.1.1";
+        };
     }
 
     /**
@@ -197,5 +225,27 @@ class DotNetRSATest extends TestBase {
         } else {
             assertChild(operationNode, MessageDigest.class, expectedDigest);
         }
+    }
+
+    /**
+     * Asserts that a signing call made the node a signature scheme: PKCS1 stays its padding, a PSS
+     * padding becomes the scheme itself, and the signed digest moves from the operation onto the
+     * scheme, as for every other signature.
+     */
+    private static void assertSignature(
+            @Nonnull INode node,
+            @Nonnull Class<? extends INode> operation,
+            @Nullable String expectedPadding,
+            @Nullable String expectedDigest) {
+        INode operationNode = node.getChildren().get(operation);
+        assertThat(operationNode)
+                .as("expected an %s operation", operation.getSimpleName())
+                .isNotNull();
+        assertThat(node.is(Signature.class) || node.is(ProbabilisticSignatureScheme.class))
+                .as("%s is a signature", node.asString())
+                .isTrue();
+        assertChild(node, Padding.class, expectedPadding);
+        assertChild(node, MessageDigest.class, expectedDigest);
+        assertNoChild(operationNode, MessageDigest.class);
     }
 }

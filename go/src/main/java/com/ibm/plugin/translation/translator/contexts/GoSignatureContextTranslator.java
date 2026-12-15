@@ -30,6 +30,7 @@ import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -54,6 +55,9 @@ public final class GoSignatureContextTranslator implements IContextTranslation<T
             String valueStr = value.asString().toUpperCase().trim();
 
             // RSA-related signature values
+            if (valueStr.equals("RSA-PSS")) {
+                return Optional.of(new RSAssaPSS(detectionLocation));
+            }
             if (valueStr.startsWith("RSA")) {
                 return Optional.of(new RSA(Signature.class, detectionLocation));
             }
