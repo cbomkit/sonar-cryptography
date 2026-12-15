@@ -19,6 +19,7 @@
  */
 package com.ibm.mapper.model.mode;
 
+import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
@@ -34,7 +35,15 @@ public final class OFB extends Mode {
         super("OFB", detectionLocation);
     }
 
+    /** The feedback width {@code s} is recorded as the block size of the mode. */
     public OFB(int s, @Nonnull DetectionLocation detectionLocation) {
-        super("OFB" + s, detectionLocation);
+        super("OFB", new BlockSize(s, detectionLocation), detectionLocation);
+    }
+
+    /** Returns a name of the form "OFBs" where s is the feedback width, if one is given. */
+    @Nonnull
+    @Override
+    public String asString() {
+        return getName() + getBlockSize().map(BlockSize::asString).orElse("");
     }
 }

@@ -118,7 +118,7 @@ import org.junit.jupiter.api.Test;
  *   35 TestRc2CbcFullFlow             → RC2-CBC + Encrypt
  *   36 TestRc2CspEncryptCbc           → RC2-CBC
  *   37 TestRc2CspDecryptCbc           → RC2-CBC
- *   38 TestRc2CfbFeedback             → RC2-CFB
+ *   38 TestRc2CfbFeedback             → RC2-CFB8 (FeedbackSize = 8 is the width of CFB)
  *   39 TestRc2CbcWithEncryptorOverload → RC2 + Encrypt
  *   40 TestRc2EcbEncrypt              → RC2-ECB
  *   41 TestRc2CspEffectiveKeySize     → RC2-40
@@ -290,7 +290,7 @@ class DotNetRC2ComprehensiveTest extends TestBase {
             }
             case 36 -> assertModePaddingFindings(detectionStore, nodes, "CBC", "PKCS7", "RC2-CBC");
             case 37 -> assertModePaddingFindings(detectionStore, nodes, "CBC", "PKCS7", "RC2-CBC");
-            case 38 -> assertModePaddingFindings(detectionStore, nodes, "CFB", "None", "RC2-CFB");
+            case 38 -> assertModePaddingFindings(detectionStore, nodes, "CFB", "None", "RC2-CFB8");
             case 39 -> assertEncryptFindings(detectionStore, nodes, "RC2");
             case 40 -> assertModePaddingFindings(detectionStore, nodes, "ECB", "None", "RC2-ECB");
             case 41 -> assertKeySizeFindings(detectionStore, nodes, "40", "RC2-40");
