@@ -43,7 +43,9 @@ import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CTR;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -53,6 +55,8 @@ import org.cyclonedx.Version;
 import org.cyclonedx.generators.BomGeneratorFactory;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 /**
  * Covers the algorithm that protects an encrypted private key, reported as {@code securedBy}.
@@ -100,8 +104,12 @@ class SecuredByTest {
         assertReferencesResolve(document);
     }
 
-    @Test
-    void keepsEachOpenSshKeyLinkedToItsOwnRoundCountForTheSameCipher() throws Exception {
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void keepsEachOpenSshKeyLinkedToItsOwnRoundCountForTheSameCipher(Version version)
+            throws Exception {
         DetectionLocation first = new DetectionLocation("keys/id_ed25519");
         DetectionLocation second = new DetectionLocation("keys/backup/id_ed25519");
         PrivateKey key =
@@ -109,22 +117,35 @@ class SecuredByTest {
         PrivateKey backup =
                 openSshKey(new BCryptPBKDF(16, second), new AES(256, new CTR(second), second));
 
-        JsonNode document = document(key, backup);
+        JsonNode document = document(version, key, backup);
 
         // The two keys share AES-256-CTR, but each depends on just its own KDF.
-        assertOpenSshProtection(document, key, "AES-256-CTR", "bcrypt_pbkdf-64", "64");
-        assertOpenSshProtection(document, backup, "AES-256-CTR", "bcrypt_pbkdf-16", "16");
+        JsonNode cipher = named(document, "AES-256-CTR");
+        assertOpenSshProtection(version, document, key, cipher, "bcrypt_pbkdf-64", "64");
+        assertOpenSshProtection(version, document, backup, cipher, "bcrypt_pbkdf-16", "16");
+        if (version == Version.VERSION_17) {
+            assertThat(cipher.at("/cryptoProperties/algorithmProperties/algorithmFamily").asText())
+                    .isEqualTo("AES");
+        }
         assertReferencesResolve(document);
     }
 
-    @Test
-    void reportsOpenSshChaCha20Poly1305WithoutInventingRounds() throws Exception {
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void reportsOpenSshChaCha20Poly1305WithoutInventingRounds(Version version) throws Exception {
         DetectionLocation location = new DetectionLocation("keys/id_ed25519");
         PrivateKey key = openSshKey(new BCryptPBKDF(location), new ChaCha20Poly1305(location));
 
-        JsonNode document = document(key.deepCopy());
+        JsonNode document = document(version, key.deepCopy());
 
-        assertOpenSshProtection(document, key, "ChaCha20-Poly1305", "bcrypt_pbkdf", null);
+        JsonNode cipher = named(document, "ChaCha20-Poly1305");
+        assertOpenSshProtection(version, document, key, cipher, "bcrypt_pbkdf", null);
+        if (version == Version.VERSION_17) {
+            assertThat(cipher.at("/cryptoProperties/algorithmProperties/algorithmFamily").asText())
+                    .isEqualTo("ChaCha20");
+        }
         assertReferencesResolve(document);
     }
 
@@ -265,32 +286,62 @@ class SecuredByTest {
     }
 
     private void assertOpenSshProtection(
-            JsonNode document, PrivateKey key, String cipherName, String kdfName, String rounds) {
+            Version version,
+            JsonNode document,
+            PrivateKey key,
+            JsonNode cipher,
+            String kdfName,
+            String rounds) {
         JsonNode emittedKey = component(document, key);
-        JsonNode cipher = named(document, cipherName);
+        JsonNode material = rcm(emittedKey);
+        JsonNode ed25519 = named(document, "Ed25519");
         JsonNode kdf = named(document, kdfName);
+        String keyAlgorithmRef = ed25519.required("bom-ref").asText();
         String cipherRef = cipher.required("bom-ref").asText();
         String kdfRef = kdf.required("bom-ref").asText();
-        String ed25519 = named(document, "Ed25519").required("bom-ref").asText();
-        assertThat(rcm(emittedKey).required("algorithmRef").asText()).isEqualTo(ed25519);
-        assertThat(rcm(emittedKey).at("/securedBy/algorithmRef").asText()).isEqualTo(cipherRef);
+        assertThat(material.required("algorithmRef").asText()).isEqualTo(keyAlgorithmRef);
+        assertThat(material.at("/securedBy/algorithmRef").asText()).isEqualTo(cipherRef);
         assertThat(dependsOn(document, emittedKey))
-                .containsExactlyInAnyOrder(ed25519, cipherRef, kdfRef);
+                .containsExactlyInAnyOrder(keyAlgorithmRef, cipherRef, kdfRef);
         assertThat(dependsOn(document, cipher)).doesNotContain(kdfRef);
 
         JsonNode properties = kdf.at("/cryptoProperties/algorithmProperties");
         assertThat(properties.required("primitive").asText()).isEqualTo("kdf");
+        // The registry's bcrypt password hash is distinct from OpenSSH's bcrypt_pbkdf.
+        assertThat(properties.has("algorithmFamily")).isFalse();
         if (rounds == null) {
             assertThat(properties.has("parameterSetIdentifier")).isFalse();
         } else {
             assertThat(properties.required("parameterSetIdentifier").asText()).isEqualTo(rounds);
         }
+
+        if (version == Version.VERSION_16) {
+            assertThat(material.has("relatedCryptographicAssets")).isFalse();
+            return;
+        }
+        // Only Ed25519 identifies the key. The cipher and KDF protect its stored representation.
+        assertThat(material.required("relatedCryptographicAssets").elements())
+                .toIterable()
+                .containsExactly(
+                        json.createObjectNode()
+                                .put("type", "algorithm")
+                                .put("ref", keyAlgorithmRef));
+        JsonNode algorithm = ed25519.at("/cryptoProperties/algorithmProperties");
+        assertThat(algorithm.required("algorithmFamily").asText()).isEqualTo("EdDSA");
+        assertThat(algorithm.required("ellipticCurve").asText()).isEqualTo("other/Ed25519");
     }
 
     private JsonNode document(INode... nodes) throws Exception {
-        CBOMOutputFile output = new CBOMOutputFile();
-        output.add(List.of(nodes));
-        return serialize(output);
+        return document(CBOMOptions.DEFAULT.specVersion(), nodes);
+    }
+
+    private JsonNode document(Version version, INode... nodes) throws Exception {
+        CBOMOptions options = CBOMOptions.builder().specVersion(version).build();
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(options).createOutputFormat(List.of(nodes));
+        JsonNode document = serialize(output);
+        assertThat(document.required("specVersion").asText()).isEqualTo(version.getVersionString());
+        return document;
     }
 
     private JsonNode serialize(CBOMOutputFile output) throws Exception {
@@ -350,7 +401,7 @@ class SecuredByTest {
     }
 
     private void assertReferencesResolve(JsonNode document) {
-        // Every securedBy, algorithmRef and dependency reference names an emitted component.
+        // Every key relationship and dependency names an emitted component.
         Set<String> refs = new HashSet<>();
         components(document).forEach(component -> refs.add(component.required("bom-ref").asText()));
         assertThat(refs).hasSize(document.required("components").size());
@@ -362,6 +413,9 @@ class SecuredByTest {
                         if (!ref.isMissingNode()) {
                             assertThat(refs).contains(ref.asText());
                         }
+                    }
+                    for (JsonNode link : properties.path("relatedCryptographicAssets")) {
+                        assertThat(refs).contains(link.required("ref").asText());
                     }
                 });
         for (JsonNode dependency : document.path("dependencies")) {
