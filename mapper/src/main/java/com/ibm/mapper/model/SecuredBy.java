@@ -28,9 +28,10 @@ import javax.annotation.Nullable;
  * The algorithm that protects a key, kept apart from the key's own algorithm.
  *
  * <p>Examples are the PBES2 scheme of a PKCS#8 {@code EncryptedPrivateKeyInfo}, the cipher of a
- * legacy PEM {@code DEK-Info} header, and the cipher of an OpenSSH private-key container. Put this
- * node under the protected {@link Key}. The output then reports the algorithm as the key's {@code
- * securedBy}, never as its {@code algorithmRef}.
+ * legacy PEM {@code DEK-Info} header, and the {@link com.ibm.mapper.model.algorithms.OpenSSHPBE}
+ * scheme of an OpenSSH private-key container. Put this node under the protected {@link Key}. The
+ * output then reports the algorithm as the key's {@code securedBy}, never as its {@code
+ * algorithmRef}.
  *
  * <p>The protecting algorithm is this node's only algorithm child, so copying and enrichment reach
  * it like any other child. The mechanism, such as {@code "Software"} or {@code "HSM"}, is reported
