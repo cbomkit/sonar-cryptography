@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.github.packageurl.PackageURL;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKey;
@@ -32,7 +33,9 @@ import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -45,28 +48,39 @@ import java.util.List;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.cyclonedx.Version;
-import org.cyclonedx.generators.BomGeneratorFactory;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class CertificateTest {
     private final ObjectMapper json = new ObjectMapper();
+    @TempDir Path tempDir;
 
     @Test
     void mergesCertificateAndSubjectKeyOccurrencesByFingerprint() throws Exception {
         String fingerprint = "ab".repeat(32);
+        String bundlePath = tempDir.resolve("ca-certificates.crt").toString();
         Certificate bundled =
-                certificate(new DetectionLocation("ca-certificates.crt", 42, 0), fingerprint);
+                certificate(new DetectionLocation(bundlePath, 42, 0, List.of(), null), fingerprint);
         Certificate individual = certificate(new DetectionLocation("ca.pem"), fingerprint);
-        Certificate partial = bundled.deepCopy();
+        // The same bundle occurrence can also arrive relative to the project root.
+        Certificate partial =
+                certificate(new DetectionLocation("ca-certificates.crt", 42, 0), fingerprint);
         partial.getChildren().clear();
-        CBOMOutputFile output = new CBOMOutputFile();
-        output.add(List.of(bundled));
+        PackageURL subject = new PackageURL("pkg:generic/web-server@1.0.0");
+        CBOMOptions options =
+                CBOMOptions.builder().projectDirectory(tempDir).subject(subject).build();
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(options).createOutputFormat(List.of(bundled));
         output.add(List.of(individual.deepCopy(), partial));
 
         JsonNode report = document(output);
+        JsonNode application = report.at("/metadata/component");
+        assertThat(application.required("purl").asText()).isEqualTo(subject.canonicalize());
+        assertThat(report.at("/compositions/0/assemblies/0"))
+                .isEqualTo(application.required("bom-ref"));
         assertThat(components(report)).hasSize(4);
         JsonNode emitted = resolve(report, bundled.getUuid().toString());
         assertThat(emitted.required("name").asText()).contains(fingerprint);
@@ -287,9 +301,10 @@ class CertificateTest {
     }
 
     private JsonNode document(CBOMOutputFile output) throws Exception {
-        // Validate the actual serialized report against the requested CycloneDX schema.
-        String serialized =
-                BomGeneratorFactory.createJson(Version.VERSION_16, output.getBom()).toJsonString();
+        // Validate the document written using the output file's own schema version.
+        Path file = Files.createTempFile(tempDir, "cbom-", ".json");
+        output.saveTo(file.toFile());
+        String serialized = Files.readString(file);
         assertThat(new JsonParser().validate(serialized, Version.VERSION_16)).isEmpty();
         return json.readTree(serialized);
     }
