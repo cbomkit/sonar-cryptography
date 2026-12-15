@@ -277,6 +277,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         final org.cyclonedx.model.component.crypto.SecuredBy securedBy =
                 new org.cyclonedx.model.component.crypto.SecuredBy();
         securedBy.setAlgorithmRef(createAlgorithmComponent(component.getBomRef(), algorithm));
+        // A separately reported KDF belongs to this key, not to every use of the cipher.
+        node.getKdf().ifPresent(kdf -> add(component.getBomRef(), kdf));
         securedBy.setMechanism(node.getMechanism().orElse(null));
         component
                 .getCryptoProperties()
