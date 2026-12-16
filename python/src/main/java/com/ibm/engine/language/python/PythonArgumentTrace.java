@@ -29,6 +29,7 @@ import static com.ibm.engine.language.python.PythonExpressionResolver.traceVaria
 import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.factory.IValueFactory;
+import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.rule.DetectableParameter;
 import com.ibm.engine.rule.DetectionRule;
 import com.ibm.engine.rule.IDetectionRule;
@@ -79,20 +80,27 @@ public final class PythonArgumentTrace {
             if (!(argument instanceof Expression expression)) {
                 return Optional.empty();
             }
-            Expression source = traceVariable(expression).orElse(null);
-            List<Expression> elements;
-            if (source instanceof Tuple tuple) {
-                elements = tuple.elements();
-            } else if (source instanceof ListLiteral list && !listChanged(list, expression)) {
-                elements = list.elements().expressions();
-            } else {
-                return Optional.empty();
-            }
-            return elements.size() == length
-                            && elements.stream().noneMatch(UnpackingExpression.class::isInstance)
-                    ? Optional.of(elements.get(index))
-                    : Optional.empty();
+            return sequenceElements(expression)
+                    .filter(elements -> elements.size() == length)
+                    .map(elements -> elements.get(index));
         };
+    }
+
+    /** The elements of an intact list or tuple, including an explicitly empty one. */
+    @Nonnull
+    static Optional<List<Expression>> sequenceElements(@Nonnull Expression expression) {
+        Expression source = traceVariable(expression).orElse(null);
+        List<Expression> elements;
+        if (source instanceof Tuple tuple) {
+            elements = tuple.elements();
+        } else if (source instanceof ListLiteral list && !listChanged(list, expression)) {
+            elements = list.elements().expressions();
+        } else {
+            return Optional.empty();
+        }
+        return elements.stream().anyMatch(UnpackingExpression.class::isInstance)
+                ? Optional.empty()
+                : Optional.of(elements);
     }
 
     /**
@@ -129,9 +137,14 @@ public final class PythonArgumentTrace {
 
     /** Only imported names with an established identity, strings and integers are constants. */
     @Nonnull
-    static Optional<Object> constant(@Nonnull Expression source) {
+    static Optional<Object> constant(
+            @Nonnull Expression source, @Nonnull IValueFactory<Tree> factory) {
         if (source instanceof Name || source instanceof QualifiedExpression) {
             return PythonExpressionResolver.getQualifiedName(source).map(Object.class::cast);
+        }
+        // A string spelling a protocol constant is not a reference to that constant.
+        if (factory instanceof ProtocolFactory<?>) {
+            return Optional.empty();
         }
         return PythonSemantic.resolveStringLiteral(source)
                 .map(Object.class::cast)
@@ -140,7 +153,10 @@ public final class PythonArgumentTrace {
 
     @Nonnull
     static Optional<Object> resolveAttribute(
-            @Nonnull CallExpression producer, @Nonnull Tree use, @Nonnull String name) {
+            @Nonnull CallExpression producer,
+            @Nonnull Tree use,
+            @Nonnull DetectableParameter<Tree> attribute) {
+        String name = attribute.getKeywordName().orElseThrow();
         Object result = null;
         for (Name reference : references(producer, use)) {
             Expression receiver = skipEnclosingParentheses(reference);
@@ -161,7 +177,7 @@ public final class PythonArgumentTrace {
             }
             Object next =
                     traceVariable(write.value())
-                            .flatMap(PythonArgumentTrace::constant)
+                            .flatMap(value -> constant(value, attribute.getiValueFactory()))
                             .orElse(null);
             if (next == null || (result != null && !result.equals(next))) {
                 return Optional.empty();

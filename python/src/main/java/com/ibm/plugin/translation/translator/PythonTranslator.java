@@ -19,6 +19,8 @@
  */
 package com.ibm.plugin.translation.translator;
 
+import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.model.IAction;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.DetectionContext;
@@ -29,6 +31,7 @@ import com.ibm.engine.model.context.KeyDerivationFunctionContext;
 import com.ibm.engine.model.context.MacContext;
 import com.ibm.engine.model.context.PRNGContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
+import com.ibm.engine.model.context.ProtocolContext;
 import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.context.SignatureContext;
@@ -46,6 +49,7 @@ import com.ibm.plugin.translation.translator.contexts.PycaPublicKeyContextTransl
 import com.ibm.plugin.translation.translator.contexts.PycaRandomContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.PycaSecretKeyContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.PycaSignatureContextTranslator;
+import com.ibm.plugin.translation.translator.contexts.PythonProtocolContextTranslator;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -62,6 +66,21 @@ public class PythonTranslator extends ITranslator<PythonCheck, Tree, Symbol, Pyt
 
     public PythonTranslator() {
         // nothing
+    }
+
+    @Nonnull
+    @Override
+    protected Optional<INode> translateAction(
+            @Nonnull IAction<Tree> action,
+            @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> store,
+            @Nonnull String filePath) {
+        if (store.getDetectionValueContext() instanceof ProtocolContext protocol) {
+            return Optional.ofNullable(locationOf(action.getLocation(), filePath))
+                    .flatMap(location ->
+                            new PythonProtocolContextTranslator(store)
+                                    .translate(action, protocol, location));
+        }
+        return super.translateAction(action, store, filePath);
     }
 
     @Nonnull

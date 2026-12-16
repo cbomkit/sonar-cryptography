@@ -95,7 +95,7 @@ recognize: packages, crypto contracts, creation APIs, and reviewed exclusions. I
 names the library by its `@LibraryVersions` id, which selects the rules a scan
 runs for that library, and it declares the artifact to inspect. A profile of a
 platform, such as the JDK or the Go standard library, names its platform id
-(`jdk`, `servlet`, `jax-rs`, `go`, `dotnet`, `dotnet-framework`, `windows`), and
+(`jdk`, `servlet`, `jax-rs`, `python`, `go`, `dotnet`, `dotnet-framework`, `windows`), and
 its `--version` is the platform release, e.g. `1.24` for Go or `8` for .NET. It
 selects that platform's rule sets within their ranges, plus every other
 platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
@@ -112,6 +112,8 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `random.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.0 to 51.0.0 |
 | `pycryptodome.json` | python | `pycryptodome` | PyPI `pycryptodome` | 3.2.1 to 4.8.0 |
+| `pydicom.json` | python | `pydicom` | PyPI `pydicom` | 1.0.1 to 3.0.0 |
+| `pynetdicom.json` | python | `pynetdicom` | PyPI `pynetdicom` | 1.0.0 to 3.0.0 |
 | `go-std-crypto.json` | go | `go` | Go standard library | 1.24.0 to 1.27.0 |
 | `go-x-crypto.json` | go | `golang.org/x/crypto` | `golang.org/x/crypto` | v0.45.0 to v0.61.0 |
 | `dotnet-crypto.json` | csharp | `dotnet` | NuGet `Microsoft.NETCore.App.Ref` | 8.0.0 to 11.0.0 |
@@ -162,6 +164,35 @@ differ from the runtime API:
 - Open-ended `**kwargs` can leave a named-argument match in review, such as
   `pss.new` in 3.x. The 3.15 and 3.16 EdDSA stubs declare `mode` as `bytes`,
   although the implementation expects the string `"rfc8032"`.
+
+### Python DICOM
+
+The [pydicom profile](profiles/pydicom.json) counts
+[`generate_uid`](https://pydicom.github.io/pydicom/stable/reference/generated/pydicom.uid.generate_uid.html)
+once across its different paths. Starting with 1.3, `prefix=None` returns a UUID
+without hashing. Starting with 3.0, omitted or `None` entropy sources select a
+random suffix. An empty list still hashes the empty string. Without a selected
+release the rule reports SHA-512 only for calls that hash across releases.
+
+Since 2.1, the profile also counts three uncovered SHA-256 helpers in
+[`pydicom.data.download`](https://github.com/pydicom/pydicom/blob/v3.0.0/src/pydicom/data/download.py):
+`calculate_file_hash`, `data_file_hash_check` and `data_path_with_download`.
+
+The [pynetdicom profile](profiles/pynetdicom.json) counts methods on
+[`pynetdicom.ae.ApplicationEntity`](https://pydicom.github.io/pynetdicom/stable/reference/generated/pynetdicom.ae.ApplicationEntity.html)
+once, including its `AE` alias. The rules cover `associate`, `start_server`
+(added in 1.2) and `make_server` (added in 1.5). The score measures method
+recognition. TLS additionally requires an `ssl.SSLContext` or
+`ssl.create_default_context()` in the first slot of the client's `tls_args`
+pair or in the server's `ssl_context`. Only a version-specific protocol or
+matching minimum and maximum versions pin a version. A DICOM finding alone
+does not establish that the connection uses plaintext.
+
+The profile also counts the legacy `start` method (removed in 1.3) and, since
+1.2, four uncovered calls in
+[`pynetdicom.transport`](https://pydicom.github.io/pynetdicom/stable/reference/transport.html):
+the `AssociationServer` and `ThreadedAssociationServer` constructors,
+`AssociationSocket.connect` and `AssociationServer.get_request`.
 
 ### Review a new library release
 

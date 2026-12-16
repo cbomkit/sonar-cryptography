@@ -37,6 +37,7 @@ import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.model.factory.IValueFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.ParameterIdentifierFactory;
+import com.ibm.engine.model.factory.ProtocolFactory;
 import com.ibm.engine.rule.DetectableParameter;
 import com.ibm.engine.rule.DetectionRule;
 import com.ibm.engine.rule.IDetectionRule;
@@ -229,13 +230,14 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                     detectionStore.getDetectionValueContext()
                             instanceof KeyDerivationFunctionContext;
             value = PythonInteger.evaluate(tree).filter(n -> positive ? n > 0 : n >= 0);
-        } else if (parameter.getiValueFactory() instanceof ParameterIdentifierFactory<?>) {
+        } else if (parameter.getiValueFactory() instanceof ParameterIdentifierFactory<?>
+                || parameter.getiValueFactory() instanceof ProtocolFactory<?>) {
             // A string-only identifier must distinguish "256" from 256 and b"256". An untyped
             // identifier can also be an integer or a fully qualified imported constant.
             value =
                     parameter.getParameterType().equals("str")
                             ? PythonSemantic.resolveStringLiteral(tree)
-                            : PythonArgumentTrace.constant(tree);
+                            : PythonArgumentTrace.constant(tree, parameter.getiValueFactory());
         } else if (parameter.getiValueFactory() instanceof AlgorithmFactory<?>) {
             // Preserve the full import path so the rule's factory can validate the package
             // before interpreting the module name as an algorithm.
@@ -518,6 +520,10 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
         if (detectionRule.hasNamedMethodParameters() && bindings.isEmpty()) {
             return;
         }
+        if (detectionRule.actionFactory() instanceof PythonConditionalAction action
+                && !action.matches(detectionRule, expressionTree, bindings.orElse(Map.of()))) {
+            return;
+        }
 
         // A traced producer has one receiver, even when several of its arguments are captured.
         boolean tracedProducer = exact && receiver instanceof PythonArgumentTree;
@@ -608,9 +614,8 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
         if (attribute == null) {
             return false;
         }
-        String name = attribute.getKeywordName().orElseThrow();
         Tree use = argument.useSite();
-        PythonArgumentTrace.resolveAttribute(argument.producer(), use, name)
+        PythonArgumentTrace.resolveAttribute(argument.producer(), use, attribute)
                 .ifPresent(value ->
                         detectionStore.captureValue(
                                 new ValueDetection<>(

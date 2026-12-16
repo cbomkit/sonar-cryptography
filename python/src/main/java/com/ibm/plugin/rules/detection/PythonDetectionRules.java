@@ -44,6 +44,8 @@ import com.ibm.plugin.rules.detection.pycrypto.mac.PythonCryptoMac;
 import com.ibm.plugin.rules.detection.pycrypto.publickey.PythonCryptoElGamal;
 import com.ibm.plugin.rules.detection.pycrypto.random.PythonCryptoRandom;
 import com.ibm.plugin.rules.detection.pycrypto.signature.PythonCryptoSignature;
+import com.ibm.plugin.rules.detection.pydicom.Pydicom;
+import com.ibm.plugin.rules.detection.pynetdicom.Pynetdicom;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -77,7 +79,9 @@ public final class PythonDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(PythonCryptoElGamal.class).stream(),
                         RuleSets.rulesOf(PythonCryptoSignature.class).stream(),
                         RuleSets.rulesOf(PythonCryptoKDF.class).stream(),
-                        RuleSets.rulesOf(PythonCryptoKeyAgreement.class).stream())
+                        RuleSets.rulesOf(PythonCryptoKeyAgreement.class).stream(),
+                        RuleSets.rulesOf(Pydicom.class).stream(),
+                        RuleSets.rulesOf(Pynetdicom.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }
