@@ -61,73 +61,8 @@ import org.junit.jupiter.api.Test;
  * (unlike RC2's {@code EffectiveKeySize}), so the depending-rule set mirrors {@code DotNetDES}
  * exactly, plus a CNG-backed creation rule (mirroring {@code AesCng} in {@code DotNetAES}).
  *
- * <p>Finding mapping (one finding per test method in DotNetTripleDESComprehensiveTestFile.cs):
- *
- * <pre>
- * Section 1 – factory methods / constructors (findings 0–4):
- *   0  TestTripleDesCreate            → DESede
- *   1  TestTripleDesCreateNamed       → DESede
- *   2  TestTripleDesCsp               → DESede
- *   3  TestTripleDesCng               → DESede
- *   4  TestTripleDesCngNamed          → DESede
- *
- * Section 2 – property setters (findings 5–17):
- *   5  TestPropertyModeCBC            → DESede-CBC
- *   6  TestPropertyModeECB            → DESede-ECB
- *   7  TestPropertyModeCFB            → DESede-CFB
- *   8  TestPropertyModeOFB            → DESede-OFB
- *   9  TestPropertyModeCTS            → DESede-CTS
- *   10 TestPropertyKeySize            → DESede192 (KeyLength appended with no separator)
- *   11 TestPropertyPaddingPKCS7       → DESede-PKCS7
- *   12 TestPropertyPaddingNone        → DESede-None
- *   13 TestPropertyPaddingZeros       → DESede-Zeros
- *   14 TestPropertyPaddingANSIX923    → DESede-ANSIX923
- *   15 TestPropertyFeedbackSize       → DESede (BlockSize never rendered in asString)
- *   16 TestPropertyIV                 → DESede (no IV rule)
- *   17 TestPropertyKey                → DESede (no Key rule)
- *
- * Section 3 – CreateEncryptor/CreateDecryptor (findings 18–21):
- *   18 TestCreateEncryptorNoArgs      → DESede + Encrypt
- *   19 TestCreateEncryptorWithArgs    → DESede + Encrypt
- *   20 TestCreateDecryptorNoArgs      → DESede + Decrypt
- *   21 TestCreateDecryptorWithArgs    → DESede + Decrypt
- *
- * Section 4 – direct encrypt (findings 22–24):
- *   22 TestEncryptCbc                 → DESede-CBC-PKCS7
- *   23 TestEncryptEcb                 → DESede-ECB-None
- *   24 TestEncryptCfb                 → DESede-CFB-None
- *
- * Section 5 – direct decrypt (findings 25–27):
- *   25 TestDecryptCbc                 → DESede-CBC-PKCS7
- *   26 TestDecryptEcb                 → DESede-ECB-None
- *   27 TestDecryptCfb                 → DESede-CFB-None
- *
- * Section 6 – Try* variants (findings 28–33):
- *   28 TestTryEncryptCbc              → DESede-CBC-PKCS7
- *   29 TestTryDecryptCbc              → DESede-CBC-PKCS7
- *   30 TestTryEncryptEcb              → DESede-ECB-None
- *   31 TestTryDecryptEcb              → DESede-ECB-None
- *   32 TestTryEncryptCfb              → DESede-CFB-None
- *   33 TestTryDecryptCfb              → DESede-CFB-None
- *
- * Section 7 – key/IV generation (findings 34–35):
- *   34 TestGenerateKey                → DESede + KeyGeneration
- *   35 TestGenerateIV                 → DESede + Generate
- *
- * Section 8 – combined usage patterns (findings 36–42):
- *   36 TestTripleDesCbcFullFlow           → DESede-CBC-PKCS7 + Encrypt
- *   37 TestTripleDesCspEncryptCbc         → DESede-CBC-PKCS7
- *   38 TestTripleDesCspDecryptCbc         → DESede-CBC-PKCS7
- *   39 TestTripleDesCfbFeedback           → DESede-CFB8-None (FeedbackSize = 8 is the width of CFB)
- *   40 TestTripleDesCbcWithEncryptorOverload → DESede + Encrypt
- *   41 TestTripleDesEcbEncrypt            → DESede-ECB-None
- *   42 TestTripleDesCngEncryptCbc         → DESede-CBC-PKCS7
- * </pre>
- *
- * <p>NOTE: unlike {@code RC2} (whose {@code asString()} uses {@code composeName(true, true, false)}
- * and never renders padding), {@code DESede.asString()} explicitly appends {@code KeyLength} (no
- * separator), then {@code -<Mode>}, then {@code -<Padding>} (see {@code DESede.java}). Verified
- * against actual test-run debug output ({@code target/node-tree.log}) rather than guessed.
+ * <p>Each fixture method produces one finding. The 3DES name includes the key length and mode when
+ * known. Padding remains a child of the cipher.
  */
 class DotNetTripleDESComprehensiveTest extends TestBase {
 
@@ -155,41 +90,39 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
         switch (findingId) {
 
             // -----------------------------------------------------------------
-            // Section 1: simple constructors — only DESede, no children fired
+            // Section 1: simple constructors
             // -----------------------------------------------------------------
             case 0, 1, 2, 3, 4 -> {
                 assertThat(nodes).hasSize(1);
                 assertThat(nodes.get(0).getKind()).isEqualTo(BlockCipher.class);
-                assertThat(nodes.get(0).asString()).isEqualTo("DESede");
+                assertThat(nodes.get(0).asString()).isEqualTo("3DES");
+                assertNoChild(nodes.get(0), com.ibm.mapper.model.Padding.class);
             }
 
             // -----------------------------------------------------------------
             // Section 2a: property Mode setters
             // -----------------------------------------------------------------
-            case 5 -> assertModeFindings(detectionStore, nodes, "CBC", "DESede-CBC");
-            case 6 -> assertModeFindings(detectionStore, nodes, "ECB", "DESede-ECB");
-            case 7 -> assertModeFindings(detectionStore, nodes, "CFB", "DESede-CFB");
-            case 8 -> assertModeFindings(detectionStore, nodes, "OFB", "DESede-OFB");
-            case 9 -> assertModeFindings(detectionStore, nodes, "CTS", "DESede-CTS");
+            case 5 -> assertModeFindings(detectionStore, nodes, "CBC", "3DES-CBC");
+            case 6 -> assertModeFindings(detectionStore, nodes, "ECB", "3DES-ECB");
+            case 7 -> assertModeFindings(detectionStore, nodes, "CFB", "3DES-CFB");
+            case 8 -> assertModeFindings(detectionStore, nodes, "OFB", "3DES-OFB");
+            case 9 -> assertModeFindings(detectionStore, nodes, "CTS", "3DES-CTS");
 
             // -----------------------------------------------------------------
-            // Section 2b: property KeySize setter — KeyLength is appended
-            // directly after the name (no separator) by DESede.asString().
+            // Section 2b: property KeySize setter
             // -----------------------------------------------------------------
-            case 10 -> assertKeySizeFindings(detectionStore, nodes, "192", "DESede192");
+            case 10 -> assertKeySizeFindings(detectionStore, nodes, "192", "3DES-192");
 
             // -----------------------------------------------------------------
-            // Section 2c: property Padding setters — unlike RC2, DESede.asString()
-            // does render padding as a "-<Padding>" suffix.
+            // Section 2c: property Padding setters
             // -----------------------------------------------------------------
-            case 11 -> assertPaddingFindings(detectionStore, nodes, "PKCS7", "DESede-PKCS7");
-            case 12 -> assertPaddingFindings(detectionStore, nodes, "None", "DESede-None");
-            case 13 -> assertPaddingFindings(detectionStore, nodes, "Zeros", "DESede-Zeros");
-            case 14 -> assertPaddingFindings(detectionStore, nodes, "ANSIX923", "DESede-ANSIX923");
+            case 11 -> assertPaddingFindings(detectionStore, nodes, "PKCS7");
+            case 12 -> assertPaddingFindings(detectionStore, nodes, "None");
+            case 13 -> assertPaddingFindings(detectionStore, nodes, "Zeros");
+            case 14 -> assertPaddingFindings(detectionStore, nodes, "ANSIX923");
 
             // -----------------------------------------------------------------
-            // Section 2d: FeedbackSize setter — BlockSize(8) detected but never
-            // contributes to asString() (no BlockSize branch in DESede.asString())
+            // Section 2d: FeedbackSize without a feedback mode
             // -----------------------------------------------------------------
             case 15 -> {
                 DetectionStore<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> fbStore =
@@ -200,7 +133,7 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
                 assertThat(fbStore.getDetectionValues().get(0).asString()).isEqualTo("8");
                 assertThat(nodes).hasSize(1);
                 assertThat(nodes.get(0).getKind()).isEqualTo(BlockCipher.class);
-                assertThat(nodes.get(0).asString()).isEqualTo("DESede");
+                assertThat(nodes.get(0).asString()).isEqualTo("3DES");
             }
 
             // -----------------------------------------------------------------
@@ -209,53 +142,24 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
             case 16, 17 -> {
                 assertThat(nodes).hasSize(1);
                 assertThat(nodes.get(0).getKind()).isEqualTo(BlockCipher.class);
-                assertThat(nodes.get(0).asString()).isEqualTo("DESede");
+                assertThat(nodes.get(0).asString()).isEqualTo("3DES");
             }
 
             // -----------------------------------------------------------------
             // Section 3: CreateEncryptor / CreateDecryptor
             // -----------------------------------------------------------------
-            case 18, 19 -> assertEncryptFindings(detectionStore, nodes, "DESede");
-            case 20, 21 -> assertDecryptFindings(detectionStore, nodes, "DESede");
+            case 18, 19 -> assertEncryptFindings(detectionStore, nodes, "3DES");
+            case 20, 21 -> assertDecryptFindings(detectionStore, nodes, "3DES");
 
             // -----------------------------------------------------------------
-            // Section 4: direct mode-specific encrypt
+            // Sections 4–6: mode-specific encrypt, decrypt and Try* variants
             // -----------------------------------------------------------------
-            case 22 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CBC", "PKCS7", "DESede-CBC-PKCS7");
-            case 23 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "ECB", "None", "DESede-ECB-None");
-            case 24 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CFB", "None", "DESede-CFB-None");
-
-            // -----------------------------------------------------------------
-            // Section 5: direct mode-specific decrypt
-            // -----------------------------------------------------------------
-            case 25 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CBC", "PKCS7", "DESede-CBC-PKCS7");
-            case 26 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "ECB", "None", "DESede-ECB-None");
-            case 27 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CFB", "None", "DESede-CFB-None");
-
-            // -----------------------------------------------------------------
-            // Section 6: Try* variants
-            // -----------------------------------------------------------------
-            case 28, 29 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CBC", "PKCS7", "DESede-CBC-PKCS7");
-            case 30, 31 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "ECB", "None", "DESede-ECB-None");
-            case 32, 33 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CFB", "None", "DESede-CFB-None");
+            case 22, 25, 28, 29 ->
+                    assertModePaddingFindings(detectionStore, nodes, "CBC", "PKCS7", "3DES-CBC");
+            case 23, 26, 30, 31 ->
+                    assertModePaddingFindings(detectionStore, nodes, "ECB", "None", "3DES-ECB");
+            case 24, 27, 32, 33 ->
+                    assertModePaddingFindings(detectionStore, nodes, "CFB", "None", "3DES-CFB");
 
             // -----------------------------------------------------------------
             // Section 7: GenerateKey / GenerateIV
@@ -295,26 +199,16 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
                 assertThat(nodes).hasSize(1);
                 INode node = nodes.get(0);
                 assertThat(node.getKind()).isEqualTo(BlockCipher.class);
-                assertThat(node.asString()).isEqualTo("DESede-CBC-PKCS7");
+                assertThat(node.asString()).isEqualTo("3DES-CBC");
+                assertChild(node, com.ibm.mapper.model.Padding.class, "PKCS7");
                 assertThat(node.getChildren().get(com.ibm.mapper.model.Mode.class)).isNotNull();
                 assertThat(node.getChildren().get(Encrypt.class)).isNotNull();
             }
-            case 37 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CBC", "PKCS7", "DESede-CBC-PKCS7");
-            case 38 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CBC", "PKCS7", "DESede-CBC-PKCS7");
-            case 39 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CFB", "None", "DESede-CFB8-None");
-            case 40 -> assertEncryptFindings(detectionStore, nodes, "DESede");
-            case 41 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "ECB", "None", "DESede-ECB-None");
-            case 42 ->
-                    assertModePaddingFindings(
-                            detectionStore, nodes, "CBC", "PKCS7", "DESede-CBC-PKCS7");
+            case 37, 38, 42 ->
+                    assertModePaddingFindings(detectionStore, nodes, "CBC", "PKCS7", "3DES-CBC");
+            case 39 -> assertModePaddingFindings(detectionStore, nodes, "CFB", "None", "3DES-CFB8");
+            case 40 -> assertEncryptFindings(detectionStore, nodes, "3DES");
+            case 41 -> assertModePaddingFindings(detectionStore, nodes, "ECB", "None", "3DES-ECB");
 
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }
@@ -365,8 +259,7 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
     private void assertPaddingFindings(
             @Nonnull DetectionStore<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> store,
             @Nonnull List<INode> nodes,
-            @Nonnull String expectedPadding,
-            @Nonnull String expectedNodeString) {
+            @Nonnull String expectedPadding) {
 
         DetectionStore<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> paddingStore =
                 getStoreOfValueType(Padding.class, store.getChildren());
@@ -376,7 +269,8 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
 
         assertThat(nodes).hasSize(1);
         assertThat(nodes.get(0).getKind()).isEqualTo(BlockCipher.class);
-        assertThat(nodes.get(0).asString()).isEqualTo(expectedNodeString);
+        assertThat(nodes.get(0).asString()).isEqualTo("3DES");
+        assertChild(nodes.get(0), com.ibm.mapper.model.Padding.class, expectedPadding);
     }
 
     private void assertEncryptFindings(
@@ -416,7 +310,7 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
     /**
      * Asserts mode+padding findings using the translated node tree. Direct-mode methods
      * (EncryptCbc, TryDecryptEcb, etc.) place Mode and Padding in the same child detection store,
-     * so we validate via the final node string rather than per-store inspection.
+     * so check the padding directly on the translated cipher.
      */
     private void assertModePaddingFindings(
             @Nonnull DetectionStore<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> store,
@@ -434,5 +328,6 @@ class DotNetTripleDESComprehensiveTest extends TestBase {
         assertThat(nodes).hasSize(1);
         assertThat(nodes.get(0).getKind()).isEqualTo(BlockCipher.class);
         assertThat(nodes.get(0).asString()).isEqualTo(expectedNodeString);
+        assertChild(nodes.get(0), com.ibm.mapper.model.Padding.class, expectedPadding);
     }
 }

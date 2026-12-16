@@ -23,11 +23,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.mapper.mapper.jca.JcaCipherMapper;
 import com.ibm.mapper.mapper.openssh.OpenSshCipherMapper;
+import com.ibm.mapper.mapper.openssl.OpenSslCipherMapper;
 import com.ibm.mapper.mapper.pkcs.Pkcs8PbeMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.PasswordBasedEncryption;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
@@ -69,6 +73,38 @@ class SecuredByTest {
     private static final String PBES2_OID = "1.2.840.113549.1.5.13";
 
     private final ObjectMapper json = new ObjectMapper();
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void mergesJavaAndPemUsesOfTheSameTripleDesCipher(Version version) throws Exception {
+        DetectionLocation java = new DetectionLocation("Example.java", 12, 8);
+        INode cipher = new JcaCipherMapper().parse("DESede/CBC/PKCS5Padding", java).orElseThrow();
+        // The transformation names the mode and padding. The key supplies the length.
+        assertThat(cipher.hasChildOfType(KeyLength.class)).isEmpty();
+        assertThat(cipher.hasChildOfType(Padding.class).map(INode::asString)).contains("PKCS5");
+        cipher.put(new KeyLength(168, java));
+
+        DetectionLocation pem = new DetectionLocation("keys/legacy.pem");
+        Algorithm protection =
+                (Algorithm)
+                        new OpenSslCipherMapper().parseByName("DES-EDE3-CBC", pem).orElseThrow();
+        PrivateKey key = new PrivateKey(pem, "PEM", null, new SecuredBy(protection));
+
+        JsonNode document = document(version, cipher, key);
+        assertThat(document.required("components").size()).isEqualTo(2);
+        JsonNode shared = named(document, "3DES-168-CBC");
+        assertThat(shared.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactlyInAnyOrder("Example.java", "keys/legacy.pem");
+        assertThat(rcm(component(document, key)).at("/securedBy/algorithmRef").asText())
+                .isEqualTo(shared.required("bom-ref").asText());
+        if (version == Version.VERSION_17) {
+            assertThat(shared.at("/cryptoProperties/algorithmProperties/algorithmFamily").asText())
+                    .isEqualTo("3DES");
+        }
+        assertReferencesResolve(document);
+    }
 
     @Test
     void referencesTheEmittedPbes2ComponentWithItsKdfAndCipher() throws Exception {
@@ -116,7 +152,7 @@ class SecuredByTest {
 
         JsonNode document = document(version, a, b);
 
-        assertPkcs12Protection(document, a, "DESede168-CBC", tripleDesOid);
+        assertPkcs12Protection(document, a, "3DES-168-CBC", tripleDesOid);
         assertPkcs12Protection(document, b, "RC2-40-CBC", rc2Oid);
         assertReferencesResolve(document);
     }

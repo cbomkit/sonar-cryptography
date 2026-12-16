@@ -31,7 +31,6 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.NumberOfIterations;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.KMAC;
 import com.ibm.mapper.model.algorithms.MD5;
@@ -39,6 +38,7 @@ import com.ibm.mapper.model.algorithms.RIPEMD;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SHA3;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -71,11 +71,8 @@ public final class CSharpMacContextTranslator implements IContextTranslation<CSh
                 // modeling gap" section for the full rationale.
                 case "KMAC128", "KMACXOF128" -> Optional.of(new KMAC(128, detectionLocation));
                 case "KMAC256", "KMACXOF256" -> Optional.of(new KMAC(256, detectionLocation));
-                // MACTripleDES is not HMAC-based (see DotNetHMAC javadoc); reuse the DESede
-                // algorithm model "as" a Mac kind, the same idiom used elsewhere in this codebase
-                // to reinterpret DESede as a KeyWrap (JcaCipherMapper / BcWrapperMapper).
-                case "MACTRIPLEDES" ->
-                        Optional.of(new DESede(Mac.class, new DESede(detectionLocation)));
+                // MACTripleDES is a CBC-MAC (see DotNetHMAC).
+                case "MACTRIPLEDES" -> Optional.of(new TripleDES(Mac.class, detectionLocation));
                 default -> Optional.empty();
             };
         } else if (value instanceof KeySize<?> keySize) {
@@ -109,9 +106,8 @@ public final class CSharpMacContextTranslator implements IContextTranslation<CSh
                         Optional.of(new HMAC(new MD5(detectionLocation)));
                 case "HMACRIPEMD160", "SYSTEM.SECURITY.CRYPTOGRAPHY.HMACRIPEMD160" ->
                         Optional.of(new HMAC(new RIPEMD(160, detectionLocation)));
-                // Same DESede-as-Mac idiom as the ValueAction branch above.
                 case "MACTRIPLEDES", "SYSTEM.SECURITY.CRYPTOGRAPHY.MACTRIPLEDES" ->
-                        Optional.of(new DESede(Mac.class, new DESede(detectionLocation)));
+                        Optional.of(new TripleDES(Mac.class, detectionLocation));
                 // A bare HashAlgorithmName, as passed to IncrementalHash.CreateHMAC(name, key):
                 // there the string names only the *digest* — the HMAC construction comes from the
                 // factory method, and the MacContext this value arrives in is what says so.

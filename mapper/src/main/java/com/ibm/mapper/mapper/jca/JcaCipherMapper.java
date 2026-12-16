@@ -30,7 +30,6 @@ import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.Blowfish;
 import com.ibm.mapper.model.algorithms.ChaCha20;
 import com.ibm.mapper.model.algorithms.DES;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.Poly1305;
 import com.ibm.mapper.model.algorithms.RC2;
 import com.ibm.mapper.model.algorithms.RC4;
@@ -117,7 +116,7 @@ public final class JcaCipherMapper implements IMapper {
             case "DES" -> Optional.of(new DES(detectionLocation));
             case "DESEDE" -> Optional.of(new TripleDES(detectionLocation));
             case "DESEDEWRAP", "TRIPLEDESWRAP" ->
-                    Optional.of(new DESede(KeyWrap.class, new DESede(detectionLocation)));
+                    Optional.of(new TripleDES(KeyWrap.class, detectionLocation));
             case "CHACHA20" -> Optional.of(new ChaCha20(detectionLocation));
             case "CHACHA20-POLY1305" -> {
                 final ChaCha20 chaCha20 = new ChaCha20(detectionLocation);

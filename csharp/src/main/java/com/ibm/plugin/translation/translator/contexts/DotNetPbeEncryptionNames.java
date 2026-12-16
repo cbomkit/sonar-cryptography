@@ -21,11 +21,11 @@ package com.ibm.plugin.translation.translator.contexts;
 
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.AES;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.PBES2;
 import com.ibm.mapper.model.algorithms.PKCS12PBE;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
@@ -80,7 +80,7 @@ public final class DotNetPbeEncryptionNames {
     @Nonnull
     private static PKCS12PBE pkcs12WithTripleDes(@Nonnull DetectionLocation detectionLocation) {
         final PKCS12PBE scheme = new PKCS12PBE(detectionLocation);
-        scheme.put(new DESede(168, new CBC(detectionLocation), detectionLocation));
+        scheme.put(new TripleDES(168, new CBC(detectionLocation), detectionLocation));
         return scheme;
     }
 }

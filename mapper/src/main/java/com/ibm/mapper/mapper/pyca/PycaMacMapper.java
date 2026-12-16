@@ -67,8 +67,7 @@ public class PycaMacMapper implements IMapper {
             case "AES256" -> Optional.of(new AES(Mac.class, new AES(256, detectionLocation)));
             case "CAMELLIA" ->
                     Optional.of(new Camellia(Mac.class, new Camellia(detectionLocation)));
-            case "TRIPLEDES" ->
-                    Optional.of(new TripleDES(Mac.class, new TripleDES(detectionLocation)));
+            case "TRIPLEDES" -> Optional.of(new TripleDES(Mac.class, detectionLocation));
             case "CAST5" -> Optional.of(new CAST128(Mac.class, new CAST128(detectionLocation)));
             case "SEED" -> Optional.of(new SEED(Mac.class, new SEED(detectionLocation)));
             case "SM4" -> Optional.of(new SM4(Mac.class, new SM4(detectionLocation)));

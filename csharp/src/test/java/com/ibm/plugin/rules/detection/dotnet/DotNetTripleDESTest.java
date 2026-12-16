@@ -32,6 +32,8 @@ import com.ibm.engine.model.context.CipherContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.plugin.CSharpVerifier;
 import com.ibm.plugin.TestBase;
 import java.util.List;
@@ -64,8 +66,9 @@ class DotNetTripleDESTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
         assertThat(node.getKind()).isEqualTo(BlockCipher.class);
-        // DESede is the canonical name for Triple-DES in the mapper model
-        assertThat(node.asString()).isEqualTo("DESede");
+        assertThat(node).isExactlyInstanceOf(TripleDES.class);
+        assertThat(node.asString()).isEqualTo("3DES");
+        assertNoChild(node, KeyLength.class);
 
         // TripleDES carries a default block size of 64 bits
         INode blockSize = node.getChildren().get(BlockSize.class);

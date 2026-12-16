@@ -77,7 +77,7 @@ class CSharpExpressionFormsTest extends TestBase {
             // : base(new AesCryptoServiceProvider())
             case 0 -> assertThat(node.asString()).isEqualTo("AES");
             // : base(1, new TripleDESCryptoServiceProvider()) with no block body
-            case 1 -> assertThat(node.asString()).isEqualTo("DESede");
+            case 1 -> assertThat(node.asString()).isEqualTo("3DES");
             // certificate.GetRSAPrivateKey() as RSACng — the conversion keeps the key kind
             case 2 -> {
                 assertThat(node.is(PrivateKey.class)).isTrue();

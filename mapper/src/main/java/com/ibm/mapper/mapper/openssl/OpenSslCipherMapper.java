@@ -23,6 +23,7 @@ import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.Aria;
@@ -32,7 +33,6 @@ import com.ibm.mapper.model.algorithms.ChaCha20;
 import com.ibm.mapper.model.algorithms.ChaCha20Poly1305;
 import com.ibm.mapper.model.algorithms.DES;
 import com.ibm.mapper.model.algorithms.DESX;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.IDEA;
 import com.ibm.mapper.model.algorithms.MD5;
@@ -44,6 +44,7 @@ import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SM4;
 import com.ibm.mapper.model.algorithms.StitchedCipher;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.algorithms.cast.CAST128;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CCM;
@@ -285,17 +286,20 @@ public final class OpenSslCipherMapper implements IMapper {
         table.add(l -> new DES(new CFB(1, l), l), "DES-CFB1");
         table.add(l -> new DES(new CFB(8, l), l), "DES-CFB8");
         table.add(l -> new DESX(new CBC(l), l), "DESX-CBC", "DESX");
-        table.add(l -> new DESede(112, new ECB(l), l), "DES-EDE-ECB", "DES-EDE");
-        table.add(l -> new DESede(112, new CBC(l), l), "DES-EDE-CBC");
-        table.add(l -> new DESede(112, new OFB(l), l), "DES-EDE-OFB");
-        table.add(l -> new DESede(112, new CFB(l), l), "DES-EDE-CFB");
-        table.add(l -> new DESede(168, new ECB(l), l), "DES-EDE3-ECB", "DES-EDE3");
-        table.add(l -> new DESede(168, new CBC(l), l), "DES-EDE3-CBC", "DES3");
-        table.add(l -> new DESede(168, new OFB(l), l), "DES-EDE3-OFB");
-        table.add(l -> new DESede(168, new CFB(l), l), "DES-EDE3-CFB");
-        table.add(l -> new DESede(168, new CFB(1, l), l), "DES-EDE3-CFB1");
-        table.add(l -> new DESede(168, new CFB(8, l), l), "DES-EDE3-CFB8");
-        table.add(l -> new DESede(168, new KW(l), l), "DES3-WRAP", "id-smime-alg-CMS3DESwrap");
+        table.add(l -> new TripleDES(112, new ECB(l), l), "DES-EDE-ECB", "DES-EDE");
+        table.add(l -> new TripleDES(112, new CBC(l), l), "DES-EDE-CBC");
+        table.add(l -> new TripleDES(112, new OFB(l), l), "DES-EDE-OFB");
+        table.add(l -> new TripleDES(112, new CFB(l), l), "DES-EDE-CFB");
+        table.add(l -> new TripleDES(168, new ECB(l), l), "DES-EDE3-ECB", "DES-EDE3");
+        table.add(l -> new TripleDES(168, new CBC(l), l), "DES-EDE3-CBC", "DES3");
+        table.add(l -> new TripleDES(168, new OFB(l), l), "DES-EDE3-OFB");
+        table.add(l -> new TripleDES(168, new CFB(l), l), "DES-EDE3-CFB");
+        table.add(l -> new TripleDES(168, new CFB(1, l), l), "DES-EDE3-CFB1");
+        table.add(l -> new TripleDES(168, new CFB(8, l), l), "DES-EDE3-CFB8");
+        table.add(
+                l -> new TripleDES(KeyWrap.class, new TripleDES(168, new KW(l), l)),
+                "DES3-WRAP",
+                "id-smime-alg-CMS3DESwrap");
 
         // SM4 and SEED, with a 128-bit key, which the model of SEED states itself
         table.add(l -> sm4(new ECB(l), l), "SM4-ECB");

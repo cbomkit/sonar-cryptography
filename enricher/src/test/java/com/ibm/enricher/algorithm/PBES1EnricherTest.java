@@ -22,8 +22,11 @@ package com.ibm.enricher.algorithm;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.enricher.TestBase;
+import com.ibm.mapper.mapper.jca.JcaCipherMapper;
+import com.ibm.mapper.mapper.openssl.OpenSslCipherMapper;
 import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.DES;
@@ -38,6 +41,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Named;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -93,6 +97,21 @@ class PBES1EnricherTest extends TestBase {
                 Arguments.of(
                         Named.of("SHA+RC2-40", pbes1(new SHA(LOC), new RC2(40, LOC))),
                         "1.2.840.113549.1.12.1.6"));
+    }
+
+    @Test
+    void recognizesJcaAndOpenSslTripleDesAsTheSamePkcs12Scheme() {
+        Cipher jca =
+                (Cipher) new JcaCipherMapper().parse("DESede/CBC/PKCS5Padding", LOC).orElseThrow();
+        jca.put(new KeyLength(168, LOC));
+        Cipher openSsl =
+                (Cipher) new OpenSslCipherMapper().parse("DES-EDE3-CBC", LOC).orElseThrow();
+        for (Cipher cipher : List.of(jca, openSsl)) {
+            INode scheme = new PBES1Enricher().enrich(new PBES1(new SHA(LOC), cipher));
+            assertThat(scheme.asString()).isEqualTo("PBES1-3DES-168-CBC-SHA-1");
+            assertThat(scheme.hasChildOfType(Oid.class).map(INode::asString))
+                    .contains("1.2.840.113549.1.12.1.3");
+        }
     }
 
     @ParameterizedTest

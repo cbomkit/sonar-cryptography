@@ -12,3 +12,8 @@ func main() {
 	}
 	_ = block
 }
+
+func tripleDES() {
+	key := make([]byte, 24)
+	_, _ = des.NewTripleDESCipher(key) // Noncompliant {{(BlockCipher) 3DES-192}}
+}

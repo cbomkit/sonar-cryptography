@@ -50,13 +50,13 @@ class DotNetPbeEncryptionNamesTest {
 
     @Test
     void tripleDesMemberGivesPkcs12() {
-        assertScheme("TripleDes3KeyPkcs12", "PKCS12", "DESede168-CBC", null);
+        assertScheme("TripleDes3KeyPkcs12", "PKCS12", "3DES-168-CBC", null);
     }
 
     @Test
     void pkcs12ExportMembersAlsoNameTheHash() {
         assertScheme("Pbes2Aes256Sha256", "PBES2", "AES-256-CBC", "SHA-256");
-        assertScheme("Pkcs12TripleDesSha1", "PKCS12", "DESede168-CBC", "SHA-1");
+        assertScheme("Pkcs12TripleDesSha1", "PKCS12", "3DES-168-CBC", "SHA-1");
     }
 
     @Test

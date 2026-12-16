@@ -59,7 +59,7 @@ public final class CSharpCipherContextTranslator
                                 Optional.of(new ChaCha20Poly1305(detectionLocation));
                         case "DES" -> Optional.of(new DES(detectionLocation));
                         case "3DES", "DESEDE", "TRIPLEDES" ->
-                                Optional.of(new DESede(detectionLocation));
+                                Optional.of(new TripleDES(detectionLocation));
                         case "RSA" -> Optional.of(new RSA(detectionLocation));
                         case "RC2" -> Optional.of(new RC2(detectionLocation));
                         case "GENERATEKEY" -> Optional.of(new KeyGeneration(detectionLocation));
@@ -158,7 +158,7 @@ public final class CSharpCipherContextTranslator
                     case "AES" -> Optional.of(new AES(detectionLocation));
                     case "DES" -> Optional.of(new DES(detectionLocation));
                     case "3DES", "DESEDE", "TRIPLEDES" ->
-                            Optional.of(new DESede(detectionLocation));
+                            Optional.of(new TripleDES(detectionLocation));
                     case "RC2" -> Optional.of(new RC2(detectionLocation));
                     default -> Optional.empty();
                 };
