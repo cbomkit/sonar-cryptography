@@ -24,23 +24,27 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.PasswordBasedEncryption;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.Blowfish;
 import com.ibm.mapper.model.algorithms.ChaCha20;
 import com.ibm.mapper.model.algorithms.DES;
+import com.ibm.mapper.model.algorithms.ElGamal;
 import com.ibm.mapper.model.algorithms.Poly1305;
 import com.ibm.mapper.model.algorithms.RC2;
 import com.ibm.mapper.model.algorithms.RC4;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 public final class JcaCipherMapper implements IMapper {
+    private static final String OIW_ELGAMAL_OID = "1.3.14.7.2.1.1";
 
     @Nonnull
     @Override
@@ -96,7 +100,7 @@ public final class JcaCipherMapper implements IMapper {
     @Nonnull
     private Optional<? extends Algorithm> map(
             @Nonnull String cipherAlgorithm, @Nonnull DetectionLocation detectionLocation) {
-        return switch (cipherAlgorithm.toUpperCase().trim()) {
+        return switch (cipherAlgorithm.trim().toUpperCase(Locale.ROOT)) {
             case "AES" -> Optional.of(new AES(detectionLocation));
             case "AES_128" -> Optional.of(new AES(128, detectionLocation));
             case "AES_192" -> Optional.of(new AES(192, detectionLocation));
@@ -124,6 +128,12 @@ public final class JcaCipherMapper implements IMapper {
                 yield Optional.of(chaCha20);
             }
             case "RSA" -> Optional.of(new RSA(detectionLocation));
+            case "ELGAMAL" -> Optional.of(new ElGamal(detectionLocation));
+            case OIW_ELGAMAL_OID, "OID." + OIW_ELGAMAL_OID -> {
+                final ElGamal elGamal = new ElGamal(detectionLocation);
+                elGamal.put(new Oid(OIW_ELGAMAL_OID, detectionLocation));
+                yield Optional.of(elGamal);
+            }
             default -> Optional.empty();
         };
     }

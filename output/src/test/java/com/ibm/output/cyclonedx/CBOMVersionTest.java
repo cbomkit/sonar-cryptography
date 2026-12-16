@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
+import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaCipherMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
@@ -32,6 +33,7 @@ import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.KeyAgreement;
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.PrivateKey;
@@ -142,6 +144,33 @@ class CBOMVersionTest {
         assertThat(dtls.required("version").asText()).isEqualTo("1.2");
         assertThat(ec.required("ellipticCurve").asText()).isEqualTo("nist/P-256");
         assertThat(ec.required("algorithmFamily").asText()).isEqualTo("ECDSA");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void publicKeyReferencesElGamalWithTheSuppliedKeyLength(Version version) throws Exception {
+        final Algorithm algorithm =
+                (Algorithm)
+                        new JcaAlgorithmMapper()
+                                .parse("OID.1.3.14.7.2.1.1", LOCATION)
+                                .orElseThrow();
+        algorithm.put(new KeyLength(2048, LOCATION));
+        final PublicKey key = new PublicKey(LOCATION, "DER", algorithm);
+        final CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(key));
+
+        final JsonNode report = save(output, version);
+        final JsonNode material =
+                namedByRef(report, key.getUuid().toString())
+                        .at("/cryptoProperties/relatedCryptoMaterialProperties");
+        final JsonNode target = namedByRef(report, material.required("algorithmRef").asText());
+        assertThat(target.required("name").asText()).isEqualTo("ElGamal-2048");
+        assertThat(target.at("/cryptoProperties/algorithmProperties/primitive").asText())
+                .isEqualTo("pke");
+        assertThat(target.at("/cryptoProperties/oid").asText()).isEqualTo("1.3.14.7.2.1.1");
     }
 
     @ParameterizedTest
