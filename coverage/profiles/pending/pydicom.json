@@ -1,0 +1,47 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "pydicom UID generation and file integrity",
+  "reviewedVersions": [
+    "1.0.1", "1.1.0", "1.2.0", "1.3.0", "1.4.0",
+    "2.0.0", "2.1.0", "2.2.0", "2.3.0", "2.4.0", "3.0.0"
+  ],
+  "library": "pydicom",
+  "language": "python",
+  "artifact": {
+    "ecosystem": "pypi",
+    "coordinates": "pydicom"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "pydicom.uid", "recursive": false},
+    {"name": "pydicom.data.download", "recursive": false, "since": "2.1"}
+  ],
+  "families": {
+    "Digest": ["pydicom.uid"]
+  },
+  "explicitTypes": {
+    "pydicom.uid": {
+      "family": "Digest",
+      "methodsOnly": true,
+      "methods": ["generate_uid"],
+      "reason": "UID generation can hash the joined entropy sources with SHA-512"
+    },
+    "pydicom.data.download": {
+      "family": "Digest",
+      "since": "2.1",
+      "methodsOnly": true,
+      "methods": ["calculate_file_hash", "data_file_hash_check", "data_path_with_download"],
+      "reason": "Calculate a SHA-256 checksum, verify a cached file or request verification with check_hash"
+    }
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Count generate_uid once. Since 1.3, prefix=None returns a UUID4-based UID without hashing, regardless of entropy_srcs. Earlier releases use the hashing path even with prefix=None.",
+    "For other UIDs, generate_uid hashes the UTF-8 encoding of the joined entropy_srcs with SHA-512. An empty list hashes the empty string. Omitted or None sources use generated entropy before 3.0 and secrets.randbelow without hashing since 3.0.",
+    "Since 2.1, calculate_file_hash computes SHA-256 and data_file_hash_check compares the result with a cached digest. data_path_with_download calls data_file_hash_check by default and skips it when check_hash=False.",
+    "get_cached_filehash only reads a stored digest. Exclude dataset and test-data helpers that expose no hashing or verification option."
+  ]
+}
