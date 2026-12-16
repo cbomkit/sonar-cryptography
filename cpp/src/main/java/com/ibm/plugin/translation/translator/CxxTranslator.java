@@ -20,11 +20,13 @@
 package com.ibm.plugin.translation.translator;
 
 import com.ibm.engine.model.IValue;
+import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.context.DigestContext;
 import com.ibm.mapper.ITranslator;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.plugin.translation.translator.contexts.CxxCipherContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.CxxDigestContextTranslator;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.Grammar;
@@ -54,6 +56,10 @@ public final class CxxTranslator
 
         if (detectionValueContext.is(DigestContext.class)) {
             return new CxxDigestContextTranslator()
+                    .translate(value, detectionValueContext, detectionLocation);
+        }
+        if (detectionValueContext.is(CipherContext.class)) {
+            return new CxxCipherContextTranslator()
                     .translate(value, detectionValueContext, detectionLocation);
         }
         return Optional.empty();

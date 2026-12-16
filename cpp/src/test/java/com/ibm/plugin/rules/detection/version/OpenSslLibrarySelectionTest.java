@@ -34,6 +34,7 @@ import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.Grammar;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -42,8 +43,9 @@ import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
- * The digest rules run for the OpenSSL releases that have their functions: {@code EVP_sha256} since
- * 1.1.0, {@code EVP_sha3_256} since 1.1.1, and {@code EVP_MD_fetch} since 3.0.
+ * The digest and cipher rules run for the OpenSSL releases that have their functions: {@code
+ * EVP_sha256} and {@code EVP_aes_256_gcm} since 1.1.0, {@code EVP_sha3_256} and {@code
+ * EVP_aria_256_gcm} since 1.1.1, and {@code EVP_MD_fetch} and {@code EVP_CIPHER_fetch} since 3.0.
  */
 class OpenSslLibrarySelectionTest extends TestBase {
 
@@ -56,32 +58,42 @@ class OpenSslLibrarySelectionTest extends TestBase {
         LibrarySelections.reset();
     }
 
+    private static final List<String> SINCE_110 =
+            List.of("4:openssl@[1.1.0,)", "10:openssl@[1.1.0,)");
+    private static final List<String> SINCE_111 =
+            List.of("5:openssl@[1.1.1,)", "11:openssl@[1.1.1,)");
+    private static final List<String> SINCE_30 = List.of("6:openssl@[3.0,)", "12:openssl@[3.0,)");
+
     @Test
     void runsEveryRuleWithoutASelection() {
         CxxVerifier.verifyNoIssue(FILE, this);
         assertThat(found)
-                .containsExactlyInAnyOrder(
-                        "4:openssl@[1.1.0,)", "5:openssl@[1.1.1,)", "6:openssl@[3.0,)");
+                .containsExactlyInAnyOrderElementsOf(concat(SINCE_110, SINCE_111, SINCE_30));
     }
 
     @Test
     void runsTheRulesOfOpenSsl30() {
         scan("openssl@3.0");
         assertThat(found)
-                .containsExactlyInAnyOrder(
-                        "4:openssl@[1.1.0,)", "5:openssl@[1.1.1,)", "6:openssl@[3.0,)");
+                .containsExactlyInAnyOrderElementsOf(concat(SINCE_110, SINCE_111, SINCE_30));
     }
 
     @Test
     void skipsTheProviderApiForOpenSsl111() {
         scan("openssl@1.1.1");
-        assertThat(found).containsExactlyInAnyOrder("4:openssl@[1.1.0,)", "5:openssl@[1.1.1,)");
+        assertThat(found).containsExactlyInAnyOrderElementsOf(concat(SINCE_110, SINCE_111));
     }
 
     @Test
-    void skipsTheDigestsThat111AddedForOpenSsl110() {
+    void skipsTheFunctionsThat111AddedForOpenSsl110() {
         scan("openssl@1.1.0");
-        assertThat(found).containsExactly("4:openssl@[1.1.0,)");
+        assertThat(found).containsExactlyInAnyOrderElementsOf(SINCE_110);
+    }
+
+    @SafeVarargs
+    @Nonnull
+    private static List<String> concat(@Nonnull List<String>... lists) {
+        return Stream.of(lists).flatMap(List::stream).toList();
     }
 
     private void scan(@Nonnull String libraries) {
