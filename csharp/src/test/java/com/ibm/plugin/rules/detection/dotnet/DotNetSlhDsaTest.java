@@ -30,9 +30,14 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.NodeOrigin;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.HashSLHDSA;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.plugin.CSharpVerifier;
@@ -50,10 +55,8 @@ import org.junit.jupiter.api.Test;
  * {@code VerifyMu} — confirmed absent from the official {@code SlhDsa} reference, see {@code
  * DotNetSlhDsa}'s class javadoc).
  *
- * <p>Every top-level finding translates to a {@link com.ibm.mapper.model.algorithms.SPHINCSPlus}
- * node (kind {@link Signature}, {@code NAME = "SLH-DSA"}). When the {@code SlhDsaAlgorithm}
- * parameter set is captured, {@code node.asString()} is e.g. {@code "SLH-DSA-SHA2-128s"} and the
- * node carries a {@link ParameterSetIdentifier} child.
+ * <p>Pre-hash operations yield {@link HashSLHDSA}, other uses yield pure SLH-DSA. Both carry the
+ * key's {@link ParameterSetIdentifier} when known.
  *
  * <p>Finding mapping (one finding per test method in DotNetSlhDsaTestFile.cs; verified against the
  * actual {@code target/node-tree.log} output of a debug run, not guessed):
@@ -79,18 +82,26 @@ import org.junit.jupiter.api.Test;
  * Section 4 – SlhDsa Sign / Verify operations (findings 11–14):
  *   11 TestSignData      → SLH-DSA-SHA2-128s, Sign child
  *   12 TestVerifyData    → SLH-DSA-SHA2-128s, Verify child
- *   13 TestSignPreHash   → SLH-DSA-SHA2-128s, Sign child
- *   14 TestVerifyPreHash → SLH-DSA-SHA2-128s, Verify child
+ *   13 TestSignPreHash   → HashSLH-DSA-SHA2-128s-SHA-256, Sign child
+ *   14 TestVerifyPreHash → HashSLH-DSA-SHA2-128s-SHA-256, Verify child
  *
- * Section 5 – combined usage pattern (finding 15):
+ * Section 5 – combined usage and pre-hash variants:
  *   15 TestFullFlow → SLH-DSA-SHAKE-256f, Sign child, Verify child
+ *   16 TestUnknownPreHash → HashSLH-DSA-SHAKE-256f
+ *   17 TestShakePreHash → HashSLH-DSA-SHAKE-128s-SHAKE128
+ *   18 TestUnrecognizedPreHash → HashSLH-DSA-SHA2-128s
+ *   19 TestNonpairedPreHash → HashSLH-DSA-SHA2-128s-SHA-512
+ *   20 TestReassignedPreHash → HashSLH-DSA-SHAKE-256f
  * </pre>
  */
 class DotNetSlhDsaTest extends TestBase {
 
+    private int findings;
+
     @Test
     void test() throws Exception {
         CSharpVerifier.verify("rules/detection/dotnet/DotNetSlhDsaTestFile.cs", this);
+        assertThat(findings).isEqualTo(21);
     }
 
     @Override
@@ -101,7 +112,7 @@ class DotNetSlhDsaTest extends TestBase {
                             detectionStore,
             @Nonnull List<INode> nodes) {
 
-        // Every top-level finding must be SLH-DSA
+        findings++;
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(KeyContext.class);
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
         IValue<CSharpTree> primary = detectionStore.getDetectionValues().get(0);
@@ -138,13 +149,17 @@ class DotNetSlhDsaTest extends TestBase {
                 assertParameterSet(detectionStore, node, "SlhDsaSha2_128s", "SHA2-128s");
                 assertThat(node.getChildren().get(Verify.class)).isNotNull();
             }
-            case 13 -> {
-                assertParameterSet(detectionStore, node, "SlhDsaSha2_128s", "SHA2-128s");
-                assertThat(node.getChildren().get(Sign.class)).isNotNull();
-            }
-            case 14 -> {
-                assertParameterSet(detectionStore, node, "SlhDsaSha2_128s", "SHA2-128s");
-                assertThat(node.getChildren().get(Verify.class)).isNotNull();
+            case 13, 14 -> {
+                assertThat(node).isExactlyInstanceOf(HashSLHDSA.class);
+                assertThat(node.asString()).isEqualTo("HashSLH-DSA-SHA2-128s-SHA-256");
+                assertChild(node, ParameterSetIdentifier.class, "SHA2-128s");
+                assertChild(node, MessageDigest.class, "SHA-256");
+                assertThat(node.getChildren().get(MessageDigest.class).getOrigin())
+                        .isEqualTo(NodeOrigin.DETECTED);
+                assertChild(node, Oid.class, "2.16.840.1.101.3.4.3.35");
+                assertThat(node.getChildren())
+                        .containsKey(findingId == 13 ? Sign.class : Verify.class);
+                assertNoChild(node, findingId == 13 ? Verify.class : Sign.class);
             }
 
             // -----------------------------------------------------------------
@@ -154,6 +169,33 @@ class DotNetSlhDsaTest extends TestBase {
                 assertParameterSet(detectionStore, node, "SlhDsaShake256f", "SHAKE-256f");
                 assertThat(node.getChildren().get(Sign.class)).isNotNull();
                 assertThat(node.getChildren().get(Verify.class)).isNotNull();
+            }
+            case 16, 18, 20 -> {
+                assertThat(node).isExactlyInstanceOf(HashSLHDSA.class);
+                assertThat(node.asString())
+                        .isEqualTo(
+                                findingId == 18
+                                        ? "HashSLH-DSA-SHA2-128s"
+                                        : "HashSLH-DSA-SHAKE-256f");
+                assertThat(node.getChildren())
+                        .containsKey(findingId == 18 ? Verify.class : Sign.class);
+                assertNoChild(node, MessageDigest.class);
+                assertNoChild(node, ExtendableOutputFunction.class);
+                assertNoChild(node, Oid.class);
+            }
+            case 17 -> {
+                assertThat(node.asString()).isEqualTo("HashSLH-DSA-SHAKE-128s-SHAKE128");
+                assertChild(node, Sign.class, "SIGN");
+                assertChild(node, Verify.class, "VERIFY");
+                assertChild(node, ExtendableOutputFunction.class, "SHAKE128");
+                assertChild(node, Oid.class, "2.16.840.1.101.3.4.3.41");
+                assertNoChild(node, MessageDigest.class);
+            }
+            case 19 -> {
+                assertThat(node.asString()).isEqualTo("HashSLH-DSA-SHA2-128s-SHA-512");
+                assertChild(node, Sign.class, "SIGN");
+                assertChild(node, MessageDigest.class, "SHA-512");
+                assertNoChild(node, Oid.class);
             }
 
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
@@ -179,6 +221,7 @@ class DotNetSlhDsaTest extends TestBase {
                 .isEqualTo(expectedRawIdentifier);
 
         assertThat(node.asString()).isEqualTo("SLH-DSA-" + expectedParameterSet);
+        assertNoChild(node, MessageDigest.class);
 
         INode parameterSetIdentifier = node.getChildren().get(ParameterSetIdentifier.class);
         assertThat(parameterSetIdentifier).isNotNull();

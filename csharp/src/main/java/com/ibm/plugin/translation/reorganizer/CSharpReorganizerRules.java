@@ -50,6 +50,7 @@ public final class CSharpReorganizerRules {
         return List.of(
                 SignatureReorganizer.MERGE_SIGNATURE_PARENT_AND_CHILD,
                 SignatureReorganizer.ROOT_SIGN_ONTO_ITS_ALGORITHM,
+                DotNetPreHashReorganizer.PRE_HASH_SIGNATURES,
                 KeyDerivationReorganizer.moveModeFromParentToNode(BlockCipher.class),
                 KeyDerivationReorganizer.moveModeFromParentToNode(MessageDigest.class),
                 CipherSuiteReorganizer.REPLACE_TLS_WITH_VERSIONED_CHILD,

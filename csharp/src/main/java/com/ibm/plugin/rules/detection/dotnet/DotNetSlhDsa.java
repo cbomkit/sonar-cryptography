@@ -130,40 +130,9 @@ import javax.annotation.Nonnull;
  * translate to the generic node, mirroring {@code MLDsaCng(CngKey)}/{@code
  * MLDsaOpenSsl(SafeEvpPKeyHandle)}.
  *
- * <p><b>Sign/Verify modeling:</b> {@code SlhDsa} is an ordinary signature primitive, so its
- * operations are modeled with {@code SignatureActionFactory} under a {@code SignatureContext} — the
- * exact same shape as {@code DotNetDSA}/{@code DotNetECDsa}/{@code DotNetMLDsa}'s {@code
- * SignData}/{@code VerifyData} rules, reusing the existing generic SIGN/VERIFY dispatch in {@code
- * CSharpSignatureContextTranslator} (no changes needed there: it already maps {@code
- * SignatureAction.Action.SIGN}/{@code VERIFY} to {@code Sign}/{@code Verify} functionality nodes
- * regardless of which algorithm produced the action, so this rule set is purely additive from its
- * perspective). {@code SignPreHash}/{@code VerifyPreHash} (the FIPS 205 pre-hash variant) are
- * modeled the same way as {@code SignData}/{@code VerifyData}, since the engine cannot meaningfully
- * distinguish "what was hashed before signing" from "what was signed" without value tracking — no
- * {@code SignMu}/{@code VerifyMu} rules exist here, since (per the verified reference) {@code
- * SlhDsa} has no such methods. The {@code *Core} overrides ({@code SignDataCore}, {@code
- * SignPreHashCore}, {@code VerifyDataCore}, {@code VerifyPreHashCore}) are protected extensibility
- * hooks for subclassing, not called by ordinary consumer code, and are intentionally not modeled —
- * consistent with not modeling {@code SignMuCore}/{@code VerifyMuCore} in {@code DotNetMLDsa}.
- *
- * <p><b>Mapper model reuse — no new model class needed:</b> a repository-wide search ({@code grep
- * -rl "SlhDsa\|SLHDSA\|SLH-DSA\|SPHINCS" mapper/}) found that {@code
- * com.ibm.mapper.model.algorithms.SPHINCSPlus} (implementing {@code Signature}, {@code NAME =
- * "SLH-DSA"}, documented as "Other Names and Related Standards: SPHINCS+") already existed before
- * this batch — used by the BouncyCastle {@code SPHINCSPlusSigner} translation ({@code
- * BcMessageSignerMapper}) — but its {@code asString()} only appended a {@code MessageDigest} child
- * (never actually exercised — {@code SPHINCSPlusSigner} maps to a bare {@code new
- * SPHINCSPlus(detectionLocation)} with no children, confirmed by grep — no existing test asserts
- * {@code asString()} behavior with a child attached, so extending it is safe). This batch adds one
- * new, purely additive {@code SPHINCSPlus(String parameterSetIdentifier, DetectionLocation)}
- * constructor and extends {@code asString()} to also check for a {@code ParameterSetIdentifier}
- * child (prepended with "-", independent of and before the pre-existing {@code MessageDigest}
- * check, whose no-args/no-children call path is completely unchanged), so {@code asString()} now
- * yields e.g. {@code "SLH-DSA-SHA2-128s"} — matching the exact FIPS 205 parameter set naming
- * convention (hash family + security level + speed tradeoff) referenced by the class's own
- * "cyclonedx.org/schema/cryptography-defs.json (algorithmName: SLH-DSA)" specification link. No new
- * mapper model class was introduced for SLH-DSA — an existing, if previously underused, class was
- * completed instead.
+ * <p>{@code SignData}/{@code VerifyData} use pure SLH-DSA. {@code SignPreHash}/{@code
+ * VerifyPreHash} select HashSLH-DSA (FIPS 205). Its message digest comes from {@code
+ * hashAlgorithmOid}, independently of the hash family in the key's parameter set.
  *
  * <p><b>Not covered (deliberately, consistent with the rest of this rule set):</b> the {@code
  * Algorithm}/{@code IsSupported} getters (state reads, not configuration — no property setters
@@ -205,35 +174,9 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
                     .buildForContext(new SignatureContext())
                     .withoutDependingDetectionRules();
 
-    // slhDsa.SignPreHash(hash, hashAlgorithmOid, context) — 2 overloads
-    private static final IDetectionRule<CSharpTree> SLHDSA_SIGN_PRE_HASH =
-            new DetectionRuleBuilder<CSharpTree>()
-                    .createDetectionRule()
-                    .forObjectTypes(MethodMatcher.ANY)
-                    .forMethods("SignPreHash")
-                    .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
-                    .withAnyParameters()
-                    .buildForContext(new SignatureContext())
-                    .withoutDependingDetectionRules();
-
-    // slhDsa.VerifyPreHash(hash, signature, hashAlgorithmOid, context) — 2 overloads
-    private static final IDetectionRule<CSharpTree> SLHDSA_VERIFY_PRE_HASH =
-            new DetectionRuleBuilder<CSharpTree>()
-                    .createDetectionRule()
-                    .forObjectTypes(MethodMatcher.ANY)
-                    .forMethods("VerifyPreHash")
-                    .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
-                    .withAnyParameters()
-                    .buildForContext(new SignatureContext())
-                    .withoutDependingDetectionRules();
-
     /** Full set of depending rules for {@code SlhDsa}/{@code SlhDsaCng}/{@code SlhDsaOpenSsl}. */
     private static final List<IDetectionRule<CSharpTree>> SLHDSA_DEPENDING_RULES =
-            List.of(
-                    SLHDSA_SIGN_DATA,
-                    SLHDSA_VERIFY_DATA,
-                    SLHDSA_SIGN_PRE_HASH,
-                    SLHDSA_VERIFY_PRE_HASH);
+            List.of(SLHDSA_SIGN_DATA, SLHDSA_VERIFY_DATA, DotNetPreHash.SIGN, DotNetPreHash.VERIFY);
 
     // =========================================================================
     // SlhDsa — primary creation rules, algorithm-parameterized (SlhDsaAlgorithm argument captured

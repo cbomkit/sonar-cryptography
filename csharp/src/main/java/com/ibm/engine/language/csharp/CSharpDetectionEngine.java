@@ -294,6 +294,16 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<CSharpTree> detectable =
                     (DetectableParameter<CSharpTree>) parameter;
+            if (detectable.getiValueFactory() instanceof CSharpBoundArgumentFactory) {
+                final CSharpTree argument = resolveExpression(expression);
+                detectionStore.onReceivingNewDetection(
+                        new ValueDetection<>(
+                                new ResolvedValue<>(argument, argument),
+                                detectable,
+                                parentTree,
+                                parentTree));
+                return;
+            }
             if (detectable.getiValueFactory().isPresenceBased()) {
                 // The parameter says something by holding an object rather than by its value, so
                 // the factory is called once for the bound expression -- but only when the
@@ -389,6 +399,44 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
     // -------------------------------------------------------------------------
     // Value resolution
     // -------------------------------------------------------------------------
+
+    /**
+     * Follow unambiguous initializers, retaining the expression rather than a member's bare name.
+     */
+    @Nonnull
+    public static CSharpTree resolveExpression(@Nonnull CSharpTree expression) {
+        final Set<CSharpTree> resolving = Collections.newSetFromMap(new IdentityHashMap<>());
+        while (resolving.add(expression)) {
+            if (expression instanceof CSharpIdentifierTree identifier
+                    && identifier.getScope() != null) {
+                final CSharpTree initializer =
+                        singleInitializer(identifier.getScope().lookup(identifier.getName()));
+                if (initializer == null) {
+                    break;
+                }
+                expression = initializer;
+            } else if (expression instanceof CSharpMethodInvocationTree call
+                    && call.getResolvedReturnValue() != null) {
+                expression = call.getResolvedReturnValue();
+            } else {
+                break;
+            }
+        }
+        return expression;
+    }
+
+    @Nullable private static CSharpTree singleInitializer(@Nullable CSharpVariable variable) {
+        if (variable == null) {
+            return null;
+        }
+        // Parameters have an initializer only when every call site in the file agreed on one.
+        if ((variable.kind() == CSharpVariable.Kind.LOCAL
+                        || variable.kind() == CSharpVariable.Kind.FIELD)
+                && variable.assignmentCount() != 1) {
+            return null; // G4: no initializer, or conflicting reassignments
+        }
+        return variable.initializer();
+    }
 
     @Nonnull
     @Override
@@ -521,22 +569,9 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             return Collections.emptyList(); // G1
         }
         CSharpVariable variable = scope.lookup(identifier.getName());
-        if (variable == null) {
-            return Collections.emptyList(); // G1: unknown/untracked identifier — never guess
-        }
-        if (variable.kind() == CSharpVariable.Kind.PARAMETER && variable.initializer() == null) {
-            // A parameter only has a value when every call site in the same file agreed on one
-            // (see CSharpTreeConverter#resolveParametersFromCallSites); otherwise it is unknown.
-            return Collections.emptyList();
-        }
-        if ((variable.kind() == CSharpVariable.Kind.LOCAL
-                        || variable.kind() == CSharpVariable.Kind.FIELD)
-                && variable.assignmentCount() != 1) {
-            return Collections.emptyList(); // G4: no initializer, or conflicting reassignments
-        }
-        CSharpTree initializer = variable.initializer();
+        CSharpTree initializer = singleInitializer(variable);
         if (initializer == null) {
-            return Collections.emptyList();
+            return Collections.emptyList(); // G1: unknown/untracked identifier — never guess
         }
         if (!resolving.add(variable)) {
             return Collections.emptyList(); // cycle guard (e.g. `a = b; b = a;`)

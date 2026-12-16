@@ -11,6 +11,7 @@
  * names).
  */
 
+using System;
 using System.Security.Cryptography;
 
 public class DotNetSlhDsaTest
@@ -148,5 +149,39 @@ public class DotNetSlhDsaTest
         byte[] context = new byte[0];
         byte[] signature = dsa.SignData(data, context);
         bool ok = dsa.VerifyData(data, signature, context);
+    }
+
+    public void TestUnknownPreHash(string oid, byte[] hash)
+    {
+        var dsa = SlhDsa.GenerateKey(SlhDsaAlgorithm.SlhDsaShake256f);
+        dsa.SignPreHash(hash, oid);
+    }
+
+    public void TestShakePreHash(byte[] key, byte[] hash)
+    {
+        const string oid = "2.16.840.1.101.3.4.2.11";
+        var dsa = SlhDsa.ImportSlhDsaPrivateKey(SlhDsaAlgorithm.SlhDsaShake128s, key);
+        byte[] signature = dsa.SignPreHash(hashAlgorithmOid: oid, hash: hash);
+        dsa.VerifyPreHash(signature: signature, hashAlgorithmOid: oid, hash: hash);
+    }
+
+    public void TestUnrecognizedPreHash(byte[] hash, byte[] signature)
+    {
+        var dsa = SlhDsa.GenerateKey(SlhDsaAlgorithm.SlhDsaSha2_128s);
+        dsa.VerifyPreHash(hash, signature, "1.2.3.4");
+    }
+
+    public void TestNonpairedPreHash(byte[] hash, Span<byte> destination)
+    {
+        var dsa = SlhDsa.GenerateKey(SlhDsaAlgorithm.SlhDsaSha2_128s);
+        dsa.SignPreHash(hash, destination, CryptoConfig.MapNameToOID("SHA512"));
+    }
+
+    public void TestReassignedPreHash(byte[] hash, string input)
+    {
+        var dsa = SlhDsa.GenerateKey(SlhDsaAlgorithm.SlhDsaShake256f);
+        string oid = "2.16.840.1.101.3.4.2.12";
+        oid = input;
+        dsa.SignPreHash(hash, oid);
     }
 }

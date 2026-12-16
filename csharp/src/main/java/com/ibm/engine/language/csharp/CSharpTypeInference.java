@@ -55,6 +55,7 @@ final class CSharpTypeInference {
     @Nonnull
     private static final Map<String, String> KNOWN_RETURN_TYPES =
             Map.of(
+                    "CryptoConfig.MapNameToOID", "string",
                     "RandomNumberGenerator.GetBytes", "byte[]",
                     "UTF8.GetBytes", "byte[]",
                     "ASCII.GetBytes", "byte[]",

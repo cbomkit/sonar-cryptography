@@ -114,25 +114,15 @@ import javax.annotation.Nonnull;
  * algorithm argument at all, so they always translate to the generic node, mirroring {@code
  * MLKemCng(CngKey)}/{@code MLKemOpenSsl(SafeEvpPKeyHandle)}.
  *
- * <p><b>Sign/Verify modeling:</b> unlike {@code DotNetMLKem} (which models KEM-specific {@code
- * Encapsulate}/{@code Decapsulate} via {@code KeyActionFactory}), {@code MLDsa} and {@code
- * CompositeMLDsa} are ordinary signature primitives, so their operations are modeled with {@code
- * SignatureActionFactory} under a {@code SignatureContext} — the exact same shape as {@code
- * DotNetDSA}/{@code DotNetECDsa}'s {@code SignData}/{@code VerifyData} rules, reusing the existing
- * generic SIGN/VERIFY dispatch in {@code CSharpSignatureContextTranslator} (no changes needed
- * there: that translator already maps {@code SignatureAction.Action.SIGN}/{@code VERIFY} to {@code
- * Sign}/{@code Verify} functionality nodes regardless of which algorithm produced the action, so
- * this rule set is purely additive from its perspective). {@code MLDsa} additionally exposes {@code
- * SignMu}/{@code VerifyMu} (signing a pre-computed FIPS 204 "mu" digest) and {@code
- * SignPreHash}/{@code VerifyPreHash} (the FIPS 204 pre-hash variant); both are modeled the same way
- * as {@code SignData}/{@code VerifyData} since the engine cannot meaningfully distinguish "what was
- * hashed before signing" from "what was signed" without value tracking. {@code CompositeMLDsa} only
- * exposes {@code SignData}/{@code VerifyData} (no mu/pre-hash variants per the verified API
- * surface). The {@code *Core} overrides ({@code SignDataCore}, {@code SignMuCore}, {@code
- * SignPreHashCore}, {@code VerifyDataCore}, {@code VerifyMuCore}, {@code VerifyPreHashCore}) are
- * protected extensibility hooks for subclassing, not called by ordinary consumer code, and are
- * intentionally not modeled — consistent with not modeling {@code EncapsulateCore}/{@code
- * DecapsulateCore} in {@code DotNetMLKem}.
+ * <p>{@code SignData}/{@code VerifyData} and {@code SignMu}/{@code VerifyMu} use pure ML-DSA.
+ * {@code SignPreHash}/{@code VerifyPreHash} select HashML-DSA (FIPS 204) even when the digest named
+ * by {@code hashAlgorithmOid} cannot be resolved. {@code CompositeMLDsa} only exposes {@code
+ * SignData}/{@code VerifyData} (no mu/pre-hash variants per the verified API surface). The {@code
+ * *Core} overrides ({@code SignDataCore}, {@code SignMuCore}, {@code SignPreHashCore}, {@code
+ * VerifyDataCore}, {@code VerifyMuCore}, {@code VerifyPreHashCore}) are protected extensibility
+ * hooks for subclassing, not called by ordinary consumer code, and are intentionally not modeled —
+ * consistent with not modeling {@code EncapsulateCore}/{@code DecapsulateCore} in {@code
+ * DotNetMLKem}.
  *
  * <p><b>Mapper model reuse:</b> {@code com.ibm.mapper.model.algorithms.MLDSA} (implementing {@code
  * Signature}) already existed before this batch (added alongside {@code MLKEM} — see PR "Add
@@ -233,28 +223,6 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     .buildForContext(new SignatureContext())
                     .withoutDependingDetectionRules();
 
-    // mldsa.SignPreHash(hash, hashAlgorithmOid, context) — 2 overloads (MLDsa only)
-    private static final IDetectionRule<CSharpTree> MLDSA_SIGN_PRE_HASH =
-            new DetectionRuleBuilder<CSharpTree>()
-                    .createDetectionRule()
-                    .forObjectTypes(MethodMatcher.ANY)
-                    .forMethods("SignPreHash")
-                    .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
-                    .withAnyParameters()
-                    .buildForContext(new SignatureContext())
-                    .withoutDependingDetectionRules();
-
-    // mldsa.VerifyPreHash(hash, signature, hashAlgorithmOid, context) — 2 overloads (MLDsa only)
-    private static final IDetectionRule<CSharpTree> MLDSA_VERIFY_PRE_HASH =
-            new DetectionRuleBuilder<CSharpTree>()
-                    .createDetectionRule()
-                    .forObjectTypes(MethodMatcher.ANY)
-                    .forMethods("VerifyPreHash")
-                    .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
-                    .withAnyParameters()
-                    .buildForContext(new SignatureContext())
-                    .withoutDependingDetectionRules();
-
     /** Full set of depending rules for {@code MLDsa}/{@code MLDsaCng}/{@code MLDsaOpenSsl}. */
     private static final List<IDetectionRule<CSharpTree>> MLDSA_DEPENDING_RULES =
             List.of(
@@ -262,8 +230,8 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
                     MLDSA_VERIFY_DATA,
                     MLDSA_SIGN_MU,
                     MLDSA_VERIFY_MU,
-                    MLDSA_SIGN_PRE_HASH,
-                    MLDSA_VERIFY_PRE_HASH);
+                    DotNetPreHash.SIGN,
+                    DotNetPreHash.VERIFY);
 
     /**
      * Depending rules for {@code CompositeMLDsa}/{@code CompositeMLDsaCng} — only {@code
