@@ -146,6 +146,11 @@ class PythonObjectArgumentTest extends PythonInventoryRule {
     }
 
     @Test
+    void followsEachBindingAtTheReadThatUsesIt() {
+        PythonCheckVerifier.verify("src/test/files/engine/ObjectReassignments.py", this);
+    }
+
+    @Test
     void rejectsUnknownOriginsAndMalformedSequences() {
         PythonCheckVerifier.verify("src/test/files/engine/UnknownObjects.py", this);
     }
