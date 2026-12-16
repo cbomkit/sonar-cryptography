@@ -145,6 +145,9 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                         .occurrences(createOccurrence(node.getDetectionContext()))
                         .build();
         final Component kept = registry.register(parentRef, node, certificate);
+        for (Certificate issuer : node.getIssuers()) {
+            registry.observeIssuer(kept, CertificateComponentBuilder.nameOf(issuer));
+        }
         addCertificateChildren(kept, node);
     }
 

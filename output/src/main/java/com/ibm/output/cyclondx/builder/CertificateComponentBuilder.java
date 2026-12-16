@@ -56,6 +56,15 @@ public class CertificateComponentBuilder implements ICertificateComponentBuilder
         return new CertificateComponentBuilder();
     }
 
+    /** Keep supplied identities distinct from occurrence UUIDs, even for UUID-shaped values. */
+    @Nonnull
+    public static String nameOf(@Nonnull Certificate certificate) {
+        return certificate
+                .getIdentity()
+                .map(identity -> "certificate@id:" + identity)
+                .orElseGet(certificate::asString);
+    }
+
     @Nonnull
     @Override
     public ICertificateComponentBuilder certificate(@Nullable Certificate certificate) {
@@ -64,12 +73,7 @@ public class CertificateComponentBuilder implements ICertificateComponentBuilder
                     component, cryptoProperties, certificateProperties);
         }
 
-        // Keep supplied identities distinct from occurrence UUIDs, even for UUID-shaped values.
-        this.component.setName(
-                certificate
-                        .getIdentity()
-                        .map(identity -> "certificate@id:" + identity)
-                        .orElseGet(certificate::asString));
+        this.component.setName(nameOf(certificate));
         this.component.setBomRef(certificate.getUuid().toString());
 
         // Preserve decoded metadata without inferring missing values or relationship targets.

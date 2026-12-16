@@ -27,6 +27,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -44,6 +45,7 @@ final class ComponentRegistry {
 
     @Nonnull private final Map<Id, Component> components = new LinkedHashMap<>();
     @Nonnull private final Map<String, Dependency> dependencies = new LinkedHashMap<>();
+    @Nonnull private final Map<String, Set<Id>> issuers = new LinkedHashMap<>();
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
     @Nonnull private final Map<String, Set<String>> namedGroups = new HashMap<>();
 
@@ -76,11 +78,33 @@ final class ComponentRegistry {
         final Component kept = components.merge(id, incoming, ComponentMerger::merge);
         libraryRanges.observe(kept.getBomRef(), source.getDetectionContext());
         if (parentRef != null) {
-            dependencies
-                    .computeIfAbsent(parentRef, Dependency::new)
-                    .addDependency(new Dependency(kept.getBomRef()));
+            addDependency(parentRef, kept.getBomRef());
         }
         return kept;
+    }
+
+    private void addDependency(@Nonnull String parentRef, @Nonnull String childRef) {
+        dependencies
+                .computeIfAbsent(parentRef, Dependency::new)
+                .addDependency(new Dependency(childRef));
+    }
+
+    /** Collect issuer identities across all occurrences of the issued certificate. */
+    void observeIssuer(@Nonnull Component certificate, @Nonnull String issuerComponentName) {
+        issuers.computeIfAbsent(certificate.getBomRef(), ref -> new LinkedHashSet<>())
+                .add(new Id(AssetType.CERTIFICATE, issuerComponentName));
+    }
+
+    /**
+     * Resolve on each read: a later add may supply the issuer under a different occurrence UUID.
+     */
+    @Nonnull
+    List<String> issuerRefs(@Nonnull String certificateRef) {
+        return issuers.getOrDefault(certificateRef, Set.of()).stream()
+                .map(components::get)
+                .filter(Objects::nonNull)
+                .map(Component::getBomRef)
+                .toList();
     }
 
     /** Cipher-suite algorithms are built before their enclosing protocol is registered. */
@@ -109,6 +133,9 @@ final class ComponentRegistry {
     }
 
     void writeTo(@Nonnull Bom bom) {
+        for (String certificateRef : issuers.keySet()) {
+            issuerRefs(certificateRef).forEach(issuer -> addDependency(certificateRef, issuer));
+        }
         components
                 .values()
                 .forEach(component -> libraryRanges.writeTo(component.getBomRef(), component));

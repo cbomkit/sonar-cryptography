@@ -50,6 +50,26 @@ class CertificateTest {
     }
 
     @Test
+    void copiesIssuerReferencesWithoutTraversingThemOrSharingTheSet() {
+        Certificate first =
+                new Certificate(LOCATION, "first", null, null, null, null, null, null, null);
+        Certificate second =
+                new Certificate(LOCATION, "second", null, null, null, null, null, null, null);
+        first.put(first);
+        first.put(second);
+        second.addIssuer(first);
+
+        assertThat(first.hasChildren()).isFalse();
+        assertThat(first.deepCopy().getIssuers()).containsExactly(first, second);
+
+        Certificate copy = second.deepCopy();
+        assertThat(copy.getIssuers()).singleElement().isSameAs(first);
+        copy.addIssuer(second);
+        assertThat(copy.getIssuers()).containsExactly(first, second);
+        assertThat(second.getIssuers()).containsExactly(first);
+    }
+
+    @Test
     void copiesMetadataIdentityAndBothRelationshipSubtrees() {
         // Use signatures in both trees to exercise the same node kind in different roles.
         PublicKey key = new PublicKey(LOCATION, "DER", new ECDSA(LOCATION));
