@@ -55,8 +55,6 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `nimbus-jose-jwt` | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
 | Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
 | | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.2.1 to 4.8.0 | 64.06% |
-| | `pydicom` | [UID generation and file integrity](coverage/profiles/pydicom.json)[^dicom-python] | 1.0.1 to 3.0.0 | 25% |
-| | `pynetdicom` | [DICOM associations and TLS transport](coverage/profiles/pynetdicom.json)[^dicom-python] | 1.0.0 to 3.0.0 | 42.86% |
 | Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
 | | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 to v0.61.0 | 16.44% |
 | C# | `dotnet` | [`System.Security.Cryptography`](coverage/profiles/dotnet-crypto.json) | 8.0.0 to 11.0.0 | 81.99% |
@@ -75,8 +73,6 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 [^cpp-coverage]: The scope is libcrypto's cryptography API: EVP digests, ciphers, MACs, KDFs, keys, signatures, key agreement and KEM, random numbers, HPKE, and the legacy per-algorithm APIs, 828 entry points in 3.6.0. The rules cover the EVP message digests so far: the digest functions such as `EVP_sha256()`, and `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256` or `NID_sha256`, are not resolved. OpenSSL 4.x is not measured yet ([cbomkit/cribrate#21](https://github.com/cbomkit/cribrate/issues/21)).
 
 [^pycryptodome]: Detection covers `Crypto.*` and `Cryptodome.*`; the profile measures `Crypto.*` once. See [measurement limits](coverage/README.md#pycryptodome). RSA, DSA and ECC keys are detected as dependencies of supported operations. Standalone key calls are covered for ElGamal only. A generated peer's `public_key()` may be reported as generic ECDH instead of X25519 or X448. Cipher and signature actions require an unambiguous assigned receiver. bcrypt and HPKE are not covered.
-
-[^dicom-python]: The rules recognize SHA-512 in `pydicom.uid.generate_uid` and DICOM connections through `pynetdicom.AE.associate`, `start_server` and `make_server`. The [Python DICOM profiles](coverage/README.md#python-dicom) also count uncovered SHA-256 file checks and lower-level transport calls.
 
 <details>
 <summary>Coverage by release</summary>
@@ -128,26 +124,6 @@ newer release can measure lower because it adds API the rules do not cover yet.
 | | | 4.6.0 | 70.69% |
 | | | 4.7.0 | 68.33% |
 | | | 4.8.0 | 64.06% |
-| `pydicom` | [UID generation and file integrity](coverage/profiles/pydicom.json) | 1.0.1 | 100% |
-| | | 1.1.0 | 100% |
-| | | 1.2.0 | 100% |
-| | | 1.3.0 | 100% |
-| | | 1.4.0 | 100% |
-| | | 2.0.0 | 100% |
-| | | 2.1.0 | 25% |
-| | | 2.2.0 | 25% |
-| | | 2.3.0 | 25% |
-| | | 2.4.0 | 25% |
-| | | 3.0.0 | 25% |
-| `pynetdicom` | [DICOM associations and TLS transport](coverage/profiles/pynetdicom.json) | 1.0.0 | 50% |
-| | | 1.1.0 | 50% |
-| | | 1.2.0 | 28.57% |
-| | | 1.3.0 | 33.33% |
-| | | 1.4.0 | 33.33% |
-| | | 1.5.0 | 42.86% |
-| | | 2.0.0 | 42.86% |
-| | | 2.1.0 | 42.86% |
-| | | 3.0.0 | 42.86% |
 | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 | 79.61% |
 | | | 1.25.0 | 78.1% |
 | | | 1.26.0 | 66.13% |
@@ -387,8 +363,6 @@ the component too, it also lists `*`.
 | Java | OpenSAML | `opensaml` |
 | Python | pyca/cryptography | `cryptography` |
 | Python | PyCryptodome (`Crypto.*` and `Cryptodome.*`) | `pycryptodome` |
-| Python | pydicom (`generate_uid` hashing) | `pydicom` |
-| Python | pynetdicom (DICOM connections and TLS) | `pynetdicom` |
 | Go | golang.org/x/crypto | `golang.org/x/crypto` |
 | C# | fo-dicom | `fo-dicom` |
 | C# | MailKit | `mailkit` |
@@ -403,7 +377,6 @@ Platforms, whose rules run unless listed with a release they do not apply to:
 | Java | JDK (JCA, JSSE, `SecureRandom`) | `jdk` | |
 | Java | Jakarta / Java EE Servlet API | `servlet` | |
 | Java | Jakarta / Java EE RESTful Web Services (JAX-RS) | `jax-rs` | |
-| Python | Standard library `ssl` contexts used by connections | `python` | |
 | Go | Go standard library | `go` | the `go` directive in `go.mod`, e.g. `go@1.24` |
 | C# | .NET base class library | `dotnet` | the target framework's version, e.g. `dotnet@8` for `net8.0` |
 | C# | .NET Framework only APIs (RIPEMD-160, the CNG hashes, `MACTripleDES`, `ProtectedMemory`) | `dotnet-framework` | |
