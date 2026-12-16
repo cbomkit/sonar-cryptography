@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.mapper.mapper.jca.JcaCipherMapper;
+import com.ibm.mapper.mapper.openpgp.OpenPgpCipherMapper;
 import com.ibm.mapper.mapper.openssh.OpenSshCipherMapper;
 import com.ibm.mapper.mapper.openssl.OpenSslCipherMapper;
 import com.ibm.mapper.mapper.pkcs.Pkcs8PbeMapper;
@@ -154,6 +155,29 @@ class SecuredByTest {
 
         assertPkcs12Protection(document, a, "3DES-168-CBC", tripleDesOid);
         assertPkcs12Protection(document, b, "RC2-40-CBC", rc2Oid);
+        assertReferencesResolve(document);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void keepsEachOpenPgpKeyLinkedToEd25519AndItsProtectionCipher(Version version)
+            throws Exception {
+        PrivateKey cfb = openPgpKey("keys/cfb.pgp", 254, 7, 0);
+        PrivateKey ocb = openPgpKey("keys/ocb.pgp", 253, 9, 2);
+        INode openSsl =
+                new OpenSslCipherMapper().parse("AES-256-OCB", ALGORITHM_LOCATION).orElseThrow();
+
+        JsonNode document = document(version, cfb, ocb, openSsl);
+
+        assertOpenPgpProtection(document, cfb, "AES-128-CFB");
+        assertOpenPgpProtection(document, ocb, "AES-256-OCB");
+        assertThat(
+                        named(document, "AES-256-OCB")
+                                .at("/evidence/occurrences")
+                                .findValuesAsText("location"))
+                .containsExactlyInAnyOrder("keys/ocb.pgp", "algorithms.txt");
         assertReferencesResolve(document);
     }
 
@@ -355,6 +379,24 @@ class SecuredByTest {
                 .containsExactlyInAnyOrder(
                         named(document, cipherName).required("bom-ref").asText(),
                         named(document, "SHA-1").required("bom-ref").asText());
+    }
+
+    private static PrivateKey openPgpKey(String path, int usage, int cipherId, int aeadId) {
+        DetectionLocation location = new DetectionLocation(path);
+        Algorithm cipher =
+                new OpenPgpCipherMapper().parse(usage, cipherId, aeadId, location).orElseThrow();
+        return new PrivateKey(location, "OpenPGP", new Ed25519(location), new SecuredBy(cipher));
+    }
+
+    private void assertOpenPgpProtection(JsonNode document, PrivateKey key, String cipherName) {
+        JsonNode emittedKey = component(document, key);
+        JsonNode material = rcm(emittedKey);
+        String keyAlgorithmRef = named(document, "Ed25519").required("bom-ref").asText();
+        String cipherRef = named(document, cipherName).required("bom-ref").asText();
+        assertThat(material.required("algorithmRef").asText()).isEqualTo(keyAlgorithmRef);
+        assertThat(material.at("/securedBy/algorithmRef").asText()).isEqualTo(cipherRef);
+        assertThat(dependsOn(document, emittedKey))
+                .containsExactlyInAnyOrder(keyAlgorithmRef, cipherRef);
     }
 
     private static PrivateKey openSshKey(BCryptPBKDF kdf, Algorithm cipher) {
