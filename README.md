@@ -575,6 +575,39 @@ languages and C/C++.
 
 [^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and, with the `cpp` profile, the sonar-cxx plugin installed in SonarQube. SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
 
+### Standalone C/C++ library
+
+To scan C and C++ from Java without a SonarQube server, build `sonar-cryptography-lib`
+with the `cpp` profile. It packages the sonar-cxx parser and uses the same OpenSSL
+rules as the plugin.
+
+```sh
+mvn clean verify -Psonar-cryptography-lib,assemble,cpp -pl sonar-cryptography-lib -am
+```
+
+With the library and its runtime dependencies on the classpath:
+
+```java
+import java.io.File;
+import org.pqca.indexing.cpp.CppIndexService;
+import org.pqca.scanning.cpp.CppScannerService;
+
+class ScanCpp {
+    public static void main(String[] args) throws Exception {
+        var root = new File(args[0]);
+        var modules = new CppIndexService(root).index(null);
+        var scanner = new CppScannerService(root);
+        scanner.scan(modules).cbom().write("cbom.json");
+    }
+}
+```
+
+The indexer groups sources and headers by `CMakeLists.txt` and Makefiles. It
+also scans files outside build modules. No compilation is required. To limit
+the rules to a particular OpenSSL release, call `scanner.setLibraries("openssl@3.0")`
+before scanning. See [library assembly](docs/spec/language-module-assembly.md#build-and-package-the-library)
+for multi-language builds.
+
 ## Help and troubleshooting
 
 If you encounter difficulties or unexpected results while installing the plugin with SonarQube, or when trying to scan a repository, please check out our guide [*Testing your configuration and troubleshooting*](docs/TROUBLESHOOTING.md) to run our plugin with step-by-step instructions.
@@ -608,6 +641,8 @@ These packaging materials do not establish that every use is permitted by SSAL.
 The permitted-purpose restrictions and the provenance and licence notices of
 any adapted implementation code still require review before release.
 
-Builds with the `cpp` profile contain no sonar-cxx code. They run in the sonar-cxx plugin that you
+SonarQube plugin builds with the `cpp` profile run in the sonar-cxx plugin that you
 install, which is licensed under the
 [GNU Lesser General Public License v3.0](https://github.com/SonarOpenCommunity/sonar-cxx/blob/master/LICENSE).
+Standalone library builds with `cpp` bundle the sonar-cxx parser modules, their
+source JARs and license notices.

@@ -27,7 +27,7 @@ def languages = project.activeProfiles.collectMany { it.dependencies }
         .unique()
 if (languages.isEmpty()) {
     throw new IllegalStateException(
-            'No library languages selected. Use -Psonar-cryptography-lib,assemble,<language> with one or more of java, python, csharp, go.')
+            'No library languages selected. Use -Psonar-cryptography-lib,assemble,<language> with one or more of java, python, csharp, go, cpp.')
 }
 
 // Filter adapters and tests within the standard Java source directories.
@@ -63,6 +63,15 @@ project.properties.setProperty('library.language.excludes', excludes.join(','))
 String resourcePath = new File(project.basedir, 'src/main/resources').absolutePath
 def resources = project.resources.find { it.directory == resourcePath }
 omittedLanguages.each { resources.addExclude("META-INF/third-party/analyzers/${it}-frontend-*/**") }
+
+// The sonar-cxx artifacts contain no notices. Use the notice for the selected parser release.
+String cppNotice = ''
+if (languages.contains('cpp')) {
+    def version = project.dependencies.find { it.artifactId == 'cxx-squid' }.version
+    def frontend = new File(resourcePath, "META-INF/third-party/analyzers/cpp-frontend-${version}-jar")
+    cppNotice = new File(frontend, 'NOTICE.txt').getText('UTF-8')
+}
+project.properties.setProperty('library.cpp.notice', cppNotice)
 
 // Name custom builds after their selected languages, like custom plugin builds.
 if (project.activeProfiles.any { it.id == 'assemble' || languages.contains(it.id) }) {

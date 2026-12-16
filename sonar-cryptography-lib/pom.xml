@@ -13,11 +13,12 @@
 
     <properties>
         <maven.deploy.skip>true</maven.deploy.skip>
+        <library.cpp.suffix/>
         <library.csharp.suffix/>
         <library.go.suffix/>
         <library.java.suffix/>
         <library.python.suffix/>
-        <library.language.suffix>${library.csharp.suffix}${library.go.suffix}${library.java.suffix}${library.python.suffix}</library.language.suffix>
+        <library.language.suffix>${library.cpp.suffix}${library.csharp.suffix}${library.go.suffix}${library.java.suffix}${library.python.suffix}</library.language.suffix>
         <analyzer.redistribution.directory>${project.build.outputDirectory}/META-INF/third-party</analyzer.redistribution.directory>
     </properties>
 
@@ -207,8 +208,8 @@
                             <goal>copy-dependencies</goal>
                         </goals>
                         <configuration>
-                            <includeGroupIds>org.sonarsource.java,org.sonarsource.python</includeGroupIds>
-                            <includeArtifactIds>java-frontend,python-frontend</includeArtifactIds>
+                            <includeGroupIds>org.sonarsource.java,org.sonarsource.python,com.github.SonarOpenCommunity.sonar-cxx</includeGroupIds>
+                            <includeArtifactIds>java-frontend,python-frontend,cxx-squid,cxx-squid-bridge,sslr-core,sslr-xpath</includeArtifactIds>
                             <includeScope>runtime</includeScope>
                             <classifier>sources</classifier>
                             <failOnMissingClassifierArtifact>true</failOnMissingClassifierArtifact>
@@ -245,6 +246,11 @@
                                     <include>com.ibm:python</include>
                                     <include>com.ibm:csharp</include>
                                     <include>com.ibm:go</include>
+                                    <include>com.ibm:cpp</include>
+                                    <include>com.github.SonarOpenCommunity.sonar-cxx:cxx-squid</include>
+                                    <include>com.github.SonarOpenCommunity.sonar-cxx:cxx-squid-bridge</include>
+                                    <include>com.github.SonarOpenCommunity.sonar-cxx:sslr-core</include>
+                                    <include>com.github.SonarOpenCommunity.sonar-cxx:sslr-xpath</include>
                                     <include>org.sonarsource.go:sonar-go-plugin</include>
                                     <include>org.sonarsource.java:java-frontend</include>
                                     <include>org.sonarsource.python:python-frontend</include>
@@ -382,6 +388,49 @@
                     <groupId>com.ibm</groupId>
                     <artifactId>csharp</artifactId>
                     <version>${project.version}</version>
+                </dependency>
+            </dependencies>
+        </profile>
+        <profile>
+            <id>cpp</id>
+            <properties>
+                <maven.deploy.skip>true</maven.deploy.skip>
+                <library.cpp.suffix>-cpp</library.cpp.suffix>
+            </properties>
+            <!-- Only the standalone build needs to supply the parser that SonarQube normally hosts. -->
+            <repositories>
+                <repository>
+                    <id>central</id>
+                    <url>https://repo.maven.apache.org/maven2</url>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+                <repository>
+                    <id>jitpack.io</id>
+                    <url>https://jitpack.io</url>
+                    <snapshots>
+                        <enabled>false</enabled>
+                    </snapshots>
+                </repository>
+            </repositories>
+            <dependencies>
+                <dependency>
+                    <groupId>com.ibm</groupId>
+                    <artifactId>cpp</artifactId>
+                    <version>${project.version}</version>
+                </dependency>
+                <dependency>
+                    <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+                    <artifactId>cxx-squid</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+                    <artifactId>cxx-squid-bridge</artifactId>
+                </dependency>
+                <dependency>
+                    <groupId>com.github.SonarOpenCommunity.sonar-cxx</groupId>
+                    <artifactId>sslr-core</artifactId>
                 </dependency>
             </dependencies>
         </profile>
