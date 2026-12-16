@@ -38,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.symbols.Symbol;
+import org.sonar.plugins.python.api.tree.CallExpression;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
@@ -106,7 +107,12 @@ class PythonObjectArgumentTest extends PythonInventoryRule {
         String result = "no object";
         if (!producers.isEmpty()) {
             var producer = producers.getFirst();
-            assertThat(producer.getArgumentUse()).containsSame(finding.getMarkerTree());
+            Tree source = producer.getActionValue().orElseThrow().getLocation();
+            assertThat(source)
+                    .isInstanceOf(CallExpression.class)
+                    .isNotSameAs(finding.getMarkerTree());
+            assertThat(producer.getDetectionValues())
+                    .allSatisfy(value -> assertThat(value.getLocation()).isSameAs(source));
             assertThat(producer.getChildrenForMethod()).hasSize(2);
             Map<String, String> bounds = new HashMap<>();
             for (var setting : producer.getChildrenForMethod()) {

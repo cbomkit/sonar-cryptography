@@ -88,7 +88,7 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
 
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
-        if (!(tree instanceof CallExpression call)) {
+        if (!(PythonArgumentTree.unwrap(tree) instanceof CallExpression call)) {
             return;
         }
 
@@ -99,11 +99,11 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
         MethodMatcher<Tree> constructor = constructorMatcher(rule);
         if (constructor == null) {
             if (rule.match(call, handler.getLanguageSupport().translation())) {
-                analyseExpression(traceSymbol, call);
+                analyseExpression(traceSymbol, call, tree);
             }
         } else if (matchesConstructorTrace(call, traceSymbol)
                 && matchesConstructor(call, rule, constructor)) {
-            analyseExpression(traceSymbol, call);
+            analyseExpression(traceSymbol, call, tree);
         }
     }
 
@@ -346,6 +346,7 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
     @Override
     public Optional<TraceSymbol<Symbol>> getAssignedSymbol(@Nonnull Tree expression) {
         // Trace a call's result only when the assignment has a single target.
+        expression = PythonArgumentTree.unwrap(expression);
         Tree parent =
                 expression instanceof Expression value
                         ? PythonExpressionResolver.skipEnclosingParentheses(value).parent()
@@ -496,16 +497,16 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
     }
 
     private void analyseExpression(
-            @Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull CallExpression expressionTree) {
+            @Nonnull TraceSymbol<Symbol> traceSymbol,
+            @Nonnull CallExpression expressionTree,
+            @Nonnull Tree receiver) {
         boolean exact = detectionStore.getDetectionRule().shouldMatchExactTypes();
         // Receiver calls and exact arguments have already been narrowed to one expression.
         if (exact && !traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)) {
             return;
         }
         if (detectionStore.getDetectionRule().is(MethodDetectionRule.class)) {
-            MethodDetection<Tree> methodDetection =
-                    getMethodDetectionFromExpression(expressionTree);
-            detectionStore.onReceivingNewDetection(methodDetection);
+            detectionStore.onReceivingNewDetection(new MethodDetection<>(receiver, expressionTree));
             return;
         }
 
@@ -518,10 +519,11 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             return;
         }
 
-        if (detectionRule.actionFactory() != null) {
-            MethodDetection<Tree> methodDetection =
-                    getMethodDetectionFromExpression(expressionTree);
-            detectionStore.onReceivingNewDetection(methodDetection);
+        // A traced producer has one receiver, even when several of its arguments are captured.
+        boolean tracedProducer = exact && receiver instanceof PythonArgumentTree;
+        if (detectionRule.actionFactory() != null
+                || (tracedProducer && !detectionRule.nextDetectionRules().isEmpty())) {
+            detectionStore.onReceivingNewDetection(new MethodDetection<>(receiver, expressionTree));
         }
 
         // Python uses CallExpression for both method invocations and constructors.
@@ -562,7 +564,8 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             if (!exact) {
                 processParameterExpression(parameter, expression, expressionTree);
             } else if (expression instanceof Expression argument) {
-                processExactParameterExpression(parameter, argument, expressionTree);
+                processExactParameterExpression(
+                        parameter, argument, expressionTree, tracedProducer);
             }
         }
     }
@@ -570,7 +573,8 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
     private void processExactParameterExpression(
             @Nonnull Parameter<Tree> parameter,
             @Nonnull Expression argument,
-            @Nonnull CallExpression call) {
+            @Nonnull CallExpression call,
+            boolean tracedProducer) {
         // Only the call producing this argument can supply its dependencies.
         if (!(parameter.selectArgument(argument).orElse(null) instanceof Expression selected)) {
             return;
@@ -579,19 +583,25 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
         if (source == null) {
             return;
         }
-        if (!parameter.getDetectionRules().isEmpty() && source instanceof CallExpression) {
+        if (!parameter.getDetectionRules().isEmpty() && source instanceof CallExpression producer) {
             detectionStore.onDetectedDependingParameter(
-                    parameter, source, DetectionStore.Scope.EXPRESSION, call);
+                    parameter,
+                    new PythonArgumentTree(producer, call),
+                    DetectionStore.Scope.EXPRESSION);
         } else if (parameter instanceof DetectableParameter<Tree> detectableParameter) {
             for (var value : resolveVariableValues(detectableParameter, source)) {
-                detectionStore.onReceivingNewDetection(
-                        new ValueDetection<>(value, detectableParameter, call, call));
+                var detection = new ValueDetection<>(value, detectableParameter, call, call);
+                if (tracedProducer) {
+                    detectionStore.captureValue(detection);
+                } else {
+                    detectionStore.onReceivingNewDetection(detection);
+                }
             }
         }
     }
 
     /** An attribute rule observes one resolved write rather than visiting method calls. */
-    boolean detectAttribute(@Nonnull CallExpression producer) {
+    boolean detectAttribute(@Nonnull PythonArgumentTree argument) {
         DetectableParameter<Tree> attribute =
                 PythonArgumentTrace.attributeParameter(detectionStore.getDetectionRule())
                         .orElse(null);
@@ -599,17 +609,15 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             return false;
         }
         String name = attribute.getKeywordName().orElseThrow();
-        detectionStore
-                .getArgumentUse()
-                .ifPresent(use ->
-                        PythonArgumentTrace.resolveAttribute(producer, use, name)
-                                .ifPresent(value ->
-                                        detectionStore.onReceivingNewDetection(
-                                                new ValueDetection<>(
-                                                        new ResolvedValue<>(value, use),
-                                                        attribute,
-                                                        producer,
-                                                        use))));
+        Tree use = argument.useSite();
+        PythonArgumentTrace.resolveAttribute(argument.producer(), use, name)
+                .ifPresent(value ->
+                        detectionStore.captureValue(
+                                new ValueDetection<>(
+                                        new ResolvedValue<>(value, use),
+                                        attribute,
+                                        argument.producer(),
+                                        use)));
         return true;
     }
 
@@ -707,10 +715,5 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                 parameter.getShouldBeMovedUnder().orElse(null),
                 parameter.getKeywordName().orElse(null),
                 parameter.isKeywordOptional());
-    }
-
-    @Nonnull
-    private MethodDetection<Tree> getMethodDetectionFromExpression(@Nonnull Tree expressionTree) {
-        return new MethodDetection<>(expressionTree, null);
     }
 }

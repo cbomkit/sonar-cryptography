@@ -51,11 +51,12 @@ public class PythonBaseMethodVisitor extends BaseTreeVisitor implements IBaseMet
 
     @Override
     public void visitReceiverCalls(@Nonnull Tree method, @Nonnull Tree receiver) {
-        if (!(receiver instanceof CallExpression source)) {
+        if (receiver instanceof PythonArgumentTree argument
+                && detectionEngine instanceof PythonDetectionEngine python
+                && python.detectAttribute(argument)) {
             return;
         }
-        if (detectionEngine instanceof PythonDetectionEngine python
-                && python.detectAttribute(source)) {
+        if (!(PythonArgumentTree.unwrap(receiver) instanceof CallExpression source)) {
             return;
         }
         visitUses(
