@@ -35,8 +35,7 @@ import javax.annotation.Nonnull;
  * Triple DES (DESede, TDES). The registry name is {@code 3DES[-keyLength][-mode]}; padding is
  * recorded separately. The primitive distinguishes a block cipher, a key wrap and a MAC.
  */
-public sealed class TripleDES extends Algorithm implements BlockCipher, KeyWrap, Mac
-        permits DESede {
+public final class TripleDES extends Algorithm implements BlockCipher, KeyWrap, Mac {
     private static final String NAME = "3DES";
 
     @Override

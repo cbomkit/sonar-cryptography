@@ -22,13 +22,14 @@ package com.ibm.enricher.algorithm;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.enricher.TestBase;
+import com.ibm.mapper.mapper.jca.JcaCipherMapper;
 import com.ibm.mapper.mapper.openssl.OpenSslCipherMapper;
 import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.DES;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.MD2;
 import com.ibm.mapper.model.algorithms.MD5;
 import com.ibm.mapper.model.algorithms.PBES1;
@@ -36,7 +37,6 @@ import com.ibm.mapper.model.algorithms.RC2;
 import com.ibm.mapper.model.algorithms.RC4;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.TripleDES;
-import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.stream.Stream;
@@ -100,10 +100,13 @@ class PBES1EnricherTest extends TestBase {
     }
 
     @Test
-    @SuppressWarnings("deprecation")
-    void recognizesBothMappedAndLegacyTripleDesAsTheSamePkcs12Scheme() {
-        Cipher mapped = (Cipher) new OpenSslCipherMapper().parse("DES-EDE3-CBC", LOC).orElseThrow();
-        for (Cipher cipher : List.of(mapped, new DESede(168, new CBC(LOC), LOC))) {
+    void recognizesJcaAndOpenSslTripleDesAsTheSamePkcs12Scheme() {
+        Cipher jca =
+                (Cipher) new JcaCipherMapper().parse("DESede/CBC/PKCS5Padding", LOC).orElseThrow();
+        jca.put(new KeyLength(168, LOC));
+        Cipher openSsl =
+                (Cipher) new OpenSslCipherMapper().parse("DES-EDE3-CBC", LOC).orElseThrow();
+        for (Cipher cipher : List.of(jca, openSsl)) {
             INode scheme = new PBES1Enricher().enrich(new PBES1(new SHA(LOC), cipher));
             assertThat(scheme.asString()).isEqualTo("PBES1-3DES-168-CBC-SHA-1");
             assertThat(scheme.hasChildOfType(Oid.class).map(INode::asString))
