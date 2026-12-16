@@ -26,6 +26,8 @@ import com.ibm.engine.model.PasswordSize;
 import com.ibm.engine.model.SaltSize;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
+import com.ibm.mapper.model.EnrichmentHints;
+import com.ibm.mapper.model.EnrichmentHints.EncodedKeyLength;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyDerivationFunction;
 import com.ibm.mapper.model.KeyLength;
@@ -63,6 +65,9 @@ public final class JavaSecretKeyContextTranslator extends JavaAbstractLibraryTra
                     .map(SecretKey::new);
         } else if (value instanceof KeySize<Tree> keySize) {
             KeyLength keyLength = new KeyLength(keySize.getValue(), detectionLocation);
+            if ("ENCODED_KEY".equals(detectionContext.get("kind").orElse(null))) {
+                EnrichmentHints.add(keyLength, new EncodedKeyLength());
+            }
             return Optional.of(keyLength);
         } else if (value instanceof PasswordSize<Tree> passwordSize) {
             return Optional.of(new PasswordLength(passwordSize.getValue(), detectionLocation));
