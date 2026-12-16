@@ -108,6 +108,23 @@ class SecuredByTest {
     @EnumSource(
             value = Version.class,
             names = {"VERSION_16", "VERSION_17"})
+    void keepsEachKeyLinkedToItsOwnPkcs12Scheme(Version version) throws Exception {
+        String tripleDesOid = "1.2.840.113549.1.12.1.3";
+        String rc2Oid = "1.2.840.113549.1.12.1.6";
+        PrivateKey a = pkcs12Key("keys/a.pem", tripleDesOid);
+        PrivateKey b = pkcs12Key("keys/b.pem", rc2Oid);
+
+        JsonNode document = document(version, a, b);
+
+        assertPkcs12Protection(document, a, "DESede168-CBC", tripleDesOid);
+        assertPkcs12Protection(document, b, "RC2-40-CBC", rc2Oid);
+        assertReferencesResolve(document);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
     void keepsEachOpenSshKeyLinkedToItsOwnRoundCountForTheSameCipher(Version version)
             throws Exception {
         DetectionLocation first = new DetectionLocation("keys/id_ed25519");
@@ -284,6 +301,24 @@ class SecuredByTest {
                         "2.16.840.1.101.3.4.1.42",
                         KEY_LOCATION)
                 .orElseThrow();
+    }
+
+    private static PrivateKey pkcs12Key(String path, String oid) {
+        DetectionLocation location = new DetectionLocation(path);
+        Algorithm scheme = new Pkcs8PbeMapper().parse(oid, location).orElseThrow();
+        return new PrivateKey(location, "PKCS#8", null, new SecuredBy(scheme));
+    }
+
+    private void assertPkcs12Protection(
+            JsonNode document, PrivateKey key, String cipherName, String oid) {
+        JsonNode scheme = named(document, "PKCS12-" + cipherName + "-SHA-1");
+        assertThat(rcm(component(document, key)).at("/securedBy/algorithmRef").asText())
+                .isEqualTo(scheme.required("bom-ref").asText());
+        assertThat(scheme.at("/cryptoProperties/oid").asText()).isEqualTo(oid);
+        assertThat(dependsOn(document, scheme))
+                .containsExactlyInAnyOrder(
+                        named(document, cipherName).required("bom-ref").asText(),
+                        named(document, "SHA-1").required("bom-ref").asText());
     }
 
     private static PrivateKey openSshKey(BCryptPBKDF kdf, Algorithm cipher) {

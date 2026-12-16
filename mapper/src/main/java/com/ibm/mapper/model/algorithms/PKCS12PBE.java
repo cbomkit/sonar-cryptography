@@ -20,10 +20,12 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.PasswordBasedEncryption;
+import com.ibm.mapper.model.StreamCipher;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
@@ -31,6 +33,18 @@ public final class PKCS12PBE extends Algorithm implements PasswordBasedEncryptio
     // https://www.rfc-editor.org/rfc/rfc7292#appendix-B
 
     private static final String NAME = "PKCS12"; // id-PKCS12PBE
+
+    @Override
+    public @Nonnull String asString() {
+        final StringBuilder sb = new StringBuilder(this.name);
+        hasChildOfType(BlockCipher.class)
+                .or(() -> hasChildOfType(StreamCipher.class))
+                .ifPresent(cipher -> sb.append('-').append(cipher.asString()));
+        hasChildOfType(Mac.class)
+                .or(() -> hasChildOfType(MessageDigest.class))
+                .ifPresent(hash -> sb.append('-').append(hash.asString()));
+        return sb.toString();
+    }
 
     public PKCS12PBE(@Nonnull DetectionLocation detectionLocation) {
         super(NAME, PasswordBasedEncryption.class, detectionLocation);
