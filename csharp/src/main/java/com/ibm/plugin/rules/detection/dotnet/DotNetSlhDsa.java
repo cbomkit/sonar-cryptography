@@ -29,10 +29,12 @@ import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -176,7 +178,10 @@ public final class DotNetSlhDsa extends DetectionRuleSet<CSharpTree> {
 
     /** Full set of depending rules for {@code SlhDsa}/{@code SlhDsaCng}/{@code SlhDsaOpenSsl}. */
     private static final List<IDetectionRule<CSharpTree>> SLHDSA_DEPENDING_RULES =
-            List.of(SLHDSA_SIGN_DATA, SLHDSA_VERIFY_DATA, DotNetPreHash.SIGN, DotNetPreHash.VERIFY);
+            Stream.concat(
+                            Stream.of(SLHDSA_SIGN_DATA, SLHDSA_VERIFY_DATA),
+                            RuleSets.rulesOf(DotNetPreHash.class).stream())
+                    .toList();
 
     // =========================================================================
     // SlhDsa — primary creation rules, algorithm-parameterized (SlhDsaAlgorithm argument captured

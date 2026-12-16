@@ -29,6 +29,7 @@ import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
@@ -225,13 +226,14 @@ public final class DotNetMLDsa extends DetectionRuleSet<CSharpTree> {
 
     /** Full set of depending rules for {@code MLDsa}/{@code MLDsaCng}/{@code MLDsaOpenSsl}. */
     private static final List<IDetectionRule<CSharpTree>> MLDSA_DEPENDING_RULES =
-            List.of(
-                    MLDSA_SIGN_DATA,
-                    MLDSA_VERIFY_DATA,
-                    MLDSA_SIGN_MU,
-                    MLDSA_VERIFY_MU,
-                    DotNetPreHash.SIGN,
-                    DotNetPreHash.VERIFY);
+            Stream.concat(
+                            Stream.of(
+                                    MLDSA_SIGN_DATA,
+                                    MLDSA_VERIFY_DATA,
+                                    MLDSA_SIGN_MU,
+                                    MLDSA_VERIFY_MU),
+                            RuleSets.rulesOf(DotNetPreHash.class).stream())
+                    .toList();
 
     /**
      * Depending rules for {@code CompositeMLDsa}/{@code CompositeMLDsaCng} — only {@code

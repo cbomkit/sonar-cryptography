@@ -20,58 +20,72 @@
 package com.ibm.plugin.rules.detection.dotnet;
 
 import com.ibm.engine.detection.MethodMatcher;
-import com.ibm.engine.language.csharp.CSharpBoundArgumentFactory;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
 import com.ibm.engine.model.SignatureAction;
+import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.model.context.SignatureContext;
+import com.ibm.engine.model.factory.AlgorithmFactory;
+import com.ibm.engine.model.factory.SignatureActionFactory;
+import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.ibm.engine.rule.version.LibraryVersions;
+import java.util.List;
+import java.util.Map;
 import javax.annotation.Nonnull;
 
-/** A pre-hash operation on an MLDsa or SlhDsa key, with the digest OID supplied at this call. */
-public final class DotNetPreHash extends SignatureAction<CSharpTree> {
-    @Nonnull private final CSharpTree hashAlgorithmOid;
+/** Receiver rules shared by MLDsa and SlhDsa. Each call selects its own pre-hash digest. */
+@LibraryVersions(library = "dotnet", platform = true, note = "every release")
+public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
+    private static final SignatureContext PRE_HASH =
+            new SignatureContext(Map.of("kind", "PRE_HASH", "collectCalls", "true"));
 
-    private DotNetPreHash(
-            @Nonnull Action action, @Nonnull CSharpTree call, @Nonnull CSharpTree oid) {
-        super(action, call);
-        this.hashAlgorithmOid = oid;
-    }
-
-    @Nonnull
-    public CSharpTree getHashAlgorithmOid() {
-        return hashAlgorithmOid;
-    }
-
-    @Nonnull
-    private static CSharpBoundArgumentFactory operation(@Nonnull Action action) {
-        return (call, oid) -> new DotNetPreHash(action, call, oid);
-    }
+    private static final IDetectionRule<CSharpTree> MAP_NAME_TO_OID =
+            new DetectionRuleBuilder<CSharpTree>()
+                    .createDetectionRule()
+                    .forObjectTypes("CryptoConfig")
+                    .forMethods("MapNameToOID")
+                    .withNamedMethodParameter("name", "string")
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .buildForContext(new DigestContext(Map.of("kind", "HASH_ALGORITHM_NAME")))
+                    .withoutDependingDetectionRules();
 
     // The Span overload inserts destination before the OID, the only string argument.
-    static final IDetectionRule<CSharpTree> SIGN =
+    private static final IDetectionRule<CSharpTree> SIGN =
             new DetectionRuleBuilder<CSharpTree>()
                     .createDetectionRule()
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("SignPreHash")
+                    .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withNamedMethodParameter("hash", MethodMatcher.ANY)
                     .withNamedMethodParameter("hashAlgorithmOid", "string")
-                    .shouldBeDetectedAs(operation(Action.SIGN))
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .asChildOfParameterWithId(-1)
+                    .addDependingDetectionRules(List.of(MAP_NAME_TO_OID))
                     .withOptionalNamedMethodParameter("destination", "Span")
                     .withOptionalNamedMethodParameter("context", MethodMatcher.ANY)
-                    .buildForContext(new SignatureContext())
+                    .buildForContext(PRE_HASH)
                     .withoutDependingDetectionRules();
 
-    static final IDetectionRule<CSharpTree> VERIFY =
+    private static final IDetectionRule<CSharpTree> VERIFY =
             new DetectionRuleBuilder<CSharpTree>()
                     .createDetectionRule()
                     .forObjectTypes(MethodMatcher.ANY)
                     .forMethods("VerifyPreHash")
+                    .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.VERIFY))
                     .withNamedMethodParameter("hash", MethodMatcher.ANY)
                     .withNamedMethodParameter("signature", MethodMatcher.ANY)
                     .withNamedMethodParameter("hashAlgorithmOid", "string")
-                    .shouldBeDetectedAs(operation(Action.VERIFY))
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .asChildOfParameterWithId(-1)
+                    .addDependingDetectionRules(List.of(MAP_NAME_TO_OID))
                     .withOptionalNamedMethodParameter("context", MethodMatcher.ANY)
-                    .buildForContext(new SignatureContext())
+                    .buildForContext(PRE_HASH)
                     .withoutDependingDetectionRules();
+
+    @Nonnull
+    @Override
+    protected List<IDetectionRule<CSharpTree>> buildRules() {
+        return List.of(SIGN, VERIFY);
+    }
 }

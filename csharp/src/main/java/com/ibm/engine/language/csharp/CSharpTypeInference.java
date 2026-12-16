@@ -282,6 +282,14 @@ final class CSharpTypeInference {
         return isBoolLike(a) && isBoolLike(e);
     }
 
+    /** HashAlgorithmName.SHA512.Name is the string "SHA512", not a HashAlgorithmName. */
+    @Nullable static String hashAlgorithmName(@Nonnull CSharpMemberAccessTree member) {
+        return "Name".equals(member.getMemberName())
+                        && member.getQualifier().startsWith("HashAlgorithmName.")
+                ? member.getQualifier().substring("HashAlgorithmName.".length())
+                : null;
+    }
+
     @Nullable static String infer(@Nullable CSharpTree tree) {
         if (tree == null) {
             return null;
@@ -304,7 +312,7 @@ final class CSharpTypeInference {
             return creation.getTypeName();
         }
         if (tree instanceof CSharpMemberAccessTree memberAccess) {
-            return memberAccess.getRootType();
+            return hashAlgorithmName(memberAccess) != null ? "string" : memberAccess.getRootType();
         }
         if (tree instanceof CSharpBinaryExpressionTree binary) {
             if ("|".equals(binary.getOperator())) {

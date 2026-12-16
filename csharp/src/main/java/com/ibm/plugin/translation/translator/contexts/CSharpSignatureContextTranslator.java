@@ -29,13 +29,9 @@ import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
-import com.ibm.mapper.model.collections.MergeableCollection;
-import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.utils.DetectionLocation;
-import com.ibm.plugin.rules.detection.dotnet.DotNetPreHash;
-import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
@@ -54,19 +50,14 @@ public final class CSharpSignatureContextTranslator implements IContextTranslati
             @Nonnull DetectionLocation detectionLocation) {
 
         if (value instanceof SignatureAction<CSharpTree> signatureAction) {
-            final Functionality operation =
-                    switch (signatureAction.getAction()) {
-                        case SIGN -> new Sign(detectionLocation);
-                        case VERIFY -> new Verify(detectionLocation);
-                    };
-            if (signatureAction instanceof DotNetPreHash preHash) {
-                DotNetHashAlgorithmNames.parseOid(preHash.getHashAlgorithmOid(), detectionLocation)
-                        .ifPresent(operation::put);
-                // Keep every call with its own digest, separate from pure Sign/Verify on the key.
-                return Optional.of(new MergeableCollection(List.of(operation)));
-            }
-            return Optional.of(operation);
+            return switch (signatureAction.getAction()) {
+                case SIGN -> Optional.of(new Sign(detectionLocation));
+                case VERIFY -> Optional.of(new Verify(detectionLocation));
+            };
         } else if (value instanceof Algorithm<?>) {
+            if ("PRE_HASH".equals(detectionContext.get("kind").orElse(""))) {
+                return DotNetHashAlgorithmNames.parseOid(value.asString(), detectionLocation);
+            }
             // A SignatureMethod URI (DotNetXml), or the HashAlgorithmName of SignData and similar.
             return DotNetXmlAlgorithmUris.signature(value.asString(), detectionLocation)
                     .or(() ->

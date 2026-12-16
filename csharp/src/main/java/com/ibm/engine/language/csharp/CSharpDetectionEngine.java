@@ -169,28 +169,8 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             for (CSharpTree statement : blockTree.getStatements()) {
                 processStatement(traceSymbol, statement);
             }
-        } else if (tree instanceof CSharpMethodInvocationTree invocation) {
-            if (traceSymbol.is(TraceSymbol.State.SYMBOL)
-                    && !isInvocationOnVariable(invocation, traceSymbol)) {
-                return;
-            }
-            handler.addCallToCallStack(invocation, detectionStore.getScanContext(), null);
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(invocation, handler.getLanguageSupport().translation())) {
-                analyseMethodInvocation(invocation);
-            }
-        } else if (tree instanceof CSharpObjectCreationTree creation) {
-            if (traceSymbol.is(TraceSymbol.State.SYMBOL)
-                    && !isInitForVariable(creation, traceSymbol)) {
-                return;
-            }
-            handler.addCallToCallStack(creation, detectionStore.getScanContext(), null);
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(creation, handler.getLanguageSupport().translation())) {
-                analyseObjectCreation(creation);
-            }
+        } else {
+            processStatement(traceSymbol, tree);
         }
     }
 
@@ -212,7 +192,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             if (detectionStore
                     .getDetectionRule()
                     .match(invocation, handler.getLanguageSupport().translation())) {
-                analyseMethodInvocation(invocation);
+                analyseMethodInvocation(invocation, traceSymbol.is(TraceSymbol.State.SYMBOL));
             }
         } else if (statement instanceof CSharpObjectCreationTree creation) {
             if (traceSymbol.is(TraceSymbol.State.SYMBOL)
@@ -232,8 +212,18 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
     // Invocation / creation analysis
     // -------------------------------------------------------------------------
 
-    private void analyseMethodInvocation(@Nonnull CSharpMethodInvocationTree invocation) {
-        analyse(invocation, invocation.getArguments());
+    private void analyseMethodInvocation(
+            @Nonnull CSharpMethodInvocationTree invocation, boolean receiverCall) {
+        final CSharpDetectionEngine engine =
+                receiverCall
+                                && detectionStore
+                                        .getDetectionValueContext()
+                                        .get("collectCalls")
+                                        .map(Boolean::parseBoolean)
+                                        .orElse(false)
+                        ? new CSharpDetectionEngine(detectionStore.newCollectedCall(), handler)
+                        : this;
+        engine.analyse(invocation, invocation.getArguments());
     }
 
     private void analyseObjectCreation(@Nonnull CSharpObjectCreationTree creation) {
@@ -294,16 +284,6 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<CSharpTree> detectable =
                     (DetectableParameter<CSharpTree>) parameter;
-            if (detectable.getiValueFactory() instanceof CSharpBoundArgumentFactory) {
-                final CSharpTree argument = resolveExpression(expression);
-                detectionStore.onReceivingNewDetection(
-                        new ValueDetection<>(
-                                new ResolvedValue<>(argument, argument),
-                                detectable,
-                                parentTree,
-                                parentTree));
-                return;
-            }
             if (detectable.getiValueFactory().isPresenceBased()) {
                 // The parameter says something by holding an object rather than by its value, so
                 // the factory is called once for the bound expression -- but only when the
@@ -384,16 +364,9 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
 
     private void dispatchDependingParameter(
             @Nonnull Parameter<CSharpTree> parameter, @Nonnull CSharpTree expression) {
-        if (expression instanceof CSharpMethodInvocationTree invocation) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, invocation, DetectionStore.Scope.EXPRESSION);
-        } else if (expression instanceof CSharpObjectCreationTree creation) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, creation, DetectionStore.Scope.EXPRESSION);
-        } else {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, expression, DetectionStore.Scope.EXPRESSION);
-        }
+        // Follow the same factory call whether it appears inline or in a local initializer.
+        detectionStore.onDetectedDependingParameter(
+                parameter, resolveExpression(expression), DetectionStore.Scope.EXPRESSION);
     }
 
     // -------------------------------------------------------------------------
@@ -404,7 +377,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
      * Follow unambiguous initializers, retaining the expression rather than a member's bare name.
      */
     @Nonnull
-    public static CSharpTree resolveExpression(@Nonnull CSharpTree expression) {
+    private static CSharpTree resolveExpression(@Nonnull CSharpTree expression) {
         final Set<CSharpTree> resolving = Collections.newSetFromMap(new IdentityHashMap<>());
         while (resolving.add(expression)) {
             if (expression instanceof CSharpIdentifierTree identifier
@@ -479,7 +452,10 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
 
         if (tree instanceof CSharpMemberAccessTree memberAccess) {
             if (clazz == String.class || clazz == Object.class) {
-                return List.of(new ResolvedValue<>((O) memberAccess.getMemberName(), tree));
+                final String name = CSharpTypeInference.hashAlgorithmName(memberAccess);
+                return List.of(
+                        new ResolvedValue<>(
+                                (O) (name != null ? name : memberAccess.getMemberName()), tree));
             }
             return Collections.emptyList();
         }

@@ -19,11 +19,6 @@
  */
 package com.ibm.plugin.translation.translator.contexts;
 
-import com.ibm.engine.language.csharp.CSharpDetectionEngine;
-import com.ibm.engine.language.csharp.tree.CSharpLiteralTree;
-import com.ibm.engine.language.csharp.tree.CSharpMemberAccessTree;
-import com.ibm.engine.language.csharp.tree.CSharpMethodInvocationTree;
-import com.ibm.engine.language.csharp.tree.CSharpTree;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.algorithms.MD5;
@@ -59,36 +54,9 @@ public final class DotNetHashAlgorithmNames {
         // utility
     }
 
-    /** Resolve the digest OID supplied to SignPreHash or VerifyPreHash, including a name lookup. */
+    /** Resolve a constant digest OID supplied to SignPreHash or VerifyPreHash. */
     @Nonnull
-    static Optional<INode> parseOid(@Nonnull CSharpTree oid, @Nonnull DetectionLocation location) {
-        if (oid instanceof CSharpLiteralTree literal
-                && literal.getKind() == CSharpLiteralTree.Kind.STRING) {
-            return parseOid(literal.getValue(), location);
-        }
-        if (oid instanceof CSharpMethodInvocationTree call
-                && "CryptoConfig".equals(call.getObjectTypeName())
-                && "MapNameToOID".equals(call.getMethodName())
-                && call.getArguments().size() == 1) {
-            final CSharpTree name =
-                    CSharpDetectionEngine.resolveExpression(call.getArguments().getFirst().value());
-            if (name instanceof CSharpLiteralTree literal
-                    && literal.getKind() == CSharpLiteralTree.Kind.STRING) {
-                return parseAsNode(literal.getValue(), location);
-            }
-            if (name instanceof CSharpMemberAccessTree member
-                    && "Name".equals(member.getMemberName())
-                    && member.getQualifier().startsWith("HashAlgorithmName.")) {
-                return parseAsNode(
-                        member.getQualifier().substring("HashAlgorithmName.".length()), location);
-            }
-        }
-        return Optional.empty();
-    }
-
-    @Nonnull
-    private static Optional<INode> parseOid(
-            @Nonnull String oid, @Nonnull DetectionLocation location) {
+    static Optional<INode> parseOid(@Nonnull String oid, @Nonnull DetectionLocation location) {
         return switch (oid) {
             case "1.2.840.113549.2.5" -> Optional.of(new MD5(location));
             case "1.3.14.3.2.26" -> Optional.of(new SHA(location));

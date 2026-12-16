@@ -163,6 +163,14 @@ A rule does not name its library itself: the [`DetectionRuleSet`](../engine/src/
 And finally, we can finish the specification of the detection rules by adding top level dependent detection rules with `withDependingDetectionRules(List<IDetectionRule<T>> detectionRules)` (or not, using `withoutDependingDetectionRules()` instead).
 These are similar to the parameter dependent rules, but instead of applying these rules on a parameter, they are applied to the object itself, i.e. to the object with which the rule matched in the first place[^2].
 
+For a C# receiver rule whose arguments can differ between calls on the same object, set
+`"collectCalls", "true"` in the detection context. The mapper then builds each action with
+its own arguments before combining the actions in a `MergeableCollection`. For example,
+[`DotNetPreHash`](../csharp/src/main/java/com/ibm/plugin/rules/detection/dotnet/DotNetPreHash.java)
+uses a value factory for a constant digest OID and a parameter depending rule for
+`CryptoConfig.MapNameToOID`. If a second call has an unknown OID, it retains its own
+action without inheriting the first call's digest.
+
 [^2]: Currently, findings of top level dependent detection rules are added below *each* (top level and parameter) detections of the rules in the tree of detected values, *except* for parameter detections using `asChildOfParameterWithId`. More information [here](https://github.com/cbomkit/sonar-cryptography/pull/142).
 
 > [!TIP]

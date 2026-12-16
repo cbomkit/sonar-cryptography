@@ -297,4 +297,12 @@ public class DotNetMLDsaTest
         dsa.SignPreHash(hash, "2.16.840.1.101.3.4.2.10");
         dsa.VerifyPreHash(hash, signature, oid);
     }
+
+    public void TestUnknownPreHashLookup(byte[] hash, byte[] signature, string name)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa44);
+        string otherOid = CryptoConfig.MapNameToOID("SHA512");
+        string oid = CryptoConfig.MapNameToOID(name);
+        dsa.VerifyPreHash(hash, signature, oid);
+    }
 }
