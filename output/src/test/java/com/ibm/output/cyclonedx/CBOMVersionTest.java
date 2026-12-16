@@ -27,6 +27,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaCipherMapper;
+import com.ibm.mapper.mapper.jca.JcaCurveMapper;
+import com.ibm.mapper.mapper.openpgp.OpenPgpPublicKeyMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
@@ -163,14 +165,32 @@ class CBOMVersionTest {
                         .createOutputFormat(List.of(key));
 
         final JsonNode report = save(output, version);
-        final JsonNode material =
-                namedByRef(report, key.getUuid().toString())
-                        .at("/cryptoProperties/relatedCryptoMaterialProperties");
-        final JsonNode target = namedByRef(report, material.required("algorithmRef").asText());
-        assertThat(target.required("name").asText()).isEqualTo("ElGamal-2048");
-        assertThat(target.at("/cryptoProperties/algorithmProperties/primitive").asText())
-                .isEqualTo("pke");
-        assertThat(target.at("/cryptoProperties/oid").asText()).isEqualTo("1.3.14.7.2.1.1");
+        assertPublicKeyAlgorithm(report, key, "ElGamal-2048", "pke");
+        assertThat(named(report, "ElGamal-2048").at("/cryptoProperties/oid").asText())
+                .isEqualTo("1.3.14.7.2.1.1");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void openPgpKeysReferenceDistinctSigningAndAgreementAlgorithms(Version version)
+            throws Exception {
+        final OpenPgpPublicKeyMapper mapper = new OpenPgpPublicKeyMapper();
+        final Algorithm p256 =
+                new JcaCurveMapper().parse("1.2.840.10045.3.1.7", LOCATION).orElseThrow();
+        final PublicKey signing = new PublicKey(LOCATION, "OpenPGP", mapper.resolve(19, p256));
+        final PublicKey agreement = new PublicKey(LOCATION, "OpenPGP", mapper.resolve(18, p256));
+        final PublicKey legacy =
+                new PublicKey(LOCATION, "OpenPGP", mapper.resolve(18, new X25519(LOCATION)));
+        final CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(signing, agreement, legacy));
+
+        final JsonNode report = save(output, version);
+        assertPublicKeyAlgorithm(report, signing, "ECDSA-secp256r1", "signature");
+        assertPublicKeyAlgorithm(report, agreement, "ECDH-secp256r1", "key-agree");
+        assertPublicKeyAlgorithm(report, legacy, "x25519", "key-agree");
     }
 
     @ParameterizedTest
@@ -556,6 +576,17 @@ class CBOMVersionTest {
 
     private JsonNode algorithm(JsonNode report, String name) {
         return named(report, name).at("/cryptoProperties/algorithmProperties");
+    }
+
+    private void assertPublicKeyAlgorithm(
+            JsonNode report, PublicKey key, String name, String primitive) {
+        final JsonNode material =
+                namedByRef(report, key.getUuid().toString())
+                        .at("/cryptoProperties/relatedCryptoMaterialProperties");
+        final JsonNode target = namedByRef(report, material.required("algorithmRef").asText());
+        assertThat(target.required("name").asText()).isEqualTo(name);
+        assertThat(target.at("/cryptoProperties/algorithmProperties/primitive").asText())
+                .isEqualTo(primitive);
     }
 
     private JsonNode named(JsonNode report, String name) {
