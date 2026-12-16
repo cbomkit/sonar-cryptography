@@ -21,6 +21,7 @@ package com.ibm.enricher;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.mapper.pkcs.Pkcs8PbeMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.BlockCipher;
@@ -34,6 +35,7 @@ import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
+import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
@@ -283,6 +285,30 @@ class EnricherTest {
                 ((PrivateKey) enriched).getSecuredBy().orElseThrow().getAlgorithm().orElseThrow();
         assertThat(protecting.hasChildOfType(Oid.class).map(INode::asString))
                 .contains("2.16.840.1.101.3.4.1.42");
+    }
+
+    @Test
+    void retainsThePbes2CipherNameAndExplicitPrfIdentifierAcrossEnrichment() {
+        final DetectionLocation location = new DetectionLocation("keys/pbes2.pem");
+        final String hmacSha512_256 = "1.2.840.113549.2.13";
+        final Algorithm scheme =
+                new Pkcs8PbeMapper()
+                        .parse(
+                                "1.2.840.113549.1.5.13",
+                                "1.2.840.113549.1.5.12",
+                                hmacSha512_256,
+                                "2.16.840.1.101.3.4.1.46",
+                                location)
+                        .orElseThrow();
+
+        final INode enriched = new Enricher().enrich(Optional.empty(), List.of(scheme)).getFirst();
+        assertThat(enriched.hasChildOfType(AuthenticatedEncryption.class)).isPresent();
+        assertThat(enriched.asString()).isEqualTo("PBES2-AES-256-GCM");
+        final INode kdf =
+                enriched.hasChildOfType(PasswordBasedKeyDerivationFunction.class).orElseThrow();
+        assertThat(kdf.asString()).isEqualTo("PBKDF2-HMAC-SHA-512/256");
+        final INode prf = kdf.hasChildOfType(Mac.class).orElseThrow();
+        assertThat(prf.hasChildOfType(Oid.class).map(INode::asString)).contains(hmacSha512_256);
     }
 
     @Test

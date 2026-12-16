@@ -20,6 +20,7 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.INode;
@@ -49,14 +50,17 @@ import javax.annotation.Nonnull;
  * </ul>
  */
 public final class PBES2 extends Algorithm implements PasswordBasedEncryption {
-    private static final String NAME = "PBES2"; // id-PBES2
+    public static final String OID = "1.2.840.113549.1.5.13"; // id-PBES2
+    private static final String NAME = "PBES2";
 
     @Override
     @Nonnull
     public String asString() {
         final Optional<INode> messageDigest = this.hasChildOfType(MessageDigest.class);
         final Optional<INode> mac = this.hasChildOfType(Mac.class);
-        final Optional<INode> cipher = this.hasChildOfType(BlockCipher.class);
+        final Optional<INode> cipher =
+                this.hasChildOfType(BlockCipher.class)
+                        .or(() -> this.hasChildOfType(AuthenticatedEncryption.class));
 
         final StringBuilder stringBuilder = new StringBuilder(this.name);
 
@@ -73,7 +77,7 @@ public final class PBES2 extends Algorithm implements PasswordBasedEncryption {
 
     public PBES2(@Nonnull DetectionLocation detectionLocation) {
         super(NAME, PasswordBasedEncryption.class, detectionLocation);
-        this.put(new Oid("1.2.840.113549.1.5", detectionLocation));
+        this.put(new Oid(OID, detectionLocation));
     }
 
     public PBES2(@Nonnull Mac mac, @Nonnull Cipher cipher) {
