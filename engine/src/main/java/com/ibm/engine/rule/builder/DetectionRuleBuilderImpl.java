@@ -26,6 +26,8 @@ import com.ibm.engine.model.factory.IValueFactory;
 import com.ibm.engine.rule.*;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -287,25 +289,28 @@ final class DetectionRuleBuilderImpl<T>
             @Nonnull List<IDetectionRule<T>> detectionRules) {
         this.buildingNewDetectionParameter = true;
         this.detectionRules = new LinkedList<>(detectionRules);
-        return new DetectionRuleBuilderImpl<>(
-                objectTypes,
-                methodNames,
-                parameters,
-                capturedParameterScope,
-                detectionValueContext,
-                shouldMatchExactTypes,
-                invokedObjectDependingDetectionRules,
-                parameterType,
-                iValueFactory,
-                iActionFactory,
-                this.detectionRules,
-                positionMove,
-                parameterShouldMatchExactTypes,
-                buildingNewDetectionParameter,
-                namedParameterAdded,
-                optionalNamedParameterAdded,
-                pendingKeywordName,
-                pendingKeywordOptional);
+        return copy();
+    }
+
+    @Nonnull
+    @Override
+    public IDetectionRule.ParametersFinalDetectionRuleBuilder<T> addDependingDetectionRules(
+            @Nonnull List<IDetectionRule<T>> detectionRules,
+            @Nonnull Function<T, Optional<T>> selectArgument) {
+        if (!shouldMatchExactTypes || parameterType == null) {
+            throw new IllegalStateException("Argument selection requires an exact rule parameter.");
+        }
+        parameters.add(
+                new Parameter<>(
+                        parameterType,
+                        parameters.size(),
+                        parameterShouldMatchExactTypes,
+                        List.copyOf(detectionRules),
+                        pendingKeywordName,
+                        pendingKeywordOptional,
+                        selectArgument));
+        resetParameter();
+        return copy();
     }
 
     @Nonnull
@@ -464,6 +469,10 @@ final class DetectionRuleBuilderImpl<T>
             }
         }
 
+        resetParameter();
+    }
+
+    private void resetParameter() {
         if (pendingKeywordOptional && pendingKeywordName != null) {
             this.optionalNamedParameterAdded = true;
         }

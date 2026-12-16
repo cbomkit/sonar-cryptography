@@ -87,6 +87,13 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
         if (detectionRule.hasNamedMethodParameters()) {
             requireNamedArgumentBinder();
         }
+        if (detectionRule instanceof DetectionRule<T> rule
+                && !handler.getLanguageSupport().supportsArgumentSelection()
+                && rule.parameters().stream().anyMatch(Parameter::hasArgumentSelector)) {
+            throw new IllegalStateException(
+                    "This language does not support argument selectors in detection rules: "
+                            + handler.getLanguageSupport().getClass().getSimpleName());
+        }
     }
 
     /**
@@ -309,33 +316,7 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
         } else if (detection instanceof ValueDetection<?, T> valueDetection) {
             final DetectableParameter<T> detectableParameter = valueDetection.detectableParameter();
 
-            final Optional<Integer> positionMove = detectableParameter.getShouldBeMovedUnder();
-            // Check if the parameter should be moved under
-            if (positionMove.isPresent()) {
-                final int id = positionMove.get();
-                // Get the iValue to be detected and store it in a variable
-                valueDetection
-                        .toValue(valueDetection.detectableParameter().getiValueFactory())
-                        .ifPresent(iValue -> {
-                            // Create a detection store with the given parameters
-                            DetectionStore<R, T, S, P> detectionStore =
-                                    new DetectionStore<>(
-                                            level + 1,
-                                            detectionRule,
-                                            scanContext,
-                                            handler,
-                                            statusReporting);
-                            // Compute the detection values for the given id
-                            addValue(detectionStore, id, iValue);
-                            // Attach the detection store to the given id
-                            this.attach(id, detectionStore);
-                        });
-            } else {
-                valueDetection
-                        .toValue(valueDetection.detectableParameter().getiValueFactory())
-                        .ifPresent(
-                                iValue -> addValue(this, detectableParameter.getIndex(), iValue));
-            }
+            captureValue(valueDetection);
 
             // follow method parameter related detection rules
             final TraceSymbol<S> traceSymbolForParameter =
@@ -353,11 +334,34 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
                                     traceSymbolForParameter,
                                     nextDetectionRulesForParameter));
 
-            if (positionMove.isEmpty()) {
+            if (detectableParameter.getShouldBeMovedUnder().isEmpty()) {
                 followReceiverRules(
                         valueDetection.expression(), detectionRule.nextDetectionRules());
             }
         }
+    }
+
+    /** Store a resolved parameter when its dependencies have already been visited. */
+    public void captureValue(@Nonnull ValueDetection<?, T> detection) {
+        DetectableParameter<T> parameter = detection.detectableParameter();
+        detection
+                .toValue(parameter.getiValueFactory())
+                .ifPresent(value -> {
+                    Optional<Integer> position = parameter.getShouldBeMovedUnder();
+                    if (position.isEmpty()) {
+                        addValue(parameter.getIndex(), value);
+                        return;
+                    }
+                    DetectionStore<R, T, S, P> child =
+                            new DetectionStore<>(
+                                    level + 1,
+                                    detectionRule,
+                                    scanContext,
+                                    handler,
+                                    statusReporting);
+                    child.addValue(position.get(), value);
+                    attach(position.get(), child);
+                });
     }
 
     @SuppressWarnings("java:S1301")

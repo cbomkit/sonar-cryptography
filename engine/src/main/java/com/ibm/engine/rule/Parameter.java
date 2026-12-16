@@ -21,6 +21,7 @@ package com.ibm.engine.rule;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -33,6 +34,7 @@ public class Parameter<T> {
 
     @Nullable private final String keywordName;
     private final boolean keywordOptional;
+    @Nullable private final Function<T, Optional<T>> argumentSelector;
 
     protected Parameter(
             @Nonnull Class<? extends Parameter> type,
@@ -42,6 +44,26 @@ public class Parameter<T> {
             @Nonnull List<IDetectionRule<T>> detectionRules,
             @Nullable String keywordName,
             boolean keywordOptional) {
+        this(
+                type,
+                parameterType,
+                index,
+                shouldMatchExactTypes,
+                detectionRules,
+                keywordName,
+                keywordOptional,
+                null);
+    }
+
+    private Parameter(
+            @Nonnull Class<? extends Parameter> type,
+            @Nonnull String parameterType,
+            int index,
+            boolean shouldMatchExactTypes,
+            @Nonnull List<IDetectionRule<T>> detectionRules,
+            @Nullable String keywordName,
+            boolean keywordOptional,
+            @Nullable Function<T, Optional<T>> argumentSelector) {
         this.type = type;
         this.parameterType = parameterType;
         this.index = index;
@@ -49,6 +71,7 @@ public class Parameter<T> {
         this.detectionRules = detectionRules;
         this.keywordName = keywordName;
         this.keywordOptional = keywordOptional;
+        this.argumentSelector = argumentSelector;
     }
 
     public Parameter(
@@ -56,13 +79,7 @@ public class Parameter<T> {
             int index,
             boolean shouldMatchExactTypes,
             @Nonnull List<IDetectionRule<T>> detectionRules) {
-        this.type = Parameter.class;
-        this.parameterType = parameterType;
-        this.index = index;
-        this.shouldMatchExactTypes = shouldMatchExactTypes;
-        this.detectionRules = detectionRules;
-        this.keywordName = null;
-        this.keywordOptional = false;
+        this(parameterType, index, shouldMatchExactTypes, detectionRules, null, false);
     }
 
     public Parameter(
@@ -72,13 +89,42 @@ public class Parameter<T> {
             @Nonnull List<IDetectionRule<T>> detectionRules,
             @Nullable String keywordName,
             boolean keywordOptional) {
-        this.type = Parameter.class;
-        this.parameterType = parameterType;
-        this.index = index;
-        this.shouldMatchExactTypes = shouldMatchExactTypes;
-        this.detectionRules = detectionRules;
-        this.keywordName = keywordName;
-        this.keywordOptional = keywordOptional;
+        this(
+                Parameter.class,
+                parameterType,
+                index,
+                shouldMatchExactTypes,
+                detectionRules,
+                keywordName,
+                keywordOptional);
+    }
+
+    public Parameter(
+            @Nonnull String parameterType,
+            int index,
+            boolean shouldMatchExactTypes,
+            @Nonnull List<IDetectionRule<T>> detectionRules,
+            @Nullable String keywordName,
+            boolean keywordOptional,
+            @Nonnull Function<T, Optional<T>> selectArgument) {
+        this(
+                Parameter.class,
+                parameterType,
+                index,
+                shouldMatchExactTypes,
+                detectionRules,
+                keywordName,
+                keywordOptional,
+                selectArgument);
+    }
+
+    public boolean hasArgumentSelector() {
+        return argumentSelector != null;
+    }
+
+    @Nonnull
+    public Optional<T> selectArgument(@Nonnull T argument) {
+        return argumentSelector == null ? Optional.of(argument) : argumentSelector.apply(argument);
     }
 
     public boolean is(@Nonnull Class<? extends Parameter> type) {

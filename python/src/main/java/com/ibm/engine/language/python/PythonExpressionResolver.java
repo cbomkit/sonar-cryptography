@@ -24,6 +24,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.symbols.Usage;
+import org.sonar.plugins.python.api.tree.AnnotatedAssignment;
 import org.sonar.plugins.python.api.tree.ArgList;
 import org.sonar.plugins.python.api.tree.AssignmentStatement;
 import org.sonar.plugins.python.api.tree.CallExpression;
@@ -106,18 +107,36 @@ final class PythonExpressionResolver {
     private static Optional<Expression> getAssignedValue(
             @Nonnull Usage definition, @Nonnull Name use) {
         // In `a, b = derive()`, the full result cannot be attributed to either name.
-        if (!(definition.tree().parent() instanceof ExpressionList targets)
-                || targets.expressions().size() != 1
-                || !(targets.parent() instanceof AssignmentStatement assignment)) {
+        Expression value;
+        Tree parent = definition.tree().parent();
+        if (parent instanceof AnnotatedAssignment annotated) {
+            value = annotated.assignedValue();
+        } else if (parent instanceof ExpressionList targets
+                && targets.expressions().size() == 1
+                && targets.commas().isEmpty()
+                && targets.parent() instanceof AssignmentStatement assignment) {
+            value = assignment.assignedValue();
+        } else {
             return Optional.empty();
         }
 
         // A later assignment cannot explain an earlier read, including the `x` in `x = f(x)`.
-        Expression value = assignment.assignedValue();
-        return precedes(value, use) ? Optional.of(value) : Optional.empty();
+        return value != null && precedes(value, use) && inEnclosingBlock(value.parent(), use)
+                ? Optional.of(value)
+                : Optional.empty();
     }
 
-    private static boolean precedes(@Nonnull Tree value, @Nonnull Tree use) {
+    /** A definition inside a branch does not establish a value after the branch. */
+    static boolean inEnclosingBlock(@Nonnull Tree statement, @Nonnull Tree use) {
+        for (Tree current = use.parent(); current != null; current = current.parent()) {
+            if (current == statement.parent()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static boolean precedes(@Nonnull Tree value, @Nonnull Tree use) {
         Token end = value.lastToken();
         Token start = use.firstToken();
         return end.line() < start.line()
@@ -258,7 +277,7 @@ final class PythonExpressionResolver {
     }
 
     @Nonnull
-    private static Optional<String> getCalleeModule(@Nonnull CallExpression call) {
+    static Optional<String> getCalleeModule(@Nonnull CallExpression call) {
         return getQualifiedName(call)
                 .filter(name -> name.contains("."))
                 .map(name -> name.substring(0, name.lastIndexOf('.')));

@@ -128,6 +128,46 @@ wrong-type optional parameter is skipped while the rest of the rule can still fi
 rules. Extra unknown keyword arguments are ignored. Positional-only rules continue using
 their existing matcher.
 
+An exact Python rule can follow an object directly or select it from a fixed-length tuple
+or list. For example, these parameters use the same producer rules:
+
+```java
+.withOptionalNamedMethodParameter("context", ANY)
+.addDependingDetectionRules(producers)
+.withOptionalNamedMethodParameter("pair", ANY)
+.addDependingDetectionRules(producers, PythonArgumentTrace.sequenceElement(0, 2))
+```
+
+`sequenceElement(index, length)` uses a zero-based index. A different length, unpacking,
+list mutation or an ambiguous assignment supplies no object. Adapters without selector
+support reject the rule when creating the detection store. For instance methods, use the full name of
+the constructor or factory in `forObjectExactTypes`, e.g. `transport.Client` for
+`client = Client(); client.connect(...)`.
+
+Use the normal named parameter binder for constructor arguments. Attach attribute rules
+to the producer with `withDependingDetectionRules`, just like rules for receiver methods:
+
+```java
+new DetectionRuleBuilder<Tree>()
+    .createDetectionRule()
+    .forObjectExactTypes("ssl.SSLContext")
+    .forConstructor()
+    .shouldBeDetectedAs(new ValueActionFactory<>("context"))
+    .withNamedMethodParameter("protocol", ANY)
+    .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
+    .buildForContext(new ProtocolContext())
+    .withDependingDetectionRules(List.of(
+        PythonArgumentTrace.attribute("minimum_version", new ParameterIdentifierFactory<>(),
+            new ProtocolContext(Map.of("bound", "min"))),
+        PythonArgumentTrace.attribute("maximum_version", new ParameterIdentifierFactory<>(),
+            new ProtocolContext(Map.of("bound", "max")))));
+```
+
+The constructor argument is read at construction. Each attribute rule sends its value
+to the supplied factory at the consuming call, even if the tuple was built earlier.
+Imported constants retain their qualified names. Conditional, conflicting or ambiguous
+writes leave that attribute unresolved. See [PythonObjectArgumentTest](../python/src/test/java/com/ibm/engine/language/python/PythonObjectArgumentTest.java).
+
 The C# binder (`CSharpNamedArgumentBinder`) uses C# named arguments (`Foo.F(a: x, b: y)`) and
 performs the overload resolution the C# frontend has no semantic model for. It fills each declared
 parameter in three steps, first match wins: by keyword, wherever the argument sits in the call; by

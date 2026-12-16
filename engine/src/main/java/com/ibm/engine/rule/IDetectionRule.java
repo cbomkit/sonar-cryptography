@@ -24,6 +24,8 @@ import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.factory.IActionFactory;
 import com.ibm.engine.model.factory.IValueFactory;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
 
 /**
@@ -140,6 +142,15 @@ public interface IDetectionRule<T> {
         @Nonnull
         ParametersFinalDetectionRuleBuilder<T> addDependingDetectionRules(
                 @Nonnull List<IDetectionRule<T>> detectionRules);
+
+        /**
+         * Selects the part of the bound argument that supplies the dependency. An empty selection
+         * skips the dependency. Currently supported by exact Python rules.
+         */
+        @Nonnull
+        ParametersFinalDetectionRuleBuilder<T> addDependingDetectionRules(
+                @Nonnull List<IDetectionRule<T>> detectionRules,
+                @Nonnull Function<T, Optional<T>> selectArgument);
 
         @Nonnull
         InvokedObjectDependingDetectionRules<T> buildForContext(

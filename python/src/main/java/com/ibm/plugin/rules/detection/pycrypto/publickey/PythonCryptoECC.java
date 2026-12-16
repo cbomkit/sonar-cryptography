@@ -95,7 +95,17 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> ECC_PUBLIC_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectExactTypes("Crypto.PublicKey.ECC", "Cryptodome.PublicKey.ECC")
+                    .forObjectExactTypes(
+                            "Crypto.PublicKey.ECC.EccKey",
+                            "Crypto.PublicKey.ECC.generate",
+                            "Crypto.PublicKey.ECC.construct",
+                            "Crypto.PublicKey.ECC.import_key",
+                            "Crypto.PublicKey.ECC.importKey",
+                            "Cryptodome.PublicKey.ECC.EccKey",
+                            "Cryptodome.PublicKey.ECC.generate",
+                            "Cryptodome.PublicKey.ECC.construct",
+                            "Cryptodome.PublicKey.ECC.import_key",
+                            "Cryptodome.PublicKey.ECC.importKey")
                     .forMethods("public_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))

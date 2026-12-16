@@ -83,11 +83,17 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
         // `cryptography.hazmat.primitives.asymmetric.X25519PrivateKey`, and for
         // `global_var.bit_count()`, it should return the type of `global_var`.
         if (methodInvocation instanceof CallExpression callExpression) {
+            // For `client = lib.Client(); client.send()` the owner is lib.Client, not lib.
+            if (callExpression.callee() instanceof QualifiedExpression member) {
+                Optional<String> receiver = receiverType(member);
+                if (receiver.isPresent()) {
+                    return Optional.of(receiver.get()::equals);
+                }
+            }
             if (matchContext.objectShouldMatchExactTypes()) {
                 // An unresolved receiver must not satisfy every concrete module rule.
                 // Explicit ANY rules are checked against the traced receiver instead.
-                Optional<String> module =
-                        PythonExpressionResolver.getReceiverModule(callExpression);
+                Optional<String> module = PythonExpressionResolver.getCalleeModule(callExpression);
                 return Optional.of(type -> module.filter(type::equals).isPresent());
             }
             // We will call `resolveTreeType`, that will return an IType accepting the function name
@@ -95,10 +101,6 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
             // well as the "invoked object type" (`cryptography.hazmat.primitives.asymmetric.dsa`)
             // used in the rule's `forObjectTypes`
             if (callExpression.callee() instanceof QualifiedExpression qualifiedExpression) {
-                Optional<String> type = receiverType(qualifiedExpression);
-                if (type.isPresent()) {
-                    return Optional.of(type.get()::equals);
-                }
                 return PythonSemantic.resolveTreeType(qualifiedExpression.name());
             } else if (callExpression.callee() instanceof Name functionName) {
                 return PythonSemantic.resolveTreeType(functionName);

@@ -82,7 +82,17 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
     private static final IDetectionRule<Tree> RSA_PUBLIC_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectExactTypes("Crypto.PublicKey.RSA", "Cryptodome.PublicKey.RSA")
+                    .forObjectExactTypes(
+                            "Crypto.PublicKey.RSA.RsaKey",
+                            "Crypto.PublicKey.RSA.generate",
+                            "Crypto.PublicKey.RSA.construct",
+                            "Crypto.PublicKey.RSA.import_key",
+                            "Crypto.PublicKey.RSA.importKey",
+                            "Cryptodome.PublicKey.RSA.RsaKey",
+                            "Cryptodome.PublicKey.RSA.generate",
+                            "Cryptodome.PublicKey.RSA.construct",
+                            "Cryptodome.PublicKey.RSA.import_key",
+                            "Cryptodome.PublicKey.RSA.importKey")
                     .forMethods("public_key")
                     .shouldBeDetectedAs(
                             new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))

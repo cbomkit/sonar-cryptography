@@ -84,6 +84,11 @@ public interface ILanguageSupport<R, T, S, P> {
         return Optional.empty();
     }
 
+    /** Whether the adapter applies argument selectors before following parameter dependencies. */
+    default boolean supportsArgumentSelection() {
+        return false;
+    }
+
     /**
      * Returns an object that can be used to visit methods and perform analysis.
      *

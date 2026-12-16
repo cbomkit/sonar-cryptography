@@ -85,6 +85,11 @@ public class PythonLanguageSupport
     }
 
     @Override
+    public boolean supportsArgumentSelection() {
+        return true;
+    }
+
+    @Override
     public @Nonnull IBaseMethodVisitorFactory<Tree, Symbol> getBaseMethodVisitorFactory() {
         return PythonBaseMethodVisitor::new;
     }
