@@ -20,7 +20,6 @@
 package com.ibm.mapper.mapper.jca;
 
 import com.ibm.mapper.mapper.IMapper;
-import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.OutputFormat;
 import com.ibm.mapper.model.Signature;
@@ -47,11 +46,14 @@ import java.util.Optional;
 import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import org.apache.commons.lang3.Strings;
 
 public class JcaSignatureMapper implements IMapper {
 
     private static final String SLH_DSA_PREFIX = "SLH-DSA-";
     private static final String WITH = "-WITH-";
+    private static final String DIGEST_SEPARATOR = "with";
+    private static final String FORMAT_SEPARATOR = "in";
 
     /**
      * The upper-case names and OIDs of the SLH-DSA and ML-DSA algorithms, each with the node it
@@ -70,7 +72,8 @@ public class JcaSignatureMapper implements IMapper {
             return Optional.empty();
         }
 
-        final String upperCaseStr = str.trim().toUpperCase(Locale.ROOT);
+        final String name = str.trim();
+        final String upperCaseStr = name.toUpperCase(Locale.ROOT);
         final Function<DetectionLocation, Signature> postQuantum = POST_QUANTUM.get(upperCaseStr);
         if (postQuantum != null) {
             return Optional.of(postQuantum.apply(detectionLocation));
@@ -79,33 +82,24 @@ public class JcaSignatureMapper implements IMapper {
             return mapHashSlhDsa(upperCaseStr, detectionLocation);
         }
 
-        final String generalizedStr = str.toLowerCase(Locale.ROOT).trim();
-        if (!generalizedStr.contains("with")) {
-            return map(str, detectionLocation);
+        // Case conversion can change the length, so search the same name we slice.
+        final int with = Strings.CI.indexOf(name, DIGEST_SEPARATOR);
+        if (with < 0) {
+            return map(name, detectionLocation);
         }
 
-        int hashEndPos = generalizedStr.indexOf("with");
-        String digestStr = str.substring(0, hashEndPos);
-        JcaMessageDigestMapper jcaMessageDigestMapper = new JcaMessageDigestMapper();
-        final Optional<MessageDigest> messageDigestOptional =
-                jcaMessageDigestMapper.parse(digestStr, detectionLocation);
+        final int schemeStart = with + DIGEST_SEPARATOR.length();
+        final int in = Strings.CI.indexOf(name, FORMAT_SEPARATOR, schemeStart);
+        final boolean hasFormat = in >= 0 && Strings.CI.indexOf(name, "format", in) >= 0;
+        final String scheme = name.substring(schemeStart, hasFormat ? in : name.length());
 
-        int encryptStartPos = hashEndPos + 4;
-        String signatureStr = str.substring(encryptStartPos);
-        final String format;
-        if (generalizedStr.contains("in") && generalizedStr.contains("format")) {
-            int inStartPos = generalizedStr.indexOf("in");
-            int inEndPos = inStartPos + 2;
-            signatureStr = str.substring(encryptStartPos, inStartPos);
-            format = str.substring(inEndPos);
-        } else {
-            format = null;
-        }
-
-        return map(signatureStr, detectionLocation)
+        return map(scheme, detectionLocation)
                 .map(signature -> {
-                    messageDigestOptional.ifPresent(signature::put);
-                    if (format != null) {
+                    new JcaMessageDigestMapper()
+                            .parse(name.substring(0, with), detectionLocation)
+                            .ifPresent(signature::put);
+                    if (hasFormat) {
+                        final String format = name.substring(in + FORMAT_SEPARATOR.length());
                         signature.put(new OutputFormat(format, detectionLocation));
                     }
                     return signature;
