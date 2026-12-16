@@ -28,6 +28,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 public class DSA extends Algorithm implements Signature {
+    public static final String OID = "1.2.840.10040.4.1";
     private static final String NAME = "DSA";
 
     @Nonnull
@@ -42,7 +43,7 @@ public class DSA extends Algorithm implements Signature {
 
     public DSA(@Nonnull DetectionLocation detectionLocation) {
         super(NAME, Signature.class, detectionLocation);
-        this.put(new Oid("1.2.840.10040.4.1", detectionLocation));
+        this.put(new Oid(OID, detectionLocation));
     }
 
     public DSA(@Nonnull MessageDigest messageDigest) {

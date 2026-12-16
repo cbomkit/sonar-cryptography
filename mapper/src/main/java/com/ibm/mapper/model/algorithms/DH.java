@@ -49,6 +49,7 @@ import javax.annotation.Nonnull;
  * </ul>
  */
 public final class DH extends Algorithm implements Signature, KeyAgreement, PublicKeyEncryption {
+    public static final String PKCS3_OID = "1.2.840.113549.1.3.1";
     private static final String NAME = "FFDH";
 
     @Override
@@ -69,6 +70,6 @@ public final class DH extends Algorithm implements Signature, KeyAgreement, Publ
             @Nonnull final Class<? extends IPrimitive> asKind,
             @Nonnull DetectionLocation detectionLocation) {
         super(NAME, asKind, detectionLocation);
-        this.put(new Oid("1.2.840.113549.1.3.1", detectionLocation));
+        this.put(new Oid(PKCS3_OID, detectionLocation));
     }
 }

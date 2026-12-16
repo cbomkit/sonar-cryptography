@@ -24,6 +24,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
+import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
+import com.ibm.mapper.mapper.jca.JcaSignatureMapper;
+import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKey;
@@ -57,6 +60,48 @@ import org.junit.jupiter.params.provider.ValueSource;
 class CertificateTest {
     private final ObjectMapper json = new ObjectMapper();
     @TempDir Path tempDir;
+
+    @ParameterizedTest
+    @CsvSource({
+        "DH, FFDH, key-agree, 1.2.840.113549.1.3.1",
+        "DiffieHellman, FFDH, key-agree, 1.2.840.113549.1.3.1",
+        "1.2.840.10046.2.1, FFDH, key-agree, 1.2.840.10046.2.1",
+        "1.2.840.113549.1.3.1, FFDH, key-agree, 1.2.840.113549.1.3.1",
+        "1.3.132.1.12, ECDH, key-agree, 1.3.132.1.12",
+        "1.2.840.10040.4.1, DSA, signature, 1.2.840.10040.4.1",
+        "1.2.840.113549.1.1.10, RSA-PSS, signature, 1.2.840.113549.1.1.10",
+        "2.5.8.1.1, RSA, pke, 2.5.8.1.1"
+    })
+    void resolvesTheSubjectKeyAndRsaPssIssuerFromJcaMappings(
+            String input, String name, String primitive, String oid) throws Exception {
+        DetectionLocation location = new DetectionLocation("cert.pem", 1);
+        Algorithm subject =
+                (Algorithm) new JcaAlgorithmMapper().parse(input, location).orElseThrow();
+        PublicKey subjectKey = new PublicKey(location, "DER", subject);
+        Algorithm issuer =
+                (Algorithm) new JcaSignatureMapper().parse("RSASSA-PSS", location).orElseThrow();
+        Certificate certificate =
+                new Certificate(location, null, null, null, null, null, "PEM", subjectKey, issuer);
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(certificate.deepCopy()));
+
+        JsonNode report = document(output);
+        JsonNode properties = certificateProperties(report);
+        JsonNode signature = resolve(report, properties.required("signatureAlgorithmRef").asText());
+        assertThat(signature.required("name").asText()).isEqualTo("RSA-PSS");
+        assertThat(signature.at("/cryptoProperties/algorithmProperties/primitive").asText())
+                .isEqualTo("signature");
+        assertThat(signature.at("/cryptoProperties/oid").asText())
+                .isEqualTo("1.2.840.113549.1.1.10");
+
+        JsonNode key = resolve(report, properties.required("subjectPublicKeyRef").asText());
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        JsonNode algorithm = resolve(report, material.required("algorithmRef").asText());
+        assertThat(algorithm.required("name").asText()).isEqualTo(name);
+        assertThat(algorithm.at("/cryptoProperties/algorithmProperties/primitive").asText())
+                .isEqualTo(primitive);
+        assertThat(algorithm.at("/cryptoProperties/oid").asText()).isEqualTo(oid);
+    }
 
     @Test
     void mergesCertificateAndSubjectKeyOccurrencesByFingerprint() throws Exception {

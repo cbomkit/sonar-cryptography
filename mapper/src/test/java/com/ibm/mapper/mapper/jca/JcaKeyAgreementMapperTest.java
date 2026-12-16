@@ -21,14 +21,43 @@ package com.ibm.mapper.mapper.jca;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class JcaKeyAgreementMapperTest {
+
+    @ParameterizedTest
+    @ValueSource(strings = {"DH", "DiffieHellman"})
+    void recognizesFiniteFieldAgreementNames(String name) {
+        final KeyAgreement agreement =
+                new JcaKeyAgreementMapper()
+                        .parse(name, new DetectionLocation("key.der"))
+                        .orElseThrow();
+        assertThat(agreement.getKind()).isEqualTo(KeyAgreement.class);
+        assertThat(agreement.asString()).isEqualTo("FFDH");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"FFDH, 1.2.840.113549.1.3.1", "FFDH, 1.2.840.10046.2.1", "ECDH, 1.3.132.1.12"})
+    void preservesTheSuppliedAgreementOid(String name, String oid) {
+        final DetectionLocation location = new DetectionLocation("key.der");
+        for (String alias : List.of(oid, "OID." + oid)) {
+            final KeyAgreement agreement =
+                    new JcaKeyAgreementMapper().parse(alias, location).orElseThrow();
+            assertThat(agreement.getKind()).isEqualTo(KeyAgreement.class);
+            assertThat(agreement.asString()).isEqualTo(name);
+            assertThat(agreement.hasChildOfType(Oid.class)).map(INode::asString).contains(oid);
+        }
+    }
 
     @Test
     void base() {

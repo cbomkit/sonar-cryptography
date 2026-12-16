@@ -43,11 +43,12 @@ import javax.annotation.Nonnull;
  * </ul>
  */
 public final class ECDH extends Algorithm implements KeyAgreement {
+    public static final String OID = "1.3.132.1.12";
     private static final String NAME = "ECDH";
 
     public ECDH(@Nonnull DetectionLocation detectionLocation) {
         super(NAME, KeyAgreement.class, detectionLocation);
-        this.put(new Oid("1.3.132.1.12", detectionLocation));
+        this.put(new Oid(OID, detectionLocation));
     }
 
     public ECDH(@Nonnull EllipticCurve ellipticCurve) {

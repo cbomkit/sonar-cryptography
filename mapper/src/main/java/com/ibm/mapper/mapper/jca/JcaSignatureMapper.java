@@ -21,6 +21,7 @@ package com.ibm.mapper.mapper.jca;
 
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.NodeOrigin;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.OutputFormat;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.DSA;
@@ -56,13 +57,12 @@ public class JcaSignatureMapper implements IMapper {
     private static final String FORMAT_SEPARATOR = "in";
 
     /**
-     * The upper-case names and OIDs of the SLH-DSA and ML-DSA algorithms, each with the node it
-     * maps to. They are matched whole, before a name is split into a digest "with" a signature,
-     * since {@code HASHWITHSLHDSA} and {@code ML-DSA-44-WITH-SHA512} are not a digest with a
+     * OIDs and names matched whole, before a name is split into a digest "with" a signature. For
+     * example, {@code HASHWITHSLHDSA} and {@code ML-DSA-44-WITH-SHA512} are not a digest with a
      * signature.
      */
-    private static final Map<String, Function<DetectionLocation, Signature>> POST_QUANTUM =
-            postQuantumAlgorithms();
+    private static final Map<String, Function<DetectionLocation, Signature>> WHOLE_NAMES =
+            wholeNames();
 
     @Nonnull
     @Override
@@ -74,9 +74,9 @@ public class JcaSignatureMapper implements IMapper {
 
         final String name = str.trim();
         final String upperCaseStr = name.toUpperCase(Locale.ROOT);
-        final Function<DetectionLocation, Signature> postQuantum = POST_QUANTUM.get(upperCaseStr);
-        if (postQuantum != null) {
-            return Optional.of(postQuantum.apply(detectionLocation));
+        final Function<DetectionLocation, Signature> factory = WHOLE_NAMES.get(upperCaseStr);
+        if (factory != null) {
+            return Optional.of(factory.apply(detectionLocation));
         }
         if (upperCaseStr.startsWith(SLH_DSA_PREFIX) && upperCaseStr.contains(WITH)) {
             return mapHashSlhDsa(upperCaseStr, detectionLocation);
@@ -113,7 +113,7 @@ public class JcaSignatureMapper implements IMapper {
             case "ED25519" -> Optional.of(new Ed25519(detectionLocation));
             case "ED448" -> Optional.of(new Ed448(detectionLocation));
             case "EDDSA" -> Optional.of(new EdDSA(detectionLocation));
-            case "RSASSA-PSS" -> Optional.of(new RSAssaPSS(detectionLocation));
+            case "RSASSA-PSS", "RSAPSS" -> Optional.of(rsaPss(detectionLocation));
             case "ECDSA" -> Optional.of(new ECDSA(detectionLocation));
             case "DSA" -> Optional.of(new DSA(detectionLocation));
             case "RSA" -> Optional.of(new RSA(Signature.class, detectionLocation));
@@ -121,6 +121,13 @@ public class JcaSignatureMapper implements IMapper {
             case "LMS" -> Optional.of(new LMS(detectionLocation));
             default -> Optional.empty();
         };
+    }
+
+    @Nonnull
+    private static RSAssaPSS rsaPss(@Nonnull DetectionLocation location) {
+        final RSAssaPSS pss = new RSAssaPSS(location);
+        pss.put(new Oid(RSAssaPSS.OID, location));
+        return pss;
     }
 
     /**
@@ -135,8 +142,9 @@ public class JcaSignatureMapper implements IMapper {
      * {@code OID.} prefix of JCA aliases.
      */
     @Nonnull
-    private static Map<String, Function<DetectionLocation, Signature>> postQuantumAlgorithms() {
+    private static Map<String, Function<DetectionLocation, Signature>> wholeNames() {
         final Map<String, Function<DetectionLocation, Signature>> algorithms = new HashMap<>();
+        putOid(algorithms, RSAssaPSS.OID, JcaSignatureMapper::rsaPss);
         algorithms.put("SLH-DSA", SPHINCSPlus::new);
         algorithms.put("SLHDSA", SPHINCSPlus::new);
         algorithms.put("HASH-SLH-DSA", HashSLHDSA::new);

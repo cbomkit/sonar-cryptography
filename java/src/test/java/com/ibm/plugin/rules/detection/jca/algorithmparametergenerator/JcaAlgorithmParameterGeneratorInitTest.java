@@ -27,9 +27,9 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.KeySize;
 import com.ibm.engine.model.context.AlgorithmParameterContext;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
-import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -80,20 +80,17 @@ class JcaAlgorithmParameterGeneratorInitTest extends TestBase {
          */
         assertThat(nodes).hasSize(1);
 
-        // PublicKeyEncryption
-        INode publicKeyEncryptionNode = nodes.get(0);
-        assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
-        assertThat(publicKeyEncryptionNode.getChildren()).hasSize(2);
-        assertThat(publicKeyEncryptionNode.asString()).isEqualTo("FFDH-2048");
+        INode agreement = nodes.get(0);
+        assertThat(agreement.getKind()).isEqualTo(KeyAgreement.class);
+        assertThat(agreement.getChildren()).hasSize(2);
+        assertThat(agreement.asString()).isEqualTo("FFDH");
 
-        // KeyLength under PublicKeyEncryption
-        INode keyLengthNode = publicKeyEncryptionNode.getChildren().get(KeyLength.class);
+        INode keyLengthNode = agreement.getChildren().get(KeyLength.class);
         assertThat(keyLengthNode).isNotNull();
         assertThat(keyLengthNode.getChildren()).isEmpty();
         assertThat(keyLengthNode.asString()).isEqualTo("2048");
 
-        // Oid under PublicKeyEncryption
-        INode oidNode = publicKeyEncryptionNode.getChildren().get(Oid.class);
+        INode oidNode = agreement.getChildren().get(Oid.class);
         assertThat(oidNode).isNotNull();
         assertThat(oidNode.getChildren()).isEmpty();
         assertThat(oidNode.asString()).isEqualTo("1.2.840.113549.1.3.1");
