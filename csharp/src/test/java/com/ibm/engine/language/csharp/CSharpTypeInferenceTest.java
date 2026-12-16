@@ -21,68 +21,64 @@ package com.ibm.engine.language.csharp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.engine.language.csharp.tree.CSharpTree;
+import com.ibm.engine.rule.Parameter;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
  * Covers {@link CSharpTypeInference#isDefinitelyIncompatible}, which decides whether the argument
  * binder may rule out an argument for a declared parameter type.
  *
- * <p>Ruling out is only safe where both types are known and cannot overlap. The enum and struct
- * types are disjoint from each other, the class types are not, and an unknown type is never ruled
- * out.
+ * <p>Only the current rule supplies named types. A name that is distinctive in one signature can be
+ * an unknown implementation of an interface in another.
  */
 class CSharpTypeInferenceTest {
 
     @Test
-    void twoDifferentEnumOrStructTypesAreIncompatible() {
-        assertThat(
-                        CSharpTypeInference.isDefinitelyIncompatible(
-                                "RSASignaturePadding", "HashAlgorithmName"))
+    void aTypeDeclaredForAnotherParameterIsReservedForIt() {
+        assertThat(incompatible("RSASignaturePadding", "HashAlgorithmName", "RSASignaturePadding"))
                 .isTrue();
-        assertThat(
-                        CSharpTypeInference.isDefinitelyIncompatible(
-                                "HashAlgorithmName", "RSASignaturePadding"))
+        assertThat(incompatible("HashAlgorithmName", "RSASignaturePadding", "HashAlgorithmName"))
                 .isTrue();
-        assertThat(
-                        CSharpTypeInference.isDefinitelyIncompatible(
-                                "RSASignaturePadding", "RSAEncryptionPadding"))
-                .isTrue();
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("CipherMode", "PaddingMode"))
-                .isTrue();
+        assertThat(incompatible("Format", "Options", "Format")).isTrue();
+        assertThat(incompatible("Format", "Options")).isFalse();
     }
 
     @Test
     void theSameTypeIsCompatible() {
-        assertThat(
-                        CSharpTypeInference.isDefinitelyIncompatible(
-                                "HashAlgorithmName", "HashAlgorithmName"))
-                .isFalse();
+        assertThat(incompatible("HashAlgorithmName", "HashAlgorithmName")).isFalse();
+        assertThat(incompatible("byte[]", "Span<byte>")).isFalse();
     }
 
     @Test
     void classTypesInAHierarchyAreNotRuledOut() {
         // RSA is an AsymmetricAlgorithm, so these must stay possible
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("RSA", "AsymmetricAlgorithm"))
-                .isFalse();
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("AsymmetricAlgorithm", "RSA"))
-                .isFalse();
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("ECDsa", "AsymmetricAlgorithm"))
-                .isFalse();
+        assertThat(incompatible("RSA", "AsymmetricAlgorithm")).isFalse();
+        assertThat(incompatible("AsymmetricAlgorithm", "RSA")).isFalse();
+        assertThat(incompatible("ECDsa", "AsymmetricAlgorithm")).isFalse();
     }
 
     @Test
     void anUnknownTypeIsNeverRuledOut() {
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("Foo", "HashAlgorithmName"))
-                .isFalse();
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("HashAlgorithmName", "Foo"))
-                .isFalse();
+        assertThat(incompatible("Foo", "HashAlgorithmName")).isFalse();
+        assertThat(incompatible("HashAlgorithmName", "Foo")).isFalse();
     }
 
     @Test
     void aPrimitiveIsStillRuledOutForAKnownType() {
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("int", "HashAlgorithmName"))
-                .isTrue();
-        assertThat(CSharpTypeInference.isDefinitelyIncompatible("string", "RSASignaturePadding"))
-                .isTrue();
+        assertThat(incompatible("int", "HashAlgorithmName")).isTrue();
+        assertThat(incompatible("string", "RSASignaturePadding")).isTrue();
+        assertThat(incompatible("bool", "Options")).isTrue();
+    }
+
+    private static boolean incompatible(String actual, String expected, String... otherTypes) {
+        List<Parameter<CSharpTree>> parameters = new ArrayList<>();
+        parameters.add(new Parameter<>(expected, 0, false, List.of()));
+        for (String type : otherTypes) {
+            parameters.add(new Parameter<>(type, parameters.size(), false, List.of()));
+        }
+        return CSharpTypeInference.isDefinitelyIncompatible(actual, expected, parameters);
     }
 }

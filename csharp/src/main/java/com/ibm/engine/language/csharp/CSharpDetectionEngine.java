@@ -23,6 +23,7 @@ import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Handler;
 import com.ibm.engine.detection.IDetectionEngine;
 import com.ibm.engine.detection.MethodDetection;
+import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.detection.ResolvedValue;
 import com.ibm.engine.detection.TraceSymbol;
 import com.ibm.engine.detection.ValueDetection;
@@ -281,6 +282,19 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             @Nonnull Parameter<CSharpTree> parameter,
             @Nonnull CSharpTree expression,
             @Nonnull CSharpTree parentTree) {
+        // A member of the expected type supplies its own name. A property on another type
+        // needs a getter rule: the spelling of the property alone does not give its value.
+        if (!parameter.getDetectionRules().isEmpty()
+                && !MethodMatcher.ANY.equals(parameter.getParameterType())
+                && CSharpExpressionResolver.resolve(expression)
+                        instanceof CSharpMemberAccessTree member
+                && !parameter.getParameterType().equals(member.getRootType())) {
+            final CSharpMethodInvocationTree getter = member.asGetter();
+            if (getter != null) {
+                dispatchDependingParameter(parameter, getter);
+            }
+            return;
+        }
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<CSharpTree> detectable =
                     (DetectableParameter<CSharpTree>) parameter;
@@ -298,9 +312,9 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
                             new ResolvedValue<>(expression, expression);
                     detectionStore.onReceivingNewDetection(
                             new ValueDetection<>(presence, detectable, parentTree, parentTree));
-                } else if (!parameter.getDetectionRules().isEmpty()) {
-                    dispatchDependingParameter(parameter, expression);
                 }
+                // A constructor rule can identify the argument's type, but must not turn a
+                // possibly null parameter or field into evidence that the object is present.
                 return;
             }
             List<ResolvedValue<Object, CSharpTree>> resolved =
@@ -366,50 +380,14 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             @Nonnull Parameter<CSharpTree> parameter, @Nonnull CSharpTree expression) {
         // Follow the same factory call whether it appears inline or in a local initializer.
         detectionStore.onDetectedDependingParameter(
-                parameter, resolveExpression(expression), DetectionStore.Scope.EXPRESSION);
+                parameter,
+                CSharpExpressionResolver.resolve(expression),
+                DetectionStore.Scope.EXPRESSION);
     }
 
     // -------------------------------------------------------------------------
     // Value resolution
     // -------------------------------------------------------------------------
-
-    /**
-     * Follow unambiguous initializers, retaining the expression rather than a member's bare name.
-     */
-    @Nonnull
-    private static CSharpTree resolveExpression(@Nonnull CSharpTree expression) {
-        final Set<CSharpTree> resolving = Collections.newSetFromMap(new IdentityHashMap<>());
-        while (resolving.add(expression)) {
-            if (expression instanceof CSharpIdentifierTree identifier
-                    && identifier.getScope() != null) {
-                final CSharpTree initializer =
-                        singleInitializer(identifier.getScope().lookup(identifier.getName()));
-                if (initializer == null) {
-                    break;
-                }
-                expression = initializer;
-            } else if (expression instanceof CSharpMethodInvocationTree call
-                    && call.getResolvedReturnValue() != null) {
-                expression = call.getResolvedReturnValue();
-            } else {
-                break;
-            }
-        }
-        return expression;
-    }
-
-    @Nullable private static CSharpTree singleInitializer(@Nullable CSharpVariable variable) {
-        if (variable == null) {
-            return null;
-        }
-        // Parameters have an initializer only when every call site in the file agreed on one.
-        if ((variable.kind() == CSharpVariable.Kind.LOCAL
-                        || variable.kind() == CSharpVariable.Kind.FIELD)
-                && variable.assignmentCount() != 1) {
-            return null; // G4: no initializer, or conflicting reassignments
-        }
-        return variable.initializer();
-    }
 
     @Nonnull
     @Override
@@ -452,10 +430,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
 
         if (tree instanceof CSharpMemberAccessTree memberAccess) {
             if (clazz == String.class || clazz == Object.class) {
-                final String name = CSharpTypeInference.hashAlgorithmName(memberAccess);
-                return List.of(
-                        new ResolvedValue<>(
-                                (O) (name != null ? name : memberAccess.getMemberName()), tree));
+                return List.of(new ResolvedValue<>((O) memberAccess.getMemberName(), tree));
             }
             return Collections.emptyList();
         }
@@ -545,7 +520,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             return Collections.emptyList(); // G1
         }
         CSharpVariable variable = scope.lookup(identifier.getName());
-        CSharpTree initializer = singleInitializer(variable);
+        CSharpTree initializer = CSharpExpressionResolver.singleInitializer(variable);
         if (initializer == null) {
             return Collections.emptyList(); // G1: unknown/untracked identifier — never guess
         }

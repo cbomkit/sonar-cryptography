@@ -184,4 +184,18 @@ public class DotNetSlhDsaTest
         oid = input;
         dsa.SignPreHash(hash, oid);
     }
+
+    public void TestPreHashLookupViaLocals(byte[] hash, Span<byte> destination)
+    {
+        var dsa = SlhDsa.GenerateKey(SlhDsaAlgorithm.SlhDsaSha2_128s);
+        var name = HashAlgorithmName.SHA512.Name;
+        var oid = CryptoConfig.MapNameToOID(name);
+        dsa.SignPreHash(hash, destination, oid);
+    }
+
+    public void TestPreHashWithBufferCall(byte[] hash)
+    {
+        var dsa = SlhDsa.GenerateKey(SlhDsaAlgorithm.SlhDsaSha2_128s);
+        dsa.SignPreHash(hash, AllocateBuffer(8192), CryptoConfig.MapNameToOID("SHA512"));
+    }
 }

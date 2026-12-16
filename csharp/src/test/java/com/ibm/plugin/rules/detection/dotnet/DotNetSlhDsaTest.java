@@ -92,6 +92,8 @@ import org.junit.jupiter.api.Test;
  *   18 TestUnrecognizedPreHash → HashSLH-DSA-SHA2-128s
  *   19 TestNonpairedPreHash → HashSLH-DSA-SHA2-128s-SHA-512
  *   20 TestReassignedPreHash → HashSLH-DSA-SHAKE-256f
+ *   21 TestPreHashLookupViaLocals → SHA-512 in the Span overload, inferred from the producer
+ *   22 TestPreHashWithBufferCall → only the OID lookup supplies the declared string
  * </pre>
  */
 class DotNetSlhDsaTest extends TestBase {
@@ -101,7 +103,7 @@ class DotNetSlhDsaTest extends TestBase {
     @Test
     void test() throws Exception {
         CSharpVerifier.verify("rules/detection/dotnet/DotNetSlhDsaTestFile.cs", this);
-        assertThat(findings).isEqualTo(21);
+        assertThat(findings).isEqualTo(23);
     }
 
     @Override
@@ -191,7 +193,7 @@ class DotNetSlhDsaTest extends TestBase {
                 assertChild(node, Oid.class, "2.16.840.1.101.3.4.3.41");
                 assertNoChild(node, MessageDigest.class);
             }
-            case 19 -> {
+            case 19, 21, 22 -> {
                 assertThat(node.asString()).isEqualTo("HashSLH-DSA-SHA2-128s-SHA-512");
                 assertChild(node, Sign.class, "SIGN");
                 assertChild(node, MessageDigest.class, "SHA-512");

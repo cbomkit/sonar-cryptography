@@ -54,9 +54,9 @@ import javax.annotation.Nonnull;
  *
  * <ul>
  *   <li>Flag overload: the {@code bool} is offered to {@code tlsInitiator} first and refused,
- *       because a primitive against a name in {@code KNOWN_NAMED_TYPES} is definitely incompatible.
- *       {@code useTls} is then offered the calling AE title at its own position, refuses a string
- *       for a bool, and finds the flag as the call's only bool.
+ *       because a primitive cannot supply the interface declared by this rule. {@code useTls} is
+ *       then offered the calling AE title at its own position, refuses a string for a bool, and
+ *       finds the flag as the call's only bool.
  *   <li>Initiator overload: the initiator is offered to {@code tlsInitiator} at its own position
  *       and nothing rules it out, so it binds there. {@code useTls} then finds no bool anywhere and
  *       stays empty.
@@ -150,6 +150,18 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
                     .withoutDependingDetectionRules();
 
+    // The constructor identifies the concrete implementation when the acceptor moves between
+    // overloads and cannot be bound by keyword or position.
+    private static final IDetectionRule<CSharpTree> DEFAULT_TLS_ACCEPTOR =
+            new DetectionRuleBuilder<CSharpTree>()
+                    .createDetectionRule()
+                    .forObjectTypes("DefaultTlsAcceptor")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("TLS"))
+                    .withAnyParameters()
+                    .buildForContext(new ProtocolContext())
+                    .withoutDependingDetectionRules();
+
     /**
      * {@code DicomServerFactory.Create<T>(port, tlsAcceptor, ...)} and its two siblings.
      *
@@ -173,8 +185,8 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
      * dropped in the other, which costs a TLS acceptor written positionally in the middle overload
      * and can never invent one. The acceptor is still found wherever it is unambiguous -- written
      * as {@code tlsAcceptor:}, which is how every call site in fo-dicom and its sample repository
-     * writes it, or as the call's only argument of acceptor type, which is what {@code
-     * KNOWN_IMPLEMENTATIONS} in {@code CSharpTypeInference} is for.
+     * writes it, or as the call's only argument of acceptor type, including a {@code
+     * DefaultTlsAcceptor} identified by its constructor rule.
      *
      * <p>Every parameter is optional because none of them sits at a fixed index across the
      * overloads, so no single one can be demanded without rejecting a legal call: {@code
@@ -196,6 +208,7 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("tlsAcceptor", "ITlsAcceptor")
                     .shouldBeDetectedAs(new ProtocolFactory<>("TLS"))
                     .asChildOfParameterWithId(-1)
+                    .addDependingDetectionRules(List.of(DEFAULT_TLS_ACCEPTOR))
                     .withOptionalNamedMethodParameter("fallbackEncoding", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("logger", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("configure", MethodMatcher.ANY)

@@ -144,6 +144,18 @@ one feeds the `MethodMatcher`, where a wrong rejection loses the whole detection
 feed this binder, where a wrong rejection only leaves one parameter uncaptured while a wrong
 acceptance would attach a value to the wrong parameter.
 
+The C# binder takes library types from the active rule. Declare distinctive types on the
+parameters that distinguish overloads. A depending rule on a typed parameter also identifies a
+call or constructor that produces that type, including through a single-assignment local. For
+example, `DotNetPreHash` declares `CryptoConfig.MapNameToOID` on the `string` parameter
+`hashAlgorithmOid`. This lets the binder find the OID after a destination buffer without a
+global table of method return types. A call of unknown type at the usual position yields to
+a known type only when both the matching argument and the parameter of that type are unique.
+
+To read `Type.Value.Property` as an argument, attach a depending rule for `Type.get_Property`
+with a `this` parameter of type `Type`. The parameter receives `Type.Value`, so its value
+factory can read `Value`. A property on a different type does not match the getter.
+
 A call is accepted only when its argument count lies in the band `[required, declared]`, where
 `required` counts the positional and non-optional named parameters. Because .NET overloads are
 distinguished by arity, that band is what keeps one rule per overload from also matching a sibling

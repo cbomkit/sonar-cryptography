@@ -305,4 +305,12 @@ public class DotNetMLDsaTest
         string oid = CryptoConfig.MapNameToOID(name);
         dsa.VerifyPreHash(hash, signature, oid);
     }
+
+    public void TestUnrelatedPreHashMembers(byte[] hash, byte[] signature)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa44);
+        dsa.VerifyPreHash(hash, signature, CryptoConfig.MapNameToOID(Other.SHA512.Name));
+        dsa.VerifyPreHash(hash, signature, CryptoConfig.MapNameToOID(Other.SHA512));
+        dsa.VerifyPreHash(hash, signature, Other.MapNameToOID("SHA512"));
+    }
 }

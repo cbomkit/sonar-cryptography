@@ -120,6 +120,7 @@ import org.junit.jupiter.api.Test;
  *   34 TestPreHashLookup → HashML-DSA-65-SHA-512
  *   35 TestDifferentPreHashes → SHA-512, SHA3-512 and an unknown digest on one key
  *   36 TestUnknownPreHashLookup → HashML-DSA-44, ignoring an unrelated SHA-512 lookup
+ *   37 TestUnrelatedPreHashMembers → no digest from similarly named members of other types
  * </pre>
  */
 class DotNetMLDsaTest extends TestBase {
@@ -129,7 +130,7 @@ class DotNetMLDsaTest extends TestBase {
     @Test
     void test() throws Exception {
         CSharpVerifier.verify("rules/detection/dotnet/DotNetMLDsaTestFile.cs", this);
-        assertThat(findings).isEqualTo(37);
+        assertThat(findings).isEqualTo(38);
     }
 
     @Override
@@ -240,7 +241,7 @@ class DotNetMLDsaTest extends TestBase {
                 assertThat(node.getChildren().get(Sign.class)).isNotNull();
                 assertThat(node.getChildren().get(Verify.class)).isNotNull();
             }
-            case 31, 36 -> {
+            case 31, 36, 37 -> {
                 assertThat(node.asString()).isEqualTo("HashML-DSA-44");
                 assertChild(node, Verify.class, "VERIFY");
                 assertNoChild(node, MessageDigest.class);

@@ -39,6 +39,19 @@ import javax.annotation.Nonnull;
 public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
     private static final SignatureContext PRE_HASH =
             new SignatureContext(Map.of("kind", "PRE_HASH", "collectCalls", "true"));
+    private static final DigestContext HASH_NAME =
+            new DigestContext(Map.of("kind", "HASH_ALGORITHM_NAME"));
+
+    // HashAlgorithmName.SHA512.Name returns the name of the selected static member.
+    private static final IDetectionRule<CSharpTree> HASH_ALGORITHM_NAME =
+            new DetectionRuleBuilder<CSharpTree>()
+                    .createDetectionRule()
+                    .forObjectTypes("HashAlgorithmName")
+                    .forMethods("get_Name")
+                    .withNamedMethodParameter("this", "HashAlgorithmName")
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .buildForContext(HASH_NAME)
+                    .withoutDependingDetectionRules();
 
     private static final IDetectionRule<CSharpTree> MAP_NAME_TO_OID =
             new DetectionRuleBuilder<CSharpTree>()
@@ -47,7 +60,8 @@ public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
                     .forMethods("MapNameToOID")
                     .withNamedMethodParameter("name", "string")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .buildForContext(new DigestContext(Map.of("kind", "HASH_ALGORITHM_NAME")))
+                    .addDependingDetectionRules(List.of(HASH_ALGORITHM_NAME))
+                    .buildForContext(HASH_NAME)
                     .withoutDependingDetectionRules();
 
     // The Span overload inserts destination before the OID, the only string argument.

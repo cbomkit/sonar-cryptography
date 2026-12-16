@@ -96,7 +96,8 @@ class FoDicomTest extends TestBase {
                         // nothing. The fixture says why.
                         "DICOM", // named user state is not an acceptor
                         "DICOM", // positional user state where a sibling overload puts the acceptor
-                        "DICOM"); // a written null acceptor means plaintext
+                        "DICOM", // a written null acceptor means plaintext
+                        "DICOM"); // a caller outside this file may pass null
     }
 
     @Override
