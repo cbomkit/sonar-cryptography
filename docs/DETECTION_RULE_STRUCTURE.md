@@ -93,6 +93,19 @@ In the tree of detected values, the values detected by these dependent detection
 
 At this point, you should have repeated all the steps starting from the `withMethodParameter` to here as many times as there are parameters in the function that you want to capture.
 
+### Go struct arguments
+
+Attach a `forConstructor()` rule to the consuming parameter with `addDependingDetectionRules`.
+In that rule, use `withMethodParameter("MinVersion")` to name a struct field and
+`shouldBeDetectedAs(new ProtocolFactory<>())` to interpret its value. See
+[GoCryptoTLS](../go/src/main/java/com/ibm/plugin/rules/detection/gocrypto/GoCryptoTLS.java).
+
+The Go adapter reads the fields at each call in the enclosing block. A write through a pointer
+alias updates the original, while a struct copy keeps the values it had when copied. An empty
+literal can match once a declared field is set. A conditional write, an ambiguous alias write
+or an unresolved overwrite leaves the affected field unknown until a definite write replaces it.
+See [GoStructFieldsTest](../go/src/test/java/com/ibm/engine/language/go/GoStructFieldsTest.java).
+
 ### Named method parameters
 
 For Python and C# rules, `withNamedMethodParameter(String name, String type)` declares a required
