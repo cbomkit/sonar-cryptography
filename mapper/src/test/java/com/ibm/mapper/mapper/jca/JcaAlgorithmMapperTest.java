@@ -36,6 +36,7 @@ import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.StreamCipher;
 import com.ibm.mapper.model.Unknown;
+import com.ibm.mapper.model.algorithms.ElGamal;
 import com.ibm.mapper.model.algorithms.HashMLDSA;
 import com.ibm.mapper.model.algorithms.HashSLHDSA;
 import com.ibm.mapper.model.algorithms.MLDSA;
@@ -55,6 +56,7 @@ class JcaAlgorithmMapperTest {
         "1.2.840.10040.4.1, DSA",
         "1.2.840.10046.2.1, FFDH",
         "1.2.840.113549.1.3.1, FFDH",
+        "1.3.14.7.2.1.1, ElGamal",
         "1.3.132.1.12, ECDH",
         "2.5.8.1.1, RSA"
     })
@@ -66,6 +68,17 @@ class JcaAlgorithmMapperTest {
             assertThat(key.hasChildOfType(Oid.class)).map(INode::asString).contains(oid);
             assertThat(new JcaSignatureMapper().parse(alias, location)).as(alias).isEmpty();
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ElGamal", "ELGAMAL", "1.3.14.7.2.1.1", "OID.1.3.14.7.2.1.1"})
+    void resolvesElGamalAsPublicKeyEncryption(String identifier) {
+        final DetectionLocation location = new DetectionLocation("key.asc", 1);
+        final INode algorithm = new JcaAlgorithmMapper().parse(identifier, location).orElseThrow();
+        assertThat(algorithm).isInstanceOf(ElGamal.class);
+        assertThat(algorithm.getKind()).isEqualTo(PublicKeyEncryption.class);
+        assertThat(algorithm.asString()).isEqualTo("ElGamal");
+        assertSameNode(algorithm, new JcaCipherMapper().parse(identifier, location).orElseThrow());
     }
 
     @Test
@@ -190,6 +203,7 @@ class JcaAlgorithmMapperTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "OID.1.3.14.7.2.1.99",
                 "2.16.840.1.101.3.4.3.16",
                 "2.16.840.1.101.3.4.3.47",
                 "2.16.840.1.101.3.4.3.99",
