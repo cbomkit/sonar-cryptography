@@ -34,10 +34,4 @@ public record MethodDetection<T>(@Nonnull T expression, @Nullable T markerTree)
     public Optional<IAction<T>> toValue(@Nonnull IActionFactory<T> actionFactory) {
         return actionFactory.apply(Objects.requireNonNullElse(markerTree, expression));
     }
-
-    @Nonnull
-    public Optional<IAction<T>> toValue(
-            @Nonnull IActionFactory<T> actionFactory, @Nullable T useSite) {
-        return useSite == null ? toValue(actionFactory) : actionFactory.apply(expression, useSite);
-    }
 }

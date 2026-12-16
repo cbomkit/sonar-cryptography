@@ -54,6 +54,10 @@ public class PythonBaseMethodVisitor extends BaseTreeVisitor implements IBaseMet
         if (!(receiver instanceof CallExpression source)) {
             return;
         }
+        if (detectionEngine instanceof PythonDetectionEngine python
+                && python.detectAttribute(source)) {
+            return;
+        }
         visitUses(
                 source,
                 traceSymbol.getSymbol(),

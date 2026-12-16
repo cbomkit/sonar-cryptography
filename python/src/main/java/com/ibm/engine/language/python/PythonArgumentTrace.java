@@ -24,6 +24,13 @@ import static com.ibm.engine.language.python.PythonExpressionResolver.precedes;
 import static com.ibm.engine.language.python.PythonExpressionResolver.skipEnclosingParentheses;
 import static com.ibm.engine.language.python.PythonExpressionResolver.traceVariable;
 
+import com.ibm.engine.detection.MethodMatcher;
+import com.ibm.engine.model.context.DetectionContext;
+import com.ibm.engine.model.factory.IValueFactory;
+import com.ibm.engine.rule.DetectableParameter;
+import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -31,6 +38,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.symbols.Symbol;
@@ -49,13 +57,87 @@ import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.SliceExpression;
 import org.sonar.plugins.python.api.tree.SubscriptionExpression;
 import org.sonar.plugins.python.api.tree.Tree;
+import org.sonar.plugins.python.api.tree.Tuple;
+import org.sonar.plugins.python.api.tree.UnpackingExpression;
 
-/** Inspect only uses of the produced object and its local aliases, up to the consuming call. */
-final class PythonObjectWrites {
-    private PythonObjectWrites() {}
+/** Traces a Python argument to the producer and its settings at the consuming call. */
+public final class PythonArgumentTrace {
+    // A synthetic receiver operation that cannot collide with a real Python method.
+    private static final String SET_ATTRIBUTE = "<setattr>";
+
+    private PythonArgumentTrace() {}
+
+    /** Select a zero-based slot only when the whole tuple or list has the declared shape. */
+    @Nonnull
+    public static Function<Tree, Optional<Tree>> sequenceElement(int index, int length) {
+        if (index < 0 || index >= length) {
+            throw new IllegalArgumentException("Sequence index must be within the declared length");
+        }
+        return argument -> {
+            if (!(argument instanceof Expression expression)) {
+                return Optional.empty();
+            }
+            Expression source = traceVariable(expression).orElse(null);
+            List<Expression> elements;
+            if (source instanceof Tuple tuple) {
+                elements = tuple.elements();
+            } else if (source instanceof ListLiteral list && !listChanged(list, expression)) {
+                elements = list.elements().expressions();
+            } else {
+                return Optional.empty();
+            }
+            return elements.size() == length
+                            && elements.stream().noneMatch(UnpackingExpression.class::isInstance)
+                    ? Optional.of(elements.get(index))
+                    : Optional.empty();
+        };
+    }
+
+    /**
+     * A receiver rule for {@code object.name = value}. The enclosing producer rule identifies the
+     * object; the parameter names the field and its factory interprets the resolved constant.
+     */
+    @Nonnull
+    public static IDetectionRule<Tree> attribute(
+            @Nonnull String name,
+            @Nonnull IValueFactory<Tree> factory,
+            @Nonnull DetectionContext context) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectExactTypes(MethodMatcher.ANY)
+                .forMethods(SET_ATTRIBUTE)
+                .withNamedMethodParameter(name, MethodMatcher.ANY)
+                .shouldBeDetectedAs(factory)
+                .buildForContext(context)
+                .withoutDependingDetectionRules();
+    }
 
     @Nonnull
-    static Optional<Object> attribute(
+    static Optional<DetectableParameter<Tree>> attributeParameter(
+            @Nonnull IDetectionRule<Tree> rule) {
+        if (rule instanceof DetectionRule<Tree> detection
+                && detection.matchers().getMethodNamesSerializable().contains(SET_ATTRIBUTE)
+                && detection.parameters().size() == 1
+                && detection.parameters().getFirst() instanceof DetectableParameter<Tree> parameter
+                && parameter.getKeywordName().isPresent()) {
+            return Optional.of(parameter);
+        }
+        return Optional.empty();
+    }
+
+    /** Only imported names with an established identity, strings and integers are constants. */
+    @Nonnull
+    static Optional<Object> constant(@Nonnull Expression source) {
+        if (source instanceof Name || source instanceof QualifiedExpression) {
+            return PythonExpressionResolver.getQualifiedName(source).map(Object.class::cast);
+        }
+        return PythonSemantic.resolveStringLiteral(source)
+                .map(Object.class::cast)
+                .or(() -> PythonInteger.evaluate(source).map(Object.class::cast));
+    }
+
+    @Nonnull
+    static Optional<Object> resolveAttribute(
             @Nonnull CallExpression producer, @Nonnull Tree use, @Nonnull String name) {
         Object result = null;
         for (Name reference : references(producer, use)) {
@@ -75,7 +157,10 @@ final class PythonObjectWrites {
                     || traceVariable(reference).orElse(null) != producer) {
                 return Optional.empty();
             }
-            Object next = PythonObject.constant(write.value()).orElse(null);
+            Object next =
+                    traceVariable(write.value())
+                            .flatMap(PythonArgumentTrace::constant)
+                            .orElse(null);
             if (next == null || (result != null && !result.equals(next))) {
                 return Optional.empty();
             }
@@ -84,7 +169,7 @@ final class PythonObjectWrites {
         return Optional.ofNullable(result);
     }
 
-    static boolean listChanged(@Nonnull ListLiteral list, @Nonnull Expression use) {
+    private static boolean listChanged(@Nonnull ListLiteral list, @Nonnull Expression use) {
         for (Name reference : references(list, use)) {
             Expression receiver = skipEnclosingParentheses(reference);
             Tree parent = receiver.parent();

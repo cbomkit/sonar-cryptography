@@ -22,11 +22,5 @@ package com.ibm.engine.model.factory;
 import com.ibm.engine.model.IAction;
 import java.util.Optional;
 import java.util.function.Function;
-import javax.annotation.Nonnull;
 
-public interface IActionFactory<T> extends Function<T, Optional<IAction<T>>> {
-    /** A dependent rule can observe the call consuming the result of the matched expression. */
-    default Optional<IAction<T>> apply(@Nonnull T expression, @Nonnull T useSite) {
-        return apply(expression);
-    }
-}
+public interface IActionFactory<T> extends Function<T, Optional<IAction<T>>> {}

@@ -229,11 +229,13 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                     detectionStore.getDetectionValueContext()
                             instanceof KeyDerivationFunctionContext;
             value = PythonInteger.evaluate(tree).filter(n -> positive ? n > 0 : n >= 0);
-        } else if (parameter.getParameterType().equals("str")
-                && parameter.getiValueFactory() instanceof ParameterIdentifierFactory<?>) {
-            // The factory also accepts integers. Check the traced argument before it turns
-            // different Python values such as 256, b"256" and "256" into the same identifier.
-            value = PythonSemantic.resolveStringLiteral(tree);
+        } else if (parameter.getiValueFactory() instanceof ParameterIdentifierFactory<?>) {
+            // A string-only identifier must distinguish "256" from 256 and b"256". An untyped
+            // identifier can also be an integer or a fully qualified imported constant.
+            value =
+                    parameter.getParameterType().equals("str")
+                            ? PythonSemantic.resolveStringLiteral(tree)
+                            : PythonArgumentTrace.constant(tree);
         } else if (parameter.getiValueFactory() instanceof AlgorithmFactory<?>) {
             // Preserve the full import path so the rule's factory can validate the package
             // before interpreting the module name as an algorithm.
@@ -578,13 +580,37 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             return;
         }
         if (!parameter.getDetectionRules().isEmpty() && source instanceof CallExpression) {
-            detectionStore.followArgument(parameter, source, call);
+            detectionStore.onDetectedDependingParameter(
+                    parameter, source, DetectionStore.Scope.EXPRESSION, call);
         } else if (parameter instanceof DetectableParameter<Tree> detectableParameter) {
             for (var value : resolveVariableValues(detectableParameter, source)) {
                 detectionStore.onReceivingNewDetection(
                         new ValueDetection<>(value, detectableParameter, call, call));
             }
         }
+    }
+
+    /** An attribute rule observes one resolved write rather than visiting method calls. */
+    boolean detectAttribute(@Nonnull CallExpression producer) {
+        DetectableParameter<Tree> attribute =
+                PythonArgumentTrace.attributeParameter(detectionStore.getDetectionRule())
+                        .orElse(null);
+        if (attribute == null) {
+            return false;
+        }
+        String name = attribute.getKeywordName().orElseThrow();
+        detectionStore
+                .getArgumentUse()
+                .ifPresent(use ->
+                        PythonArgumentTrace.resolveAttribute(producer, use, name)
+                                .ifPresent(value ->
+                                        detectionStore.onReceivingNewDetection(
+                                                new ValueDetection<>(
+                                                        new ResolvedValue<>(value, use),
+                                                        attribute,
+                                                        producer,
+                                                        use))));
+        return true;
     }
 
     private void processParameterExpression(

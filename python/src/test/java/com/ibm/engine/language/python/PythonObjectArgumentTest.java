@@ -24,15 +24,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.model.IValue;
-import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.ProtocolContext;
-import com.ibm.engine.model.factory.IActionFactory;
+import com.ibm.engine.model.factory.ParameterIdentifierFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.plugin.rules.PythonInventoryRule;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.sonar.plugins.python.api.PythonCheck;
@@ -42,24 +42,37 @@ import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
 class PythonObjectArgumentTest extends PythonInventoryRule {
+    private static final List<IDetectionRule<Tree>> SETTINGS =
+            List.of(
+                    PythonArgumentTrace.attribute(
+                            "minimum_version",
+                            new ParameterIdentifierFactory<>(),
+                            new ProtocolContext(Map.of("bound", "min"))),
+                    PythonArgumentTrace.attribute(
+                            "maximum_version",
+                            new ParameterIdentifierFactory<>(),
+                            new ProtocolContext(Map.of("bound", "max"))));
+
     private static final List<IDetectionRule<Tree>> PRODUCERS =
             List.of(
                     new DetectionRuleBuilder<Tree>()
                             .createDetectionRule()
                             .forObjectExactTypes("ssl")
                             .forMethods("create_default_context")
-                            .shouldBeDetectedAs(snapshot("default", "purpose"))
-                            .withAnyParameters()
+                            .shouldBeDetectedAs(new ValueActionFactory<>("default"))
+                            .withOptionalNamedMethodParameter("purpose", ANY)
+                            .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                             .buildForContext(new ProtocolContext())
-                            .withoutDependingDetectionRules(),
+                            .withDependingDetectionRules(SETTINGS),
                     new DetectionRuleBuilder<Tree>()
                             .createDetectionRule()
                             .forObjectExactTypes("ssl.SSLContext")
                             .forConstructor()
-                            .shouldBeDetectedAs(snapshot("context", "protocol"))
+                            .shouldBeDetectedAs(new ValueActionFactory<>("context"))
                             .withNamedMethodParameter("protocol", ANY)
+                            .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
                             .buildForContext(new ProtocolContext())
-                            .withoutDependingDetectionRules());
+                            .withDependingDetectionRules(SETTINGS));
 
     private static final IDetectionRule<Tree> CONNECT =
             new DetectionRuleBuilder<Tree>()
@@ -68,11 +81,13 @@ class PythonObjectArgumentTest extends PythonInventoryRule {
                     .forMethods("connect")
                     .shouldBeDetectedAs(new ValueActionFactory<>("connect"))
                     .withOptionalNamedMethodParameter("pair", ANY)
-                    .addDependingDetectionRules(PRODUCERS, PythonObject.sequenceElement(0, 2))
+                    .addDependingDetectionRules(
+                            PRODUCERS, PythonArgumentTrace.sequenceElement(0, 2))
                     .withOptionalNamedMethodParameter("context", ANY)
                     .addDependingDetectionRules(PRODUCERS)
                     .withOptionalNamedMethodParameter("reverse", ANY)
-                    .addDependingDetectionRules(PRODUCERS, PythonObject.sequenceElement(1, 2))
+                    .addDependingDetectionRules(
+                            PRODUCERS, PythonArgumentTrace.sequenceElement(1, 2))
                     .buildForContext(new ProtocolContext())
                     .withoutDependingDetectionRules();
 
@@ -80,31 +95,42 @@ class PythonObjectArgumentTest extends PythonInventoryRule {
         super(List.of(CONNECT));
     }
 
-    private static IActionFactory<Tree> snapshot(String kind, String argument) {
-        return PythonObject.action(object -> {
-            String value =
-                    "%s(%s) min=%s max=%s"
-                            .formatted(
-                                    kind,
-                                    object.argument(argument, 0).orElse("-"),
-                                    object.attribute("minimum_version").orElse("-"),
-                                    object.attribute("maximum_version").orElse("-"));
-            return Optional.of(new ValueAction<>(value, object.useSite()));
-        });
-    }
-
     @Override
     public void update(@Nonnull Finding<PythonCheck, Tree, Symbol, PythonVisitorContext> finding) {
         var store = finding.detectionStore();
-        var values =
+        var producers =
                 store.getChildren().stream()
-                        .flatMap(child -> child.getDetectionValues().stream())
+                        .filter(child -> child.getActionValue().isPresent())
                         .toList();
-        assertThat(values)
-                .hasSizeLessThanOrEqualTo(1)
-                .allSatisfy(
-                        value -> assertThat(value.getLocation()).isSameAs(finding.getMarkerTree()));
-        String result = values.stream().map(IValue::asString).findFirst().orElse("no object");
+        assertThat(producers).hasSizeLessThanOrEqualTo(1);
+        String result = "no object";
+        if (!producers.isEmpty()) {
+            var producer = producers.getFirst();
+            assertThat(producer.getArgumentUse()).containsSame(finding.getMarkerTree());
+            assertThat(producer.getChildrenForMethod()).hasSize(2);
+            Map<String, String> bounds = new HashMap<>();
+            for (var setting : producer.getChildrenForMethod()) {
+                String bound = setting.getDetectionValueContext().get("bound").orElseThrow();
+                assertThat(setting.getDetectionValues()).hasSizeLessThanOrEqualTo(1);
+                for (var value : setting.getDetectionValues()) {
+                    assertThat(value.getLocation()).isSameAs(finding.getMarkerTree());
+                    bounds.put(bound, value.asString());
+                }
+            }
+            var values = producer.getDetectionValues();
+            assertThat(values).hasSizeBetween(1, 2);
+            result =
+                    "%s(%s) min=%s max=%s"
+                            .formatted(
+                                    producer.getActionValue().orElseThrow().asString(),
+                                    values.stream()
+                                            .skip(1)
+                                            .map(IValue::asString)
+                                            .findFirst()
+                                            .orElse("-"),
+                                    bounds.getOrDefault("min", "-"),
+                                    bounds.getOrDefault("max", "-"));
+        }
         store.getScanContext().reportIssue(this, finding.getMarkerTree(), result);
     }
 

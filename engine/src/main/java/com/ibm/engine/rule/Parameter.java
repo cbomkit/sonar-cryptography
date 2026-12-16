@@ -34,7 +34,7 @@ public class Parameter<T> {
 
     @Nullable private final String keywordName;
     private final boolean keywordOptional;
-    @Nonnull private final Function<T, Optional<T>> selectArgument;
+    @Nullable private final Function<T, Optional<T>> argumentSelector;
 
     protected Parameter(
             @Nonnull Class<? extends Parameter> type,
@@ -52,7 +52,7 @@ public class Parameter<T> {
                 detectionRules,
                 keywordName,
                 keywordOptional,
-                Optional::of);
+                null);
     }
 
     private Parameter(
@@ -63,7 +63,7 @@ public class Parameter<T> {
             @Nonnull List<IDetectionRule<T>> detectionRules,
             @Nullable String keywordName,
             boolean keywordOptional,
-            @Nonnull Function<T, Optional<T>> selectArgument) {
+            @Nullable Function<T, Optional<T>> argumentSelector) {
         this.type = type;
         this.parameterType = parameterType;
         this.index = index;
@@ -71,7 +71,7 @@ public class Parameter<T> {
         this.detectionRules = detectionRules;
         this.keywordName = keywordName;
         this.keywordOptional = keywordOptional;
-        this.selectArgument = selectArgument;
+        this.argumentSelector = argumentSelector;
     }
 
     public Parameter(
@@ -118,9 +118,13 @@ public class Parameter<T> {
                 selectArgument);
     }
 
+    public boolean hasArgumentSelector() {
+        return argumentSelector != null;
+    }
+
     @Nonnull
     public Optional<T> selectArgument(@Nonnull T argument) {
-        return selectArgument.apply(argument);
+        return argumentSelector == null ? Optional.of(argument) : argumentSelector.apply(argument);
     }
 
     public boolean is(@Nonnull Class<? extends Parameter> type) {

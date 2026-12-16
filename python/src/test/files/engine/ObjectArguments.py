@@ -38,3 +38,11 @@ def distinct_instances():
     second.maximum_version = Version.TLSv1_3
     client.connect(pair=contexts)  # Noncompliant {{default(-) min=ssl.TLSVersion.TLSv1_2 max=-}}
     client.connect(reverse=contexts)  # Noncompliant {{default(-) min=- max=ssl.TLSVersion.TLSv1_3}}
+
+
+def constants(unknown):
+    ctx = ssl.create_default_context(purpose=unknown)
+    ctx.minimum_version = 2
+    ctx.maximum_version = "custom"
+    client.connect(context=ctx)  # Noncompliant {{default(-) min=2 max=custom}}
+    client.connect(context=Context(17))  # Noncompliant {{context(17) min=- max=-}}

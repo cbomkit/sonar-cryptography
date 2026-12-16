@@ -25,7 +25,6 @@ import com.ibm.engine.hooks.IHook;
 import com.ibm.engine.hooks.IHookDetectionObserver;
 import com.ibm.engine.hooks.IMethodInvocationHook;
 import com.ibm.engine.language.IArgumentBinder;
-import com.ibm.engine.language.ILanguageSupport;
 import com.ibm.engine.language.IScanContext;
 import com.ibm.engine.model.IAction;
 import com.ibm.engine.model.IValue;
@@ -99,6 +98,19 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
         if (detectionRule.hasNamedMethodParameters()) {
             requireNamedArgumentBinder();
         }
+        if (detectionRule instanceof DetectionRule<T> rule
+                && !handler.getLanguageSupport().supportsArgumentSelection()
+                && rule.parameters().stream().anyMatch(Parameter::hasArgumentSelector)) {
+            throw new IllegalStateException(
+                    "This language does not support argument selectors in detection rules: "
+                            + handler.getLanguageSupport().getClass().getSimpleName());
+        }
+    }
+
+    /** The call consuming this argument, also available to rules on the produced receiver. */
+    @Nonnull
+    public Optional<T> getArgumentUse() {
+        return Optional.ofNullable(argumentUse);
     }
 
     /**
@@ -304,14 +316,14 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
                 DetectionRule<T> fullDetectionRule = (DetectionRule<T>) detectionRule;
                 if (fullDetectionRule.actionFactory() != null) {
                     methodDetection
-                            .toValue(fullDetectionRule.actionFactory(), argumentUse)
+                            .toValue(fullDetectionRule.actionFactory())
                             .ifPresent(iAction -> this.actionValue = iAction);
                 }
                 nextDetectionRules = fullDetectionRule.nextDetectionRules();
             } else if (detectionRule.is(MethodDetectionRule.class)) {
                 MethodDetectionRule<T> methodDetectionRule = (MethodDetectionRule<T>) detectionRule;
                 methodDetection
-                        .toValue(methodDetectionRule.actionFactory(), argumentUse)
+                        .toValue(methodDetectionRule.actionFactory())
                         .ifPresent(iAction -> this.actionValue = iAction);
                 nextDetectionRules = methodDetectionRule.nextDetectionRules();
             }
@@ -372,43 +384,31 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
         }
     }
 
-    @SuppressWarnings("java:S1301")
     public void onDetectedDependingParameter(
             @Nonnull Parameter<T> parameter, @Nonnull T expression, @Nonnull Scope scope) {
+        onDetectedDependingParameter(parameter, expression, scope, null);
+    }
+
+    /** For an expression dependency, the producer can be distinct from the call using it. */
+    @SuppressWarnings("java:S1301")
+    public void onDetectedDependingParameter(
+            @Nonnull Parameter<T> parameter,
+            @Nonnull T expression,
+            @Nonnull Scope scope,
+            @Nullable T useSite) {
+        final List<IDetectionRule<T>> rules = handler.selected(parameter.getDetectionRules());
+        statusReporting.addAdditionalExpectedRuleVisits(rules.size());
         switch (scope) {
-            case EXPRESSION -> followArgument(parameter, expression, null);
+            case EXPRESSION ->
+                    followNextRulesWithExpression(parameter.getIndex(), expression, rules, useSite);
             case ENCLOSED_METHOD -> {
                 final TraceSymbol<S> traceSymbol = getParameterTraceSymbol(expression, parameter);
-                final List<IDetectionRule<T>> parameterDetectionRules =
-                        handler.selected(parameter.getDetectionRules());
-                this.statusReporting.addAdditionalExpectedRuleVisits(
-                        parameterDetectionRules.size());
                 handler.getLanguageSupport()
                         .getEnclosingMethod(expression)
                         .ifPresent(methodDef ->
                                 followNextRules(
-                                        parameter.getIndex(),
-                                        methodDef,
-                                        traceSymbol,
-                                        parameterDetectionRules));
+                                        parameter.getIndex(), methodDef, traceSymbol, rules));
             }
-        }
-    }
-
-    /** Run the selected rules on the producer, retaining the consumer for use-sensitive actions. */
-    public void followArgument(
-            @Nonnull Parameter<T> parameter, @Nonnull T expression, @Nullable T useSite) {
-        final List<IDetectionRule<T>> rules = handler.selected(parameter.getDetectionRules());
-        statusReporting.addAdditionalExpectedRuleVisits(rules.size());
-        for (IDetectionRule<T> rule : rules) {
-            final DetectionStore<R, T, S, P> child =
-                    new DetectionStore<>(
-                            level + 1, rule, scanContext, handler, statusReporting, useSite);
-            attach(parameter.getIndex(), child);
-            statusReporting.incrementVisitedRules();
-            handler.getLanguageSupport()
-                    .createDetectionEngineInstance(child)
-                    .run(TraceSymbol.createStart(), expression);
         }
     }
 
@@ -461,6 +461,11 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
     }
 
     private void followReceiverRules(@Nonnull T receiver, @Nonnull List<IDetectionRule<T>> rules) {
+        // An exact argument has one producer. Its action and captured arguments can each
+        // trigger this callback, but the receiver's settings belong to the producer only once.
+        if (argumentUse != null && !getChildrenForMethod().isEmpty()) {
+            return;
+        }
         final List<IDetectionRule<T>> selected = handler.selected(rules);
         if (selected.isEmpty()) {
             return;
@@ -491,13 +496,32 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
     @Nonnull
     private IBaseMethodVisitor<T> createChildVisitor(
             int index, @Nonnull IDetectionRule<T> rule, @Nonnull TraceSymbol<S> traceSymbol) {
+        final IDetectionEngine<T, S> engine =
+                createChildEngine(index, rule, index == -1 ? argumentUse : null);
+        return handler.getLanguageSupport()
+                .getBaseMethodVisitorFactory()
+                .create(traceSymbol, engine);
+    }
+
+    @Nonnull
+    private IDetectionEngine<T, S> createChildEngine(
+            int index, @Nonnull IDetectionRule<T> rule, @Nullable T useSite) {
         final DetectionStore<R, T, S, P> child =
-                new DetectionStore<>(level + 1, rule, scanContext, handler, statusReporting);
+                new DetectionStore<>(
+                        level + 1, rule, scanContext, handler, statusReporting, useSite);
         attach(index, child);
         statusReporting.incrementVisitedRules();
-        final ILanguageSupport<R, T, S, P> language = handler.getLanguageSupport();
-        return language.getBaseMethodVisitorFactory()
-                .create(traceSymbol, language.createDetectionEngineInstance(child));
+        return handler.getLanguageSupport().createDetectionEngineInstance(child);
+    }
+
+    private void followNextRulesWithExpression(
+            int index,
+            @Nonnull T expression,
+            @Nonnull List<IDetectionRule<T>> rules,
+            @Nullable T useSite) {
+        for (IDetectionRule<T> rule : rules) {
+            createChildEngine(index, rule, useSite).run(TraceSymbol.createStart(), expression);
+        }
     }
 
     public enum Scope {

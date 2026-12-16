@@ -135,20 +135,38 @@ or list. For example, these parameters use the same producer rules:
 .withOptionalNamedMethodParameter("context", ANY)
 .addDependingDetectionRules(producers)
 .withOptionalNamedMethodParameter("pair", ANY)
-.addDependingDetectionRules(producers, PythonObject.sequenceElement(0, 2))
+.addDependingDetectionRules(producers, PythonArgumentTrace.sequenceElement(0, 2))
 ```
 
 `sequenceElement(index, length)` uses a zero-based index. A different length, unpacking,
-or an ambiguous assignment supplies no object. For instance methods, use the full name of
+list mutation or an ambiguous assignment supplies no object. Adapters without selector
+support reject the rule when creating the detection store. For instance methods, use the full name of
 the constructor or factory in `forObjectExactTypes`, e.g. `transport.Client` for
 `client = Client(); client.connect(...)`.
 
-A producer rule can use `.shouldBeDetectedAs(PythonObject.action(object -> ...))`.
-`object.argument("mode", 0)` reads a keyword or positional constant at construction.
-`object.attribute("mode")` reads an unambiguous write before `object.useSite()`, the
-consuming call, even when the tuple was built earlier. Both return `Optional<Object>`;
-imported constants retain their qualified names. The factory decides how to interpret
-these values. See [PythonObjectArgumentTest](../python/src/test/java/com/ibm/engine/language/python/PythonObjectArgumentTest.java).
+Use the normal named parameter binder for constructor arguments. Attach attribute rules
+to the producer with `withDependingDetectionRules`, just like rules for receiver methods:
+
+```java
+new DetectionRuleBuilder<Tree>()
+    .createDetectionRule()
+    .forObjectExactTypes("ssl.SSLContext")
+    .forConstructor()
+    .shouldBeDetectedAs(new ValueActionFactory<>("context"))
+    .withNamedMethodParameter("protocol", ANY)
+    .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
+    .buildForContext(new ProtocolContext())
+    .withDependingDetectionRules(List.of(
+        PythonArgumentTrace.attribute("minimum_version", new ParameterIdentifierFactory<>(),
+            new ProtocolContext(Map.of("bound", "min"))),
+        PythonArgumentTrace.attribute("maximum_version", new ParameterIdentifierFactory<>(),
+            new ProtocolContext(Map.of("bound", "max")))));
+```
+
+The constructor argument is read at construction. Each attribute rule sends its value
+to the supplied factory at the consuming call, even if the tuple was built earlier.
+Imported constants retain their qualified names. Conditional, conflicting or ambiguous
+writes leave that attribute unresolved. See [PythonObjectArgumentTest](../python/src/test/java/com/ibm/engine/language/python/PythonObjectArgumentTest.java).
 
 The C# binder (`CSharpNamedArgumentBinder`) uses C# named arguments (`Foo.F(a: x, b: y)`) and
 performs the overload resolution the C# frontend has no semantic model for. It fills each declared
