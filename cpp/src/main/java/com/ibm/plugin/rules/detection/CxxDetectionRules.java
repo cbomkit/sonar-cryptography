@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
+import com.ibm.plugin.rules.detection.openssl.evp.OpenSslEvpCipher;
 import com.ibm.plugin.rules.detection.openssl.evp.OpenSslEvpDigest;
 import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
@@ -33,7 +34,9 @@ public final class CxxDetectionRules extends DetectionRuleSet<AstNode> {
     @Nonnull
     @Override
     protected List<IDetectionRule<AstNode>> buildRules() {
-        return Stream.of(RuleSets.rulesOf(OpenSslEvpDigest.class).stream())
+        return Stream.of(
+                        RuleSets.rulesOf(OpenSslEvpDigest.class).stream(),
+                        RuleSets.rulesOf(OpenSslEvpCipher.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }
