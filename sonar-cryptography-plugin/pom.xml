@@ -259,6 +259,24 @@
         </profile>
         <profile>
             <id>go</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-shade-plugin</artifactId>
+                        <configuration>
+                            <!-- SonarQube exports the server's Go API. Keep the bundled API with
+                                 its own Symbol implementation in this plugin's classloader. -->
+                            <relocations>
+                                <relocation>
+                                    <pattern>org.sonar.plugins.go.api</pattern>
+                                    <shadedPattern>com.ibm.plugin.internal.go.api</shadedPattern>
+                                </relocation>
+                            </relocations>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
             <dependencies>
                 <dependency>
                     <groupId>com.ibm</groupId>
