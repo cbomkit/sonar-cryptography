@@ -266,6 +266,7 @@ class AlgorithmSchemaConformanceTest {
                 "Argon2(id|i|d)[-{memoryKiB}][-{passes}][-{parallelism}][-{saltLenBytes}]"
                         + "[-{secretLenBytes}][-{associatedDataLenBytes}][-{tagLenBytes}]";
         assertConforms(argon2, new Argon2("id", TEST));
+        assertConforms(argon2, new Argon2("id", new Argon2.Cost(65_536, 3, 4), TEST));
         assertConforms(argon2, new Argon2("i", TEST));
         assertConforms(argon2, new Argon2("d", TEST));
     }

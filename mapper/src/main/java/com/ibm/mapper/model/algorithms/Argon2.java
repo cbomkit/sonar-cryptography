@@ -23,13 +23,16 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
  * <h2>{@value #NAME}</h2>
  *
  * <p>The variant ({@code d}, {@code i} or {@code id}) is held as the {@link ParameterSetIdentifier}
- * and appended to the name, so that {@link #asString()} yields e.g. {@code Argon2id}.
+ * and appended to the name, so that {@link #asString()} yields e.g. {@code Argon2id}. Known costs
+ * follow in CycloneDX order: memory in KiB, passes, parallelism.
  *
  * <h3>Specification</h3>
  *
@@ -46,20 +49,41 @@ import javax.annotation.Nonnull;
  */
 public final class Argon2 extends Algorithm implements PasswordBasedKeyDerivationFunction {
     private static final String NAME = "Argon2";
+    @Nullable private final Cost cost;
+
+    public record Cost(long memoryKiB, int passes, int parallelism) {}
 
     @Override
     public @Nonnull String asString() {
-        return this.hasChildOfType(ParameterSetIdentifier.class)
-                .map(variant -> this.name + variant.asString())
-                .orElse(this.name);
+        final String variant =
+                hasChildOfType(ParameterSetIdentifier.class)
+                        .map(id -> name + id.asString())
+                        .orElse(name);
+        return cost == null
+                ? variant
+                : variant + "-" + cost.memoryKiB() + "-" + cost.passes() + "-" + cost.parallelism();
+    }
+
+    @Nonnull
+    public Optional<Cost> getCost() {
+        return Optional.ofNullable(cost);
     }
 
     public Argon2(@Nonnull DetectionLocation detectionLocation) {
         super(NAME, PasswordBasedKeyDerivationFunction.class, detectionLocation);
+        this.cost = null;
     }
 
     public Argon2(@Nonnull String variant, @Nonnull DetectionLocation detectionLocation) {
-        this(detectionLocation);
+        this(variant, null, detectionLocation);
+    }
+
+    public Argon2(
+            @Nonnull String variant,
+            @Nullable Cost cost,
+            @Nonnull DetectionLocation detectionLocation) {
+        super(NAME, PasswordBasedKeyDerivationFunction.class, detectionLocation);
+        this.cost = cost;
         this.put(new ParameterSetIdentifier(variant, detectionLocation));
     }
 }
