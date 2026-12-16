@@ -93,15 +93,13 @@ import javax.annotation.Nonnull;
 @LibraryVersions(library = "fo-dicom", note = "every release")
 public final class FoDicom extends DetectionRuleSet<CSharpTree> {
 
-    private static final String DICOM = "DICOM";
-
     // DicomClientFactory.Create(host, port, useTls|ITlsInitiator, callingAe, calledAe)
     private static final IDetectionRule<CSharpTree> DICOM_CLIENT =
             new DetectionRuleBuilder<CSharpTree>()
                     .createDetectionRule()
                     .forObjectTypes("DicomClientFactory", "IDicomClientFactory")
                     .forMethods("Create")
-                    .shouldBeDetectedAs(new ValueActionFactory<>(DICOM))
+                    .shouldBeDetectedAs(new ValueActionFactory<>("DICOM"))
                     .withNamedMethodParameter("host", MethodMatcher.ANY)
                     .withNamedMethodParameter("port", "int")
                     // Declared where it sits in the signature, before useTls, so that both
@@ -114,7 +112,7 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .withOptionalNamedMethodParameter("callingAe", "string")
                     .withOptionalNamedMethodParameter("calledAe", "string")
-                    .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
+                    .buildForContext(new ProtocolContext(Map.of("kind", "DICOM")))
                     .withoutDependingDetectionRules();
 
     /**
@@ -134,7 +132,7 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .createDetectionRule()
                     .forObjectTypes("DicomClient")
                     .forMethods("<init>")
-                    .shouldBeDetectedAs(new ValueActionFactory<>(DICOM))
+                    .shouldBeDetectedAs(new ValueActionFactory<>("DICOM"))
                     .withNamedMethodParameter("host", MethodMatcher.ANY)
                     .withNamedMethodParameter("port", "int")
                     .withOptionalNamedMethodParameter("tlsInitiator", "ITlsInitiator")
@@ -147,7 +145,7 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("loggerFactory", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter(
                             "advancedDicomClientConnectionFactory", MethodMatcher.ANY)
-                    .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
+                    .buildForContext(new ProtocolContext(Map.of("kind", "DICOM")))
                     .withoutDependingDetectionRules();
 
     // The constructor identifies the concrete implementation when the acceptor moves between
@@ -199,7 +197,7 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .createDetectionRule()
                     .forObjectTypes("DicomServerFactory", "IDicomServerFactory")
                     .forMethods("Create")
-                    .shouldBeDetectedAs(new ValueActionFactory<>(DICOM))
+                    .shouldBeDetectedAs(new ValueActionFactory<>("DICOM"))
                     .withOptionalNamedMethodParameter("ipAddress", "string")
                     .withOptionalNamedMethodParameter("port", "int")
                     // Declared before tlsAcceptor on purpose, so that a third positional
@@ -212,7 +210,7 @@ public final class FoDicom extends DetectionRuleSet<CSharpTree> {
                     .withOptionalNamedMethodParameter("fallbackEncoding", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("logger", MethodMatcher.ANY)
                     .withOptionalNamedMethodParameter("configure", MethodMatcher.ANY)
-                    .buildForContext(new ProtocolContext(Map.of("kind", DICOM)))
+                    .buildForContext(new ProtocolContext(Map.of("kind", "DICOM")))
                     .withoutDependingDetectionRules();
 
     @Nonnull

@@ -35,12 +35,9 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 
 /** Receiver rules shared by MLDsa and SlhDsa. Each call selects its own pre-hash digest. */
+@SuppressWarnings("java:S1192")
 @LibraryVersions(library = "dotnet", platform = true, note = "every release")
 public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
-    private static final SignatureContext PRE_HASH =
-            new SignatureContext(Map.of("kind", "PRE_HASH", "collectCalls", "true"));
-    private static final DigestContext HASH_NAME =
-            new DigestContext(Map.of("kind", "HASH_ALGORITHM_NAME"));
 
     // HashAlgorithmName.SHA512.Name returns the name of the selected static member.
     private static final IDetectionRule<CSharpTree> HASH_ALGORITHM_NAME =
@@ -50,7 +47,7 @@ public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
                     .forMethods("get_Name")
                     .withNamedMethodParameter("this", "HashAlgorithmName")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
-                    .buildForContext(HASH_NAME)
+                    .buildForContext(new DigestContext(Map.of("kind", "HASH_ALGORITHM_NAME")))
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<CSharpTree> MAP_NAME_TO_OID =
@@ -61,7 +58,7 @@ public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
                     .withNamedMethodParameter("name", "string")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
                     .addDependingDetectionRules(List.of(HASH_ALGORITHM_NAME))
-                    .buildForContext(HASH_NAME)
+                    .buildForContext(new DigestContext(Map.of("kind", "HASH_ALGORITHM_NAME")))
                     .withoutDependingDetectionRules();
 
     // The Span overload inserts destination before the OID, the only string argument.
@@ -78,7 +75,9 @@ public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
                     .addDependingDetectionRules(List.of(MAP_NAME_TO_OID))
                     .withOptionalNamedMethodParameter("destination", "Span")
                     .withOptionalNamedMethodParameter("context", MethodMatcher.ANY)
-                    .buildForContext(PRE_HASH)
+                    .buildForContext(
+                            new SignatureContext(
+                                    Map.of("kind", "PRE_HASH", "collectCalls", "true")))
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<CSharpTree> VERIFY =
@@ -94,7 +93,9 @@ public final class DotNetPreHash extends DetectionRuleSet<CSharpTree> {
                     .asChildOfParameterWithId(-1)
                     .addDependingDetectionRules(List.of(MAP_NAME_TO_OID))
                     .withOptionalNamedMethodParameter("context", MethodMatcher.ANY)
-                    .buildForContext(PRE_HASH)
+                    .buildForContext(
+                            new SignatureContext(
+                                    Map.of("kind", "PRE_HASH", "collectCalls", "true")))
                     .withoutDependingDetectionRules();
 
     @Nonnull
