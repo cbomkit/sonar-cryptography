@@ -55,19 +55,28 @@ class JcaSignatureMapperTest {
     private static final DetectionLocation LOCATION =
             new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
-    @Test
-    void NONEwithRSA() {
-        DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
+    @ParameterizedTest
+    @ValueSource(strings = {"NONEwithRSA", "withRSA", "RSA"})
+    void mapsRsaWithoutADigest(String name) {
+        final Signature signature = new JcaSignatureMapper().parse(name, LOCATION).orElseThrow();
+        assertThat(signature).isInstanceOf(RSA.class);
+        assertThat(signature.is(Signature.class)).isTrue();
+        assertThat(signature.getFormat()).isEmpty();
+        assertThat(signature.getDigest()).isEmpty();
+    }
 
-        JcaSignatureMapper jcaSignatureMapper = new JcaSignatureMapper();
-        Optional<Signature> signatureOptional =
-                jcaSignatureMapper.parse("NONEwithRSA", testDetectionLocation);
+    @ParameterizedTest
+    @ValueSource(strings = {"SHA256withRSA", "  SHA256withRSA "})
+    void ignoresSurroundingWhitespaceWhenSplittingTheSignature(String name) {
+        assertThat(new JcaSignatureMapper().parse(name, LOCATION))
+                .map(INode::asString)
+                .contains("RSA-PKCS1-1.5-SHA-256");
+    }
 
-        assertThat(signatureOptional).isPresent();
-        assertThat(signatureOptional.get().is(Signature.class)).isTrue();
-        assertThat(signatureOptional.get().getFormat()).isEmpty();
-        assertThat(signatureOptional.get().getDigest()).isEmpty();
+    @ParameterizedTest
+    @ValueSource(strings = {"SinglewithRSAformat", "FormatwithRSAinX", "İİİİİwith", "SHA256with"})
+    void ignoresMalformedOrMissingSignatureSchemes(String name) {
+        assertThat(new JcaSignatureMapper().parse(name, LOCATION)).isEmpty();
     }
 
     @Test
@@ -112,14 +121,10 @@ class JcaSignatureMapperTest {
         assertThat(messageDigest.getDigestSize().get().getValue()).isEqualTo(224);
     }
 
-    @Test
-    void SHA1withDSAinP1363Format() {
-        DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
-
-        JcaSignatureMapper jcaSignatureMapper = new JcaSignatureMapper();
-        Optional<Signature> signatureOptional =
-                jcaSignatureMapper.parse("SHA1withDSAinP1363Format", testDetectionLocation);
+    @ParameterizedTest
+    @ValueSource(strings = {"SHA1withDSAinP1363Format", "  SHA1WITHDSAINP1363Format "})
+    void preservesTheOutputFormatWhenSplittingTheSignature(String name) {
+        Optional<Signature> signatureOptional = new JcaSignatureMapper().parse(name, LOCATION);
 
         assertThat(signatureOptional).isPresent();
         assertThat(signatureOptional.get()).isInstanceOf(DSA.class);
