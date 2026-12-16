@@ -54,6 +54,7 @@ import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.symbols.Symbol;
+import org.sonar.plugins.python.api.tree.AnnotatedAssignment;
 import org.sonar.plugins.python.api.tree.Argument;
 import org.sonar.plugins.python.api.tree.AssignmentStatement;
 import org.sonar.plugins.python.api.tree.CallExpression;
@@ -347,6 +348,10 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                 expression instanceof Expression value
                         ? PythonExpressionResolver.skipEnclosingParentheses(value).parent()
                         : expression.parent();
+        if (parent instanceof AnnotatedAssignment annotated
+                && annotated.variable() instanceof Name name) {
+            return Optional.ofNullable(name.symbol()).map(TraceSymbol::createFrom);
+        }
         if (parent == null || !parent.is(Tree.Kind.ASSIGNMENT_STMT)) {
             return Optional.empty();
         }
@@ -565,13 +570,15 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             @Nonnull Expression argument,
             @Nonnull CallExpression call) {
         // Only the call producing this argument can supply its dependencies.
-        Expression source = PythonExpressionResolver.traceVariable(argument).orElse(null);
+        if (!(parameter.selectArgument(argument).orElse(null) instanceof Expression selected)) {
+            return;
+        }
+        Expression source = PythonExpressionResolver.traceVariable(selected).orElse(null);
         if (source == null) {
             return;
         }
         if (!parameter.getDetectionRules().isEmpty() && source instanceof CallExpression) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, source, DetectionStore.Scope.EXPRESSION);
+            detectionStore.followArgument(parameter, source, call);
         } else if (parameter instanceof DetectableParameter<Tree> detectableParameter) {
             for (var value : resolveVariableValues(detectableParameter, source)) {
                 detectionStore.onReceivingNewDetection(

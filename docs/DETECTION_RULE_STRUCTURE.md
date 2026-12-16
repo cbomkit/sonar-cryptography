@@ -128,6 +128,28 @@ wrong-type optional parameter is skipped while the rest of the rule can still fi
 rules. Extra unknown keyword arguments are ignored. Positional-only rules continue using
 their existing matcher.
 
+An exact Python rule can follow an object directly or select it from a fixed-length tuple
+or list. For example, these parameters use the same producer rules:
+
+```java
+.withOptionalNamedMethodParameter("context", ANY)
+.addDependingDetectionRules(producers)
+.withOptionalNamedMethodParameter("pair", ANY)
+.addDependingDetectionRules(producers, PythonObject.sequenceElement(0, 2))
+```
+
+`sequenceElement(index, length)` uses a zero-based index. A different length, unpacking,
+or an ambiguous assignment supplies no object. For instance methods, use the full name of
+the constructor or factory in `forObjectExactTypes`, e.g. `transport.Client` for
+`client = Client(); client.connect(...)`.
+
+A producer rule can use `.shouldBeDetectedAs(PythonObject.action(object -> ...))`.
+`object.argument("mode", 0)` reads a keyword or positional constant at construction.
+`object.attribute("mode")` reads an unambiguous write before `object.useSite()`, the
+consuming call, even when the tuple was built earlier. Both return `Optional<Object>`;
+imported constants retain their qualified names. The factory decides how to interpret
+these values. See [PythonObjectArgumentTest](../python/src/test/java/com/ibm/engine/language/python/PythonObjectArgumentTest.java).
+
 The C# binder (`CSharpNamedArgumentBinder`) uses C# named arguments (`Foo.F(a: x, b: y)`) and
 performs the overload resolution the C# frontend has no semantic model for. It fills each declared
 parameter in three steps, first match wins: by keyword, wherever the argument sits in the call; by
