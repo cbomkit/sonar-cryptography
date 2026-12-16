@@ -23,6 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.ibm.mapper.mapper.openssh.OpenSshCipherMapper;
+import com.ibm.mapper.mapper.pkcs.Pkcs8PbeMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
@@ -33,14 +35,8 @@ import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.BCryptPBKDF;
-import com.ibm.mapper.model.algorithms.ChaCha20Poly1305;
 import com.ibm.mapper.model.algorithms.Ed25519;
-import com.ibm.mapper.model.algorithms.HMAC;
-import com.ibm.mapper.model.algorithms.PBES2;
-import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.RSA;
-import com.ibm.mapper.model.algorithms.SHA2;
-import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CTR;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
@@ -70,7 +66,7 @@ class SecuredByTest {
     private static final DetectionLocation ALGORITHM_LOCATION =
             new DetectionLocation("algorithms.txt");
     private static final String PBES2_NAME = "PBES2-AES-256-CBC";
-    private static final String PBES2_OID = "1.2.840.113549.1.5";
+    private static final String PBES2_OID = "1.2.840.113549.1.5.13";
 
     private final ObjectMapper json = new ObjectMapper();
 
@@ -92,12 +88,16 @@ class SecuredByTest {
         // The scheme keeps its KDF and cipher, which keep their own parameters.
         JsonNode kdf = named(document, "PBKDF2-HMAC-SHA-256");
         JsonNode cipher = named(document, "AES-256-CBC");
+        assertThat(kdf.at("/cryptoProperties/oid").asText()).isEqualTo("1.2.840.113549.1.5.12");
+        assertThat(cipher.at("/cryptoProperties/oid").asText())
+                .isEqualTo("2.16.840.1.101.3.4.1.42");
         assertThat(dependsOn(document, scheme))
                 .containsExactlyInAnyOrder(
                         kdf.required("bom-ref").asText(), cipher.required("bom-ref").asText());
         assertThat(cipher.at("/cryptoProperties/algorithmProperties/mode").asText())
                 .isEqualTo("cbc");
         JsonNode hmac = named(document, "HMAC-SHA-256");
+        assertThat(hmac.at("/cryptoProperties/oid").asText()).isEqualTo("1.2.840.113549.2.9");
         assertThat(dependsOn(document, kdf)).containsExactly(hmac.required("bom-ref").asText());
         assertThat(dependsOn(document, hmac))
                 .containsExactly(named(document, "SHA-256").required("bom-ref").asText());
@@ -136,7 +136,11 @@ class SecuredByTest {
             names = {"VERSION_16", "VERSION_17"})
     void reportsOpenSshChaCha20Poly1305WithoutInventingRounds(Version version) throws Exception {
         DetectionLocation location = new DetectionLocation("keys/id_ed25519");
-        PrivateKey key = openSshKey(new BCryptPBKDF(location), new ChaCha20Poly1305(location));
+        Algorithm protection =
+                new OpenSshCipherMapper()
+                        .parse("chacha20-poly1305@openssh.com", location)
+                        .orElseThrow();
+        PrivateKey key = openSshKey(new BCryptPBKDF(location), protection);
 
         JsonNode document = document(version, key.deepCopy());
 
@@ -271,12 +275,15 @@ class SecuredByTest {
         assertReferencesResolve(document);
     }
 
-    private static PBES2 pbes2() {
-        // PBES2 with PBKDF2-HMAC-SHA-256 and AES-256-CBC, each with its own detection location.
-        PBES2 scheme = new PBES2(KEY_LOCATION);
-        scheme.put(new PBKDF2(new HMAC(new SHA2(256, KEY_LOCATION))));
-        scheme.put(new AES(256, new CBC(KEY_LOCATION), KEY_LOCATION));
-        return scheme;
+    private static Algorithm pbes2() {
+        return new Pkcs8PbeMapper()
+                .parse(
+                        PBES2_OID,
+                        "1.2.840.113549.1.5.12",
+                        "1.2.840.113549.2.9",
+                        "2.16.840.1.101.3.4.1.42",
+                        KEY_LOCATION)
+                .orElseThrow();
     }
 
     private static PrivateKey openSshKey(BCryptPBKDF kdf, Algorithm cipher) {

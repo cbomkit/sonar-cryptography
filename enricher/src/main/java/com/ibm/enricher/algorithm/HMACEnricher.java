@@ -34,7 +34,8 @@ public class HMACEnricher implements IEnricher {
     @Nonnull
     @Override
     public INode enrich(@Nonnull INode node) {
-        if (node instanceof HMAC hmac) {
+        // A decoded PRF identifier distinguishes e.g. SHA-512/256 from SHA-256 despite their size.
+        if (node instanceof HMAC hmac && hmac.hasChildOfType(Oid.class).isEmpty()) {
             hmac.hasChildOfType(MessageDigest.class)
                     .ifPresent(digest -> {
                         if (digest instanceof SHA) {
