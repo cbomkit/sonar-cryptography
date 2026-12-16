@@ -85,6 +85,7 @@ class JcaSecretKeyFactoryTranslateKeyTest extends TestBase {
             assertThat(secretKeySize.getDetectionValues()).hasSize(1);
             value = secretKeySize.getDetectionValues().get(0);
             assertThat(value).isInstanceOf(KeySize.class);
+            // Detection measures the encoded bytes. The translated key excludes parity bits.
             assertThat(value.asString()).isEqualTo("128");
 
             /*
@@ -109,11 +110,11 @@ class JcaSecretKeyFactoryTranslateKeyTest extends TestBase {
 
             INode keyLength = key.getChildren().get(KeyLength.class);
             assertThat(keyLength).isNotNull();
-            assertThat(keyLength.asString()).isEqualTo("128");
+            assertThat(keyLength.asString()).isEqualTo("112");
 
             blockCipher = key.getChildren().get(BlockCipher.class);
             assertThat(blockCipher).isNotNull();
-            assertThat(blockCipher.asString()).isEqualTo("3DES-128");
+            assertThat(blockCipher.asString()).isEqualTo("3DES-112");
         } else if (findingId == 1) {
             /*
              * Detection Store
@@ -145,11 +146,11 @@ class JcaSecretKeyFactoryTranslateKeyTest extends TestBase {
 
             INode keyLength = node.getChildren().get(KeyLength.class);
             assertThat(keyLength).isNotNull();
-            assertThat(keyLength.asString()).isEqualTo("128");
+            assertThat(keyLength.asString()).isEqualTo("112");
 
             INode blockCipher = node.getChildren().get(BlockCipher.class);
             assertThat(blockCipher).isNotNull();
-            assertThat(blockCipher.asString()).isEqualTo("3DES-128");
+            assertThat(blockCipher.asString()).isEqualTo("3DES-112");
         }
     }
 }
