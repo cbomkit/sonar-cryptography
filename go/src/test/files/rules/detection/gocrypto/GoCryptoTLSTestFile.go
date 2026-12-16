@@ -22,3 +22,19 @@ func main() {
 	}
 	defer conn.Close()
 }
+
+func equivalentConfigs(addr string) {
+	literal := &tls.Config{ // Noncompliant {{(TLS) TLSv1.2}}
+		MinVersion:   tls.VersionTLS12,
+		MaxVersion:   tls.VersionTLS12,
+		CipherSuites: []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256},
+	}
+	tls.Dial("tcp", addr, literal)
+
+	cfg := &tls.Config{} // Noncompliant {{(TLS) TLSv1.2}}
+	alias := cfg
+	alias.MinVersion = tls.VersionTLS12
+	cfg.MaxVersion = tls.VersionTLS12
+	cfg.CipherSuites = []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}
+	tls.Dial("tcp", addr, cfg)
+}

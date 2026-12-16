@@ -44,6 +44,8 @@ import org.sonar.plugins.go.api.Tree;
  */
 public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
 
+    static final String CONSTRUCTOR = "<init>";
+
     @Nonnull
     private static final Logger LOGGER = LoggerFactory.getLogger(GoLanguageTranslation.class);
 
@@ -64,11 +66,9 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
             // Function reference: pkg.Function (without invocation parentheses)
             // e.g., sha256.New passed as a parameter to hmac.New
             return List.of(memberSelectTree.identifier().name());
-        } else if (methodInvocation instanceof CompositeLiteralWithBlockTree) {
-            // Composite literal (struct initialization) treated as constructor
-            return List.of("<init>");
-        } else if (methodInvocation instanceof CompositeLiteralTree) {
-            return List.of("<init>");
+        } else if (methodInvocation instanceof CompositeLiteralWithBlockTree
+                || methodInvocation instanceof CompositeLiteralTree) {
+            return List.of(CONSTRUCTOR);
         }
         return List.of();
     }
@@ -175,17 +175,16 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
                 types.add(createArgumentType(argument, matchContext));
             }
             return types;
-        } else if (methodInvocation instanceof MemberSelectTree) {
-            // Function reference: pkg.Function (without invocation parentheses)
-            // Function references have no arguments at the call site
-            return Collections.emptyList();
-        } else if (methodInvocation instanceof CompositeLiteralWithBlockTree compositeLiteral) {
-            return getCompositeLiteralParameterTypes(
-                    compositeLiteral.compositeLiteralTree(), matchContext);
-        } else if (methodInvocation instanceof CompositeLiteralTree compositeLiteralTree) {
-            return getCompositeLiteralParameterTypes(compositeLiteralTree, matchContext);
         }
-        return Collections.emptyList();
+        // Go constructor rules use field names in place of positional parameter types.
+        var fields =
+                switch (methodInvocation) {
+                    case CompositeLiteralWithBlockTree argument -> argument.fields().keySet();
+                    case CompositeLiteralTree literal ->
+                            CompositeLiteralWithBlockTree.literalFields(literal).keySet();
+                    default -> Collections.<String>emptySet();
+                };
+        return fields.stream().map(name -> createGoType(name, matchContext)).toList();
     }
 
     @Nonnull
@@ -317,30 +316,6 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
             return Optional.of(createGoType(identifierTree.name(), matchContext));
         }
         return Optional.empty();
-    }
-
-    /**
-     * Gets the parameter types for a composite literal, using field names as types.
-     *
-     * <p>For composite literals, parameters are identified by their key names (field names) rather
-     * than positional types. Each key in the key-value pairs becomes a "parameter type" that the
-     * detection rule can match against using {@code withParameter("FieldName")}.
-     */
-    @Nonnull
-    private List<IType> getCompositeLiteralParameterTypes(
-            @Nonnull CompositeLiteralTree compositeLiteralTree,
-            @Nonnull MatchContext matchContext) {
-        List<IType> types = new ArrayList<>();
-        compositeLiteralTree
-                .getKeyValuesElements()
-                .forEach(keyValue -> {
-                    Tree key = keyValue.key();
-                    if (key instanceof IdentifierTree identifierTree) {
-                        // Use the field name as the parameter type for matching
-                        types.add(createGoType(identifierTree.name(), matchContext));
-                    }
-                });
-        return types;
     }
 
     /** Creates an IType for a function argument based on its AST node. */

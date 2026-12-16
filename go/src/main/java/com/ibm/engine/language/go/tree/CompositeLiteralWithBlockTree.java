@@ -19,15 +19,15 @@
  */
 package com.ibm.engine.language.go.tree;
 
+import java.util.HashMap;
 import java.util.List;
-import java.util.stream.Stream;
+import java.util.Map;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.go.impl.BaseTreeImpl;
 import org.sonar.plugins.go.api.BlockTree;
 import org.sonar.plugins.go.api.CompositeLiteralTree;
 import org.sonar.plugins.go.api.IdentifierTree;
-import org.sonar.plugins.go.api.KeyValueTree;
 import org.sonar.plugins.go.api.Tree;
 
 /**
@@ -43,15 +43,25 @@ public final class CompositeLiteralWithBlockTree extends BaseTreeImpl implements
     @Nonnull private final CompositeLiteralTree compositeLiteralTree;
     @Nonnull private final List<IdentifierTree> identifiers;
     @Nonnull private final BlockTree blockTree;
+    @Nonnull private final Map<String, Tree> fields;
 
     public CompositeLiteralWithBlockTree(
             @Nonnull CompositeLiteralTree compositeLiteralTree,
             @Nullable List<IdentifierTree> identifiers,
             @Nonnull BlockTree blockTree) {
+        this(compositeLiteralTree, identifiers, blockTree, literalFields(compositeLiteralTree));
+    }
+
+    public CompositeLiteralWithBlockTree(
+            @Nonnull CompositeLiteralTree compositeLiteralTree,
+            @Nullable List<IdentifierTree> identifiers,
+            @Nonnull BlockTree blockTree,
+            @Nonnull Map<String, Tree> fields) {
         super(compositeLiteralTree.metaData());
         this.compositeLiteralTree = compositeLiteralTree;
         this.identifiers = identifiers != null ? identifiers : List.of();
         this.blockTree = blockTree;
+        this.fields = Map.copyOf(fields);
     }
 
     @Nonnull
@@ -80,8 +90,23 @@ public final class CompositeLiteralWithBlockTree extends BaseTreeImpl implements
     }
 
     @Nonnull
-    public Stream<KeyValueTree> getKeyValuesElements() {
-        return compositeLiteralTree.getKeyValuesElements();
+    public static Map<String, Tree> literalFields(@Nonnull CompositeLiteralTree literal) {
+        Map<String, Tree> fields = new HashMap<>();
+        literal.getKeyValuesElements()
+                .forEach(element -> {
+                    if (element.key() instanceof IdentifierTree name) {
+                        fields.put(name.name(), element.value());
+                    }
+                });
+        return fields;
+    }
+
+    /**
+     * The same snapshot supplies the field names for matching and the expressions for extraction.
+     */
+    @Nonnull
+    public Map<String, Tree> fields() {
+        return fields;
     }
 
     public boolean hasType(@Nonnull String packageName, @Nonnull String typeName) {

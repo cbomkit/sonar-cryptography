@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.language.go.GoScanContext;
+import com.ibm.engine.model.CipherSuite;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.Protocol;
 import com.ibm.engine.model.ValueAction;
@@ -33,6 +34,7 @@ import com.ibm.mapper.model.Version;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.plugin.TestBase;
+import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
@@ -42,14 +44,24 @@ import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.GoCheck;
 
 class GoCryptoTLSTest extends TestBase {
+    private record Settings(List<String> versions, List<String> suites) {}
+
+    private final List<Settings> detected = new ArrayList<>();
 
     public GoCryptoTLSTest() {
         super(RuleSets.rulesOf(GoCryptoTLS.class));
     }
 
     @Test
-    void test() {
+    void capturesEachSettingOnceForLiteralAndAssignedConfigs() {
         GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSTestFile.go", this);
+        String rsa = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
+        var singleBound =
+                new Settings(
+                        List.of("VersionTLS12"),
+                        List.of(rsa, "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"));
+        var bothBounds = new Settings(List.of("VersionTLS12", "VersionTLS12"), List.of(rsa));
+        assertThat(detected).containsExactly(singleBound, bothBounds, bothBounds);
     }
 
     @Override
@@ -67,14 +79,20 @@ class GoCryptoTLSTest extends TestBase {
         assertThat(value0).isInstanceOf(ValueAction.class);
         assertThat(value0.asString()).isEqualTo("TLS");
 
-        DetectionStore<GoCheck, Tree, Symbol, GoScanContext> store1 =
-                getStoreOfValueType(Protocol.class, detectionStore.getChildren());
-        assertThat(store1).isNotNull();
-        assertThat(store1.getDetectionValues()).hasSize(1);
-        assertThat(store1.getDetectionValueContext()).isInstanceOf(ProtocolContext.class);
-        IValue<Tree> value01 = store1.getDetectionValues().get(0);
-        assertThat(value01).isInstanceOf(Protocol.class);
-        assertThat(value01.asString()).isEqualTo("VersionTLS12");
+        List<String> versions = new ArrayList<>();
+        List<String> suites = new ArrayList<>();
+        for (var child : detectionStore.getChildren()) {
+            assertThat(child.getDetectionValueContext()).isInstanceOf(ProtocolContext.class);
+            assertThat(child.getDetectionValues()).hasSize(1);
+            var value = child.getDetectionValues().getFirst();
+            if (value instanceof Protocol<?>) {
+                versions.add(value.asString());
+            } else {
+                assertThat(value).isInstanceOf(CipherSuite.class);
+                suites.add(value.asString());
+            }
+        }
+        detected.add(new Settings(versions, suites));
 
         /*
          * Translation
@@ -91,9 +109,7 @@ class GoCryptoTLSTest extends TestBase {
         INode cipherSuiteCollectionNode = tLSNode.getChildren().get(CipherSuiteCollection.class);
         assertThat(cipherSuiteCollectionNode).isNotNull();
         assertThat(cipherSuiteCollectionNode.getChildren()).isEmpty();
-        assertThat(cipherSuiteCollectionNode.asString())
-                .isEqualTo(
-                        "[TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256, TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256]");
+        assertThat(cipherSuiteCollectionNode.asString()).isEqualTo(suites.toString());
 
         // Version under TLS
         INode versionNode = tLSNode.getChildren().get(Version.class);

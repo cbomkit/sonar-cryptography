@@ -82,7 +82,9 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
         if (tree instanceof IdentifierWithBlockTree argument) {
-            GoArgumentTrace.resolve(argument, traceSymbol.getSymbol()).ifPresent(this::run);
+            GoArgumentTrace.resolve(
+                            argument, traceSymbol.getSymbol(), detectionStore.getDetectionRule())
+                    .ifPresent(this::run);
         } else if (tree instanceof BlockTree blockTree) {
             GoBaseMethodVisitor.visitBlock(blockTree, candidate -> run(traceSymbol, candidate));
         } else if (!traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
@@ -555,32 +557,12 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             return;
         }
 
-        List<Parameter<Tree>> parameters = detectionRule.parameters();
-        if (parameters.isEmpty()) {
-            return;
+        for (Parameter<Tree> parameter : detectionRule.parameters()) {
+            Tree field = compositeLiteral.fields().get(parameter.getParameterType());
+            if (field != null) {
+                processParameter(parameter, field, compositeLiteral.blockTree(), compositeLiteral);
+            }
         }
-
-        compositeLiteral
-                .getKeyValuesElements()
-                .forEach(keyValue -> {
-                    Tree key = keyValue.key();
-                    if (!(key instanceof IdentifierTree keyIdentifier)) {
-                        return;
-                    }
-                    String keyName = keyIdentifier.name();
-
-                    for (Parameter<Tree> parameter : parameters) {
-                        if (!parameter.getParameterType().equals(keyName)) {
-                            continue;
-                        }
-                        processParameter(
-                                parameter,
-                                keyValue.value(),
-                                compositeLiteral.blockTree(),
-                                compositeLiteral);
-                        break;
-                    }
-                });
     }
 
     /**
@@ -625,8 +607,12 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<Tree> detectableParameter = (DetectableParameter<Tree>) parameter;
             List<ResolvedValue<Object, Tree>> resolvedValues =
-                    resolveValuesInInnerScope(
-                            Object.class, expression, detectableParameter.getiValueFactory());
+                    parentTree instanceof CompositeLiteralWithBlockTree
+                            ? resolveFieldValues(expression, blockTree)
+                            : resolveValuesInInnerScope(
+                                    Object.class,
+                                    expression,
+                                    detectableParameter.getiValueFactory());
             if (resolvedValues.isEmpty()) {
                 resolveValuesInOuterScope(expression, detectableParameter);
             } else {
@@ -639,6 +625,25 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         } else if (!parameter.getDetectionRules().isEmpty()) {
             dispatchDependingParameter(parameter, expression, blockTree);
         }
+    }
+
+    /** A call returning an unknown setting is not a constant, even if one of its arguments is. */
+    private List<ResolvedValue<Object, Tree>> resolveFieldValues(Tree expression, BlockTree block) {
+        Tree value = GoArgumentTrace.fieldValue(expression, block).orElse(null);
+        if (value instanceof CompositeLiteralTree literal) {
+            return literal.elements().stream()
+                    .flatMap(element -> resolveFieldValues(element, block).stream())
+                    .toList();
+        }
+        if (value instanceof LiteralTree
+                || (value instanceof MemberSelectTree member
+                        && member.expression() instanceof IdentifierTree owner
+                        && owner.packageName() != null
+                        && !owner.packageName().isEmpty()
+                        && !"UNKNOWN".equals(owner.packageName()))) {
+            return resolveValuesInInnerScope(Object.class, value, null);
+        }
+        return List.of();
     }
 
     /**
