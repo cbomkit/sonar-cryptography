@@ -19,9 +19,14 @@
  */
 package com.ibm.mapper.mapper.openpgp;
 
+import static com.ibm.mapper.mapper.openpgp.OpenPgpS2kMapper.USAGE_AEAD;
+import static com.ibm.mapper.mapper.openpgp.OpenPgpS2kMapper.USAGE_CFB;
+import static com.ibm.mapper.mapper.openpgp.OpenPgpS2kMapper.USAGE_MALLEABLE_CFB;
+
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.Blowfish;
 import com.ibm.mapper.model.algorithms.Camellia;
@@ -36,15 +41,29 @@ import com.ibm.mapper.model.mode.OCB;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
  * Maps the cipher protecting an OpenPGP secret key or subkey (RFC 9580, Sections 3.7.2.1, 9.3 and
- * 9.6). The passphrase KDF, if known, can be supplied separately to {@code SecuredBy.withKdf}.
+ * 9.6). Use {@link #parseProtection} to include a separately specified passphrase KDF.
  */
 public final class OpenPgpCipherMapper {
-    private static final int USAGE_AEAD = 253;
-    private static final int USAGE_CFB = 254;
-    private static final int USAGE_MALLEABLE_CFB = 255;
+    private static final OpenPgpS2kMapper S2K = new OpenPgpS2kMapper();
+
+    /** An absent or unsupported S2K specifier leaves the known cipher on the key. */
+    @Nonnull
+    public Optional<SecuredBy> parseProtection(
+            int s2kUsage,
+            int cipherId,
+            int aeadId,
+            @Nullable OpenPgpS2kMapper.Specifier s2k,
+            @Nonnull DetectionLocation location) {
+        return parse(s2kUsage, cipherId, aeadId, location)
+                .map(cipher ->
+                        S2K.parse(s2kUsage, s2k, location)
+                                .map(kdf -> SecuredBy.withKdf(cipher, kdf))
+                                .orElseGet(() -> new SecuredBy(cipher)));
+    }
 
     /**
      * Takes the decoded S2K usage octet, symmetric cipher ID and AEAD ID. Pass zero for an absent
