@@ -87,6 +87,40 @@
                     <jreMinVersion>${maven.compiler.release}</jreMinVersion>
                 </configuration>
             </plugin>
+            <!-- Lists the bundled third-party libraries of the selected language profiles. -->
+            <plugin>
+                <groupId>org.codehaus.mojo</groupId>
+                <artifactId>license-maven-plugin</artifactId>
+                <version>2.5.0</version>
+                <executions>
+                    <execution>
+                        <id>third-party-notices</id>
+                        <phase>generate-resources</phase>
+                        <goals>
+                            <goal>add-third-party</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/generated-resources/licenses</outputDirectory>
+                            <thirdPartyFilename>META-INF/THIRD-PARTY-NOTICES.txt</thirdPartyFilename>
+                            <fileTemplate>${project.basedir}/src/license/third-party-notices.ftl</fileTemplate>
+                            <excludedScopes>test,provided,system</excludedScopes>
+                            <excludedGroups>com\.ibm|org\.sonarsource\.go</excludedGroups>
+                            <licenseMerges>
+                                <licenseMerge>Apache-2.0|Apache License, Version 2.0|The Apache Software License, Version 2.0|The Apache License, Version 2.0|Apache 2.0|Apache License Version 2.0|Apache-2.0 License</licenseMerge>
+                                <licenseMerge>MIT|MIT License|The MIT License</licenseMerge>
+                                <licenseMerge>BSD-2-Clause|The BSD License|The BSD 2-Clause License|BSD 2-Clause License</licenseMerge>
+                                <licenseMerge>BSD-3-Clause|BSD 3-Clause License|The BSD 3-Clause License</licenseMerge>
+                                <licenseMerge>EPL-2.0|Eclipse Public License 2.0|Eclipse Public License - v 2.0</licenseMerge>
+                            </licenseMerges>
+                            <includedLicenses>Apache-2.0|MIT|BSD-2-Clause|BSD-3-Clause|EPL-2.0</includedLicenses>
+                            <!-- Regenerate on every build so template changes are not skipped. -->
+                            <force>true</force>
+                            <failOnMissing>true</failOnMissing>
+                            <failOnBlacklist>true</failOnBlacklist>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-shade-plugin</artifactId>
@@ -108,11 +142,22 @@
                                         <exclude>META-INF/*.RSA</exclude>
                                         <exclude>META-INF/*.SF</exclude>
                                         <exclude>META-INF/cryptography/language.properties</exclude>
+
+                                        <!-- Leave XML provider discovery to the JDK. minimizeJar removes the
+                                             Woodstox classes these service files name, so keeping them makes
+                                             every StAX lookup through the plugin class loader fail. -->
+                                        <exclude>META-INF/services/javax.xml.*</exclude>
+                                        <exclude>META-INF/services/org.w3c.dom.DOMImplementationSourceList</exclude>
+                                        <exclude>META-INF/services/org.xml.sax.driver</exclude>
+                                        <exclude>META-INF/services/org.codehaus.stax2.validation.XMLValidationSchemaFactory*</exclude>
+                                        <exclude>META-INF/services/com.ctc.wstx.shaded.msv.relaxng_datatype.DatatypeLibraryFactory</exclude>
                                     </excludes>
                                 </filter>
                             </filters>
                             <transformers>
-                                <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheNoticeResourceTransformer"/>
+                                <transformer implementation="org.apache.maven.plugins.shade.resource.ApacheNoticeResourceTransformer">
+                                    <projectName>Sonar Cryptography Plugin</projectName>
+                                </transformer>
                                 <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
                                     <resource>META-INF/THIRD-PARTY-NOTICES.txt</resource>
                                 </transformer>
