@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException
 
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.time.Instant;
@@ -124,6 +125,24 @@ class CertificateTest {
         assertThat(copy.getSubjectPublicKey()).isEmpty();
         assertThat(copy.getSignatureAlgorithm()).isEmpty();
         assertThat(copy.hasChildren()).isFalse();
+    }
+
+    @Test
+    void retainsTheSpecificIssuerSignatureKindWhenCopied() {
+        RSAssaPSS pss = new RSAssaPSS(LOCATION);
+        Certificate certificate =
+                new Certificate(LOCATION, null, null, null, null, null, "PEM", null, pss);
+        assertThat(certificate.getSignatureAlgorithm().orElseThrow()).isSameAs(pss);
+
+        Certificate copy = certificate.deepCopy();
+        Algorithm signature = copy.getSignatureAlgorithm().orElseThrow();
+        assertThat(signature).isInstanceOf(RSAssaPSS.class).isNotSameAs(pss);
+        assertThat(signature.getKind()).isEqualTo(ProbabilisticSignatureScheme.class);
+
+        RSA replacement = new RSA(Signature.class, LOCATION);
+        copy.put(replacement);
+        assertThat(copy.getSignatureAlgorithm().orElseThrow()).isSameAs(replacement);
+        assertThat(copy.hasChildOfType(ProbabilisticSignatureScheme.class)).isEmpty();
     }
 
     @Test

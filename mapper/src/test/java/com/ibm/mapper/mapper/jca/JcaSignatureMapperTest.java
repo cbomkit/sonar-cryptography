@@ -25,6 +25,7 @@ import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.Signature;
@@ -139,20 +140,27 @@ class JcaSignatureMapperTest {
         assertThat(messageDigest.getDigestSize().get().getValue()).isEqualTo(160);
     }
 
-    @Test
-    void RSASSA_PSS() {
-        DetectionLocation testDetectionLocation =
-                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
-
-        JcaSignatureMapper jcaSignatureMapper = new JcaSignatureMapper();
-        Optional<Signature> signatureOptional =
-                jcaSignatureMapper.parse("RSASSA-PSS", testDetectionLocation);
-
-        assertThat(signatureOptional).isPresent();
-        assertThat(signatureOptional.get()).isInstanceOf(RSAssaPSS.class);
-        assertThat(signatureOptional.get().is(ProbabilisticSignatureScheme.class)).isTrue();
-        assertThat(signatureOptional.get().getName()).isEqualTo("RSA-PSS");
-        assertThat(signatureOptional.get().getFormat()).isEmpty();
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "RSASSA-PSS",
+                "RSAPSS",
+                "1.2.840.113549.1.1.10",
+                "OID.1.2.840.113549.1.1.10"
+            })
+    void mapsRsaPssForBothKeysAndSignatures(String name) {
+        final Signature signature = new JcaSignatureMapper().parse(name, LOCATION).orElseThrow();
+        final INode key = new JcaAlgorithmMapper().parse(name, LOCATION).orElseThrow();
+        for (INode algorithm : List.of(signature, key)) {
+            assertThat(algorithm).isInstanceOf(RSAssaPSS.class);
+            assertThat(algorithm.getKind()).isEqualTo(ProbabilisticSignatureScheme.class);
+            assertThat(algorithm.asString()).isEqualTo("RSA-PSS");
+            assertThat(algorithm.hasChildOfType(Oid.class))
+                    .map(INode::asString)
+                    .contains("1.2.840.113549.1.1.10");
+        }
+        assertThat(signature.getFormat()).isEmpty();
+        assertThat(signature.getDigest()).isEmpty();
     }
 
     @ParameterizedTest

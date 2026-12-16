@@ -5,7 +5,7 @@ import java.security.NoSuchAlgorithmException;
 public class JcaAlgorithmParameterGeneratorInitTestFile {
 
     void test() throws InvalidAlgorithmParameterException, NoSuchAlgorithmException {
-        AlgorithmParameterGenerator paramGen = AlgorithmParameterGenerator.getInstance("DiffieHellman"); // Noncompliant {{(PublicKeyEncryption) FFDH-2048}}
+        AlgorithmParameterGenerator paramGen = AlgorithmParameterGenerator.getInstance("DiffieHellman"); // Noncompliant {{(KeyAgreement) FFDH}}
         paramGen.init(2048);
     }
 }

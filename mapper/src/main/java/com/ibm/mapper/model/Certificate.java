@@ -78,7 +78,7 @@ public final class Certificate implements IAsset {
             put(subjectPublicKey);
         }
         if (signatureAlgorithm != null) {
-            if (!signatureAlgorithm.is(Signature.class)) {
+            if (!isSignatureAlgorithm(signatureAlgorithm)) {
                 throw new IllegalArgumentException("The issuer algorithm must be a signature");
             }
             put(signatureAlgorithm);
@@ -144,11 +144,23 @@ public final class Certificate implements IAsset {
 
     @Nonnull
     public Optional<Algorithm> getSignatureAlgorithm() {
-        return Optional.ofNullable(children.get(Signature.class)).map(Algorithm.class::cast);
+        return children.values().stream()
+                .filter(Certificate::isSignatureAlgorithm)
+                .map(Algorithm.class::cast)
+                .findFirst();
+    }
+
+    private static boolean isSignatureAlgorithm(@Nonnull INode child) {
+        // RSA implements Signature even when its selected kind is public-key encryption.
+        return child instanceof Algorithm && Signature.class.isAssignableFrom(child.getKind());
     }
 
     @Override
     public void put(@Nonnull INode child) {
+        // A certificate has one issuer signature, even when its replacement has a different kind.
+        if (isSignatureAlgorithm(child)) {
+            children.values().removeIf(Certificate::isSignatureAlgorithm);
+        }
         children.put(child.getKind(), child);
     }
 

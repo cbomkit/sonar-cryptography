@@ -28,9 +28,8 @@ import javax.annotation.Nonnull;
 public class RSAssaPSSEnricher implements IEnricher {
     @Override
     public @Nonnull INode enrich(@Nonnull INode node) {
-        if (node instanceof RSAssaPSS rsaSsaPSS) {
-            rsaSsaPSS.put(new Oid("1.2.840.113549.1.1.10", rsaSsaPSS.getDetectionContext()));
-            return rsaSsaPSS;
+        if (node instanceof RSAssaPSS pss && pss.hasChildOfType(Oid.class).isEmpty()) {
+            pss.put(new Oid(RSAssaPSS.OID, pss.getDetectionContext()));
         }
         return node;
     }

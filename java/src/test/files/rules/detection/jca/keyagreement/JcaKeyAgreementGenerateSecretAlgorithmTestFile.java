@@ -5,7 +5,7 @@ import java.security.NoSuchAlgorithmException;
 public class JcaKeyAgreementGenerateSecretAlgorithmTestFile {
 
     public void test() throws NoSuchAlgorithmException, InvalidKeyException {
-        KeyAgreement keyAgreement = KeyAgreement.getInstance("DiffieHellman");  // Noncompliant {{(PublicKeyEncryption) FFDH}}
+        KeyAgreement keyAgreement = KeyAgreement.getInstance("DiffieHellman");  // Noncompliant {{(KeyAgreement) FFDH}}
         keyAgreement.generateSecret("AES");
     }
 

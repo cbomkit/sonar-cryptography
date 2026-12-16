@@ -27,10 +27,12 @@ import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyEncapsulationMechanism;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordBasedEncryption;
 import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.model.PseudorandomNumberGenerator;
+import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.StreamCipher;
 import com.ibm.mapper.model.Unknown;
@@ -47,6 +49,47 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class JcaAlgorithmMapperTest {
+
+    @ParameterizedTest
+    @CsvSource({
+        "1.2.840.10040.4.1, DSA",
+        "1.2.840.10046.2.1, FFDH",
+        "1.2.840.113549.1.3.1, FFDH",
+        "1.3.132.1.12, ECDH",
+        "2.5.8.1.1, RSA"
+    })
+    void keyIdentifiersDoNotNameIssuerSignatures(String oid, String name) {
+        final DetectionLocation location = new DetectionLocation("key.der");
+        for (String alias : List.of(oid, "OID." + oid, "oid." + oid)) {
+            final INode key = new JcaAlgorithmMapper().parse(alias, location).orElseThrow();
+            assertThat(key.asString()).as(alias).isEqualTo(name);
+            assertThat(key.hasChildOfType(Oid.class)).map(INode::asString).contains(oid);
+            assertThat(new JcaSignatureMapper().parse(alias, location)).as(alias).isEmpty();
+        }
+    }
+
+    @Test
+    void ordinaryRsaKeysKeepTheRsaEncryptionOid() {
+        final INode rsa =
+                new JcaAlgorithmMapper()
+                        .parse("RSA", new DetectionLocation("key.der"))
+                        .orElseThrow();
+        assertThat(rsa.getKind()).isEqualTo(PublicKeyEncryption.class);
+        assertThat(rsa.asString()).isEqualTo("RSA");
+        assertThat(rsa.hasChildOfType(Oid.class))
+                .map(INode::asString)
+                .contains("1.2.840.113549.1.1.1");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"SHA256withDSA, DSA-SHA-256", "SHA256withRSA, RSA-PKCS1-1.5-SHA-256"})
+    void keepsTheDigestOnClassicalSignatures(String name, String expected) {
+        final DetectionLocation location = new DetectionLocation("cert.pem");
+        final INode signature = new JcaAlgorithmMapper().parse(name, location).orElseThrow();
+        assertThat(signature.getKind()).isEqualTo(Signature.class);
+        assertThat(signature.asString()).isEqualTo(expected);
+        assertSameNode(signature, new JcaSignatureMapper().parse(name, location).orElseThrow());
+    }
 
     @ParameterizedTest
     @CsvSource({"ML-KEM,", "ML-KEM-768,768", "ML-DSA,", "ML-DSA-65,65"})

@@ -28,9 +28,9 @@ import com.ibm.engine.model.context.KeyAgreementContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
-import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.plugin.TestBase;
@@ -82,7 +82,7 @@ class JcaKeyAgreementGenerateSecretAlgorithmTest extends TestBase {
         INode node = nodes.get(0);
         assertThat(node).isNotNull();
         assertThat(node.asString()).isEqualTo("FFDH");
-        assertThat(node.is(PublicKeyEncryption.class)).isTrue();
+        assertThat(node.getKind()).isEqualTo(KeyAgreement.class);
 
         INode oid = node.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();

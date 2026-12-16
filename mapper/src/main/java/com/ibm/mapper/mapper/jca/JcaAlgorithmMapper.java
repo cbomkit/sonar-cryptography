@@ -22,17 +22,20 @@ package com.ibm.mapper.mapper.jca;
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Unknown;
-import com.ibm.mapper.model.algorithms.DH;
+import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 public class JcaAlgorithmMapper implements IMapper {
+    private static final String X509_RSA_OID = "2.5.8.1.1";
 
     /** IMPORTANT: order matters here */
     private static final List<IMapper> jcaSpecificAlgorithmMappers =
@@ -64,9 +67,14 @@ public class JcaAlgorithmMapper implements IMapper {
             }
         }
 
-        return switch (str.toUpperCase().trim()) {
-            case "DH", "DIFFIEHELLMAN" -> Optional.of(new DH(detectionLocation));
-            case "RSA" -> Optional.of(new RSA(detectionLocation));
+        return switch (str.trim().toUpperCase(Locale.ROOT)) {
+            // These identifiers name public keys, not issuer signature schemes.
+            case DSA.OID, "OID." + DSA.OID -> Optional.of(new DSA(detectionLocation));
+            case X509_RSA_OID, "OID." + X509_RSA_OID -> {
+                final RSA rsa = new RSA(detectionLocation);
+                rsa.put(new Oid(X509_RSA_OID, detectionLocation));
+                yield Optional.of(rsa);
+            }
             case "EC" ->
                     Optional.of(new Algorithm(str, PublicKeyEncryption.class, detectionLocation));
             default -> {
