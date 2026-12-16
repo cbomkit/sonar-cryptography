@@ -79,7 +79,7 @@ class DotNetPbeParametersTest extends TestBase {
             // iteration count from a local aliasing a const field
             case 2 -> assertScheme(node, "PBES2", "AES-192-CBC", "SHA-384", 600000);
             // the PKCS#12 scheme, not PBES2
-            case 3 -> assertScheme(node, "PKCS12", "DESede168-CBC", "SHA-1", 2048);
+            case 3 -> assertScheme(node, "PKCS12", "3DES-168-CBC", "SHA-1", 2048);
             // created inside rsa.ExportEncryptedPkcs8PrivateKey(...)
             case 4 -> assertScheme(node, "PBES2", "AES-256-CBC", "SHA-512", 210000);
             // keyword arguments written in the reverse of the declared order
@@ -88,7 +88,7 @@ class DotNetPbeParametersTest extends TestBase {
             case 6 -> assertScheme(node, "PBES2", "AES-256-CBC", "SHA-256", null);
             // ExportPkcs12(Pbes2Aes256Sha256): cipher and hash, but no iteration count
             case 7 -> assertScheme(node, "PBES2", "AES-256-CBC", "SHA-256", null);
-            case 8 -> assertScheme(node, "PKCS12", "DESede168-CBC", "SHA-1", null);
+            case 8 -> assertScheme(node, "PKCS12", "3DES-168-CBC", "SHA-1", null);
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }
     }

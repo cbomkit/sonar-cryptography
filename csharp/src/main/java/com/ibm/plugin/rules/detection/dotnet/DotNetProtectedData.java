@@ -79,7 +79,7 @@ import javax.annotation.Nonnull;
  * <p><b>Modeling decision — algorithm identity:</b> DPAPI deliberately does not expose which
  * concrete symmetric algorithm it uses underneath (this has changed across Windows versions and is
  * not selectable by the caller), so translating it as a specific algorithm such as {@code AES} or
- * {@code DESede} would be inventing information that is not present in the source code. Instead,
+ * {@code TripleDES} would be inventing information that is not present in the source code. Instead,
  * following the same precedent as {@code CSharpPRNGContextTranslator}'s {@code "NATIVEPRNG"} (used
  * for .NET's {@code RandomNumberGenerator}, an equally vendor/platform-opaque primitive — see
  * {@link DotNetRandomNumberGenerator}), this file captures the vendor-specific value {@code

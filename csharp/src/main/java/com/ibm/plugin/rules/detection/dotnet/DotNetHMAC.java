@@ -62,13 +62,8 @@ import javax.annotation.Nonnull;
  *
  * <p>The detected value encodes the full class name (e.g., {@code "HMACSHA256"}) so the translator
  * ({@code CSharpMacContextTranslator}) can resolve the inner hash algorithm. {@code MACTripleDES}
- * is translated separately, by reusing the existing {@code DESede} algorithm model reinterpreted
- * "as" a {@code Mac} kind — the same idiom already used elsewhere in this codebase to reinterpret
- * {@code DESede} as a {@code KeyWrap} (see {@code JcaCipherMapper}/{@code BcWrapperMapper}, and the
- * {@code DESede(Class, DESede)} "as-kind" constructor). Note that {@code MACTripleDES} is a plain
- * TripleDES-keyed CBC-MAC construction, which is a distinct (and cryptographically weaker)
- * construction from the NIST {@code CMAC}/OMAC1 standard also present in this codebase's model — it
- * is therefore intentionally <b>not</b> modeled as {@code CMAC}.
+ * is translated as {@code TripleDES} with the {@code Mac} primitive. It is a plain CBC-MAC,
+ * distinct from the NIST {@code CMAC}/OMAC1 construction.
  *
  * <p><b>Known gap — the {@code Key} property setter:</b> none of these classes' {@code Key}
  * property (inherited from {@code HMAC}/{@code KeyedHashAlgorithm}) is modeled as a depending rule
@@ -103,8 +98,6 @@ public final class DotNetHMAC extends DetectionRuleSet<CSharpTree> {
 
     // new MACTripleDES() / new MACTripleDES(byte[] key) / new MACTripleDES(string algName, byte[]
     // key)
-    // Not an HMAC subclass (see class javadoc); modeled as a distinct MAC value, resolved to
-    // DESede-as-Mac by CSharpMacContextTranslator.
     private static final IDetectionRule<CSharpTree> MAC_TRIPLE_DES =
             new DetectionRuleBuilder<CSharpTree>()
                     .createDetectionRule()

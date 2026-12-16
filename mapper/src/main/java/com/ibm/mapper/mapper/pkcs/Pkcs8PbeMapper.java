@@ -27,7 +27,6 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Oid;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.PBES2;
 import com.ibm.mapper.model.algorithms.PBKDF2;
@@ -36,6 +35,7 @@ import com.ibm.mapper.model.algorithms.RC2;
 import com.ibm.mapper.model.algorithms.RC4;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.Scrypt;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Map;
@@ -118,8 +118,10 @@ public final class Pkcs8PbeMapper implements IMapper {
                 switch (schemeOid) {
                     case "1.2.840.113549.1.12.1.1" -> new RC4(128, location);
                     case "1.2.840.113549.1.12.1.2" -> new RC4(40, location);
-                    case "1.2.840.113549.1.12.1.3" -> new DESede(168, new CBC(location), location);
-                    case "1.2.840.113549.1.12.1.4" -> new DESede(112, new CBC(location), location);
+                    case "1.2.840.113549.1.12.1.3" ->
+                            new TripleDES(168, new CBC(location), location);
+                    case "1.2.840.113549.1.12.1.4" ->
+                            new TripleDES(112, new CBC(location), location);
                     case "1.2.840.113549.1.12.1.5" -> new RC2(128, new CBC(location), location);
                     case "1.2.840.113549.1.12.1.6" -> new RC2(40, new CBC(location), location);
                     default -> null;

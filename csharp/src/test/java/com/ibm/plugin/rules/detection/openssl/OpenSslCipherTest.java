@@ -62,20 +62,20 @@ class OpenSslCipherTest extends TestBase {
                         "AES-256-GCM", // inline, as an argument of EVP_EncryptInit_ex
                         "AES-128-CBC", // the same, qualified with the P/Invoke holder
                         "ChaCha20-Poly1305", // held in a local first
-                        "DESede168-CBC", // ede3 is three-key Triple DES
-                        "DESede112-CBC", // ede is two-key
+                        "3DES-168-CBC", // ede3 is three-key Triple DES
+                        "3DES-112-CBC", // ede is two-key
                         "RC4", // key length settable later, so none is claimed
                         "RC4-40", // the export variant names its own
                         "AES-192-CFB8", // the feedback width is in the name
                         "AES-256-WRAP", // key wrap
                         "DES-56-ECB", // the 56 bits are the mapper's, not the name's
                         "AES-256-GCM", // EVP_CIPHER_fetch("AES-256-GCM")
-                        "DESede168-CBC", // EVP_get_cipherbyname("DES-EDE3-CBC")
+                        "3DES-168-CBC", // EVP_get_cipherbyname("DES-EDE3-CBC")
                         "AES-128-CBC", // EVP_CIPHER_fetch("aes128"), an alias OpenSSL registers
                         "RC5-CBC", // RC5 takes a key of variable length
                         "DESX-184-CBC", // DES-X, its own cipher
                         "AES-256-CBC-HMAC-SHA1", // the stitched cipher, AES-CBC with HMAC-SHA1
-                        "DESede168-CBC", // EVP_get_cipherbyname("des3"), an alias
+                        "3DES-168-CBC", // EVP_get_cipherbyname("des3"), an alias
                         "IDEA-CBC"); // the 128-bit key is not in the name
     }
 

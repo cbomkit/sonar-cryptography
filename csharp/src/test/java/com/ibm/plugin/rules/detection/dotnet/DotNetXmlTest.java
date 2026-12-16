@@ -100,7 +100,7 @@ class DotNetXmlTest extends TestBase {
             // encryptionMethod.KeyAlgorithm = EncryptedXml.XmlEncTripleDESUrl: no key length stated
             case 9 -> {
                 assertThat(node.getKind()).isEqualTo(BlockCipher.class);
-                assertThat(node.asString()).isEqualTo("DESede-CBC");
+                assertThat(node.asString()).isEqualTo("3DES-CBC");
                 assertChild(node, Mode.class, "CBC");
             }
             // signedXml.SignedInfo.SignatureMethod = SignedXml.XmlDsigRSASHA256Url

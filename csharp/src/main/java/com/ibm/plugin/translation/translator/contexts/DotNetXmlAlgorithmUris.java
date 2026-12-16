@@ -24,7 +24,6 @@ import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DES;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.HMAC;
@@ -33,6 +32,7 @@ import com.ibm.mapper.model.algorithms.RIPEMD;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.padding.OAEP;
@@ -118,11 +118,8 @@ public final class DotNetXmlAlgorithmUris {
             case XMLENC + "aes256-cbc", "XmlEncAES256Url" ->
                     Optional.of(new AES(256, new CBC(location), location));
             // No key length is stated, so none is claimed.
-            case XMLENC + "tripledes-cbc", "XmlEncTripleDESUrl" -> {
-                final DESede node = new DESede(location);
-                node.put(new CBC(location));
-                yield Optional.of(node);
-            }
+            case XMLENC + "tripledes-cbc", "XmlEncTripleDESUrl" ->
+                    Optional.of(new TripleDES(new CBC(location), location));
             case XMLENC + "des-cbc", "XmlEncDESUrl" ->
                     Optional.of(new DES(new CBC(location), location));
             case XMLENC + "rsa-1_5", "XmlEncRSA15Url" -> {

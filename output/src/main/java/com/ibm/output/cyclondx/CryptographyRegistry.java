@@ -113,7 +113,6 @@ final class CryptographyRegistry {
             case "x25519", "x448", "XDH" -> "ECDH";
             case "Ed25519", "Ed448" -> "EdDSA";
             case "SHAKE", "cSHAKE", "KMAC", "ParallelHash", "TupleHash" -> "SHA-3";
-            case "DESede" -> "3DES";
             case "BLAKE2b", "BLAKE2bp", "BLAKE2s", "BLAKE2sp", "BLAKE2X" -> "BLAKE2";
             case "HashML-DSA" -> "ML-DSA";
             case "HashSLH-DSA" -> "SLH-DSA";

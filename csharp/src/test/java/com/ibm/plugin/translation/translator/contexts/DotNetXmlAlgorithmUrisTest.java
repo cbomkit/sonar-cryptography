@@ -103,7 +103,7 @@ class DotNetXmlAlgorithmUrisTest {
         assertEncryption("AES-128-CBC", XMLENC + "aes128-cbc", "XmlEncAES128Url");
         assertEncryption("AES-192-CBC", XMLENC + "aes192-cbc", "XmlEncAES192Url");
         assertEncryption("AES-256-CBC", XMLENC + "aes256-cbc", "XmlEncAES256Url");
-        assertEncryption("DESede-CBC", XMLENC + "tripledes-cbc", "XmlEncTripleDESUrl");
+        assertEncryption("3DES-CBC", XMLENC + "tripledes-cbc", "XmlEncTripleDESUrl");
         assertEncryption("DES-56-CBC", XMLENC + "des-cbc", "XmlEncDESUrl");
         assertEncryption("RSA-OAEP", XMLENC + "rsa-oaep-mgf1p", "XmlEncRSAOAEPUrl");
     }

@@ -27,7 +27,6 @@ import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.DES;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.RC2;
 import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.mode.CFB;
@@ -96,10 +95,7 @@ public final class DotNetFeedbackSizeReorganizer {
         final Integer bits;
         if (cipher instanceof AES) {
             bits = 128;
-        } else if (cipher instanceof DES
-                || cipher instanceof DESede
-                || cipher instanceof TripleDES
-                || cipher instanceof RC2) {
+        } else if (cipher instanceof DES || cipher instanceof TripleDES || cipher instanceof RC2) {
             bits = 64;
         } else {
             return Optional.empty();

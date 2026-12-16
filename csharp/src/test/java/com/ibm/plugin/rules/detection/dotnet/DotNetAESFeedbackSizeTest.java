@@ -58,7 +58,7 @@ class DotNetAESFeedbackSizeTest extends TestBase {
                         "AES-128-CFB mode=CFB block=128 oid=2.16.840.1.101.3.4.1.4",
                         // Known gap: the feedback argument of EncryptCfb is not read
                         "AES-128-CFB-None mode=CFB block=128 oid=2.16.840.1.101.3.4.1.4",
-                        "DESede-CFB8 mode=CFB8 block=64 oid=-",
+                        "3DES-CFB8 mode=CFB8 block=64 oid=-",
                         // without a CFB or OFB mode, .NET ignores the feedback size
                         "AES-128 mode=- block=128 oid=2.16.840.1.101.3.4.1");
     }

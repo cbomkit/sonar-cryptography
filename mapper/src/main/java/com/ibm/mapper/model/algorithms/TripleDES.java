@@ -24,28 +24,19 @@ import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.KeyWrap;
+import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /**
- * <h2>{@value #NAME}</h2>
- *
- * <p>Default is EDE mode
- *
- * <h3>Specification</h3>
- *
- * <ul>
- * </ul>
- *
- * <h3>Other Names and Related Standards</h3>
- *
- * <ul>
- *   <li>TripleDES
- * </ul>
+ * Triple DES (DESede, TDES). The registry name is {@code 3DES[-keyLength][-mode]}; padding is
+ * recorded separately. The primitive distinguishes a block cipher, a key wrap and a MAC.
  */
-public final class TripleDES extends Algorithm implements BlockCipher {
+public sealed class TripleDES extends Algorithm implements BlockCipher, KeyWrap, Mac
+        permits DESede {
     private static final String NAME = "3DES";
 
     @Override
@@ -54,7 +45,13 @@ public final class TripleDES extends Algorithm implements BlockCipher {
     }
 
     public TripleDES(@Nonnull DetectionLocation detectionLocation) {
-        super(NAME, BlockCipher.class, detectionLocation);
+        this(BlockCipher.class, detectionLocation);
+    }
+
+    public TripleDES(
+            @Nonnull Class<? extends IPrimitive> asKind,
+            @Nonnull DetectionLocation detectionLocation) {
+        super(NAME, asKind, detectionLocation);
         this.put(BlockSize.ofDefault(64, detectionLocation));
     }
 

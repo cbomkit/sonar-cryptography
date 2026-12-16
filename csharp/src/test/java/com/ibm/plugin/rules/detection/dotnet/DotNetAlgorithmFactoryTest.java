@@ -117,7 +117,7 @@ class DotNetAlgorithmFactoryTest extends TestBase {
                 assertThat(detectionStore.getDetectionValueContext())
                         .isInstanceOf(CipherContext.class);
                 assertThat(value.asString()).isEqualTo("3DES");
-                assertThat(node.asString()).isEqualTo("DESede");
+                assertThat(node.asString()).isEqualTo("3DES");
             }
             case 3 -> {
                 assertThat(detectionStore.getDetectionValueContext())
@@ -190,7 +190,7 @@ class DotNetAlgorithmFactoryTest extends TestBase {
                 assertThat(detectionStore.getDetectionValueContext())
                         .isInstanceOf(MacContext.class);
                 assertThat(value.asString()).isEqualTo("MACTripleDES");
-                assertThat(node.asString()).isEqualTo("DESede");
+                assertThat(node.asString()).isEqualTo("3DES");
             }
             case 11 -> {
                 assertThat(detectionStore.getDetectionValueContext())

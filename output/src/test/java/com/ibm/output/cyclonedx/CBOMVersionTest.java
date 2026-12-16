@@ -25,6 +25,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
+import com.ibm.mapper.mapper.jca.JcaCipherMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
@@ -88,9 +89,13 @@ class CBOMVersionTest {
     @Test
     void directConstructionUsesTheLatestSupportedMapping() throws Exception {
         final CBOMOutputFile output = new CBOMOutputFile();
-        output.add(List.of(new AES(KeyWrap.class, LOCATION)));
+        output.add(
+                List.of(
+                        new AES(KeyWrap.class, LOCATION),
+                        new JcaCipherMapper().parse("DESedeWrap", LOCATION).orElseThrow()));
         final JsonNode report = save(output, CBOMOptions.SUPPORTED_VERSIONS.getLast());
         assertThat(algorithm(report, "AES").required("primitive").asText()).isEqualTo("key-wrap");
+        assertThat(algorithm(report, "3DES").required("primitive").asText()).isEqualTo("key-wrap");
     }
 
     @ParameterizedTest

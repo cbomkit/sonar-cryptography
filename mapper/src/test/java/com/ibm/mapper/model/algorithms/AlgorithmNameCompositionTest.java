@@ -92,11 +92,11 @@ class AlgorithmNameCompositionTest {
 
     @Test
     void pkcs12NamesTheCipherBeforeTheDigest() {
-        DESede cipher = new DESede(168, new CBC(TEST), TEST);
+        TripleDES cipher = new TripleDES(168, new CBC(TEST), TEST);
         assertThat(new PKCS12PBE(new SHA(TEST), cipher).asString())
-                .isEqualTo("PKCS12-DESede168-CBC-SHA-1");
+                .isEqualTo("PKCS12-3DES-168-CBC-SHA-1");
         assertThat(new PKCS12PBE(new SHA2(256, TEST), cipher).asString())
-                .isEqualTo("PKCS12-DESede168-CBC-SHA-256");
+                .isEqualTo("PKCS12-3DES-168-CBC-SHA-256");
         assertThat(new PKCS12PBE(new SHA(TEST), new RC4(40, TEST)).asString())
                 .isEqualTo("PKCS12-RC4-40-SHA-1");
     }

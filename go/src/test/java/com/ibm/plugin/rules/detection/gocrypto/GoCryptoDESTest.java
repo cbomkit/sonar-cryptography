@@ -32,6 +32,8 @@ import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.algorithms.DES;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -65,7 +67,9 @@ class GoCryptoDESTest extends TestBase {
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(CipherContext.class);
         IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
         assertThat(value0).isInstanceOf(ValueAction.class);
-        assertThat(value0.asString()).isEqualTo("DES");
+        final boolean triple = findingId == 1;
+        final String keyBits = triple ? "192" : "64";
+        assertThat(value0.asString()).isEqualTo(triple ? "3DES" : "DES");
 
         DetectionStore<GoCheck, Tree, Symbol, GoScanContext> store1 =
                 getStoreOfValueType(KeySize.class, detectionStore.getChildren());
@@ -74,7 +78,7 @@ class GoCryptoDESTest extends TestBase {
         assertThat(store1.getDetectionValueContext()).isInstanceOf(CipherContext.class);
         IValue<Tree> value01 = store1.getDetectionValues().get(0);
         assertThat(value01).isInstanceOf(KeySize.class);
-        assertThat(value01.asString()).isEqualTo("64");
+        assertThat(value01.asString()).isEqualTo(keyBits);
 
         /*
          * Translation
@@ -83,9 +87,10 @@ class GoCryptoDESTest extends TestBase {
 
         // BlockCipher
         INode blockCipherNode = nodes.get(0);
+        assertThat(blockCipherNode).isExactlyInstanceOf(triple ? TripleDES.class : DES.class);
         assertThat(blockCipherNode.getKind()).isEqualTo(BlockCipher.class);
         assertThat(blockCipherNode.getChildren()).hasSize(2);
-        assertThat(blockCipherNode.asString()).isEqualTo("DES-64");
+        assertThat(blockCipherNode.asString()).isEqualTo(triple ? "3DES-192" : "DES-64");
 
         // BlockSize under BlockCipher
         INode blockSizeNode = blockCipherNode.getChildren().get(BlockSize.class);
@@ -97,6 +102,6 @@ class GoCryptoDESTest extends TestBase {
         INode keyLengthNode = blockCipherNode.getChildren().get(KeyLength.class);
         assertThat(keyLengthNode).isNotNull();
         assertThat(keyLengthNode.getChildren()).isEmpty();
-        assertThat(keyLengthNode.asString()).isEqualTo("64");
+        assertThat(keyLengthNode.asString()).isEqualTo(keyBits);
     }
 }

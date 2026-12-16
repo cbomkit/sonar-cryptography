@@ -28,10 +28,10 @@ import com.ibm.mapper.model.Unknown;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.Aria;
 import com.ibm.mapper.model.algorithms.Camellia;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.Kalyna;
 import com.ibm.mapper.model.algorithms.RC2;
 import com.ibm.mapper.model.algorithms.SEED;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.algorithms.gost.CryptoPro;
 import com.ibm.mapper.model.algorithms.gost.GOST28147;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -62,8 +62,7 @@ public class BcWrapperMapper implements IMapper {
             case "CamelliaWrapEngine" ->
                     Optional.of(new Camellia(KeyWrap.class, new Camellia(detectionLocation)));
             case "CryptoProWrapEngine" -> Optional.of(new CryptoPro(detectionLocation));
-            case "DESedeWrapEngine" ->
-                    Optional.of(new DESede(KeyWrap.class, new DESede(detectionLocation)));
+            case "DESedeWrapEngine" -> Optional.of(new TripleDES(KeyWrap.class, detectionLocation));
             case "GOST28147WrapEngine" ->
                     Optional.of(new GOST28147(KeyWrap.class, new GOST28147(detectionLocation)));
             case "RC2WrapEngine" -> Optional.of(new RC2(KeyWrap.class, new RC2(detectionLocation)));

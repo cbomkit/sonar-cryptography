@@ -29,7 +29,6 @@ import com.ibm.mapper.model.algorithms.Aria;
 import com.ibm.mapper.model.algorithms.Blowfish;
 import com.ibm.mapper.model.algorithms.Camellia;
 import com.ibm.mapper.model.algorithms.DES;
-import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.IDEA;
 import com.ibm.mapper.model.algorithms.Kalyna;
 import com.ibm.mapper.model.algorithms.LEA;
@@ -42,6 +41,7 @@ import com.ibm.mapper.model.algorithms.SM4;
 import com.ibm.mapper.model.algorithms.Serpent;
 import com.ibm.mapper.model.algorithms.Skipjack;
 import com.ibm.mapper.model.algorithms.Threefish;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.algorithms.Twofish;
 import com.ibm.mapper.model.algorithms.cast.CAST128;
 import com.ibm.mapper.model.algorithms.cast.CAST256;
@@ -86,7 +86,7 @@ public class BcBlockCipherEngineMapper implements IMapper {
                     Optional.of(new Camellia(asKind, new Camellia(detectionLocation)));
             case "CAST5Engine" -> Optional.of(new CAST128(asKind, new CAST128(detectionLocation)));
             case "CAST6Engine" -> Optional.of(new CAST256(asKind, new CAST256(detectionLocation)));
-            case "DESedeEngine" -> Optional.of(new DESede(asKind, new DESede(detectionLocation)));
+            case "DESedeEngine" -> Optional.of(new TripleDES(asKind, detectionLocation));
             case "DESEngine" -> Optional.of(new DES(asKind, new DES(detectionLocation)));
             case "DSTU7624Engine" -> Optional.of(new Kalyna(asKind, new Kalyna(detectionLocation)));
             case "GOST28147Engine" ->

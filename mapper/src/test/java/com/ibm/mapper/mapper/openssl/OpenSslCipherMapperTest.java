@@ -26,6 +26,7 @@ import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.StreamCipher;
@@ -50,6 +51,7 @@ class OpenSslCipherMapperTest {
     private static final Map<String, Class<? extends INode>> KINDS =
             Map.of(
                     "BlockCipher", BlockCipher.class,
+                    "KeyWrap", KeyWrap.class,
                     "StreamCipher", StreamCipher.class,
                     "AuthenticatedEncryption", AuthenticatedEncryption.class);
 
@@ -164,19 +166,19 @@ class OpenSslCipherMapperTest {
         "EVP_des_cfb64, DES-56-CFB, BlockCipher",
         "EVP_des_cfb8, DES-56-CFB8, BlockCipher",
         "EVP_des_ecb, DES-56-ECB, BlockCipher",
-        "EVP_des_ede, DESede112-ECB, BlockCipher",
-        "EVP_des_ede3, DESede168-ECB, BlockCipher",
-        "EVP_des_ede3_cbc, DESede168-CBC, BlockCipher",
-        "EVP_des_ede3_cfb1, DESede168-CFB1, BlockCipher",
-        "EVP_des_ede3_cfb64, DESede168-CFB, BlockCipher",
-        "EVP_des_ede3_cfb8, DESede168-CFB8, BlockCipher",
-        "EVP_des_ede3_ecb, DESede168-ECB, BlockCipher",
-        "EVP_des_ede3_ofb, DESede168-OFB, BlockCipher",
-        "EVP_des_ede3_wrap, DESede168-WRAP, BlockCipher",
-        "EVP_des_ede_cbc, DESede112-CBC, BlockCipher",
-        "EVP_des_ede_cfb64, DESede112-CFB, BlockCipher",
-        "EVP_des_ede_ecb, DESede112-ECB, BlockCipher",
-        "EVP_des_ede_ofb, DESede112-OFB, BlockCipher",
+        "EVP_des_ede, 3DES-112-ECB, BlockCipher",
+        "EVP_des_ede3, 3DES-168-ECB, BlockCipher",
+        "EVP_des_ede3_cbc, 3DES-168-CBC, BlockCipher",
+        "EVP_des_ede3_cfb1, 3DES-168-CFB1, BlockCipher",
+        "EVP_des_ede3_cfb64, 3DES-168-CFB, BlockCipher",
+        "EVP_des_ede3_cfb8, 3DES-168-CFB8, BlockCipher",
+        "EVP_des_ede3_ecb, 3DES-168-ECB, BlockCipher",
+        "EVP_des_ede3_ofb, 3DES-168-OFB, BlockCipher",
+        "EVP_des_ede3_wrap, 3DES-168-WRAP, KeyWrap",
+        "EVP_des_ede_cbc, 3DES-112-CBC, BlockCipher",
+        "EVP_des_ede_cfb64, 3DES-112-CFB, BlockCipher",
+        "EVP_des_ede_ecb, 3DES-112-ECB, BlockCipher",
+        "EVP_des_ede_ofb, 3DES-112-OFB, BlockCipher",
         "EVP_des_ofb, DES-56-OFB, BlockCipher",
         "EVP_desx_cbc, DESX-184-CBC, BlockCipher",
         "EVP_idea_cbc, IDEA-CBC, BlockCipher",
@@ -248,11 +250,11 @@ class OpenSslCipherMapperTest {
         "ARIA192, ARIA-192-CBC",
         "camellia256, CAMELLIA-256-CBC",
         "DES, DES-56-CBC",
-        "DES3, DESede168-CBC",
-        "des-ede3, DESede168-ECB",
-        "DES-EDE, DESede112-ECB",
-        "id-smime-alg-CMS3DESwrap, DESede168-WRAP",
-        "des3-wrap, DESede168-WRAP",
+        "DES3, 3DES-168-CBC",
+        "des-ede3, 3DES-168-ECB",
+        "DES-EDE, 3DES-112-ECB",
+        "id-smime-alg-CMS3DESwrap, 3DES-168-WRAP",
+        "des3-wrap, 3DES-168-WRAP",
         "DESX, DESX-184-CBC",
         "SM4, SM4-CBC",
         "SM4-OFB128, SM4-OFB",
@@ -335,7 +337,7 @@ class OpenSslCipherMapperTest {
     @CsvSource({
         "aes128, AES-128-CBC",
         "id-aes256-GCM, AES-256-GCM",
-        "DES3, DESede168-CBC",
+        "DES3, 3DES-168-CBC",
         "SM4-OFB128, SM4-OFB",
         "IDEA-CFB64, IDEA-CFB",
         "RC4-HMAC-MD5, RC4-HMAC-MD5"

@@ -87,7 +87,7 @@ class DotNetHMACTest extends TestBase {
             case 7 -> assertHmac(node, "HMAC-SHA3-384", "SHA3-384", null);
             case 8 -> assertHmac(node, "HMAC-SHA3-512", "SHA3-512", null);
             // MACTripleDES is not an HMAC; it translates to Triple DES used as a MAC
-            case 9 -> assertHmac(node, "DESede", null, null);
+            case 9 -> assertHmac(node, "3DES", null, null);
             // new HMACSHA256(new byte[32])
             case 10 -> assertHmac(node, "HMAC-SHA-256", "SHA-256", 256);
             // a byte[64] key through a local
@@ -95,7 +95,7 @@ class DotNetHMACTest extends TestBase {
             // a byte[16] key through a readonly field
             case 12 -> assertHmac(node, "HMAC-SHA-256", "SHA-256", 128);
             // new MACTripleDES(new byte[24]): a 192-bit Triple DES key
-            case 13 -> assertHmac(node, "DESede192", null, 192);
+            case 13 -> assertHmac(node, "3DES-192", null, 192);
             // a key read from the environment: no key length may be reported
             case 14 -> assertHmac(node, "HMAC-SHA-256", "SHA-256", null);
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
