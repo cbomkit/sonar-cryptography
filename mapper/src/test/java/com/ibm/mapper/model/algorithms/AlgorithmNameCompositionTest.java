@@ -91,6 +91,27 @@ class AlgorithmNameCompositionTest {
     }
 
     @Test
+    void pkcs12NamesTheCipherBeforeTheDigest() {
+        DESede cipher = new DESede(168, new CBC(TEST), TEST);
+        assertThat(new PKCS12PBE(new SHA(TEST), cipher).asString())
+                .isEqualTo("PKCS12-DESede168-CBC-SHA-1");
+        assertThat(new PKCS12PBE(new SHA2(256, TEST), cipher).asString())
+                .isEqualTo("PKCS12-DESede168-CBC-SHA-256");
+        assertThat(new PKCS12PBE(new SHA(TEST), new RC4(40, TEST)).asString())
+                .isEqualTo("PKCS12-RC4-40-SHA-1");
+    }
+
+    @Test
+    void pkcs12NamesOnlyKnownParameters() {
+        PKCS12PBE scheme = new PKCS12PBE(TEST);
+        assertThat(scheme.asString()).isEqualTo("PKCS12");
+        scheme.put(new RC2(40, new CBC(TEST), TEST));
+        assertThat(scheme.asString()).isEqualTo("PKCS12-RC2-40-CBC");
+        scheme.put(new HMAC(new SHA(TEST)));
+        assertThat(scheme.asString()).isEqualTo("PKCS12-RC2-40-CBC-HMAC-SHA-1");
+    }
+
+    @Test
     void chaCha20JoinsMacPoly1305WithHyphen() {
         ChaCha20 c = new ChaCha20(TEST);
         c.put(new Poly1305(Mac.class, new Poly1305(TEST)));

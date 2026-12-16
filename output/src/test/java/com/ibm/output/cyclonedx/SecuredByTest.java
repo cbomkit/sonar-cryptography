@@ -24,8 +24,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PasswordBasedEncryption;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
@@ -34,11 +36,15 @@ import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.ChaCha20Poly1305;
+import com.ibm.mapper.model.algorithms.DESede;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.PBES2;
 import com.ibm.mapper.model.algorithms.PBKDF2;
+import com.ibm.mapper.model.algorithms.PKCS12PBE;
+import com.ibm.mapper.model.algorithms.RC2;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CTR;
@@ -101,6 +107,25 @@ class SecuredByTest {
         assertThat(dependsOn(document, kdf)).containsExactly(hmac.required("bom-ref").asText());
         assertThat(dependsOn(document, hmac))
                 .containsExactly(named(document, "SHA-256").required("bom-ref").asText());
+        assertReferencesResolve(document);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void keepsEachKeyLinkedToItsOwnPkcs12Scheme(Version version) throws Exception {
+        DetectionLocation first = new DetectionLocation("keys/a.pem");
+        DetectionLocation second = new DetectionLocation("keys/b.pem");
+        String tripleDesOid = "1.2.840.113549.1.12.1.3";
+        String rc2Oid = "1.2.840.113549.1.12.1.6";
+        PrivateKey a = pkcs12Key(new DESede(168, new CBC(first), first), tripleDesOid);
+        PrivateKey b = pkcs12Key(new RC2(40, new CBC(second), second), rc2Oid);
+
+        JsonNode document = document(version, a, b);
+
+        assertPkcs12Protection(document, a, "DESede168-CBC", tripleDesOid);
+        assertPkcs12Protection(document, b, "RC2-40-CBC", rc2Oid);
         assertReferencesResolve(document);
     }
 
@@ -277,6 +302,25 @@ class SecuredByTest {
         scheme.put(new PBKDF2(new HMAC(new SHA2(256, KEY_LOCATION))));
         scheme.put(new AES(256, new CBC(KEY_LOCATION), KEY_LOCATION));
         return scheme;
+    }
+
+    private static PrivateKey pkcs12Key(Cipher cipher, String oid) {
+        DetectionLocation location = cipher.getDetectionContext();
+        PKCS12PBE scheme = new PKCS12PBE(new SHA(location), cipher);
+        scheme.put(new Oid(oid, location));
+        return new PrivateKey(location, "PKCS#8", null, new SecuredBy(scheme));
+    }
+
+    private void assertPkcs12Protection(
+            JsonNode document, PrivateKey key, String cipherName, String oid) {
+        JsonNode scheme = named(document, "PKCS12-" + cipherName + "-SHA-1");
+        assertThat(rcm(component(document, key)).at("/securedBy/algorithmRef").asText())
+                .isEqualTo(scheme.required("bom-ref").asText());
+        assertThat(scheme.at("/cryptoProperties/oid").asText()).isEqualTo(oid);
+        assertThat(dependsOn(document, scheme))
+                .containsExactlyInAnyOrder(
+                        named(document, cipherName).required("bom-ref").asText(),
+                        named(document, "SHA-1").required("bom-ref").asText());
     }
 
     private static PrivateKey openSshKey(BCryptPBKDF kdf, Algorithm cipher) {
