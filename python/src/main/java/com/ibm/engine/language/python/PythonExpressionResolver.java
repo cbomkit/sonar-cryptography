@@ -19,6 +19,7 @@
  */
 package com.ibm.engine.language.python;
 
+import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -28,6 +29,7 @@ import org.sonar.plugins.python.api.tree.AnnotatedAssignment;
 import org.sonar.plugins.python.api.tree.ArgList;
 import org.sonar.plugins.python.api.tree.AssignmentStatement;
 import org.sonar.plugins.python.api.tree.CallExpression;
+import org.sonar.plugins.python.api.tree.DelStatement;
 import org.sonar.plugins.python.api.tree.Expression;
 import org.sonar.plugins.python.api.tree.ExpressionList;
 import org.sonar.plugins.python.api.tree.FunctionDef;
@@ -79,8 +81,7 @@ final class PythonExpressionResolver {
                 return Optional.of(name);
             }
 
-            // Sonar records ordinary reads as OTHER. Only the definition can supply a value.
-            Usage definition = getOnlyUsageExcluding(symbol, Usage.Kind.OTHER);
+            Usage definition = definitionAt(definitions(symbol), name);
             if (definition == null) {
                 return Optional.empty();
             }
@@ -101,6 +102,95 @@ final class PythonExpressionResolver {
             current = source.get();
         }
         return Optional.empty();
+    }
+
+    /** Sonar records a deleted name as OTHER, just like a read. It ends a binding instead. */
+    @Nonnull
+    static List<Usage> definitions(@Nonnull Symbol symbol) {
+        return symbol.usages().stream()
+                .filter(usage ->
+                        usage.kind() != Usage.Kind.OTHER
+                                || usage.tree() instanceof Name name
+                                        && skipEnclosingParentheses(name).parent()
+                                                instanceof DelStatement)
+                .toList();
+    }
+
+    /**
+     * Find the last binding before this read, irrespective of the order Sonar reports usages.
+     * Select the write before trying to resolve it: an unknown or conditional overwrite must never
+     * expose an earlier value.
+     */
+    @Nullable static Usage definitionAt(@Nonnull List<Usage> writes, @Nonnull Name use) {
+        if (writes.size() == 1) {
+            return writes.getFirst();
+        }
+
+        Tree scope = scopeOf(use);
+        Usage latest = null;
+        for (Usage write : writes) {
+            // Source order does not tell us when a closure runs.
+            if (scopeOf(write.tree()) != scope || write.kind() == Usage.Kind.GLOBAL_DECLARATION) {
+                return null;
+            }
+            Tree statement = bindingStatement(write);
+            if (!precedes(statement, use)) {
+                // A later write in the same loop may precede the read on the next iteration.
+                if (sharesLoop(write.tree(), use, scope)) {
+                    return null;
+                }
+                continue;
+            }
+            if (latest == null || precedes(latest.tree(), write.tree())) {
+                latest = write;
+            }
+        }
+        if (latest == null) {
+            return null;
+        }
+        // An uncertain alias can invalidate an attribute but cannot establish its value.
+        return switch (latest.kind()) {
+            case ASSIGNMENT_LHS -> inEnclosingBlock(bindingStatement(latest), use) ? latest : null;
+            case PARAMETER, IMPORT -> latest;
+            default -> null;
+        };
+    }
+
+    /** The old binding is still visible while evaluating the right-hand side of x = f(x). */
+    @Nonnull
+    private static Tree bindingStatement(@Nonnull Usage write) {
+        Tree parent = write.tree().parent();
+        if (parent instanceof ExpressionList targets
+                && targets.parent() instanceof AssignmentStatement assignment) {
+            return assignment;
+        }
+        return parent instanceof AnnotatedAssignment ? parent : write.tree();
+    }
+
+    @Nonnull
+    private static Tree scopeOf(@Nonnull Tree tree) {
+        Tree current = tree;
+        while (current.parent() != null
+                && !current.is(
+                        Tree.Kind.FUNCDEF,
+                        Tree.Kind.LAMBDA,
+                        Tree.Kind.CLASSDEF,
+                        Tree.Kind.GENERATOR_EXPR)) {
+            current = current.parent();
+        }
+        return current;
+    }
+
+    private static boolean sharesLoop(@Nonnull Tree write, @Nonnull Name use, @Nonnull Tree scope) {
+        for (Tree ancestor = use.parent();
+                ancestor != null && ancestor != scope;
+                ancestor = ancestor.parent()) {
+            if (ancestor.is(Tree.Kind.FOR_STMT, Tree.Kind.WHILE_STMT)
+                    && isAncestor(ancestor, write)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @Nonnull
@@ -128,8 +218,12 @@ final class PythonExpressionResolver {
 
     /** A definition inside a branch does not establish a value after the branch. */
     static boolean inEnclosingBlock(@Nonnull Tree statement, @Nonnull Tree use) {
-        for (Tree current = use.parent(); current != null; current = current.parent()) {
-            if (current == statement.parent()) {
+        return isAncestor(statement.parent(), use);
+    }
+
+    private static boolean isAncestor(@Nullable Tree ancestor, @Nonnull Tree tree) {
+        for (Tree current = tree.parent(); current != null; current = current.parent()) {
+            if (current == ancestor) {
                 return true;
             }
         }

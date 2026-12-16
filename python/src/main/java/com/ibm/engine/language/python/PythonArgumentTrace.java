@@ -19,6 +19,8 @@
  */
 package com.ibm.engine.language.python;
 
+import static com.ibm.engine.language.python.PythonExpressionResolver.definitionAt;
+import static com.ibm.engine.language.python.PythonExpressionResolver.definitions;
 import static com.ibm.engine.language.python.PythonExpressionResolver.inEnclosingBlock;
 import static com.ibm.engine.language.python.PythonExpressionResolver.precedes;
 import static com.ibm.engine.language.python.PythonExpressionResolver.skipEnclosingParentheses;
@@ -216,19 +218,27 @@ public final class PythonArgumentTrace {
     @Nonnull
     private static List<Name> references(@Nonnull Expression source, @Nonnull Tree use) {
         List<Name> references = new ArrayList<>();
-        Set<Symbol> visited = new HashSet<>();
-        Queue<Symbol> aliases = new ArrayDeque<>();
+        // Track assignment targets, not just symbols. A later binding of the same name
+        // starts a different lifetime, including for writes through a list alias.
+        Set<Name> visited = new HashSet<>();
+        Queue<Name> aliases = new ArrayDeque<>();
         addAliases(source, aliases);
         while (!aliases.isEmpty()) {
-            Symbol symbol = aliases.remove();
-            if (!visited.add(symbol)) {
+            Name alias = aliases.remove();
+            Symbol symbol = alias.symbol();
+            if (symbol == null || !visited.add(alias)) {
                 continue;
             }
+            List<Usage> writes = definitions(symbol);
             for (Usage usage : symbol.usages()) {
                 if (usage.kind() == Usage.Kind.OTHER
                         && usage.tree() instanceof Name name
-                        && precedes(source, name)
+                        && precedes(alias, name)
                         && precedes(name, use)) {
+                    Usage binding = definitionAt(writes, name);
+                    if (binding != null && binding.tree() != alias) {
+                        continue;
+                    }
                     references.add(name);
                     addAliases(name, aliases);
                 }
@@ -237,7 +247,7 @@ public final class PythonArgumentTrace {
         return references;
     }
 
-    private static void addAliases(@Nonnull Expression expression, @Nonnull Queue<Symbol> aliases) {
+    private static void addAliases(@Nonnull Expression expression, @Nonnull Queue<Name> aliases) {
         Expression value = skipEnclosingParentheses(expression);
         while (value.parent() instanceof ConditionalExpression choice) {
             value = skipEnclosingParentheses(choice);
@@ -255,9 +265,9 @@ public final class PythonArgumentTrace {
         }
     }
 
-    private static void addName(@Nonnull Expression target, @Nonnull Queue<Symbol> aliases) {
-        if (target instanceof Name name && name.symbol() != null) {
-            aliases.add(name.symbol());
+    private static void addName(@Nonnull Expression target, @Nonnull Queue<Name> aliases) {
+        if (target instanceof Name name) {
+            aliases.add(name);
         }
     }
 }

@@ -45,3 +45,24 @@ def rebound_alias(other):
     Client().connect(context=ctx)  # Noncompliant {{default(-) min=- max=ssl.TLSVersion.TLSv1_2}}
     del ctx.maximum_version
     Client().connect(context=ctx)  # Noncompliant {{default(-) min=- max=-}}
+
+
+def separate_aliases(other):
+    ctx = s.create_default_context()
+    alias = other
+    alias = ctx
+    alias.minimum_version = s.TLSVersion.TLSv1_2
+    alias = s.create_default_context()
+    alias.minimum_version = s.TLSVersion.TLSv1_3
+    Client().connect(context=ctx)  # Noncompliant {{default(-) min=ssl.TLSVersion.TLSv1_2 max=-}}
+    Client().connect(context=alias)  # Noncompliant {{default(-) min=ssl.TLSVersion.TLSv1_3 max=-}}
+
+
+def conditional_alias(other, enabled):
+    ctx = s.create_default_context()
+    ctx.minimum_version = ctx.maximum_version = s.TLSVersion.TLSv1_2
+    alias = ctx
+    if enabled:
+        alias = other
+    alias.minimum_version = s.TLSVersion.TLSv1_3
+    Client().connect(context=ctx)  # Noncompliant {{default(-) min=- max=ssl.TLSVersion.TLSv1_2}}

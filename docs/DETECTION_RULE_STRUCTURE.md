@@ -176,10 +176,13 @@ new DetectionRuleBuilder<Tree>()
             new ProtocolContext(Map.of("bound", "max")))));
 ```
 
-The constructor argument is read at construction. Each attribute rule sends its value
-to the supplied factory at the consuming call, even if the tuple was built earlier.
-Imported constants retain their qualified names. Conditional, conflicting or ambiguous
-writes leave that attribute unresolved. See [PythonObjectArgumentTest](../python/src/test/java/com/ibm/engine/language/python/PythonObjectArgumentTest.java).
+For straight-line Python locals, each read uses the assignment in effect at that point.
+For example, after `saved = ctx` and `pair = (ctx, host)`, rebinding `ctx` changes neither
+`saved` nor the object in `pair`. Constructor arguments are read at construction, while
+attribute rules see writes to the selected object up to the consuming call. An unknown
+or ambiguous reassignment never restores an earlier binding. Imported constants retain
+their qualified names. Conditional, conflicting or ambiguous attribute writes leave that
+attribute unresolved. See [PythonObjectArgumentTest](../python/src/test/java/com/ibm/engine/language/python/PythonObjectArgumentTest.java).
 
 The C# binder (`CSharpNamedArgumentBinder`) uses C# named arguments (`Foo.F(a: x, b: y)`) and
 performs the overload resolution the C# frontend has no semantic model for. It fills each declared

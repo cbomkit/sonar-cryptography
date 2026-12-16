@@ -60,7 +60,7 @@ class PyCryptoResolutionTest extends TestBase {
     }
 
     @Test
-    void inlineAndUniquelyAssignedReceiversContributeOnlyTheirOwnActions() {
+    void inlineAndReassignedReceiversContributeOnlyTheirOwnActions() {
         verify("cipher/ReceiverIsolation");
         assertThat(findings)
                 .extracting(INode::asString)
@@ -79,15 +79,12 @@ class PyCryptoResolutionTest extends TestBase {
                     .containsKey(Encrypt.class)
                     .doesNotContainKey(Decrypt.class);
         }
-        for (int index : List.of(1, 3, 5)) {
+        for (int index : List.of(1, 3, 5, 8)) {
             assertThat(findings.get(index).getChildren())
                     .containsKey(Decrypt.class)
                     .doesNotContainKey(Encrypt.class);
         }
-        for (int index : List.of(7, 8)) {
-            assertThat(findings.get(index).getChildren())
-                    .doesNotContainKeys(Encrypt.class, Decrypt.class);
-        }
+        assertThat(findings.get(7).getChildren()).doesNotContainKeys(Encrypt.class, Decrypt.class);
     }
 
     @Test
