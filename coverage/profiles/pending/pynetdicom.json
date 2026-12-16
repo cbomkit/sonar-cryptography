@@ -1,0 +1,67 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "pynetdicom DICOM associations and TLS transport",
+  "reviewedVersions": [
+    "1.0.0", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0",
+    "2.0.0", "2.1.0", "3.0.0"
+  ],
+  "library": "pynetdicom",
+  "language": "python",
+  "artifact": {
+    "ecosystem": "pypi",
+    "coordinates": "pynetdicom"
+  },
+  "typeSelection": "explicit",
+  "packages": [
+    {"name": "pynetdicom.ae", "recursive": false},
+    {"name": "pynetdicom.transport", "recursive": false, "since": "1.2"}
+  ],
+  "families": {
+    "DICOM": ["pynetdicom.ae.ApplicationEntity"]
+  },
+  "explicitTypes": {
+    "pynetdicom.ae.ApplicationEntity": {
+      "family": "DICOM",
+      "methodsOnly": true,
+      "methods": [
+        "associate",
+        {"name": "start", "until": "1.3"},
+        {"name": "start_server", "since": "1.2"},
+        {"name": "make_server", "since": "1.5"}
+      ],
+      "reason": "Public application entity methods that initiate a DICOM association or create a listening server"
+    },
+    "pynetdicom.transport.AssociationSocket": {
+      "family": "DICOM",
+      "since": "1.2",
+      "methodsOnly": true,
+      "methods": ["connect"],
+      "reason": "Wrap the client socket with the TLS context supplied through tls_args when connecting"
+    },
+    "pynetdicom.transport.AssociationServer": {
+      "family": "DICOM",
+      "since": "1.2",
+      "methodsOnly": true,
+      "methods": ["<init>", "get_request"],
+      "reason": "Accept an ssl_context at construction and use it to wrap incoming sockets in get_request"
+    },
+    "pynetdicom.transport.ThreadedAssociationServer": {
+      "family": "DICOM",
+      "since": "1.2",
+      "reason": "Separate server constructor accepting ssl_context; count the inherited get_request only on AssociationServer"
+    }
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Count the defining class once, including calls through its pynetdicom.AE alias. Constructing an application entity does not open a connection.",
+    "Client: since 1.2, AE.associate passes tls_args=(context, server_hostname) to AssociationSocket. Its connect method unpacks the pair (tuple or list) and uses the context to wrap the socket.",
+    "Server: AE.start was available alongside start_server in 1.2 and removed in 1.3. AE.start_server passes ssl_context to AssociationServer or ThreadedAssociationServer, through AE.make_server since 1.5.",
+    "Both server constructors accept ssl_context as the third argument in 1.2 and 1.3 and the fifth since 1.4. AssociationServer.get_request uses it to wrap incoming sockets.",
+    "Cover positional and keyword arguments, inline and assigned contexts, and writes to AssociationSocket.tls_args and AssociationServer.ssl_context. Cribrate counts the calls that apply these settings, not the writes.",
+    "An association or server alone does not establish TLS. Follow contexts from ssl.SSLContext and ssl.create_default_context. Distinguish fixed protocols and equal minimum_version and maximum_version at the call site from defaults or a range of allowed versions.",
+    "User identity negotiation transports opaque credentials or tokens; the library does not sign or verify them."
+  ]
+}
