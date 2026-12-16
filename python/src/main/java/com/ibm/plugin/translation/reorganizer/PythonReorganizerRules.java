@@ -22,7 +22,6 @@ package com.ibm.plugin.translation.reorganizer;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
-import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
@@ -53,8 +52,7 @@ public final class PythonReorganizerRules {
                                 Sign.class, ProbabilisticSignatureScheme.class),
                         SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
                                 Sign.class, Signature.class),
-                        SignatureReorganizer.moveNodesFromUnderFunctionalityUnderNode(
-                                Sign.class, PublicKeyEncryption.class),
+                        // On a mixed-use key the signing parameters belong to Sign, not encryption.
                         SignatureReorganizer.moveNodesFromUnderFunctionalityUnderNode(
                                 Sign.class, Signature.class),
                         SignatureReorganizer.MERGE_SIGNATURE_WITH_PKE_UNDER_PRIVATE_KEY,

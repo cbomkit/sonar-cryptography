@@ -61,8 +61,6 @@ public final class GoReorganizerRules {
                         SignatureReorganizer.moveFunctionalityUnderChildNode(
                                 Verify.class, Signature.class),
                         SignatureReorganizer.moveNodesFromUnderFunctionalityUnderNode(
-                                Sign.class, PublicKeyEncryption.class),
-                        SignatureReorganizer.moveNodesFromUnderFunctionalityUnderNode(
                                 Sign.class, Signature.class),
                         SignatureReorganizer.moveNodesFromUnderFunctionalityUnderNode(
                                 Verify.class, Signature.class),
