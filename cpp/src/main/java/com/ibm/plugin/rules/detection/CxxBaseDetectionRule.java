@@ -106,7 +106,7 @@ public abstract class CxxBaseDetectionRule extends SquidCheck<Grammar>
 
     private void detectCall(@Nonnull AstNode node) {
         // Share the scan context across the rules for this call.
-        final CxxScanContext scanContext = new CxxScanContext(getContext());
+        final CxxScanContext scanContext = new CxxScanContext(getContext(), projectDirectory());
         detectionRules.forEach(rule -> {
             // Give each rule its own detection store.
             DetectionExecutive<

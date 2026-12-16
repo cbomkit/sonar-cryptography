@@ -61,7 +61,8 @@ public abstract class ScannerService implements IScannerService {
                     "com.ibm.plugin.rules.detection.JavaDetectionRules",
                     "com.ibm.plugin.rules.detection.PythonDetectionRules",
                     "com.ibm.plugin.rules.detection.GoDetectionRules",
-                    "com.ibm.plugin.rules.detection.CSharpDetectionRules");
+                    "com.ibm.plugin.rules.detection.CSharpDetectionRules",
+                    "com.ibm.plugin.rules.detection.CxxDetectionRules");
 
     @Nullable protected final IProgressDispatcher progressDispatcher;
     @Nonnull protected final File projectDirectory;

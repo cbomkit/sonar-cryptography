@@ -23,5 +23,6 @@ public enum Language {
     JAVA,
     PYTHON,
     GO,
-    CSHARP
+    CSHARP,
+    CPP
 }

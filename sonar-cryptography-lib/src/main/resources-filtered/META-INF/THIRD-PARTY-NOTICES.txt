@@ -17,6 +17,7 @@ SonarPython frontend ${sonar.python.version} (Python builds)
   Included frontend sources: python-frontend-${sonar.python.version}-sources.jar
   Complete source and build files: https://codeload.github.com/SonarSource/sonar-python/zip/refs/tags/${sonar.python.version}
 
+${library.cpp.notice}
 Maven source JARs for the selected frontends are included under
 META-INF/third-party/analyzer-sources/. The library combines its selected
 frontends and detector modules with Maven Shade. The frontend classes retain

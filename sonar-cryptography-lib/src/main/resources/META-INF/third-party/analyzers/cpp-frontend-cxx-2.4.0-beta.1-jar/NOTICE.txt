@@ -1,0 +1,16 @@
+sonar-cxx frontend cxx-2.4.0-beta.1 (C/C++ builds)
+  Copyright (C) SonarOpenCommunity, https://github.com/SonarOpenCommunity/sonar-cxx
+  Maven artifacts built by JitPack from this tag:
+    com.github.SonarOpenCommunity.sonar-cxx:cxx-squid:cxx-2.4.0-beta.1
+    com.github.SonarOpenCommunity.sonar-cxx:cxx-squid-bridge:cxx-2.4.0-beta.1
+    com.github.SonarOpenCommunity.sonar-cxx:sslr-core:cxx-2.4.0-beta.1
+    com.github.SonarOpenCommunity.sonar-cxx:sslr-xpath:cxx-2.4.0-beta.1
+  Complete source and build files: https://codeload.github.com/SonarOpenCommunity/sonar-cxx/zip/4d3b01d807dac4b487ca7bbe0fb7ab067eba45f3
+  License: META-INF/third-party/analyzers/cpp-frontend-cxx-2.4.0-beta.1-jar/LICENSE.txt
+
+This library uses sonar-cxx to parse C and C++ under the GNU Lesser General
+Public License version 3 or later. The SSLR modules and Squid Bridge are
+forks of SonarSource projects, Copyright (C) 2010-2021 SonarSource SA,
+under the GNU LGPL version 3. See individual source files for notices.
+To use a modified parser, rebuild the library against the modified artifacts
+or replace the corresponding classes in the JAR.

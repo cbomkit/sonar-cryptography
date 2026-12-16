@@ -53,7 +53,7 @@ jobs:
             -Dtest=ProfileCheckCbomTest -Dsurefire.failIfNoSpecifiedTests=false
           mvn -B -ntp test -pl sonar-cryptography-plugin -Passemble,java,python,csharp,go,cpp \
             -Dtest='*ProfileCheckCbomTest' -Dsurefire.failIfNoSpecifiedTests=false
-          mvn -B -ntp test -pl sonar-cryptography-lib -Psonar-cryptography-lib,assemble,java,python,csharp,go \
+          mvn -B -ntp test -pl sonar-cryptography-lib -Psonar-cryptography-lib,assemble,java,python,csharp,go,cpp \
             -Dtest='*ProfileCheckCbomTest' -Dsurefire.failIfNoSpecifiedTests=false
 
       - name: Fetch the PKIC validator and profiles
