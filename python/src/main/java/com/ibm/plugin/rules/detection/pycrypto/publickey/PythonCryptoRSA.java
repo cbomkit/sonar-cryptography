@@ -25,6 +25,7 @@ import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
+import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.factory.KeyActionFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
@@ -77,8 +78,27 @@ public final class PythonCryptoRSA extends DetectionRuleSet<Tree> {
                 .withoutDependingDetectionRules();
     }
 
+    // RsaKey public_key -> public key
     private static final IDetectionRule<Tree> RSA_PUBLIC_KEY =
-            PythonCryptoPublicKey.fromKey("RSA", "RsaKey", "RSA");
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(
+                            "Crypto.PublicKey.RSA.RsaKey",
+                            "Crypto.PublicKey.RSA.generate",
+                            "Crypto.PublicKey.RSA.construct",
+                            "Crypto.PublicKey.RSA.import_key",
+                            "Crypto.PublicKey.RSA.importKey",
+                            "Cryptodome.PublicKey.RSA.RsaKey",
+                            "Cryptodome.PublicKey.RSA.generate",
+                            "Cryptodome.PublicKey.RSA.construct",
+                            "Cryptodome.PublicKey.RSA.import_key",
+                            "Cryptodome.PublicKey.RSA.importKey")
+                    .forMethods("public_key")
+                    .shouldBeDetectedAs(
+                            new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
+                    .withoutParameters()
+                    .buildForContext(new PublicKeyContext(Map.of("algorithm", "RSA")))
+                    .withoutDependingDetectionRules();
 
     @LibraryVersions(
             library = "pycryptodome",

@@ -25,6 +25,7 @@ import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
+import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.factory.KeyActionFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
@@ -77,8 +78,27 @@ public final class PythonCryptoDSA extends DetectionRuleSet<Tree> {
                 .withoutDependingDetectionRules();
     }
 
+    // DsaKey public_key -> public key
     private static final IDetectionRule<Tree> DSA_PUBLIC_KEY =
-            PythonCryptoPublicKey.fromKey("DSA", "DsaKey", "DSA");
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(
+                            "Crypto.PublicKey.DSA.DsaKey",
+                            "Crypto.PublicKey.DSA.generate",
+                            "Crypto.PublicKey.DSA.construct",
+                            "Crypto.PublicKey.DSA.import_key",
+                            "Crypto.PublicKey.DSA.importKey",
+                            "Cryptodome.PublicKey.DSA.DsaKey",
+                            "Cryptodome.PublicKey.DSA.generate",
+                            "Cryptodome.PublicKey.DSA.construct",
+                            "Cryptodome.PublicKey.DSA.import_key",
+                            "Cryptodome.PublicKey.DSA.importKey")
+                    .forMethods("public_key")
+                    .shouldBeDetectedAs(
+                            new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
+                    .withoutParameters()
+                    .buildForContext(new PublicKeyContext(Map.of("algorithm", "DSA")))
+                    .withoutDependingDetectionRules();
 
     @LibraryVersions(
             library = "pycryptodome",

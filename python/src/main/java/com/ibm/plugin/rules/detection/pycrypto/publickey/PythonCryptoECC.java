@@ -24,6 +24,7 @@ import static com.ibm.engine.detection.MethodMatcher.ANY;
 import com.ibm.engine.model.KeyAction;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.context.PrivateKeyContext;
+import com.ibm.engine.model.context.PublicKeyContext;
 import com.ibm.engine.model.factory.CurveFactory;
 import com.ibm.engine.model.factory.KeyActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
@@ -90,8 +91,27 @@ public final class PythonCryptoECC extends DetectionRuleSet<Tree> {
                     .buildForContext(new KeyContext(Map.of("algorithm", "EC")))
                     .withoutDependingDetectionRules();
 
+    // EccKey public_key -> public key
     private static final IDetectionRule<Tree> ECC_PUBLIC_KEY =
-            PythonCryptoPublicKey.fromKey("ECC", "EccKey", "EC");
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(
+                            "Crypto.PublicKey.ECC.EccKey",
+                            "Crypto.PublicKey.ECC.generate",
+                            "Crypto.PublicKey.ECC.construct",
+                            "Crypto.PublicKey.ECC.import_key",
+                            "Crypto.PublicKey.ECC.importKey",
+                            "Cryptodome.PublicKey.ECC.EccKey",
+                            "Cryptodome.PublicKey.ECC.generate",
+                            "Cryptodome.PublicKey.ECC.construct",
+                            "Cryptodome.PublicKey.ECC.import_key",
+                            "Cryptodome.PublicKey.ECC.importKey")
+                    .forMethods("public_key")
+                    .shouldBeDetectedAs(
+                            new KeyActionFactory<>(KeyAction.Action.PUBLIC_KEY_GENERATION))
+                    .withoutParameters()
+                    .buildForContext(new PublicKeyContext(Map.of("algorithm", "EC")))
+                    .withoutDependingDetectionRules();
 
     @Nonnull
     @Override
