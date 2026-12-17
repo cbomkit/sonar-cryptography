@@ -145,7 +145,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     private void createCertificateComponent(@Nullable String parentRef, @Nonnull Certificate node) {
         final Component certificate =
-                CertificateComponentBuilder.create(mapping.certificateProperties(node))
+                mapping.certificateBuilder()
                         .certificate(node)
                         .occurrences(createOccurrence(node.getDetectionContext()))
                         .build();

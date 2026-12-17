@@ -20,7 +20,6 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.ILocatedNode;
@@ -45,6 +44,8 @@ import com.ibm.mapper.model.functionality.Tag;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.output.cyclondx.builder.AlgorithmComponentBuilder;
+import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
+import com.ibm.output.cyclondx.builder.ICertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.util.Utils;
 import java.util.Map;
@@ -53,7 +54,6 @@ import javax.annotation.Nonnull;
 import org.cyclonedx.Version;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
-import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.evidence.Occurrence;
 
@@ -115,8 +115,8 @@ class CBOMMapping {
     }
 
     @Nonnull
-    CertificateProperties certificateProperties(@Nonnull Certificate node) {
-        return new CertificateProperties();
+    ICertificateComponentBuilder certificateBuilder() {
+        return CertificateComponentBuilder.create();
     }
 
     @Nonnull

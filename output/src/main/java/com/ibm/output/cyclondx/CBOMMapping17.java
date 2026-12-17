@@ -20,32 +20,23 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.Certificate;
-import com.ibm.mapper.model.CertificateExtensions;
-import com.ibm.mapper.model.CertificateExtensions.BasicConstraints;
-import com.ibm.mapper.model.CertificateExtensions.KeyUsage;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.PublicKey;
-import com.ibm.mapper.model.Sha256Fingerprint;
-import com.ibm.output.cyclondx.CryptoProperties17MixIn.CertificateProperties17;
-import com.ibm.output.cyclondx.CryptoProperties17MixIn.Extension;
 import com.ibm.output.cyclondx.CryptoProperties17MixIn.RelatedCryptoMaterialProperties17;
-import java.math.BigInteger;
+import com.ibm.output.cyclondx.builder.ICertificateComponentBuilder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
-import org.cyclonedx.model.Hash;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.crypto.CipherSuite;
@@ -63,14 +54,6 @@ import org.cyclonedx.model.component.evidence.Occurrence;
  * fields for consumers that still read them, including free-text curves outside the registry.
  */
 final class CBOMMapping17 extends CBOMMapping {
-    // Common extension names in the 1.7 schema without a dedicated field in CertificateExtensions.
-    private static final Set<String> ADDITIONAL_COMMON_EXTENSIONS =
-            Set.of(
-                    "authorityInformationAccess",
-                    "certificatePolicies",
-                    "crlDistributionPoints",
-                    "signedCertificateTimestamp");
-
     @Nonnull
     @Override
     Component buildAlgorithm(@Nonnull Algorithm node, @Nonnull Occurrence occurrence) {
@@ -117,14 +100,8 @@ final class CBOMMapping17 extends CBOMMapping {
 
     @Nonnull
     @Override
-    CertificateProperties certificateProperties(@Nonnull Certificate node) {
-        final CertificateProperties17 properties = new CertificateProperties17();
-        properties.serialNumber =
-                node.getSerialNumber().map(CBOMMapping17::serialNumber).orElse(null);
-        properties.fingerprint = node.getFingerprint().map(CBOMMapping17::hash).orElse(null);
-        properties.certificateFileExtension = node.getCertificateFileExtension().orElse(null);
-        properties.certificateExtensions = extensions(node.getExtensions());
-        return properties;
+    ICertificateComponentBuilder certificateBuilder() {
+        return new CertificateComponentBuilder17();
     }
 
     @Nonnull
@@ -135,85 +112,9 @@ final class CBOMMapping17 extends CBOMMapping {
         }
         final RelatedCryptoMaterialProperties17 properties =
                 new RelatedCryptoMaterialProperties17();
-        properties.fingerprint = key.getFingerprint().map(CBOMMapping17::hash).orElse(null);
+        properties.fingerprint =
+                key.getFingerprint().map(CryptoProperties17MixIn::hash).orElse(null);
         return properties;
-    }
-
-    @Nonnull
-    private static Hash hash(@Nonnull Sha256Fingerprint fingerprint) {
-        return new Hash(Hash.Algorithm.SHA_256, fingerprint.hex());
-    }
-
-    /** OpenSSL prints two digits per octet, without the DER INTEGER's sign padding. */
-    @Nonnull
-    private static String serialNumber(@Nonnull BigInteger serial) {
-        final String hex = serial.abs().toString(16).toUpperCase(Locale.ROOT);
-        return (serial.signum() < 0 ? "-" : "") + (hex.length() % 2 == 0 ? hex : "0" + hex);
-    }
-
-    @Nonnull
-    private static List<Extension> extensions(@Nonnull CertificateExtensions decoded) {
-        final List<Extension> extensions = new ArrayList<>();
-        final BasicConstraints constraints = decoded.basicConstraints();
-        if (constraints != null) {
-            String value = constraints.ca() ? "CA:TRUE" : "CA:FALSE";
-            if (constraints.pathLength() != null) {
-                value += ", pathlen:" + constraints.pathLength();
-            }
-            extensions.add(Extension.common("basicConstraints", value));
-        }
-        if (!decoded.keyUsage().isEmpty()) {
-            final String usages =
-                    decoded.keyUsage().stream()
-                            .sorted()
-                            .map(CBOMMapping17::keyUsageName)
-                            .collect(Collectors.joining(", "));
-            extensions.add(Extension.common("keyUsage", usages));
-        }
-        if (!decoded.extendedKeyUsage().isEmpty()) {
-            extensions.add(
-                    Extension.common(
-                            "extendedKeyUsage", String.join(", ", decoded.extendedKeyUsage())));
-        }
-        if (!decoded.subjectAlternativeNames().isEmpty()) {
-            extensions.add(
-                    Extension.common(
-                            "subjectAlternativeName",
-                            String.join(", ", decoded.subjectAlternativeNames())));
-        }
-        if (decoded.subjectKeyIdentifier() != null) {
-            extensions.add(
-                    Extension.common("subjectKeyIdentifier", decoded.subjectKeyIdentifier()));
-        }
-        if (decoded.authorityKeyIdentifier() != null) {
-            extensions.add(
-                    Extension.common("authorityKeyIdentifier", decoded.authorityKeyIdentifier()));
-        }
-        decoded.additionalExtensions()
-                .forEach((name, value) -> {
-                    if (!ADDITIONAL_COMMON_EXTENSIONS.contains(name)) {
-                        extensions.add(Extension.custom(name, value));
-                    } else if (value != null) {
-                        // Only the custom form allows a name without a value.
-                        extensions.add(Extension.common(name, value));
-                    }
-                });
-        return extensions;
-    }
-
-    @Nonnull
-    private static String keyUsageName(@Nonnull KeyUsage usage) {
-        return switch (usage) {
-            case DIGITAL_SIGNATURE -> "digitalSignature";
-            case NON_REPUDIATION -> "nonRepudiation";
-            case KEY_ENCIPHERMENT -> "keyEncipherment";
-            case DATA_ENCIPHERMENT -> "dataEncipherment";
-            case KEY_AGREEMENT -> "keyAgreement";
-            case KEY_CERT_SIGN -> "keyCertSign";
-            case CRL_SIGN -> "cRLSign";
-            case ENCIPHER_ONLY -> "encipherOnly";
-            case DECIPHER_ONLY -> "decipherOnly";
-        };
     }
 
     @Override

@@ -22,8 +22,10 @@ package com.ibm.output.cyclondx;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
+import com.ibm.mapper.model.Sha256Fingerprint;
 import java.util.List;
 import java.util.Map;
+import javax.annotation.Nonnull;
 import org.cyclonedx.Version;
 import org.cyclonedx.model.Hash;
 import org.cyclonedx.model.VersionFilter;
@@ -40,6 +42,11 @@ public abstract class CryptoProperties17MixIn {
 
     @JsonDeserialize(as = RelatedCryptoMaterialProperties17.class)
     abstract void setRelatedCryptoMaterialProperties(RelatedCryptoMaterialProperties properties);
+
+    @Nonnull
+    static Hash hash(@Nonnull Sha256Fingerprint fingerprint) {
+        return new Hash(Hash.Algorithm.SHA_256, fingerprint.hex());
+    }
 
     static final class CertificateProperties17 extends CertificateProperties {
         @VersionFilter(Version.VERSION_17)
