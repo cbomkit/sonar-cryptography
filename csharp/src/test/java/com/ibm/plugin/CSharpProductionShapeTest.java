@@ -97,7 +97,7 @@ class CSharpProductionShapeTest extends TestBase {
             // using var rsa = RSA.Create(2048) inside a for loop, then SignData with SHA-256/PKCS1.
             // The padding names the signature scheme, which then carries the signed digest.
             case 2 -> {
-                assertThat(node.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+                assertThat(node.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256-2048");
                 assertThat(node.getKind()).isEqualTo(Signature.class);
                 assertChild(node, KeyLength.class, 2048);
                 INode sign = node.getChildren().get(Sign.class);
@@ -130,7 +130,7 @@ class CSharpProductionShapeTest extends TestBase {
             // across its branches. Before the parse fallback this produced nothing at all, because
             // the broken region cost the rest of the file.
             case 5 -> {
-                assertThat(node.asString()).isEqualTo("RSA-PSS");
+                assertThat(node.asString()).isEqualTo("RSA-PSS-4096");
                 assertThat(node).isInstanceOf(RSAssaPSS.class);
                 assertChild(node, KeyLength.class, 4096);
                 INode sign = node.getChildren().get(Sign.class);

@@ -45,6 +45,11 @@ import javax.annotation.Nonnull;
 public final class RSAssaPSS extends Algorithm implements ProbabilisticSignatureScheme {
     public static final String OID = "1.2.840.113549.1.1.10";
 
+    @Override
+    public @Nonnull String asString() {
+        return composeName(true, false, false);
+    }
+
     public RSAssaPSS(@Nonnull DetectionLocation detectionLocation) {
         super("RSA-PSS", ProbabilisticSignatureScheme.class, detectionLocation);
     }
