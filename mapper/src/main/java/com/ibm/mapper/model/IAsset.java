@@ -19,4 +19,23 @@
  */
 package com.ibm.mapper.model;
 
-public interface IAsset extends ILocatedNode {}
+import java.util.Set;
+import javax.annotation.Nonnull;
+
+public interface IAsset extends ILocatedNode {
+    /**
+     * Adds a fact about the asset to its CycloneDX component. Use the detection location's keywords
+     * for context specific to one occurrence.
+     *
+     * @throws IllegalArgumentException if the name lacks a namespace or contains an invalid segment
+     */
+    default void addProperty(@Nonnull String name, @Nonnull String value) {
+        AssetProperties.add(this, new AssetProperty(name, value));
+    }
+
+    /** Distinct name/value pairs supplied by the caller, in insertion order. */
+    @Nonnull
+    default Set<AssetProperty> getProperties() {
+        return AssetProperties.of(this);
+    }
+}

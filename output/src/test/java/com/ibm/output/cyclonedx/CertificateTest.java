@@ -162,6 +162,63 @@ class CertificateTest {
     @EnumSource(
             value = Version.class,
             names = {"VERSION_16", "VERSION_17"})
+    void mergesComponentPropertiesIndependentlyOfOccurrenceContext(Version version)
+            throws Exception {
+        String entry = "trustedCertEntry: globalsignr4";
+        Certificate stored =
+                certificate(
+                        new DetectionLocation(
+                                "lib/security/cacerts", null, null, List.of(entry), null),
+                        "ca");
+        stored.addProperty("cbomkit:rootPrograms", "Mozilla");
+        stored.addProperty("cbomkit:rootPrograms", "Microsoft");
+        Certificate pem = certificate(new DetectionLocation("ca.pem"), "ca");
+        pem.addProperty("cbomkit:rootPrograms", "Microsoft");
+        pem.addProperty("cbomkit:rootPrograms", "Apple");
+        pem.getSubjectPublicKey().orElseThrow().addProperty("example:key:source", "reference");
+
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(stored));
+        output.add(List.of(pem.deepCopy()));
+        JsonNode report = document(output);
+        assertThat(report.findValues("certificateProperties")).hasSize(1);
+        JsonNode certificate = resolve(report, stored.getUuid().toString());
+        assertThat(certificate.required("properties"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+                                [
+                                  {"name": "cbomkit:rootPrograms", "value": "Mozilla"},
+                                  {"name": "cbomkit:rootPrograms", "value": "Microsoft"},
+                                  {"name": "cbomkit:rootPrograms", "value": "Apple"}
+                                ]
+                                """));
+        assertThat(certificate.at("/evidence/occurrences").elements())
+                .toIterable()
+                .containsExactly(
+                        json.createObjectNode()
+                                .put("location", "lib/security/cacerts")
+                                .put("additionalContext", entry),
+                        json.createObjectNode().put("location", "ca.pem"));
+
+        JsonNode key =
+                resolve(
+                        report,
+                        certificateProperties(report).required("subjectPublicKeyRef").asText());
+        assertThat(key.required("properties"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+                                [{"name": "example:key:source", "value": "reference"}]
+                                """));
+        assertThat(report.findValues("properties")).hasSize(2);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
     void linksOnlyReportedIssuersByIdentityAcrossReadsAndFiles(Version version) throws Exception {
         DetectionLocation bundle = new DetectionLocation("bundle.pem");
         Certificate bundledIssuer = certificate(bundle, "issuerA");

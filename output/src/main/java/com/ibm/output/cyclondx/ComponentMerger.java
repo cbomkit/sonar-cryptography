@@ -49,6 +49,9 @@ final class ComponentMerger {
     @Nonnull
     static Component merge(@Nonnull Component kept, @Nonnull Component incoming) {
         mergeOccurrences(kept, incoming);
+        if (incoming.getProperties() != null) {
+            kept.setProperties(union(kept.getProperties(), incoming.getProperties()));
+        }
         mergeCryptoProperties(kept, incoming);
         mergeData(kept, incoming);
         return kept;

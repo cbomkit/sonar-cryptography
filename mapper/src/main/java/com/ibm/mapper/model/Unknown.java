@@ -28,10 +28,6 @@ public final class Unknown extends Property implements IPrimitive {
         super(Unknown.class, detectionLocation);
     }
 
-    private Unknown(@Nonnull Unknown unknown) {
-        super(unknown.type, unknown.detectionLocation, unknown.children);
-    }
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
@@ -60,7 +56,7 @@ public final class Unknown extends Property implements IPrimitive {
     @Nonnull
     @Override
     public INode deepCopy() {
-        Unknown copy = new Unknown(this);
+        Unknown copy = new Unknown(detectionLocation);
         for (INode child : this.children.values()) {
             copy.children.put(child.getKind(), child.deepCopy());
         }

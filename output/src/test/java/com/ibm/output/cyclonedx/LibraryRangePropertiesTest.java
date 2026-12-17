@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.engine.rule.version.VersionRange;
+import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -75,6 +76,47 @@ class LibraryRangePropertiesTest extends TestBase {
         this.assertsNodes(
                 () -> List.<INode>of(new RSA(detectionLocation), new RSA(detectionLocation)),
                 bom -> assertThat(bom.getComponents().get(0).getProperties()).isNullOrEmpty());
+    }
+
+    @Test
+    void derivesLibraryPropertiesOnlyFromDetectionLocations() {
+        RSA platform = new RSA(detectionLocation);
+        platform.addProperty("cbomkit:library", "caller@*");
+        RSA library = new RSA(since184);
+        library.addProperty("cbomkit:library", "other@*");
+        library.addProperty("example:owner", "team");
+
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(platform));
+        assertThat(output.getBom().getComponents().getFirst().getProperties()).isNull();
+        assertThat(platform.getProperties())
+                .containsExactly(new AssetProperty("cbomkit:library", "caller@*"));
+
+        output.add(List.of(library));
+        assertThat(output.getBom().getComponents().getFirst().getProperties())
+                .containsExactly(
+                        new Property("example:owner", "team"),
+                        new Property("cbomkit:library", "*"),
+                        new Property("cbomkit:library", "bcprov@[1.84,)"));
+    }
+
+    @Test
+    void preservesCallerPropertiesWhenUpdatingLibraryRangesAcrossReads() {
+        RSA first = new RSA(since184);
+        first.addProperty("example:owner", "team");
+        RSA second = new RSA(detectionLocation);
+        second.addProperty("example:reviewer", "team");
+
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(first));
+        assertThat(libraries(output.getBom())).containsExactly("bcprov@[1.84,)");
+        output.add(List.of(second));
+        assertThat(output.getBom().getComponents().getFirst().getProperties())
+                .containsExactly(
+                        new Property("example:owner", "team"),
+                        new Property("example:reviewer", "team"),
+                        new Property("cbomkit:library", "bcprov@[1.84,)"),
+                        new Property("cbomkit:library", "*"));
     }
 
     @Test

@@ -19,6 +19,8 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.ibm.mapper.model.AssetProperty;
+import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ import javax.annotation.Nullable;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
+import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 
@@ -75,6 +78,11 @@ final class ComponentRegistry {
             @Nullable String parentRef,
             @Nonnull ILocatedNode source,
             @Nonnull Component incoming) {
+        if (source instanceof IAsset asset) {
+            for (AssetProperty property : asset.getProperties()) {
+                incoming.addProperty(new Property(property.name(), property.value()));
+            }
+        }
         final Component kept = components.merge(id, incoming, ComponentMerger::merge);
         libraryRanges.observe(kept.getBomRef(), source.getDetectionContext());
         if (parentRef != null) {
