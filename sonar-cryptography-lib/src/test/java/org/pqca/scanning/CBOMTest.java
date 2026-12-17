@@ -38,6 +38,7 @@ import java.nio.file.Path;
 import java.util.Date;
 import java.util.List;
 import org.cyclonedx.Version;
+import org.cyclonedx.generators.BomGeneratorFactory;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
@@ -84,6 +85,62 @@ public class CBOMTest {
         assertThat(saved.path("specVersion").asText()).isEqualTo(version.getVersionString());
         assertThat(saved.required("components")).isEqualTo(report.required("components"));
         assertThat(new JsonParser().validate(saved, version)).isEmpty();
+    }
+
+    @Test
+    void roundTrips17CertificateAndMaterialFieldsAndFiltersThemFor16(@TempDir Path directory)
+            throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        JsonNode input =
+                json.readTree(
+                        """
+                        {
+                          "bomFormat":"CycloneDX","specVersion":"1.7","version":1,
+                          "components":[
+                            {"type":"cryptographic-asset","name":"leaf","cryptoProperties":{
+                              "assetType":"certificate","certificateProperties":{
+                                "subjectName":"CN=example.org","serialNumber":"01AB",
+                                "fingerprint":{"alg":"SHA-256","content":"%s"},
+                                "certificateFileExtension":"cer",
+                                "certificateExtensions":[
+                                  {"commonExtensionName":"keyUsage","commonExtensionValue":"digitalSignature"},
+                                  {"customExtensionName":"example","customExtensionValue":"custom"}
+                                ],
+                                "certificateState":[{"state":"revoked","reason":"superseded"},{"name":"archived"}],
+                                "creationDate":"2025-01-01T12:00:00Z",
+                                "activationDate":"2025-01-02T12:00:00Z",
+                                "deactivationDate":"2025-02-01T12:00:00Z",
+                                "revocationDate":"2025-02-02T12:00:00Z",
+                                "destructionDate":"2025-02-03T12:00:00Z"
+                              }
+                            }},
+                            {"type":"cryptographic-asset","name":"key","cryptoProperties":{
+                              "assetType":"related-crypto-material","relatedCryptoMaterialProperties":{
+                                "type":"public-key","fingerprint":{"alg":"SHA-384","content":"%s"}
+                              }
+                            }}
+                          ]
+                        }
+                        """
+                                .formatted("ab".repeat(32), "cd".repeat(48)));
+        JsonParser validator = new JsonParser();
+        assertThat(validator.validate(input, Version.VERSION_17)).isEmpty();
+        CBOM parsed = CBOM.formJSON(input);
+        assertThat(parsed.toJSON().required("components")).isEqualTo(input.required("components"));
+        Path file = directory.resolve("certificates.json");
+        parsed.write(file.toString());
+        JsonNode saved = json.readTree(file.toFile());
+        assertThat(saved.required("components")).isEqualTo(input.required("components"));
+        assertThat(validator.validate(saved, Version.VERSION_17)).isEmpty();
+
+        JsonNode legacy =
+                BomGeneratorFactory.createJson(Version.VERSION_16, parsed.cycloneDXbom())
+                        .toJsonNode();
+        assertThat(validator.validate(legacy, Version.VERSION_16)).isEmpty();
+        assertThat(legacy.findValue("certificateProperties"))
+                .isEqualTo(json.createObjectNode().put("subjectName", "CN=example.org"));
+        assertThat(legacy.findValue("relatedCryptoMaterialProperties"))
+                .isEqualTo(json.createObjectNode().put("type", "public-key"));
     }
 
     @Test

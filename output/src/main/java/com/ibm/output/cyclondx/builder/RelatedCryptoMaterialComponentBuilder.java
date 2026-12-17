@@ -54,9 +54,14 @@ public class RelatedCryptoMaterialComponentBuilder
     @Nonnull private UUID uuid = UUID.randomUUID();
 
     protected RelatedCryptoMaterialComponentBuilder() {
+        this(new RelatedCryptoMaterialProperties());
+    }
+
+    private RelatedCryptoMaterialComponentBuilder(
+            @Nonnull RelatedCryptoMaterialProperties properties) {
         this.component = new Component();
         this.cryptoProperties = new CryptoProperties();
-        this.relatedCryptoMaterialProperties = new RelatedCryptoMaterialProperties();
+        this.relatedCryptoMaterialProperties = properties;
     }
 
     public RelatedCryptoMaterialComponentBuilder(
@@ -73,6 +78,12 @@ public class RelatedCryptoMaterialComponentBuilder
     @Nonnull
     public static IRelatedCryptoMaterialComponentBuilder create() {
         return new RelatedCryptoMaterialComponentBuilder();
+    }
+
+    @Nonnull
+    public static IRelatedCryptoMaterialComponentBuilder create(
+            @Nonnull RelatedCryptoMaterialProperties properties) {
+        return new RelatedCryptoMaterialComponentBuilder(properties);
     }
 
     @Nonnull

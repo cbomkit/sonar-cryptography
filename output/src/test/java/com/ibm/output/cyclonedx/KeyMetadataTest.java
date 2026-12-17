@@ -100,6 +100,7 @@ class KeyMetadataTest {
                 assertThat(properties.required("format").asText()).isEqualTo(keyFormat);
             }
             assertThat(properties.has("value")).isFalse();
+            assertThat(properties.has("fingerprint")).isFalse();
             assertThat(properties.has("algorithmRef")).isFalse();
             assertThat(dependencies(document, key)).isEmpty();
         }

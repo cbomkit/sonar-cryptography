@@ -145,7 +145,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     private void createCertificateComponent(@Nullable String parentRef, @Nonnull Certificate node) {
         final Component certificate =
-                CertificateComponentBuilder.create()
+                CertificateComponentBuilder.create(mapping.certificateProperties(node))
                         .certificate(node)
                         .occurrences(createOccurrence(node.getDetectionContext()))
                         .build();
@@ -266,7 +266,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     @Nonnull
     private Component buildRelatedCryptoMaterial(@Nonnull ILocatedNode node) {
-        return RelatedCryptoMaterialComponentBuilder.create()
+        return RelatedCryptoMaterialComponentBuilder.create(mapping.materialProperties(node))
                 .name(node)
                 .size(Utils.oneOf(node.getChildren().get(KeyLength.class), node))
                 .type(node)

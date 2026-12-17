@@ -27,7 +27,11 @@ import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.math.BigInteger;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.EnumSet;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class CertificateTest {
@@ -47,6 +51,60 @@ class CertificateTest {
         assertThat(first.getUuid()).isNotEqualTo(second.getUuid());
         assertThat(first.deepCopy().getIdentity()).contains(fingerprint);
         assertThat(second.getIdentity()).isEqualTo(first.getIdentity());
+    }
+
+    @Test
+    void retainsDecodedValuesForRulesWithoutSharingTheCallersCollections() {
+        var usage = EnumSet.of(CertificateMetadata.KeyUsage.KEY_CERT_SIGN);
+        var purposes = new ArrayList<>(List.of("clientAuth"));
+        var names = new ArrayList<>(List.of("DNS:example.org"));
+        var metadata =
+                new CertificateMetadata(
+                        BigInteger.valueOf(128),
+                        new Sha256Fingerprint("ab".repeat(32)),
+                        "crt",
+                        new CertificateMetadata.BasicConstraints(true, 0),
+                        usage,
+                        purposes,
+                        names,
+                        "00ab",
+                        "cdef");
+        Certificate certificate =
+                new Certificate(
+                        LOCATION,
+                        "different identity",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        metadata);
+        usage.clear();
+        purposes.clear();
+        names.clear();
+
+        CertificateMetadata copy = certificate.deepCopy().getMetadata();
+        assertThat(copy.basicConstraints().ca()).isTrue();
+        assertThat(copy.basicConstraints().pathLength()).isZero();
+        assertThat(copy.keyUsage()).containsExactly(CertificateMetadata.KeyUsage.KEY_CERT_SIGN);
+        assertThat(copy.extendedKeyUsage()).containsExactly("clientAuth");
+        assertThat(copy.subjectAlternativeNames()).containsExactly("DNS:example.org");
+        assertThat(copy.subjectKeyIdentifier()).isEqualTo("00AB");
+        assertThat(copy.authorityKeyIdentifier()).isEqualTo("CDEF");
+        assertThat(certificate.getCertificateFormat()).isEmpty();
+    }
+
+    @Test
+    void rejectsMalformedDigestsAndInvalidPathLengths() {
+        assertThatIllegalArgumentException().isThrownBy(() -> new Sha256Fingerprint("ab"));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new Sha256Fingerprint("zz".repeat(32)));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CertificateMetadata.BasicConstraints(false, 0));
+        assertThatIllegalArgumentException()
+                .isThrownBy(() -> new CertificateMetadata.BasicConstraints(true, -1));
     }
 
     @Test
@@ -142,6 +200,8 @@ class CertificateTest {
         assertThat(copy.getNotValidBefore()).isEmpty();
         assertThat(copy.getNotValidAfter()).isEmpty();
         assertThat(copy.getCertificateFormat()).isEmpty();
+        assertThat(copy.getMetadata().basicConstraints()).isNull();
+        assertThat(copy.getMetadata().fingerprint()).isNull();
         assertThat(copy.getSubjectPublicKey()).isEmpty();
         assertThat(copy.getSignatureAlgorithm()).isEmpty();
         assertThat(copy.hasChildren()).isFalse();

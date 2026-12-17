@@ -23,6 +23,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.output.cyclondx.CBOMOptions;
+import com.ibm.output.cyclondx.CryptoProperties17MixIn;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.FileWriter;
@@ -39,6 +40,7 @@ import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
+import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.metadata.ToolInformation;
 import org.pqca.errors.CBOMSerializationFailed;
 
@@ -74,6 +76,11 @@ public record CBOM(@Nonnull Bom cycloneDXbom) {
             throws CBOMSerializationFailed {
         try {
             final ObjectMapper mapper = new ObjectMapper();
+            if (Version.VERSION_17
+                    .getVersionString()
+                    .equals(jsonNode.path("specVersion").asText())) {
+                mapper.addMixIn(CryptoProperties.class, CryptoProperties17MixIn.class);
+            }
             return new CBOM(mapper.treeToValue(jsonNode, Bom.class));
         } catch (JsonProcessingException e) {
             throw new CBOMSerializationFailed(e);

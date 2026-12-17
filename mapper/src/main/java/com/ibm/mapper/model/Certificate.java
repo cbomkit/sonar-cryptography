@@ -47,6 +47,7 @@ public final class Certificate implements IAsset {
     @Nullable private final Instant notValidBefore;
     @Nullable private final Instant notValidAfter;
     @Nullable private final String certificateFormat;
+    @Nonnull private final CertificateMetadata metadata;
     @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
     @Nonnull private final Set<Certificate> issuers = new LinkedHashSet<>();
 
@@ -67,6 +68,31 @@ public final class Certificate implements IAsset {
             @Nullable String certificateFormat,
             @Nullable PublicKey subjectPublicKey,
             @Nullable Algorithm signatureAlgorithm) {
+        this(
+                detectionLocation,
+                identity,
+                subjectName,
+                issuerName,
+                notValidBefore,
+                notValidAfter,
+                certificateFormat,
+                subjectPublicKey,
+                signatureAlgorithm,
+                CertificateMetadata.EMPTY);
+    }
+
+    /** A certificate with additional decoded fields, independent of its grouping identity. */
+    public Certificate(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String identity,
+            @Nullable String subjectName,
+            @Nullable String issuerName,
+            @Nullable Instant notValidBefore,
+            @Nullable Instant notValidAfter,
+            @Nullable String certificateFormat,
+            @Nullable PublicKey subjectPublicKey,
+            @Nullable Algorithm signatureAlgorithm,
+            @Nonnull CertificateMetadata metadata) {
         // Preserve decoded metadata independently of either algorithm family.
         this.uuid = UUID.randomUUID();
         this.detectionLocation = Objects.requireNonNull(detectionLocation, "detectionLocation");
@@ -76,6 +102,7 @@ public final class Certificate implements IAsset {
         this.notValidBefore = notValidBefore;
         this.notValidAfter = notValidAfter;
         this.certificateFormat = certificateFormat;
+        this.metadata = Objects.requireNonNull(metadata, "metadata");
 
         // Keep both relationships in the node tree so normal copying and traversal retain them.
         if (subjectPublicKey != null) {
@@ -99,6 +126,7 @@ public final class Certificate implements IAsset {
         this.notValidBefore = certificate.notValidBefore;
         this.notValidAfter = certificate.notValidAfter;
         this.certificateFormat = certificate.certificateFormat;
+        this.metadata = certificate.metadata;
         this.issuers.addAll(certificate.issuers);
 
         // Copy both relationship subtrees without sharing their mutable child maps.
@@ -156,6 +184,11 @@ public final class Certificate implements IAsset {
     @Nonnull
     public Optional<String> getCertificateFormat() {
         return Optional.ofNullable(certificateFormat);
+    }
+
+    @Nonnull
+    public CertificateMetadata getMetadata() {
+        return metadata;
     }
 
     @Nonnull

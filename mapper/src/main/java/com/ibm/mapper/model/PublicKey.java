@@ -81,6 +81,14 @@ public final class PublicKey extends Key {
         return Optional.of(publicKeyContent.clone());
     }
 
+    /** Hash the supplied public bytes before the output layer encodes them for transport. */
+    @Nonnull
+    public Optional<Sha256Fingerprint> getFingerprint() {
+        return publicKeyContent == null || publicKeyContent.length == 0
+                ? Optional.empty()
+                : Optional.of(Sha256Fingerprint.of(publicKeyContent));
+    }
+
     @Override
     public boolean equals(Object object) {
         return object instanceof PublicKey publicKey

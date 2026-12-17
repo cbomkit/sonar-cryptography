@@ -19,6 +19,8 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.ibm.output.cyclondx.CryptoProperties17MixIn.CertificateProperties17;
+import com.ibm.output.cyclondx.CryptoProperties17MixIn.RelatedCryptoMaterialProperties17;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -92,10 +94,17 @@ final class ComponentMerger {
             mergeAlgorithmProperties(into, from);
         } else if (into.getAssetType() == AssetType.CERTIFICATE) {
             mergeCertificateProperties(into, from);
+        } else if (into.getRelatedCryptoMaterialProperties()
+                        instanceof RelatedCryptoMaterialProperties17 target
+                && target.fingerprint == null
+                && from != null
+                && from.getRelatedCryptoMaterialProperties()
+                        instanceof RelatedCryptoMaterialProperties17 source) {
+            target.fingerprint = source.fingerprint;
         }
     }
 
-    /** The format describes the file encoding, which can vary for the same certificate. */
+    /** The file encoding and suffix can vary for the same certificate. */
     private static void mergeCertificateProperties(
             @Nonnull CryptoProperties into, @Nullable CryptoProperties from) {
         final CertificateProperties target = into.getCertificateProperties();
@@ -104,6 +113,20 @@ final class ComponentMerger {
                     from == null ? null : from.getCertificateProperties();
             target.setCertificateFormat(
                     agreed(target, source, CertificateProperties::getCertificateFormat));
+            if (target instanceof CertificateProperties17 kept
+                    && source instanceof CertificateProperties17 incoming) {
+                kept.certificateFileExtension =
+                        agreed(kept, incoming, p -> p.certificateFileExtension);
+                // A more complete occurrence can supply facts about the certificate itself.
+                if (kept.serialNumber == null) {
+                    kept.serialNumber = incoming.serialNumber;
+                }
+                if (kept.fingerprint == null) {
+                    kept.fingerprint = incoming.fingerprint;
+                }
+                kept.certificateExtensions =
+                        union(kept.certificateExtensions, incoming.certificateExtensions);
+            }
         }
     }
 

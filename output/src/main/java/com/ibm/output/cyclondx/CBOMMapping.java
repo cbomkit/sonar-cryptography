@@ -20,8 +20,10 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.EllipticCurve;
+import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
@@ -51,6 +53,8 @@ import javax.annotation.Nonnull;
 import org.cyclonedx.Version;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
+import org.cyclonedx.model.component.crypto.CertificateProperties;
+import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.evidence.Occurrence;
 
 /**
@@ -108,6 +112,16 @@ class CBOMMapping {
                 .cipherSuites(children.get(CipherSuiteCollection.class))
                 .occurrences(occurrence)
                 .build();
+    }
+
+    @Nonnull
+    CertificateProperties certificateProperties(@Nonnull Certificate node) {
+        return new CertificateProperties();
+    }
+
+    @Nonnull
+    RelatedCryptoMaterialProperties materialProperties(@Nonnull ILocatedNode node) {
+        return new RelatedCryptoMaterialProperties();
     }
 
     void writeFindings(@Nonnull ComponentRegistry registry, @Nonnull Bom bom) {

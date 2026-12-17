@@ -28,8 +28,12 @@ import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaSignatureMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
+import com.ibm.mapper.model.CertificateMetadata;
+import com.ibm.mapper.model.CertificateMetadata.BasicConstraints;
+import com.ibm.mapper.model.CertificateMetadata.KeyUsage;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.Sha256Fingerprint;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.RSA;
@@ -41,6 +45,7 @@ import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.InputStream;
+import java.math.BigInteger;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.cert.CertificateFactory;
@@ -49,6 +54,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
+import java.util.Set;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 import org.cyclonedx.Version;
@@ -299,6 +305,153 @@ class CertificateTest {
         assertThat(certificateProperties(document(output))).isEqualTo(properties);
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void emitsDecodedCertificateAndKeyFieldsOnlyIn17(Version version) throws Exception {
+        var metadata =
+                new CertificateMetadata(
+                        new BigInteger("80AB", 16),
+                        new Sha256Fingerprint("ab".repeat(32)),
+                        "crt",
+                        new BasicConstraints(true, 0),
+                        Set.of(KeyUsage.CRL_SIGN, KeyUsage.KEY_CERT_SIGN),
+                        List.of("serverAuth", "clientAuth"),
+                        List.of("DNS:example.org", "IP:192.0.2.1"),
+                        "00a1",
+                        "ff22");
+        DetectionLocation location = new DetectionLocation("ca.crt");
+        PublicKey key = new PublicKey(location, "DER", null, new byte[] {1, 2, 3});
+        Certificate ca =
+                new Certificate(
+                        location,
+                        "whole-certificate-id",
+                        null,
+                        null,
+                        Instant.EPOCH,
+                        Instant.parse("2030-01-01T00:00:00Z"),
+                        "PEM",
+                        key,
+                        null,
+                        metadata);
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(ca, ca.deepCopy()));
+        JsonNode report = document(output);
+        JsonNode properties = certificateProperties(report);
+        JsonNode material =
+                resolve(report, properties.required("subjectPublicKeyRef").asText())
+                        .at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(properties.has("certificateExtension")).isFalse();
+        for (String field :
+                List.of(
+                        "certificateState",
+                        "creationDate",
+                        "activationDate",
+                        "deactivationDate",
+                        "revocationDate",
+                        "destructionDate")) {
+            assertThat(properties.has(field)).as(field).isFalse();
+        }
+        if (version == Version.VERSION_16) {
+            for (String field :
+                    List.of(
+                            "serialNumber",
+                            "fingerprint",
+                            "certificateFileExtension",
+                            "certificateExtensions")) {
+                assertThat(properties.has(field)).as(field).isFalse();
+            }
+            assertThat(material.has("fingerprint")).isFalse();
+            return;
+        }
+        assertThat(properties.required("serialNumber").asText()).isEqualTo("80AB");
+        assertThat(properties.required("certificateFileExtension").asText()).isEqualTo("crt");
+        assertThat(properties.required("certificateFormat").asText()).isEqualTo("PEM");
+        assertThat(properties.required("fingerprint")).isEqualTo(fingerprint("ab".repeat(32)));
+        assertThat(material.required("fingerprint"))
+                .isEqualTo(
+                        fingerprint(
+                                "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"));
+        assertThat(properties.required("certificateExtensions"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+                                [
+                                  {"commonExtensionName":"basicConstraints","commonExtensionValue":"CA:TRUE, pathlen:0"},
+                                  {"commonExtensionName":"keyUsage","commonExtensionValue":"keyCertSign, cRLSign"},
+                                  {"commonExtensionName":"extendedKeyUsage","commonExtensionValue":"serverAuth, clientAuth"},
+                                  {"commonExtensionName":"subjectAlternativeName","commonExtensionValue":"DNS:example.org, IP:192.0.2.1"},
+                                  {"commonExtensionName":"subjectKeyIdentifier","commonExtensionValue":"00A1"},
+                                  {"commonExtensionName":"authorityKeyIdentifier","commonExtensionValue":"FF22"}
+                                ]
+                                """));
+
+        // The same certificate in a container has no certificate file extension. A later
+        // file occurrence cannot restore it, and the decoded fields still apply.
+        output.add(
+                List.of(
+                        certificate(new DetectionLocation("truststore"), "whole-certificate-id"),
+                        ca));
+        JsonNode merged = certificateProperties(document(output));
+        assertThat(merged.has("certificateFileExtension")).isFalse();
+        assertThat(merged.required("certificateExtensions"))
+                .isEqualTo(properties.required("certificateExtensions"));
+        assertThat(merged.required("fingerprint")).isEqualTo(properties.required("fingerprint"));
+    }
+
+    @Test
+    void mergesPartialDetectionsWithoutGuessingAFileExtensionOrFingerprint() throws Exception {
+        String identity = "ab".repeat(32);
+        var partial = certificate(new DetectionLocation("manifest.yaml"), identity);
+        var metadata =
+                new CertificateMetadata(
+                        null,
+                        null,
+                        "pem",
+                        new BasicConstraints(false, null),
+                        Set.of(),
+                        List.of(),
+                        List.of(),
+                        null,
+                        null);
+        var leaf =
+                new Certificate(
+                        new DetectionLocation("leaf.pem"),
+                        identity,
+                        null,
+                        null,
+                        null,
+                        null,
+                        "PEM",
+                        null,
+                        null,
+                        metadata);
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(partial));
+        JsonNode first = certificateProperties(document(output));
+        assertThat(first.has("certificateExtensions")).isFalse();
+        assertThat(first.has("certificateFileExtension")).isFalse();
+
+        output.add(List.of(leaf, leaf.deepCopy()));
+        JsonNode report = document(output);
+        JsonNode properties = certificateProperties(report);
+        assertThat(properties.has("certificateFileExtension")).isFalse();
+        assertThat(properties.has("serialNumber")).isFalse();
+        assertThat(report.findValues("fingerprint")).isEmpty();
+        assertThat(properties.required("certificateExtensions"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+                                [{"commonExtensionName":"basicConstraints","commonExtensionValue":"CA:FALSE"}]
+                                """));
+    }
+
+    private JsonNode fingerprint(String content) {
+        return json.createObjectNode().put("alg", "SHA-256").put("content", content);
+    }
+
     @Test
     void matchingMetadataDoesNotMergeDifferentOrMissingIdentities() throws Exception {
         DetectionLocation location = new DetectionLocation("bundle.pem");
@@ -381,7 +534,17 @@ class CertificateTest {
                             decoded.getNotAfter().toInstant(),
                             format,
                             subjectKey,
-                            issuerSignature);
+                            issuerSignature,
+                            new CertificateMetadata(
+                                    decoded.getSerialNumber(),
+                                    Sha256Fingerprint.of(decoded.getTBSCertificate()),
+                                    null,
+                                    null,
+                                    Set.of(),
+                                    List.of(),
+                                    List.of(),
+                                    null,
+                                    null));
 
             // Separate add calls exercise both insertion orders and canonical algorithm merging.
             CBOMOutputFile output = new CBOMOutputFile();
@@ -418,6 +581,13 @@ class CertificateTest {
             assertThat(properties.required("notValidAfter").asText())
                     .isEqualTo(decoded.getNotAfter().toInstant().toString());
             assertThat(properties.required("certificateFormat").asText()).isEqualTo(format);
+            assertThat(properties.required("serialNumber").asText()).isEqualTo("0285");
+            // SHA-256 over DER TBSCertificate, excluding the signature, for both file encodings.
+            assertThat(properties.required("fingerprint"))
+                    .isEqualTo(
+                            fingerprint(
+                                    "34be8ae1437b36093cf93f85686d658fb4dc69da7cd1a03e746741a7005f587e"));
+            assertThat(properties.has("certificateExtensions")).isFalse();
 
             // Follow each reference in the serialized report rather than matching component names.
             JsonNode key = resolve(report, properties.required("subjectPublicKeyRef").asText());
@@ -425,6 +595,10 @@ class CertificateTest {
             assertThat(material.required("type").asText()).isEqualTo("public-key");
             assertThat(Base64.getDecoder().decode(material.required("value").asText()))
                     .containsExactly(decoded.getPublicKey().getEncoded());
+            assertThat(material.required("fingerprint"))
+                    .isEqualTo(
+                            fingerprint(
+                                    "93e597ef593e31bccd30b2cb5a106f4455f9b7574fc4512f5b104a935a0a00a9"));
             JsonNode keyAlgorithm = resolve(report, material.required("algorithmRef").asText());
             assertThat(keyAlgorithm.required("name").asText()).isEqualTo("ECDSA-secp256r1");
             JsonNode signature =
