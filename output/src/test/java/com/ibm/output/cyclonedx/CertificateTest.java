@@ -35,6 +35,7 @@ import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.curves.Secp256r1;
+import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
@@ -50,11 +51,13 @@ import java.util.Base64;
 import java.util.List;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
+import org.cyclonedx.Version;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class CertificateTest {
@@ -153,6 +156,67 @@ class CertificateTest {
                     .toIterable()
                     .containsExactlyInAnyOrder(bundle, file);
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void linksOnlyReportedIssuersByIdentityAcrossReadsAndFiles(Version version) throws Exception {
+        DetectionLocation bundle = new DetectionLocation("bundle.pem");
+        Certificate bundledIssuer = certificate(bundle, "issuerA");
+        Certificate issuerA = certificate(new DetectionLocation("a.pem"), "issuerA");
+        Certificate issuerB = certificate(new DetectionLocation("b.pem"), "issuerB");
+        Certificate leaf = certificate(new DetectionLocation("leaf.pem"), "leaf");
+        leaf.addIssuer(issuerA);
+        leaf.addIssuer(issuerB);
+        leaf.addIssuer(certificate(bundle, "missing"));
+
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(bundledIssuer, leaf.deepCopy()));
+        JsonNode initial = document(output);
+        assertThat(initial.findValues("certificateProperties")).hasSize(2);
+        assertCertificateLinks(initial, leaf, bundledIssuer);
+
+        // A second occurrence repeats one link. The other issuer arrives under a protocol.
+        Certificate bundledLeaf = certificate(bundle, "leaf");
+        bundledLeaf.addIssuer(bundledIssuer);
+        TLS tls = new TLS(bundle);
+        tls.put(issuerB);
+        output.add(List.of(bundledLeaf, issuerA, tls));
+        output.getBom();
+        JsonNode report = document(output);
+        assertThat(report.findValues("certificateProperties")).hasSize(3);
+        assertThat(
+                        resolve(report, bundledIssuer.getUuid().toString())
+                                .at("/evidence/occurrences")
+                                .findValuesAsText("location"))
+                .containsExactlyInAnyOrder("bundle.pem", "a.pem");
+        assertCertificateLinks(report, leaf, bundledIssuer, issuerB);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void retainsSelfSignedAndMutualIssuerLinksThroughCopies(Version version) throws Exception {
+        DetectionLocation bundle = new DetectionLocation("bundle.pem");
+        Certificate root = certificate(bundle, null);
+        Certificate first = certificate(bundle, "first");
+        Certificate second = certificate(bundle, "second");
+        root.addIssuer(root);
+        first.addIssuer(second);
+        second.addIssuer(first);
+
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(
+                                List.of(root.deepCopy(), first.deepCopy(), second.deepCopy()));
+        JsonNode report = document(output);
+        assertCertificateLinks(report, root, root);
+        assertCertificateLinks(report, first, second);
+        assertCertificateLinks(report, second, first);
     }
 
     @ParameterizedTest
@@ -404,6 +468,32 @@ class CertificateTest {
                         .toList();
         assertThat(matches).hasSize(1);
         return matches.getFirst();
+    }
+
+    private void assertCertificateLinks(
+            JsonNode report, Certificate certificate, Certificate... issuers) {
+        JsonNode emitted = resolve(report, certificate.getUuid().toString());
+        JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
+        String key = properties.required("subjectPublicKeyRef").asText();
+        String signature = properties.required("signatureAlgorithmRef").asText();
+        List<JsonNode> targets =
+                new ArrayList<>(List.of(resolve(report, key), resolve(report, signature)));
+        List<JsonNode> links = new ArrayList<>();
+        links.add(json.createObjectNode().put("type", "publicKey").put("ref", key));
+        links.add(json.createObjectNode().put("type", "algorithm").put("ref", signature));
+        for (Certificate issuer : issuers) {
+            String ref = issuer.getUuid().toString();
+            targets.add(resolve(report, ref));
+            links.add(json.createObjectNode().put("type", "issuer").put("ref", ref));
+        }
+        assertDependencies(report, emitted, targets.toArray(JsonNode[]::new));
+        if (report.required("specVersion").asText().equals("1.6")) {
+            assertThat(report.findValues("relatedCryptographicAssets")).isEmpty();
+        } else {
+            assertThat(properties.required("relatedCryptographicAssets").elements())
+                    .toIterable()
+                    .containsExactlyInAnyOrderElementsOf(links);
+        }
     }
 
     private void assertDependencies(JsonNode report, JsonNode parent, JsonNode... children) {

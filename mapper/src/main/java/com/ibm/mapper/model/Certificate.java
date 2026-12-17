@@ -21,10 +21,13 @@ package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -45,6 +48,7 @@ public final class Certificate implements IAsset {
     @Nullable private final Instant notValidAfter;
     @Nullable private final String certificateFormat;
     @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
+    @Nonnull private final Set<Certificate> issuers = new LinkedHashSet<>();
 
     /**
      * @param detectionLocation where this occurrence of the certificate was found
@@ -95,6 +99,7 @@ public final class Certificate implements IAsset {
         this.notValidBefore = certificate.notValidBefore;
         this.notValidAfter = certificate.notValidAfter;
         this.certificateFormat = certificate.certificateFormat;
+        this.issuers.addAll(certificate.issuers);
 
         // Copy both relationship subtrees without sharing their mutable child maps.
         for (INode child : certificate.children.values()) {
@@ -120,6 +125,22 @@ public final class Certificate implements IAsset {
     @Nonnull
     public Optional<String> getIssuerName() {
         return Optional.ofNullable(issuerName);
+    }
+
+    /**
+     * Records an issuer identified by the caller without verifying the signature. A self-signed
+     * root can refer to itself and cross-signed certificates can refer to each other. The report
+     * resolves each reference by supplied identity or, if absent, by occurrence UUID. It omits
+     * issuers that were never added to the report.
+     */
+    public void addIssuer(@Nonnull Certificate issuer) {
+        issuers.add(Objects.requireNonNull(issuer, "issuer"));
+    }
+
+    /** Issuer references in insertion order, separate from the children copied by traversal. */
+    @Nonnull
+    public Set<Certificate> getIssuers() {
+        return Collections.unmodifiableSet(issuers);
     }
 
     @Nonnull
@@ -155,8 +176,13 @@ public final class Certificate implements IAsset {
         return child instanceof Algorithm && Signature.class.isAssignableFrom(child.getKind());
     }
 
+    /** A certificate passed here is an {@linkplain #addIssuer issuer reference}, not a child. */
     @Override
     public void put(@Nonnull INode child) {
+        if (child instanceof Certificate issuer) {
+            addIssuer(issuer);
+            return;
+        }
         // A certificate has one issuer signature, even when its replacement has a different kind.
         if (isSignatureAlgorithm(child)) {
             children.values().removeIf(Certificate::isSignatureAlgorithm);

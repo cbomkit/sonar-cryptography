@@ -112,7 +112,11 @@ final class CBOMMapping17 extends CBOMMapping {
                 continue;
             }
             switch (crypto.getAssetType()) {
-                case CERTIFICATE -> writeCertificateLinks(crypto.getCertificateProperties(), types);
+                case CERTIFICATE ->
+                        writeCertificateLinks(
+                                crypto.getCertificateProperties(),
+                                types,
+                                registry.issuerRefs(component.getBomRef()));
                 case RELATED_CRYPTO_MATERIAL ->
                         writeMaterialLinks(crypto.getRelatedCryptoMaterialProperties(), types);
                 case PROTOCOL -> {
@@ -125,8 +129,8 @@ final class CBOMMapping17 extends CBOMMapping {
 
     /**
      * The schema leaves the link type open and gives {@code algorithm}, {@code publicKey} and
-     * {@code privateKey} as examples; its own reports add {@code certificate}. Name every target
-     * that way: the asset type, or the key type for keys, in camel case.
+     * {@code privateKey} as examples; its own reports add {@code certificate}. By default use the
+     * asset type, or the key type for keys, in camel case.
      */
     @Nullable private static String linkType(@Nullable CryptoProperties crypto) {
         if (crypto == null || crypto.getAssetType() == null) {
@@ -154,10 +158,14 @@ final class CBOMMapping17 extends CBOMMapping {
     }
 
     private static void writeCertificateLinks(
-            @Nonnull CertificateProperties certificate, @Nonnull Map<String, String> types) {
+            @Nonnull CertificateProperties certificate,
+            @Nonnull Map<String, String> types,
+            @Nonnull List<String> issuerRefs) {
         final List<RelatedCryptographicAsset> links = new ArrayList<>();
         addLink(links, certificate.getSubjectPublicKeyRef(), types);
         addLink(links, certificate.getSignatureAlgorithmRef(), types);
+        // Distinct issuer certificates can share a public key.
+        issuerRefs.forEach(ref -> links.add(link("issuer", ref)));
         certificate.setRelatedCryptographicAssets(links.isEmpty() ? null : links);
     }
 
@@ -184,11 +192,16 @@ final class CBOMMapping17 extends CBOMMapping {
             @Nonnull Map<String, String> types) {
         final String type = ref == null ? null : types.get(ref);
         if (type != null) {
-            final RelatedCryptographicAsset asset = new RelatedCryptographicAsset();
-            asset.setType(type);
-            asset.setRef(ref);
-            links.add(asset);
+            links.add(link(type, ref));
         }
+    }
+
+    @Nonnull
+    private static RelatedCryptographicAsset link(@Nonnull String type, @Nonnull String ref) {
+        final RelatedCryptographicAsset asset = new RelatedCryptographicAsset();
+        asset.setType(type);
+        asset.setRef(ref);
+        return asset;
     }
 
     /**
