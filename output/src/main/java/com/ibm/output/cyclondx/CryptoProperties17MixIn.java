@@ -19,6 +19,7 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import java.util.List;
@@ -75,6 +76,7 @@ public abstract class CryptoProperties17MixIn {
     }
 
     /** Each entry uses either the common or the custom name/value pair, never both. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Extension(
             String commonExtensionName,

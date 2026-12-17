@@ -76,11 +76,9 @@ public record CBOM(@Nonnull Bom cycloneDXbom) {
             throws CBOMSerializationFailed {
         try {
             final ObjectMapper mapper = new ObjectMapper();
-            if (Version.VERSION_17
-                    .getVersionString()
-                    .equals(jsonNode.path("specVersion").asText())) {
-                mapper.addMixIn(CryptoProperties.class, CryptoProperties17MixIn.class);
-            }
+            // Read all supported fields even when the caller relies on the default version.
+            // Core applies the version filters when writing the selected schema.
+            mapper.addMixIn(CryptoProperties.class, CryptoProperties17MixIn.class);
             return new CBOM(mapper.treeToValue(jsonNode, Bom.class));
         } catch (JsonProcessingException e) {
             throw new CBOMSerializationFailed(e);

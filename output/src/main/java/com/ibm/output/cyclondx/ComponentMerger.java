@@ -20,8 +20,10 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.output.cyclondx.CryptoProperties17MixIn.CertificateProperties17;
+import com.ibm.output.cyclondx.CryptoProperties17MixIn.Extension;
 import com.ibm.output.cyclondx.CryptoProperties17MixIn.RelatedCryptoMaterialProperties17;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -44,12 +46,15 @@ import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.data.ComponentData;
 import org.cyclonedx.model.component.data.Content;
 
-/** Combines findings for one component, keeping its original BOM reference and relationships. */
+/** Combines findings within one report, keeping the original BOM references and relationships. */
 final class ComponentMerger {
-    private ComponentMerger() {}
+    private record Conflict(String bomRef, String field) {}
+
+    // A missing value can be filled later. A value removed after disagreement cannot.
+    private final Set<Conflict> conflicts = new HashSet<>();
 
     @Nonnull
-    static Component merge(@Nonnull Component kept, @Nonnull Component incoming) {
+    Component merge(@Nonnull Component kept, @Nonnull Component incoming) {
         mergeOccurrences(kept, incoming);
         if (incoming.getProperties() != null) {
             kept.setProperties(union(kept.getProperties(), incoming.getProperties()));
@@ -74,8 +79,7 @@ final class ComponentMerger {
                                 incoming.getEvidence().getOccurrences()));
     }
 
-    private static void mergeCryptoProperties(
-            @Nonnull Component kept, @Nonnull Component incoming) {
+    private void mergeCryptoProperties(@Nonnull Component kept, @Nonnull Component incoming) {
         final CryptoProperties from = incoming.getCryptoProperties();
         CryptoProperties into = kept.getCryptoProperties();
         if (into == null) {
@@ -93,20 +97,26 @@ final class ComponentMerger {
         } else if (into.getAssetType() == AssetType.ALGORITHM) {
             mergeAlgorithmProperties(into, from);
         } else if (into.getAssetType() == AssetType.CERTIFICATE) {
-            mergeCertificateProperties(into, from);
+            mergeCertificateProperties(kept.getBomRef(), into, from);
         } else if (into.getRelatedCryptoMaterialProperties()
                         instanceof RelatedCryptoMaterialProperties17 target
-                && target.fingerprint == null
                 && from != null
                 && from.getRelatedCryptoMaterialProperties()
                         instanceof RelatedCryptoMaterialProperties17 source) {
-            target.fingerprint = source.fingerprint;
+            target.fingerprint =
+                    mergeFact(
+                            kept.getBomRef(),
+                            "fingerprint",
+                            target.fingerprint,
+                            source.fingerprint);
         }
     }
 
     /** The file encoding and suffix can vary for the same certificate. */
-    private static void mergeCertificateProperties(
-            @Nonnull CryptoProperties into, @Nullable CryptoProperties from) {
+    private void mergeCertificateProperties(
+            @Nonnull String bomRef,
+            @Nonnull CryptoProperties into,
+            @Nullable CryptoProperties from) {
         final CertificateProperties target = into.getCertificateProperties();
         if (target != null) {
             final CertificateProperties source =
@@ -117,17 +127,48 @@ final class ComponentMerger {
                     && source instanceof CertificateProperties17 incoming) {
                 kept.certificateFileExtension =
                         agreed(kept, incoming, p -> p.certificateFileExtension);
-                // A more complete occurrence can supply facts about the certificate itself.
-                if (kept.serialNumber == null) {
-                    kept.serialNumber = incoming.serialNumber;
-                }
-                if (kept.fingerprint == null) {
-                    kept.fingerprint = incoming.fingerprint;
-                }
+                kept.serialNumber =
+                        mergeFact(bomRef, "serialNumber", kept.serialNumber, incoming.serialNumber);
+                kept.fingerprint =
+                        mergeFact(bomRef, "fingerprint", kept.fingerprint, incoming.fingerprint);
                 kept.certificateExtensions =
-                        union(kept.certificateExtensions, incoming.certificateExtensions);
+                        mergeExtensions(
+                                bomRef, kept.certificateExtensions, incoming.certificateExtensions);
             }
         }
+    }
+
+    /** Intrinsic facts need only agree among occurrences that actually supply them. */
+    @Nullable private <T> T mergeFact(
+            @Nonnull String bomRef, @Nonnull String field, @Nullable T kept, @Nullable T incoming) {
+        if (incoming == null || incoming.equals(kept)) {
+            return kept;
+        }
+        final Conflict conflict = new Conflict(bomRef, field);
+        if (kept != null) {
+            conflicts.add(conflict);
+            return null;
+        }
+        return conflicts.contains(conflict) ? null : incoming;
+    }
+
+    @Nullable private List<Extension> mergeExtensions(
+            @Nonnull String bomRef,
+            @Nullable List<Extension> first,
+            @Nullable List<Extension> second) {
+        final Map<String, Extension> byName = new LinkedHashMap<>();
+        Stream.of(first, second)
+                .filter(Objects::nonNull)
+                .flatMap(List::stream)
+                .forEach(extension -> {
+                    final String name =
+                            extension.commonExtensionName() != null
+                                    ? "common:" + extension.commonExtensionName()
+                                    : "custom:" + extension.customExtensionName();
+                    byName.compute(
+                            name, (field, kept) -> mergeFact(bomRef, field, kept, extension));
+                });
+        return byName.isEmpty() ? null : new ArrayList<>(byName.values());
     }
 
     /**

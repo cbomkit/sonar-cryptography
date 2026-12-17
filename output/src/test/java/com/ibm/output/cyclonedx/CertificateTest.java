@@ -68,6 +68,8 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class CertificateTest {
+    private static final String SUBJECT_KEY_SHA256 =
+            "93e597ef593e31bccd30b2cb5a106f4455f9b7574fc4512f5b104a935a0a00a9";
     private final ObjectMapper json = new ObjectMapper();
     @TempDir Path tempDir;
 
@@ -376,7 +378,11 @@ class CertificateTest {
                         "00a1",
                         "ff22");
         DetectionLocation location = new DetectionLocation("ca.crt");
-        PublicKey key = new PublicKey(location, "DER", null, new byte[] {1, 2, 3});
+        byte[] subjectKeyInfo =
+                readCertificate("certificates/ec-subject-rsa-issuer.der")
+                        .getPublicKey()
+                        .getEncoded();
+        PublicKey key = new PublicKey(location, "DER", null, subjectKeyInfo);
         Certificate ca =
                 new Certificate(
                         location,
@@ -424,10 +430,7 @@ class CertificateTest {
         assertThat(properties.required("certificateFileExtension").asText()).isEqualTo("crt");
         assertThat(properties.required("certificateFormat").asText()).isEqualTo("PEM");
         assertThat(properties.required("fingerprint")).isEqualTo(fingerprint("ab".repeat(32)));
-        assertThat(material.required("fingerprint"))
-                .isEqualTo(
-                        fingerprint(
-                                "039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81"));
+        assertThat(material.required("fingerprint")).isEqualTo(fingerprint(SUBJECT_KEY_SHA256));
         assertThat(properties.required("certificateExtensions"))
                 .isEqualTo(
                         json.readTree(
@@ -506,6 +509,113 @@ class CertificateTest {
         return json.createObjectNode().put("alg", "SHA-256").put("content", content);
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void dropsOnlyConflictingCertificateFactsAcrossOccurrences(boolean reverse) throws Exception {
+        var first =
+                new CertificateMetadata(
+                        BigInteger.ONE,
+                        new Sha256Fingerprint("ab".repeat(32)),
+                        "pem",
+                        new BasicConstraints(false, null),
+                        Set.of(KeyUsage.DIGITAL_SIGNATURE),
+                        List.of("clientAuth"),
+                        List.of(),
+                        null,
+                        null);
+        var second =
+                new CertificateMetadata(
+                        BigInteger.TWO,
+                        new Sha256Fingerprint("cd".repeat(32)),
+                        "pem",
+                        new BasicConstraints(false, null),
+                        Set.of(KeyUsage.DIGITAL_SIGNATURE, KeyUsage.KEY_ENCIPHERMENT),
+                        List.of(),
+                        List.of("DNS:example.org"),
+                        null,
+                        null);
+        Certificate a = certificateWithMetadata("a.pem", first);
+        Certificate b = certificateWithMetadata("b.pem", second);
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(reverse ? List.of(b, a) : List.of(a, b));
+
+        JsonNode properties = certificateProperties(document(output));
+        assertThat(properties.has("serialNumber")).isFalse();
+        assertThat(properties.has("fingerprint")).isFalse();
+        assertThat(properties.required("certificateExtensions").elements())
+                .toIterable()
+                .containsExactlyInAnyOrder(
+                        json.createObjectNode()
+                                .put("commonExtensionName", "basicConstraints")
+                                .put("commonExtensionValue", "CA:FALSE"),
+                        json.createObjectNode()
+                                .put("commonExtensionName", "extendedKeyUsage")
+                                .put("commonExtensionValue", "clientAuth"),
+                        json.createObjectNode()
+                                .put("commonExtensionName", "subjectAlternativeName")
+                                .put("commonExtensionValue", "DNS:example.org"));
+
+        // A later matching observation cannot settle an earlier disagreement.
+        output.add(List.of(certificateWithMetadata("c.pem", first)));
+        assertThat(certificateProperties(document(output))).isEqualTo(properties);
+    }
+
+    private Certificate certificateWithMetadata(String file, CertificateMetadata metadata) {
+        return new Certificate(
+                new DetectionLocation(file),
+                "shared",
+                null,
+                null,
+                null,
+                null,
+                "PEM",
+                null,
+                null,
+                metadata);
+    }
+
+    @Test
+    void laterOccurrenceCanSupplyMissingCertificateAndSubjectKeyFingerprints() throws Exception {
+        var partial = certificate(new DetectionLocation("partial.pem"), "shared");
+        var decoded = readCertificate("certificates/ec-subject-rsa-issuer.der");
+        var metadata =
+                new CertificateMetadata(
+                        decoded.getSerialNumber(),
+                        Sha256Fingerprint.of(decoded.getTBSCertificate()),
+                        null,
+                        null,
+                        Set.of(),
+                        List.of(),
+                        List.of(),
+                        null,
+                        null);
+        var full = certificateWithMetadata("full.pem", metadata);
+        full.put(
+                new PublicKey(
+                        full.getDetectionContext(),
+                        "DER",
+                        null,
+                        decoded.getPublicKey().getEncoded()));
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(partial));
+        JsonNode initial = document(output);
+        assertThat(initial.findValues("fingerprint")).isEmpty();
+        String keyRef = certificateProperties(initial).required("subjectPublicKeyRef").asText();
+
+        output.add(List.of(full));
+        JsonNode report = document(output);
+        JsonNode properties = certificateProperties(report);
+        assertThat(properties.required("subjectPublicKeyRef").asText()).isEqualTo(keyRef);
+        assertThat(properties.required("serialNumber").asText()).isEqualTo("0285");
+        assertThat(properties.required("fingerprint"))
+                .isEqualTo(fingerprint(metadata.fingerprint().hex()));
+        assertThat(
+                        resolve(report, keyRef)
+                                .at(
+                                        "/cryptoProperties/relatedCryptoMaterialProperties/fingerprint"))
+                .isEqualTo(fingerprint(SUBJECT_KEY_SHA256));
+    }
+
     @Test
     void matchingMetadataDoesNotMergeDifferentOrMissingIdentities() throws Exception {
         DetectionLocation location = new DetectionLocation("bundle.pem");
@@ -547,6 +657,13 @@ class CertificateTest {
                 new RSA(Signature.class, location));
     }
 
+    private X509Certificate readCertificate(String path) throws Exception {
+        try (InputStream input = Files.newInputStream(Path.of("src/test/files", path))) {
+            return (X509Certificate)
+                    CertificateFactory.getInstance("X.509").generateCertificate(input);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void preservesPemAndDerMetadataAndResolvesBothRoles(boolean emitLinkedAssetsFirst)
@@ -557,12 +674,7 @@ class CertificateTest {
             String path =
                     "certificates/ec-subject-rsa-issuer."
                             + format.toLowerCase(java.util.Locale.ROOT);
-            X509Certificate decoded;
-            try (InputStream input = Files.newInputStream(Path.of("src/test/files", path))) {
-                decoded =
-                        (X509Certificate)
-                                CertificateFactory.getInstance("X.509").generateCertificate(input);
-            }
+            X509Certificate decoded = readCertificate(path);
             assertThat(decoded.getPublicKey().getAlgorithm()).isEqualTo("EC");
             assertThat(decoded.getSigAlgOID()).isEqualTo("1.2.840.113549.1.1.11");
             DetectionLocation location =
@@ -649,10 +761,7 @@ class CertificateTest {
             assertThat(material.required("type").asText()).isEqualTo("public-key");
             assertThat(Base64.getDecoder().decode(material.required("value").asText()))
                     .containsExactly(decoded.getPublicKey().getEncoded());
-            assertThat(material.required("fingerprint"))
-                    .isEqualTo(
-                            fingerprint(
-                                    "93e597ef593e31bccd30b2cb5a106f4455f9b7574fc4512f5b104a935a0a00a9"));
+            assertThat(material.required("fingerprint")).isEqualTo(fingerprint(SUBJECT_KEY_SHA256));
             JsonNode keyAlgorithm = resolve(report, material.required("algorithmRef").asText());
             assertThat(keyAlgorithm.required("name").asText()).isEqualTo("ECDSA-secp256r1");
             JsonNode signature =

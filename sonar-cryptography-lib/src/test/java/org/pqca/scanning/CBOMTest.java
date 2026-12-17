@@ -51,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 public class CBOMTest {
     @ParameterizedTest
@@ -141,6 +142,41 @@ public class CBOMTest {
                 .isEqualTo(json.createObjectNode().put("subjectName", "CN=example.org"));
         assertThat(legacy.findValue("relatedCryptoMaterialProperties"))
                 .isEqualTo(json.createObjectNode().put("type", "public-key"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void preservesKnownCertificateFieldsAndIgnoresUnknownExtensionKeys(boolean explicitVersion)
+            throws Exception {
+        ObjectMapper json = new ObjectMapper();
+        var input = json.createObjectNode();
+        if (explicitVersion) {
+            input.put("specVersion", "1.7");
+        }
+        input.set(
+                "components",
+                json.readTree(
+                        """
+                        [{"type":"cryptographic-asset","name":"leaf","cryptoProperties":{
+                          "assetType":"certificate","certificateProperties":{
+                            "subjectName":"CN=x","serialNumber":"01AB",
+                            "certificateExtensions":[
+                              {"commonExtensionName":"keyUsage","commonExtensionValue":"digitalSignature","critical":true}
+                            ]
+                          }
+                        }}]
+                        """));
+        JsonNode saved = CBOM.formJSON(input).toJSON();
+        assertThat(saved.required("specVersion").asText()).isEqualTo("1.7");
+        JsonNode certificate = saved.findValue("certificateProperties");
+        assertThat(certificate.required("serialNumber").asText()).isEqualTo("01AB");
+        assertThat(certificate.required("certificateExtensions"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+                                [{"commonExtensionName":"keyUsage","commonExtensionValue":"digitalSignature"}]
+                                """));
+        assertThat(new JsonParser().validate(saved, Version.VERSION_17)).isEmpty();
     }
 
     @Test
