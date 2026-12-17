@@ -26,6 +26,8 @@ import static org.assertj.core.api.Assertions.tuple;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
+import com.ibm.mapper.model.Certificate;
+import com.ibm.mapper.model.CertificateExtensions;
 import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.algorithms.AES;
@@ -61,10 +63,19 @@ public class CBOMTest {
     void retainsTheSelectedSpecWhenSerializingParsingAndWriting(
             Version version, @TempDir Path directory) throws Exception {
         CBOMOptions options = CBOMOptions.builder().specVersion(version).build();
+        Certificate certificate =
+                Certificate.builder(new DetectionLocation("leaf.crt"))
+                        .extensions(
+                                CertificateExtensions.builder()
+                                        .addExtension("1.2.3.4", "example")
+                                        .addExtension("vendorFlag", null)
+                                        .build())
+                        .build();
         CBOMOutputFile output =
                 new CBOMOutputFileFactory(options.toBuilder().projectDirectory(directory).build())
                         .createOutputFormat(
                                 List.of(
+                                        certificate,
                                         new AES(
                                                 KeyWrap.class,
                                                 new DetectionLocation("App.java", 1, 0)),
@@ -78,6 +89,13 @@ public class CBOMTest {
         assertThat(report.findValuesAsText("primitive"))
                 .containsExactly(version == Version.VERSION_16 ? "other" : "key-wrap");
         assertThat(report.findValues("tlsGroups")).hasSize(version == Version.VERSION_16 ? 0 : 1);
+        if (version == Version.VERSION_17) {
+            assertThat(report.findValuesAsText("customExtensionName"))
+                    .containsExactly("1.2.3.4", "vendorFlag");
+            assertThat(report.findValuesAsText("customExtensionValue")).containsExactly("example");
+        } else {
+            assertThat(report.findValues("certificateExtensions")).isEmpty();
+        }
 
         CBOM parsed = CBOM.formJSON(report);
         Path file = directory.resolve("report.json");

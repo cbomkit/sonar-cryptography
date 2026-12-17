@@ -21,9 +21,9 @@ package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
-import com.ibm.mapper.model.CertificateMetadata;
-import com.ibm.mapper.model.CertificateMetadata.BasicConstraints;
-import com.ibm.mapper.model.CertificateMetadata.KeyUsage;
+import com.ibm.mapper.model.CertificateExtensions;
+import com.ibm.mapper.model.CertificateExtensions.BasicConstraints;
+import com.ibm.mapper.model.CertificateExtensions.KeyUsage;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Protocol;
@@ -38,6 +38,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -62,6 +63,14 @@ import org.cyclonedx.model.component.evidence.Occurrence;
  * fields for consumers that still read them, including free-text curves outside the registry.
  */
 final class CBOMMapping17 extends CBOMMapping {
+    // Common extension names in the 1.7 schema without a dedicated field in CertificateExtensions.
+    private static final Set<String> ADDITIONAL_COMMON_EXTENSIONS =
+            Set.of(
+                    "authorityInformationAccess",
+                    "certificatePolicies",
+                    "crlDistributionPoints",
+                    "signedCertificateTimestamp");
+
     @Nonnull
     @Override
     Component buildAlgorithm(@Nonnull Algorithm node, @Nonnull Occurrence occurrence) {
@@ -110,15 +119,11 @@ final class CBOMMapping17 extends CBOMMapping {
     @Override
     CertificateProperties certificateProperties(@Nonnull Certificate node) {
         final CertificateProperties17 properties = new CertificateProperties17();
-        final CertificateMetadata metadata = node.getMetadata();
-        if (metadata.serialNumber() != null) {
-            properties.serialNumber = serialNumber(metadata.serialNumber());
-        }
-        if (metadata.fingerprint() != null) {
-            properties.fingerprint = hash(metadata.fingerprint());
-        }
-        properties.certificateFileExtension = metadata.certificateFileExtension();
-        properties.certificateExtensions = extensions(metadata);
+        properties.serialNumber =
+                node.getSerialNumber().map(CBOMMapping17::serialNumber).orElse(null);
+        properties.fingerprint = node.getFingerprint().map(CBOMMapping17::hash).orElse(null);
+        properties.certificateFileExtension = node.getCertificateFileExtension().orElse(null);
+        properties.certificateExtensions = extensions(node.getExtensions());
         return properties;
     }
 
@@ -147,9 +152,9 @@ final class CBOMMapping17 extends CBOMMapping {
     }
 
     @Nonnull
-    private static List<Extension> extensions(@Nonnull CertificateMetadata metadata) {
+    private static List<Extension> extensions(@Nonnull CertificateExtensions decoded) {
         final List<Extension> extensions = new ArrayList<>();
-        final BasicConstraints constraints = metadata.basicConstraints();
+        final BasicConstraints constraints = decoded.basicConstraints();
         if (constraints != null) {
             String value = constraints.ca() ? "CA:TRUE" : "CA:FALSE";
             if (constraints.pathLength() != null) {
@@ -157,33 +162,42 @@ final class CBOMMapping17 extends CBOMMapping {
             }
             extensions.add(Extension.common("basicConstraints", value));
         }
-        if (!metadata.keyUsage().isEmpty()) {
+        if (!decoded.keyUsage().isEmpty()) {
             final String usages =
-                    metadata.keyUsage().stream()
+                    decoded.keyUsage().stream()
                             .sorted()
                             .map(CBOMMapping17::keyUsageName)
                             .collect(Collectors.joining(", "));
             extensions.add(Extension.common("keyUsage", usages));
         }
-        if (!metadata.extendedKeyUsage().isEmpty()) {
+        if (!decoded.extendedKeyUsage().isEmpty()) {
             extensions.add(
                     Extension.common(
-                            "extendedKeyUsage", String.join(", ", metadata.extendedKeyUsage())));
+                            "extendedKeyUsage", String.join(", ", decoded.extendedKeyUsage())));
         }
-        if (!metadata.subjectAlternativeNames().isEmpty()) {
+        if (!decoded.subjectAlternativeNames().isEmpty()) {
             extensions.add(
                     Extension.common(
                             "subjectAlternativeName",
-                            String.join(", ", metadata.subjectAlternativeNames())));
+                            String.join(", ", decoded.subjectAlternativeNames())));
         }
-        if (metadata.subjectKeyIdentifier() != null) {
+        if (decoded.subjectKeyIdentifier() != null) {
             extensions.add(
-                    Extension.common("subjectKeyIdentifier", metadata.subjectKeyIdentifier()));
+                    Extension.common("subjectKeyIdentifier", decoded.subjectKeyIdentifier()));
         }
-        if (metadata.authorityKeyIdentifier() != null) {
+        if (decoded.authorityKeyIdentifier() != null) {
             extensions.add(
-                    Extension.common("authorityKeyIdentifier", metadata.authorityKeyIdentifier()));
+                    Extension.common("authorityKeyIdentifier", decoded.authorityKeyIdentifier()));
         }
+        decoded.additionalExtensions()
+                .forEach((name, value) -> {
+                    if (!ADDITIONAL_COMMON_EXTENSIONS.contains(name)) {
+                        extensions.add(Extension.custom(name, value));
+                    } else if (value != null) {
+                        // Only the custom form allows a name without a value.
+                        extensions.add(Extension.common(name, value));
+                    }
+                });
         return extensions;
     }
 

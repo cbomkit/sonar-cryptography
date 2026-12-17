@@ -86,6 +86,10 @@ public abstract class CryptoProperties17MixIn {
         static Extension common(String name, String value) {
             return new Extension(name, value, null, null);
         }
+
+        static Extension custom(String name, String value) {
+            return new Extension(null, null, name, value);
+        }
     }
 
     static final class RelatedCryptoMaterialProperties17 extends RelatedCryptoMaterialProperties {

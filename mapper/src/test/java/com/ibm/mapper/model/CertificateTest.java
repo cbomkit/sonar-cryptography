@@ -21,7 +21,10 @@ package com.ibm.mapper.model;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ibm.mapper.model.CertificateExtensions.BasicConstraints;
+import com.ibm.mapper.model.CertificateExtensions.KeyUsage;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
@@ -55,45 +58,66 @@ class CertificateTest {
 
     @Test
     void retainsDecodedValuesForRulesWithoutSharingTheCallersCollections() {
-        var usage = EnumSet.of(CertificateMetadata.KeyUsage.KEY_CERT_SIGN);
+        var usage = EnumSet.of(KeyUsage.KEY_CERT_SIGN);
         var purposes = new ArrayList<>(List.of("clientAuth"));
         var names = new ArrayList<>(List.of("DNS:example.org"));
-        var metadata =
-                new CertificateMetadata(
-                        BigInteger.valueOf(128),
-                        new Sha256Fingerprint("ab".repeat(32)),
-                        "crt",
-                        new CertificateMetadata.BasicConstraints(true, 0),
-                        usage,
-                        purposes,
-                        names,
-                        "00ab",
-                        "cdef");
+        var extensions =
+                CertificateExtensions.builder()
+                        .basicConstraints(new BasicConstraints(true, 0))
+                        .keyUsage(usage)
+                        .extendedKeyUsage(purposes)
+                        .subjectAlternativeNames(names)
+                        .subjectKeyIdentifier("00ab")
+                        .authorityKeyIdentifier("cdef")
+                        .addExtension("1.2.3.4", "example");
+        var fingerprint = new Sha256Fingerprint("ab".repeat(32));
         Certificate certificate =
-                new Certificate(
-                        LOCATION,
-                        "different identity",
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        null,
-                        metadata);
+                Certificate.builder(LOCATION)
+                        .identity("different identity")
+                        .serialNumber(BigInteger.valueOf(128))
+                        .fingerprint(fingerprint)
+                        .certificateFileExtension("crt")
+                        .extensions(extensions.build())
+                        .build();
         usage.clear();
         purposes.clear();
         names.clear();
+        extensions.addExtension("later", "only in builder");
 
-        CertificateMetadata copy = certificate.deepCopy().getMetadata();
-        assertThat(copy.basicConstraints().ca()).isTrue();
-        assertThat(copy.basicConstraints().pathLength()).isZero();
-        assertThat(copy.keyUsage()).containsExactly(CertificateMetadata.KeyUsage.KEY_CERT_SIGN);
-        assertThat(copy.extendedKeyUsage()).containsExactly("clientAuth");
-        assertThat(copy.subjectAlternativeNames()).containsExactly("DNS:example.org");
-        assertThat(copy.subjectKeyIdentifier()).isEqualTo("00AB");
-        assertThat(copy.authorityKeyIdentifier()).isEqualTo("CDEF");
-        assertThat(certificate.getCertificateFormat()).isEmpty();
+        Certificate copy = certificate.deepCopy();
+        assertThat(copy.getSerialNumber()).contains(BigInteger.valueOf(128));
+        assertThat(copy.getFingerprint()).contains(fingerprint);
+        assertThat(copy.getCertificateFileExtension()).contains("crt");
+        assertThat(copy.getCertificateFormat()).isEmpty();
+        CertificateExtensions decoded = copy.getExtensions();
+        assertThat(decoded.basicConstraints().ca()).isTrue();
+        assertThat(decoded.basicConstraints().pathLength()).isZero();
+        assertThat(decoded.keyUsage()).containsExactly(KeyUsage.KEY_CERT_SIGN);
+        assertThat(decoded.extendedKeyUsage()).containsExactly("clientAuth");
+        assertThat(decoded.subjectAlternativeNames()).containsExactly("DNS:example.org");
+        assertThat(decoded.subjectKeyIdentifier()).isEqualTo("00AB");
+        assertThat(decoded.authorityKeyIdentifier()).isEqualTo("CDEF");
+        assertThat(decoded.additionalExtensions())
+                .containsEntry("1.2.3.4", "example")
+                .doesNotContainKey("later");
+        assertThatThrownBy(() -> decoded.additionalExtensions().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void rejectsBlankExtensionNamesConflictingValuesAndAttemptsToBypassTypedFields() {
+        assertThatIllegalArgumentException()
+                .isThrownBy(
+                        () -> CertificateExtensions.builder().addExtension(" ", "value").build());
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        CertificateExtensions.builder().addExtension("keyUsage", "value").build());
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        CertificateExtensions.builder()
+                                .addExtension("1.2.3.4", "first")
+                                .addExtension("1.2.3.4", "second")
+                                .build());
     }
 
     @Test
@@ -101,10 +125,8 @@ class CertificateTest {
         assertThatIllegalArgumentException().isThrownBy(() -> new Sha256Fingerprint("ab"));
         assertThatIllegalArgumentException()
                 .isThrownBy(() -> new Sha256Fingerprint("zz".repeat(32)));
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new CertificateMetadata.BasicConstraints(false, 0));
-        assertThatIllegalArgumentException()
-                .isThrownBy(() -> new CertificateMetadata.BasicConstraints(true, -1));
+        assertThatIllegalArgumentException().isThrownBy(() -> new BasicConstraints(false, 0));
+        assertThatIllegalArgumentException().isThrownBy(() -> new BasicConstraints(true, -1));
     }
 
     @Test
@@ -200,8 +222,10 @@ class CertificateTest {
         assertThat(copy.getNotValidBefore()).isEmpty();
         assertThat(copy.getNotValidAfter()).isEmpty();
         assertThat(copy.getCertificateFormat()).isEmpty();
-        assertThat(copy.getMetadata().basicConstraints()).isNull();
-        assertThat(copy.getMetadata().fingerprint()).isNull();
+        assertThat(copy.getSerialNumber()).isEmpty();
+        assertThat(copy.getCertificateFileExtension()).isEmpty();
+        assertThat(copy.getFingerprint()).isEmpty();
+        assertThat(copy.getExtensions()).isEqualTo(CertificateExtensions.EMPTY);
         assertThat(copy.getSubjectPublicKey()).isEmpty();
         assertThat(copy.getSignatureAlgorithm()).isEmpty();
         assertThat(copy.hasChildren()).isFalse();

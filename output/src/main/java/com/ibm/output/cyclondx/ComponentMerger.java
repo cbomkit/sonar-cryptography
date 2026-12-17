@@ -166,9 +166,26 @@ final class ComponentMerger {
                                     ? "common:" + extension.commonExtensionName()
                                     : "custom:" + extension.customExtensionName();
                     byName.compute(
-                            name, (field, kept) -> mergeFact(bomRef, field, kept, extension));
+                            name, (field, kept) -> mergeExtension(bomRef, field, kept, extension));
                 });
         return byName.isEmpty() ? null : new ArrayList<>(byName.values());
+    }
+
+    @Nullable private Extension mergeExtension(
+            @Nonnull String bomRef,
+            @Nonnull String field,
+            @Nullable Extension kept,
+            @Nonnull Extension incoming) {
+        // A custom extension reported by name alone does not contradict a known value.
+        if (kept != null && incoming.customExtensionName() != null) {
+            if (kept.customExtensionValue() == null) {
+                return incoming;
+            }
+            if (incoming.customExtensionValue() == null) {
+                return kept;
+            }
+        }
+        return mergeFact(bomRef, field, kept, incoming);
     }
 
     /**
