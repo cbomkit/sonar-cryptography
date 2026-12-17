@@ -23,8 +23,6 @@ import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
-import com.ibm.mapper.model.Protocol;
-import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -81,7 +79,7 @@ final class ComponentRegistry {
             @Nonnull ILocatedNode source,
             @Nonnull Component incoming) {
         if (source instanceof IAsset asset) {
-            for (AssetProperty property : propertiesOf(asset)) {
+            for (AssetProperty property : asset.getProperties()) {
                 incoming.addProperty(new Property(property.name(), property.value()));
             }
         }
@@ -91,19 +89,6 @@ final class ComponentRegistry {
             addDependency(parentRef, kept.getBomRef());
         }
         return kept;
-    }
-
-    @Nonnull
-    private static Set<AssetProperty> propertiesOf(@Nonnull IAsset asset) {
-        // Cipher suites are represented on the protocol component, even for standalone suites.
-        if (asset instanceof Protocol
-                && asset.getChildren().get(CipherSuiteCollection.class)
-                        instanceof CipherSuiteCollection suites) {
-            final Set<AssetProperty> properties = new LinkedHashSet<>(asset.getProperties());
-            suites.getCollection().forEach(suite -> properties.addAll(suite.getProperties()));
-            return properties;
-        }
-        return asset.getProperties();
     }
 
     private void addDependency(@Nonnull String parentRef, @Nonnull String childRef) {

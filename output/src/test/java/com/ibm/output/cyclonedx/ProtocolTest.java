@@ -312,11 +312,10 @@ class ProtocolTest extends TestBase {
     }
 
     @Test
-    void reportsProtocolAndCipherSuitePropertiesOnTheirSharedComponent() {
+    void protocolDoesNotInheritCipherSuiteProperties() {
         TLS tls = new TLS(detectionLocation);
         tls.addProperty("example:source", "config");
         CipherSuite suite = new CipherSuite("TLS_AES_128_GCM_SHA256", detectionLocation);
-        suite.addProperty("example:source", "config");
         suite.addProperty("example:source", "policy");
         tls.put(new CipherSuiteCollection(List.of(suite)));
         CipherSuite standalone = new CipherSuite("TLS_AES_256_GCM_SHA384", detectionLocation);
@@ -326,15 +325,10 @@ class ProtocolTest extends TestBase {
                 () -> List.of(tls, standalone),
                 bom -> {
                     assertThat(bom.getComponents())
-                            .singleElement()
-                            .satisfies(protocol -> {
-                                assertThat(protocol.getName()).isEqualTo("TLS");
-                                assertThat(protocol.getProperties())
-                                        .containsExactly(
-                                                new Property("example:source", "config"),
-                                                new Property("example:source", "policy"),
-                                                new Property("example:source", "handshake"));
-                            });
+                            .extracting(Component::getName)
+                            .containsExactly("TLS");
+                    assertThat(bom.getComponents().getFirst().getProperties())
+                            .containsExactly(new Property("example:source", "config"));
                 });
     }
 

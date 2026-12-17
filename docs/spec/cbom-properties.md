@@ -20,10 +20,12 @@ certificate.addProperty("cbomkit:rootPrograms", "Apple");
 publicKey.addProperty("example:key:source", "reference");
 ```
 
-The certificate reports both memberships. The key reports its own source. A cipher suite
-shares its protocol's component, so properties on either appear on that component.
+The certificate reports both memberships. The key reports its own source.
 `deepCopy()` retains the properties. When occurrences merge, the component lists each
 distinct `(name, value)` pair once, in first-seen order.
+
+Properties appear only on the asset's own component. CycloneDX 1.6 and 1.7 list cipher
+suites inside protocols, so suite properties stay in the model and are omitted from the report.
 
 Use a namespace followed by a colon and a name, following the
 [CycloneDX property taxonomy](https://github.com/CycloneDX/cyclonedx-property-taxonomy).
