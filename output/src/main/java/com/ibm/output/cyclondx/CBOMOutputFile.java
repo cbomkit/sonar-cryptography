@@ -43,6 +43,7 @@ import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecuredBy;
+import com.ibm.mapper.model.collections.CertificateChain;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.protocol.TLS;
@@ -50,6 +51,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.behavior.CryptoBehavior;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.ConfigurationComponentBuilder;
+import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import com.ibm.output.util.Utils;
 import java.nio.charset.StandardCharsets;
@@ -106,6 +108,9 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             createKeyComponent(parentRef, key);
         } else if (node instanceof Certificate certificate) {
             createCertificateComponent(parentRef, certificate);
+        } else if (node instanceof CertificateChain chain) {
+            chain.getCollection()
+                    .forEach(certificate -> createCertificateComponent(parentRef, certificate));
         } else if (node instanceof Protocol protocol) {
             createProtocolComponent(parentRef, protocol);
         } else if (node instanceof CipherSuite cipherSuite) {
@@ -271,13 +276,14 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     }
 
     private void createProtocolComponent(@Nullable String parentRef, @Nonnull Protocol node) {
+        final String name = ProtocolComponentBuilder.nameOf(node);
         final Component protocol =
                 mapping.buildProtocol(
                         node,
                         createProtocolOccurrence(node),
                         (ref, algorithm) ->
                                 createAlgorithmComponent(
-                                        registry.protocolRef(node.asString(), ref), algorithm));
+                                        registry.protocolRef(name, ref), algorithm));
         final Component kept = registry.register(parentRef, node, protocol);
         node.hasChildOfType(NamedGroup.class)
                 .ifPresent(group -> registry.observeNamedGroup(kept, group.asString()));

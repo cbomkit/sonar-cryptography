@@ -27,20 +27,47 @@ import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public final class TLS extends Protocol {
 
     public TLS(@Nonnull DetectionLocation detectionLocation) {
-        super(new Protocol("TLS", detectionLocation), TLS.class);
+        this(detectionLocation, null);
+    }
+
+    public TLS(@Nonnull DetectionLocation detectionLocation, @Nullable String identity) {
+        super(new Protocol("TLS", detectionLocation, identity), TLS.class);
     }
 
     public TLS(@Nonnull Version version) {
-        super(new Protocol("TLSv" + version.asString(), version.getDetectionContext()), TLS.class);
+        this(version, null);
+    }
+
+    /**
+     * Use the endpoint (including distinct SNI, if any) as the identity of a live observation.
+     * Attach certificates in the order the peer sent them:
+     *
+     * <pre>{@code
+     * String endpoint = "a.example.test:443";
+     * DetectionLocation location = DetectionLocation.nonFile(endpoint);
+     * TLS tls = new TLS(new Version("1.3", location), endpoint);
+     * tls.put(leaf);
+     * tls.put(intermediate);
+     * }</pre>
+     */
+    public TLS(@Nonnull Version version, @Nullable String identity) {
+        super(
+                new Protocol("TLSv" + version.asString(), version.getDetectionContext(), identity),
+                TLS.class);
         this.put(version);
     }
 
     public TLS(@Nonnull NamedGroup group) {
-        this(group.getDetectionContext());
+        this(group, null);
+    }
+
+    public TLS(@Nonnull NamedGroup group, @Nullable String identity) {
+        this(group.getDetectionContext(), identity);
         this.put(group);
     }
 
