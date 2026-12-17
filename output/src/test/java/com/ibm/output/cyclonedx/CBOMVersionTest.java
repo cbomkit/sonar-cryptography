@@ -95,7 +95,7 @@ class CBOMVersionTest {
     @TempDir Path directory;
 
     @Test
-    void directConstructionUsesTheLatestSupportedMapping() throws Exception {
+    void directConstructionUsesTheLatestSupportedVersion() throws Exception {
         final CBOMOutputFile output = new CBOMOutputFile();
         output.add(
                 List.of(
@@ -619,14 +619,24 @@ class CBOMVersionTest {
                                         new TLS(
                                                 new com.ibm.mapper.model.Version(
                                                         "1.3", LOCATION))));
+        // A report read before the suites arrive needs a temporary, unnamed 1.7 suite.
+        final JsonNode initial =
+                named(save(output, version), "TLS").at("/cryptoProperties/protocolProperties");
+        if (version == Version.VERSION_17) {
+            assertThat(initial.required("cipherSuites")).hasSize(1);
+            assertThat(initial.at("/cipherSuites/0").has("name")).isFalse();
+        } else {
+            assertThat(initial.has("cipherSuites")).isFalse();
+        }
         output.add(List.of(new TLS(new NamedGroup("X25519MLKEM768", LOCATION)), suites));
         final JsonNode report = save(output, version);
         final JsonNode tls = named(report, "TLS").at("/cryptoProperties/protocolProperties");
         final JsonNode tls13 = named(report, "TLSv1.3").at("/cryptoProperties/protocolProperties");
+        assertThat(tls.required("cipherSuites")).hasSize(2);
+        assertThat(tls.required("cipherSuites").findValuesAsText("name"))
+                .containsExactly("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384");
         if (version == Version.VERSION_16) {
             assertThat(report.findValues("tlsGroups")).isEmpty();
-            assertThat(tls.required("cipherSuites").findValuesAsText("name"))
-                    .containsExactly("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384");
             return;
         }
         // The groups apply to every suite the configuration allows, each named once.

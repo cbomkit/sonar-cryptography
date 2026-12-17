@@ -50,9 +50,7 @@ import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.behavior.CryptoBehavior;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
-import com.ibm.output.cyclondx.builder.ConfigurationComponentBuilder;
 import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
-import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import com.ibm.output.util.Utils;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -74,7 +72,7 @@ import org.cyclonedx.model.metadata.ToolInformation;
 
 /**
  * All 1.x reports share the traversal, component identities, evidence and dependency graph. The
- * selected {@link CBOMMapping} supplies the version-specific component properties.
+ * selected {@link ComponentBuilders} supply the version-specific component properties.
  */
 public class CBOMOutputFile extends AbstractCBOMOutputFile {
     public static final String BEHAVIOR_PROPERTY_NAME = "cbomkit:behaviors";
@@ -84,7 +82,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     private static final String SUBJECT_BOM_REF = "scanned-application";
 
     @Nonnull private final ComponentRegistry registry = new ComponentRegistry();
-    @Nonnull private final CBOMMapping mapping;
+    @Nonnull private final ComponentBuilders builders;
 
     /** An output file with {@link CBOMOptions#DEFAULT}; configure one with the factory. */
     public CBOMOutputFile() {
@@ -93,7 +91,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     CBOMOutputFile(@Nonnull CBOMOptions options) {
         super(options);
-        this.mapping = CBOMMapping.BY_VERSION.get(options.specVersion());
+        this.builders = ComponentBuilders.BY_VERSION.get(options.specVersion());
     }
 
     @Override
@@ -137,7 +135,10 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         // Observe every occurrence, including cipher-suite constituents, before merging.
         observeBehaviors(node);
         final Component algorithm =
-                mapping.buildAlgorithm(node, createOccurrence(node.getDetectionContext()));
+                builders.algorithm()
+                        .from(node)
+                        .occurrences(createOccurrence(node.getDetectionContext()))
+                        .build();
         final Component kept = registry.register(parentRef, node, algorithm);
         addChildren(kept.getBomRef(), node);
         return kept.getBomRef();
@@ -145,7 +146,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     private void createCertificateComponent(@Nullable String parentRef, @Nonnull Certificate node) {
         final Component certificate =
-                mapping.certificateBuilder()
+                builders.certificate()
                         .certificate(node)
                         .occurrences(createOccurrence(node.getDetectionContext()))
                         .build();
@@ -266,11 +267,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     @Nonnull
     private Component buildRelatedCryptoMaterial(@Nonnull ILocatedNode node) {
-        return RelatedCryptoMaterialComponentBuilder.create(mapping.materialProperties(node))
-                .name(node)
-                .size(Utils.oneOf(node.getChildren().get(KeyLength.class), node))
-                .type(node)
-                .keyMetadata(node)
+        return builders.material()
+                .from(node)
                 .occurrences(createOccurrence(node.getDetectionContext()))
                 .build();
     }
@@ -278,12 +276,12 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     private void createProtocolComponent(@Nullable String parentRef, @Nonnull Protocol node) {
         final String name = ProtocolComponentBuilder.nameOf(node);
         final Component protocol =
-                mapping.buildProtocol(
-                        node,
-                        createProtocolOccurrence(node),
-                        (ref, algorithm) ->
+                builders.protocol((ref, algorithm) ->
                                 createAlgorithmComponent(
-                                        registry.protocolRef(name, ref), algorithm));
+                                        registry.protocolRef(name, ref), algorithm))
+                        .from(node)
+                        .occurrences(createProtocolOccurrence(node))
+                        .build();
         final Component kept = registry.register(parentRef, node, protocol);
         node.hasChildOfType(NamedGroup.class)
                 .ifPresent(group -> registry.observeNamedGroup(kept, group.asString()));
@@ -303,7 +301,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
     private void createConfigurationComponent(
             @Nullable String parentRef, @Nonnull Configuration node) {
         final Component configuration =
-                ConfigurationComponentBuilder.create()
+                builders.configuration()
                         .configuration(node)
                         .occurrences(createOccurrence(node.getDetectionContext()))
                         .build();
@@ -374,7 +372,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
     @Override
     protected void writeFindings(@Nonnull Bom bom) {
-        mapping.writeFindings(registry, bom);
+        registry.writeTo(bom);
+        builders.finish(bom.getComponents(), registry);
     }
 
     /**
