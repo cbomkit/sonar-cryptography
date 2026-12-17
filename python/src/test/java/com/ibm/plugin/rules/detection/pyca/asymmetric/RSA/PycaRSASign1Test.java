@@ -41,9 +41,11 @@ import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
+import org.cyclonedx.model.Component;
 import org.junit.jupiter.api.Test;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
@@ -227,5 +229,12 @@ class PycaRSASign1Test extends TestBase {
         assertThat(keyLengthNode).isNotNull();
         assertThat(keyLengthNode.getChildren()).isEmpty();
         assertThat(keyLengthNode.asString()).isEqualTo("2048");
+
+        // The CBOM shares the private key's length with its signature algorithm.
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(privateKeyNode.deepCopy()));
+        assertThat(output.getBom().getComponents())
+                .extracting(Component::getName)
+                .contains("RSA-PSS-2048");
     }
 }
