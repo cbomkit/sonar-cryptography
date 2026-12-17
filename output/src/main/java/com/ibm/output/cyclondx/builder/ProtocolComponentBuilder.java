@@ -74,6 +74,14 @@ public class ProtocolComponentBuilder implements IProtocolComponentBuilder {
         return new ProtocolComponentBuilder(algorithmComponentBuilder);
     }
 
+    /** Endpoint observations merge independently of the negotiated protocol version. */
+    @Nonnull
+    public static String nameOf(@Nonnull Protocol protocol) {
+        return protocol.getIdentity()
+                .map(identity -> "protocol@id:" + identity)
+                .orElseGet(protocol::asString);
+    }
+
     @Nonnull
     @Override
     public IProtocolComponentBuilder name(@Nullable Protocol name) {
@@ -82,7 +90,7 @@ public class ProtocolComponentBuilder implements IProtocolComponentBuilder {
                     component, cryptoProperties, protocolProperties, algorithmComponentBuilder);
         }
 
-        this.component.setName(name.asString());
+        this.component.setName(nameOf(name));
         return new ProtocolComponentBuilder(
                 component, cryptoProperties, protocolProperties, algorithmComponentBuilder);
     }
@@ -96,11 +104,11 @@ public class ProtocolComponentBuilder implements IProtocolComponentBuilder {
                     component, cryptoProperties, protocolProperties, algorithmComponentBuilder);
         }
 
-        if (type instanceof TLS) {
+        if (type.is(TLS.class)) {
             protocolProperties.setType(ProtocolType.TLS);
-        } else if (type instanceof IPSec) {
+        } else if (type.is(IPSec.class)) {
             protocolProperties.setType(ProtocolType.IPSEC);
-        } else if (type instanceof IKE) {
+        } else if (type.is(IKE.class)) {
             protocolProperties.setType(ProtocolType.IKE);
         } else {
             protocolProperties.setType(ProtocolType.OTHER);

@@ -19,27 +19,48 @@
  */
 package com.ibm.mapper.model;
 
+import com.ibm.mapper.model.collections.CertificateChain;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public class Protocol implements IAsset {
     @Nonnull protected final Map<Class<? extends INode>, INode> children;
     @Nonnull protected final Class<? extends Protocol> kind;
     @Nonnull protected final DetectionLocation detectionLocation;
     @Nonnull protected final String type;
+    @Nullable private final String identity;
 
     public Protocol(@Nonnull Protocol protocol, @Nonnull final Class<? extends Protocol> asKind) {
         this.type = protocol.type;
+        this.identity = protocol.identity;
         this.children = new HashMap<>(protocol.getChildren());
         this.detectionLocation = protocol.detectionLocation;
         this.kind = asKind;
     }
 
     public Protocol(@Nonnull String type, @Nonnull DetectionLocation detectionLocation) {
+        this(type, detectionLocation, null);
+    }
+
+    /**
+     * @param identity caller-supplied identity for grouping observations in the report, e.g. {@code
+     *     host:port} with the SNI name when it differs from the host. Equal identities share one
+     *     {@code protocol@id:<identity>} component, even across versions. A null or blank identity
+     *     groups settings by protocol name instead.
+     */
+    public Protocol(
+            @Nonnull String type,
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String identity) {
         this.type = type;
+        this.identity = identity == null || identity.isBlank() ? null : identity;
         this.children = new HashMap<>();
         this.detectionLocation = detectionLocation;
         this.kind = Protocol.class;
@@ -50,6 +71,7 @@ public class Protocol implements IAsset {
         this.kind = protocol.kind;
         this.detectionLocation = protocol.detectionLocation;
         this.type = protocol.type;
+        this.identity = protocol.identity;
     }
 
     @Override
@@ -59,15 +81,13 @@ public class Protocol implements IAsset {
 
         return kind.equals(protocol.kind)
                 && detectionLocation.equals(protocol.detectionLocation)
-                && type.equals(protocol.type);
+                && type.equals(protocol.type)
+                && Objects.equals(identity, protocol.identity);
     }
 
     @Override
     public int hashCode() {
-        int result = kind.hashCode();
-        result = 31 * result + detectionLocation.hashCode();
-        result = 31 * result + type.hashCode();
-        return result;
+        return Objects.hash(kind, detectionLocation, type, identity);
     }
 
     @Override
@@ -106,6 +126,22 @@ public class Protocol implements IAsset {
     }
 
     @Nonnull
+    public Optional<String> getIdentity() {
+        return Optional.ofNullable(identity);
+    }
+
+    /** Certificates in the order presented, independent of any issuer relationships. */
+    @Nonnull
+    public List<Certificate> getCertificates() {
+        if (children.get(CertificateChain.class) instanceof CertificateChain chain) {
+            return chain.getCollection();
+        }
+        return children.get(Certificate.class) instanceof Certificate single
+                ? List.of(single)
+                : List.of();
+    }
+
+    @Nonnull
     @Override
     public Optional<INode> hasChildOfType(@Nonnull Class<? extends INode> nodeType) {
         return Optional.ofNullable(children.get(nodeType));
@@ -114,11 +150,14 @@ public class Protocol implements IAsset {
     @Override
     public void removeChildOfType(@Nonnull Class<? extends INode> nodeType) {
         this.children.remove(nodeType);
+        if (nodeType == Certificate.class) {
+            children.remove(CertificateChain.class);
+        }
     }
 
     @Nonnull
     @Override
-    public INode deepCopy() {
+    public Protocol deepCopy() {
         Protocol copy = new Protocol(this);
         for (INode child : this.children.values()) {
             copy.children.put(child.getKind(), child.deepCopy());
@@ -130,8 +169,24 @@ public class Protocol implements IAsset {
         return this.getKind().equals(type);
     }
 
+    /** Each certificate appends to the presented chain instead of replacing its predecessor. */
     @Override
     public void put(@Nonnull INode child) {
+        if (child instanceof Certificate certificate) {
+            // Keep a single certificate directly accessible by kind, including on reattachment
+            // after enrichment. Only a second certificate needs a collection.
+            if (children.get(CertificateChain.class) instanceof CertificateChain chain) {
+                final List<Certificate> certificates = new ArrayList<>(chain.getCollection());
+                certificates.add(certificate);
+                child = new CertificateChain(certificates);
+            } else if (children.get(Certificate.class) instanceof Certificate first
+                    && !first.equals(certificate)) {
+                child = new CertificateChain(List.of(first, certificate));
+            }
+        }
+        if (child instanceof CertificateChain) {
+            children.remove(Certificate.class);
+        }
         this.children.put(child.getKind(), child);
     }
 
