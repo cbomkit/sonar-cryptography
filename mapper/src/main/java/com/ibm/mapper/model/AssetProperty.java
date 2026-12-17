@@ -23,21 +23,13 @@ import java.util.Objects;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 
-/**
- * A namespaced CycloneDX component property, e.g. {@code cbomkit:rootPrograms} and {@code Mozilla}.
- */
+/** A namespaced CycloneDX component property. */
 public record AssetProperty(@Nonnull String name, @Nonnull String value) {
-    /** The report derives this property from the library ranges of the asset's occurrences. */
-    public static final String LIBRARY = "cbomkit:library";
-
     private static final Pattern SEGMENT = Pattern.compile("[a-zA-Z0-9_ -]+");
 
     public AssetProperty {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(value, "value");
-        if (LIBRARY.equals(name)) {
-            throw new IllegalArgumentException(LIBRARY + " is reserved for library ranges");
-        }
         if (!name.contains(":")) {
             throw new IllegalArgumentException("A property name must include a namespace: " + name);
         }

@@ -6,7 +6,7 @@ Use it for facts about the asset that have no dedicated CycloneDX field.
 | Name | Where | Meaning |
 | --- | --- | --- |
 | `cbomkit:rootPrograms` | Certificate | One root program that includes the certificate, e.g. `Mozilla`. The caller checks membership and supplies one value per program. An absent property says nothing about trust. |
-| `cbomkit:library` | Cryptographic asset | [Library and release range](../../README.md#library-releases) of a matching rule, e.g. `bcprov@[1.84,)`. The output layer derives this from detection locations and reserves the name. |
+| `cbomkit:library` | Cryptographic asset | [Library and release range](../../README.md#library-releases) of a matching rule, e.g. `bcprov@[1.84,)`. The CycloneDX writer derives this property exclusively from detection locations and ignores caller-supplied values for this name. |
 | `cbomkit:behaviors` | `metadata.component` | JSON string containing the application's [inferred behaviors](crypto-behavior-taxonomy.md#4-output-contract), when enabled and observed. |
 | `pkic:profile:subjectType` | `metadata.component` | `product` when the caller identifies the scanned software by package URL. |
 
@@ -28,7 +28,7 @@ distinct `(name, value)` pair once, in first-seen order.
 Use a namespace followed by a colon and a name, following the
 [CycloneDX property taxonomy](https://github.com/CycloneDX/cyclonedx-property-taxonomy).
 Each colon-separated segment must be nonblank and may contain ASCII letters, digits,
-spaces, hyphens and underscores. `addProperty` rejects unqualified names and `cbomkit:library`.
+spaces, hyphens and underscores. `addProperty` rejects unqualified names.
 
 For a fact about just one occurrence, such as a key store entry alias, put it in the first
 keyword of that occurrence's `DetectionLocation`. It appears as `additionalContext` on

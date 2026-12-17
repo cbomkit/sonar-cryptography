@@ -43,10 +43,9 @@ class AssetPropertyTest {
                 "ns:",
                 "ns: ",
                 "ns::name",
-                "ns:key/value",
-                "cbomkit:library"
+                "ns:key/value"
             })
-    void rejectsInvalidAndReservedNames(String name) {
+    void rejectsInvalidNames(String name) {
         IAsset asset = new RSA(LOCATION);
         assertThatIllegalArgumentException().isThrownBy(() -> asset.addProperty(name, "value"));
         assertThat(asset.getProperties()).isEmpty();
