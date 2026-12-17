@@ -534,6 +534,9 @@ has [experimental behavior annotations](#configuration) enabled.
 - `cbomkit:library` records the Bouncy Castle release range for the rule that matched ML-DSA-44. See [Library releases](#library-releases).
 - `cbomkit:behaviors` stores the inferred `generatesKey` behavior as a JSON string on the application metadata. This property requires [explicit opt-in](#configuration).
 
+See [CBOM properties](docs/spec/cbom-properties.md) for the property names and how to add facts
+such as a certificate's root program memberships.
+
 ## Build
 
 Run Maven with JDK 21 or newer. Use `mvn -version` to check which JDK Maven is using.

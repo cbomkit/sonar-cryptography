@@ -50,6 +50,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
+import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.ProtocolProperties;
@@ -307,6 +308,33 @@ class ProtocolTest extends TestBase {
                             assertThat(cipherSuite.getIdentifiers()).contains("0x00", "0x6A");
                         }
                     }
+                });
+    }
+
+    @Test
+    void reportsProtocolAndCipherSuitePropertiesOnTheirSharedComponent() {
+        TLS tls = new TLS(detectionLocation);
+        tls.addProperty("example:source", "config");
+        CipherSuite suite = new CipherSuite("TLS_AES_128_GCM_SHA256", detectionLocation);
+        suite.addProperty("example:source", "config");
+        suite.addProperty("example:source", "policy");
+        tls.put(new CipherSuiteCollection(List.of(suite)));
+        CipherSuite standalone = new CipherSuite("TLS_AES_256_GCM_SHA384", detectionLocation);
+        standalone.addProperty("example:source", "handshake");
+
+        assertsNodes(
+                () -> List.of(tls, standalone),
+                bom -> {
+                    assertThat(bom.getComponents())
+                            .singleElement()
+                            .satisfies(protocol -> {
+                                assertThat(protocol.getName()).isEqualTo("TLS");
+                                assertThat(protocol.getProperties())
+                                        .containsExactly(
+                                                new Property("example:source", "config"),
+                                                new Property("example:source", "policy"),
+                                                new Property("example:source", "handshake"));
+                            });
                 });
     }
 

@@ -19,8 +19,12 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.ibm.mapper.model.AssetProperty;
+import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.Protocol;
+import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -34,6 +38,7 @@ import javax.annotation.Nullable;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
+import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 
@@ -75,12 +80,30 @@ final class ComponentRegistry {
             @Nullable String parentRef,
             @Nonnull ILocatedNode source,
             @Nonnull Component incoming) {
+        if (source instanceof IAsset asset) {
+            for (AssetProperty property : propertiesOf(asset)) {
+                incoming.addProperty(new Property(property.name(), property.value()));
+            }
+        }
         final Component kept = components.merge(id, incoming, ComponentMerger::merge);
         libraryRanges.observe(kept.getBomRef(), source.getDetectionContext());
         if (parentRef != null) {
             addDependency(parentRef, kept.getBomRef());
         }
         return kept;
+    }
+
+    @Nonnull
+    private static Set<AssetProperty> propertiesOf(@Nonnull IAsset asset) {
+        // Cipher suites are represented on the protocol component, even for standalone suites.
+        if (asset instanceof Protocol
+                && asset.getChildren().get(CipherSuiteCollection.class)
+                        instanceof CipherSuiteCollection suites) {
+            final Set<AssetProperty> properties = new LinkedHashSet<>(asset.getProperties());
+            suites.getCollection().forEach(suite -> properties.addAll(suite.getProperties()));
+            return properties;
+        }
+        return asset.getProperties();
     }
 
     private void addDependency(@Nonnull String parentRef, @Nonnull String childRef) {

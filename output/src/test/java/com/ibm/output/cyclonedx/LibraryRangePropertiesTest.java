@@ -78,6 +78,25 @@ class LibraryRangePropertiesTest extends TestBase {
     }
 
     @Test
+    void preservesCallerPropertiesWhenUpdatingLibraryRangesAcrossReads() {
+        RSA first = new RSA(since184);
+        first.addProperty("example:owner", "team");
+        RSA second = new RSA(detectionLocation);
+        second.addProperty("example:reviewer", "team");
+
+        CBOMOutputFile output = new CBOMOutputFile();
+        output.add(List.of(first));
+        assertThat(libraries(output.getBom())).containsExactly("bcprov@[1.84,)");
+        output.add(List.of(second));
+        assertThat(output.getBom().getComponents().getFirst().getProperties())
+                .containsExactly(
+                        new Property("example:owner", "team"),
+                        new Property("example:reviewer", "team"),
+                        new Property("cbomkit:library", "bcprov@[1.84,)"),
+                        new Property("cbomkit:library", "*"));
+    }
+
+    @Test
     void writesTheSameValuesEveryTimeTheBomIsBuilt() {
         final CBOMOutputFile outputFile = new CBOMOutputFile();
         outputFile.add(List.of(new RSA(since184)));

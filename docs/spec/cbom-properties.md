@@ -1,0 +1,35 @@
+# CBOM properties
+
+In CycloneDX 1.6 and 1.7, a component's `properties` array holds string name/value pairs.
+Use it for facts about the asset that have no dedicated CycloneDX field.
+
+| Name | Where | Meaning |
+| --- | --- | --- |
+| `cbomkit:rootPrograms` | Certificate | One root program that includes the certificate, e.g. `Mozilla`. The caller checks membership and supplies one value per program. An absent property says nothing about trust. |
+| `cbomkit:library` | Cryptographic asset | [Library and release range](../../README.md#library-releases) of a matching rule, e.g. `bcprov@[1.84,)`. The output layer derives this from detection locations and reserves the name. |
+| `cbomkit:behaviors` | `metadata.component` | JSON string containing the application's [inferred behaviors](crypto-behavior-taxonomy.md#4-output-contract), when enabled and observed. |
+| `pkic:profile:subjectType` | `metadata.component` | `product` when the caller identifies the scanned software by package URL. |
+
+## Adding properties
+
+Call `IAsset.addProperty` before adding the asset to the report. For example:
+
+```java
+certificate.addProperty("cbomkit:rootPrograms", "Mozilla");
+certificate.addProperty("cbomkit:rootPrograms", "Apple");
+publicKey.addProperty("example:key:source", "reference");
+```
+
+The certificate reports both memberships. The key reports its own source. A cipher suite
+shares its protocol's component, so properties on either appear on that component.
+`deepCopy()` retains the properties. When occurrences merge, the component lists each
+distinct `(name, value)` pair once, in first-seen order.
+
+Use a namespace followed by a colon and a name, following the
+[CycloneDX property taxonomy](https://github.com/CycloneDX/cyclonedx-property-taxonomy).
+Each colon-separated segment must be nonblank and may contain ASCII letters, digits,
+spaces, hyphens and underscores. `addProperty` rejects unqualified names and `cbomkit:library`.
+
+For a fact about just one occurrence, such as a key store entry alias, put it in the first
+keyword of that occurrence's `DetectionLocation`. It appears as `additionalContext` on
+the occurrence, even when the same certificate also appears in a PEM file.

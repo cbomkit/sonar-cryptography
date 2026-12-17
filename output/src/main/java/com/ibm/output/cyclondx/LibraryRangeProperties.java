@@ -20,6 +20,7 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.engine.rule.version.LibraryRange;
+import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,7 +40,7 @@ import org.cyclonedx.model.Property;
  */
 public final class LibraryRangeProperties {
 
-    public static final String PROPERTY_NAME = "cbomkit:library";
+    public static final String PROPERTY_NAME = AssetProperty.LIBRARY;
     public static final String ANY_RELEASE = "*";
 
     @Nonnull private final Map<String, Set<String>> valuesByComponent = new HashMap<>();
