@@ -333,7 +333,7 @@ class AlgorithmTest extends TestBase {
                 bom -> {
                     assertThat(bom.getComponents()).hasSize(5);
                     assertThat(bom.getComponents().stream().map(Component::getName))
-                            .contains("RSA-PSS", "SHA-256", "MGF1", "SHA-384");
+                            .contains("RSA-PSS-2048", "SHA-256", "MGF1", "SHA-384");
 
                     for (Component component : bom.getComponents()) {
                         asserts(component.getEvidence());
@@ -355,7 +355,7 @@ class AlgorithmTest extends TestBase {
                             final AlgorithmProperties algorithmProperties =
                                     cryptoProperties.getAlgorithmProperties();
                             if (algorithmProperties.getPrimitive().equals(Primitive.SIGNATURE)) {
-                                assertThat(component.getName()).isEqualTo("RSA-PSS");
+                                assertThat(component.getName()).isEqualTo("RSA-PSS-2048");
                                 assertThat(cryptoProperties.getOid())
                                         .isEqualTo("1.2.840.113549.1.1.10");
                                 assertThat(algorithmProperties.getCryptoFunctions())

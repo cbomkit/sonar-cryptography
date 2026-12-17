@@ -65,7 +65,7 @@ class RsaSignatureSchemeReorganizerTest {
 
         assertThat(reorganized).isInstanceOf(RSA.class);
         assertThat(reorganized.getKind()).isEqualTo(Signature.class);
-        assertThat(reorganized.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+        assertThat(reorganized.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256-2048");
         assertThat(reorganized.hasChildOfType(KeyLength.class).map(INode::asString))
                 .hasValue("2048");
         assertThat(reorganized.hasChildOfType(Padding.class).map(INode::asString))

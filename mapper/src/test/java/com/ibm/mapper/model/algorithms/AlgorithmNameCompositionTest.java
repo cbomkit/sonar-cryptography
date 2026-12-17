@@ -150,10 +150,14 @@ class AlgorithmNameCompositionTest {
     }
 
     @Test
-    void rsaSignaturePutsSchemeThenDigest() {
+    void rsaSignaturePutsKeyLengthAfterTheOptionalDigest() {
         RSA rsa = new RSA(Signature.class, TEST);
         rsa.put(new SHA2(256, TEST));
         assertThat(rsa.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+        rsa.put(new KeyLength(2048, TEST));
+        assertThat(rsa.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256-2048");
+        assertThat(new RSA(Signature.class, new RSA(4096, TEST)).asString())
+                .isEqualTo("RSA-PKCS1-1.5-4096");
     }
 
     @Test
@@ -162,8 +166,12 @@ class AlgorithmNameCompositionTest {
     }
 
     @Test
-    void rsaSsaPssUsesSchemaName() {
-        assertThat(new RSAssaPSS(TEST).asString()).isEqualTo("RSA-PSS");
+    void rsaSsaPssAppendsOnlyTheKnownKeyLength() {
+        RSAssaPSS pss = new RSAssaPSS(TEST);
+        pss.put(new SHA2(256, TEST));
+        assertThat(pss.asString()).isEqualTo("RSA-PSS");
+        pss.put(new KeyLength(3072, TEST));
+        assertThat(pss.asString()).isEqualTo("RSA-PSS-3072");
     }
 
     @Test

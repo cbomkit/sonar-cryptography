@@ -61,6 +61,8 @@ public final class RSA extends Algorithm implements KeyAgreement, Signature, Pub
             final StringBuilder sb = new StringBuilder(this.name).append("-PKCS1-1.5");
             this.hasChildOfType(MessageDigest.class)
                     .ifPresent(node -> sb.append("-").append(node.asString()));
+            this.hasChildOfType(KeyLength.class)
+                    .ifPresent(node -> sb.append("-").append(node.asString()));
             return sb.toString();
         } else if (this.is(PublicKeyEncryption.class)) {
             Optional<INode> keyLength = this.hasChildOfType(KeyLength.class);

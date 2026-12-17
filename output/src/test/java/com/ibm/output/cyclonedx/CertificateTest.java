@@ -28,6 +28,7 @@ import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaSignatureMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.Signature;
@@ -104,6 +105,59 @@ class CertificateTest {
         assertThat(algorithm.at("/cryptoProperties/algorithmProperties/primitive").asText())
                 .isEqualTo(primitive);
         assertThat(algorithm.at("/cryptoProperties/oid").asText()).isEqualTo(oid);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void distinguishesRsaIssuerSignaturesByKeyLength(Version version) throws Exception {
+        Certificate small = signedCertificate("small.pem", "SHA256withRSA", 2048);
+        Certificate large = signedCertificate("large.pem", "SHA256withRSA", 4096);
+        Certificate pss = signedCertificate("pss.pem", "RSASSA-PSS", 3072);
+        Certificate unknown = signedCertificate("unknown.pem", "SHA256withRSA", null);
+        Certificate other = signedCertificate("other.pem", "SHA256withRSA", null);
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(small, large, pss, unknown, other));
+
+        JsonNode report = document(output);
+        assertIssuerSignature(report, small, "RSA-PKCS1-1.5-SHA-256-2048", "2048", "RSASSA-PKCS1");
+        assertIssuerSignature(report, large, "RSA-PKCS1-1.5-SHA-256-4096", "4096", "RSASSA-PKCS1");
+        assertIssuerSignature(report, pss, "RSA-PSS-3072", "3072", "RSASSA-PSS");
+
+        JsonNode merged = issuerSignature(report, unknown);
+        assertThat(issuerSignature(report, other)).isEqualTo(merged);
+        assertThat(merged.required("name").asText()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+        assertThat(merged.at("/cryptoProperties/algorithmProperties").has("parameterSetIdentifier"))
+                .isFalse();
+    }
+
+    private Certificate signedCertificate(String file, String algorithm, Integer bits) {
+        DetectionLocation location = new DetectionLocation(file);
+        Algorithm signature =
+                (Algorithm) new JcaSignatureMapper().parse(algorithm, location).orElseThrow();
+        if (bits != null) {
+            signature.put(new KeyLength(bits, location));
+        }
+        return new Certificate(location, null, null, null, null, null, "PEM", null, signature);
+    }
+
+    private JsonNode issuerSignature(JsonNode report, Certificate certificate) {
+        JsonNode emitted = resolve(report, certificate.getUuid().toString());
+        JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
+        return resolve(report, properties.required("signatureAlgorithmRef").asText());
+    }
+
+    private void assertIssuerSignature(
+            JsonNode report, Certificate certificate, String name, String bits, String family) {
+        JsonNode signature = issuerSignature(report, certificate);
+        assertThat(signature.required("name").asText()).isEqualTo(name);
+        JsonNode properties = signature.at("/cryptoProperties/algorithmProperties");
+        assertThat(properties.required("parameterSetIdentifier").asText()).isEqualTo(bits);
+        if (report.required("specVersion").asText().equals("1.7")) {
+            assertThat(properties.required("algorithmFamily").asText()).isEqualTo(family);
+        }
     }
 
     @Test
