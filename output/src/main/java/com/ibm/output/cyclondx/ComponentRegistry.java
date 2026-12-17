@@ -47,6 +47,7 @@ final class ComponentRegistry {
     private record Id(@Nullable AssetType type, @Nonnull String value) {}
 
     @Nonnull private final Map<Id, Component> components = new LinkedHashMap<>();
+    @Nonnull private final ComponentMerger merger = new ComponentMerger();
     @Nonnull private final Map<String, Dependency> dependencies = new LinkedHashMap<>();
     @Nonnull private final Map<String, Set<Id>> issuers = new LinkedHashMap<>();
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
@@ -83,7 +84,7 @@ final class ComponentRegistry {
                 incoming.addProperty(new Property(property.name(), property.value()));
             }
         }
-        final Component kept = components.merge(id, incoming, ComponentMerger::merge);
+        final Component kept = components.merge(id, incoming, merger::merge);
         libraryRanges.observe(kept.getBomRef(), source.getDetectionContext());
         if (parentRef != null) {
             addDependency(parentRef, kept.getBomRef());

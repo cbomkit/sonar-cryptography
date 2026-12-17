@@ -100,6 +100,7 @@ class KeyMetadataTest {
                 assertThat(properties.required("format").asText()).isEqualTo(keyFormat);
             }
             assertThat(properties.has("value")).isFalse();
+            assertThat(properties.has("fingerprint")).isFalse();
             assertThat(properties.has("algorithmRef")).isFalse();
             assertThat(dependencies(document, key)).isEmpty();
         }
@@ -167,6 +168,9 @@ class KeyMetadataTest {
             assertOccurrence(key, KEY_LOCATION);
             assertThat(properties.required("format").asText()).isEqualTo("DER");
             assertThat(properties.required("value").asText()).isEqualTo(pemBody);
+            assertThat(properties.at("/fingerprint/alg").asText()).isEqualTo("SHA-256");
+            assertThat(properties.at("/fingerprint/content").asText())
+                    .isEqualTo("06e3fd8fda29bb60ab59557de61edb0aecdb231134be30e75b455f8e1b792fa9");
             assertThat(Base64.getDecoder().decode(properties.required("value").asText()))
                     .containsExactly(fromDer);
             assertThat(properties.has("algorithmRef")).isFalse();
@@ -193,6 +197,9 @@ class KeyMetadataTest {
         }
         assertThat(Base64.getDecoder().decode(properties.required("value").asText()))
                 .containsExactly(content);
+        if (!"DER".equals(keyFormat)) {
+            assertThat(properties.has("fingerprint")).isFalse();
+        }
         assertThat(properties.has("algorithmRef")).isFalse();
         assertThat(dependencies(document, key)).isEmpty();
         assertOccurrence(key, KEY_LOCATION);

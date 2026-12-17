@@ -60,6 +60,10 @@ public final class PublicKey extends Key {
         this(detectionLocation, keyFormat, algorithm, null);
     }
 
+    /**
+     * @param publicKeyContent the bytes to report. When {@code keyFormat} is DER, supply the
+     *     complete DER-encoded SubjectPublicKeyInfo so the fingerprint is comparable across scans.
+     */
     public PublicKey(
             @Nonnull DetectionLocation detectionLocation,
             @Nullable String keyFormat,
@@ -79,6 +83,17 @@ public final class PublicKey extends Key {
             return Optional.empty();
         }
         return Optional.of(publicKeyContent.clone());
+    }
+
+    /** Only fingerprint DER SubjectPublicKeyInfo, never a transport or vendor representation. */
+    @Nonnull
+    public Optional<Sha256Fingerprint> getFingerprint() {
+        if (publicKeyContent == null
+                || publicKeyContent.length == 0
+                || getKeyFormat().filter("DER"::equalsIgnoreCase).isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(Sha256Fingerprint.of(publicKeyContent));
     }
 
     @Override

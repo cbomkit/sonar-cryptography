@@ -20,12 +20,22 @@
 package com.ibm.output.cyclondx.builder;
 
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.output.util.Utils;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.evidence.Occurrence;
 
 public interface IRelatedCryptoMaterialComponentBuilder {
+    @Nonnull
+    default IRelatedCryptoMaterialComponentBuilder from(@Nonnull INode node) {
+        return name(node)
+                .size(Utils.oneOf(node.getChildren().get(KeyLength.class), node))
+                .type(node)
+                .keyMetadata(node);
+    }
+
     @Nonnull
     IRelatedCryptoMaterialComponentBuilder name(@Nullable INode name);
 

@@ -50,9 +50,9 @@ public record CBOMOptions(
         @Nonnull Tool tool,
         @Nonnull Version specVersion) {
 
-    /** Oldest first. Only versions with a mapping can become the default. */
+    /** Oldest first. Only versions with registered component builders can become the default. */
     public static final List<Version> SUPPORTED_VERSIONS =
-            CBOMMapping.BY_VERSION.keySet().stream().sorted().toList();
+            ComponentBuilders.BY_VERSION.keySet().stream().sorted().toList();
 
     /**
      * A source scan by the plugin in the latest supported CycloneDX version, with no project root,
