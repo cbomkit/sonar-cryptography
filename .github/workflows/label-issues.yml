@@ -1,0 +1,60 @@
+name: Label new issues
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  issues: write
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add area and language labels from issue form answers
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const areas = new Map([
+              ['Detection rules for a library or API', 'area:rules'],
+              ['Code analysis and value tracking', 'area:engine'],
+              ['CBOM output and CycloneDX', 'area:cbom'],
+              ['SonarQube plugin', 'area:plugin'],
+              ['Language support and parsing', 'area:languages'],
+              ['Builds and CI', 'area:ci'],
+            ]);
+            const languages = new Map([
+              ['Java', 'lang:java'],
+              ['Python', 'lang:python'],
+              ['Go', 'lang:go'],
+              ['C#', 'lang:csharp'],
+              ['C/C++', 'lang:cpp'],
+              ['JavaScript / TypeScript', 'lang:js-ts'],
+              ['Ruby', 'lang:ruby'],
+              ['Rust', 'lang:rust'],
+            ]);
+
+            // GitHub renders dropdowns as Markdown headings followed by their answers.
+            // Only read the leading dropdowns, before any free-text examples or logs.
+            const { issue } = context.payload;
+            const lines = (issue.body ?? '').split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+            const labels = new Set();
+            if (lines[0] === '### Area') {
+              const area = areas.get(lines[1]);
+              if (area) labels.add(area);
+              lines.splice(0, 2);
+            }
+            if (lines[0] === '### Source languages') {
+              for (const answer of (lines[1] ?? '').split(',')) {
+                const language = languages.get(answer.trim());
+                if (language) labels.add(language);
+              }
+            }
+
+            if (labels.size) {
+              await github.rest.issues.addLabels({
+                ...context.repo,
+                issue_number: issue.number,
+                labels: [...labels],
+              });
+            }
