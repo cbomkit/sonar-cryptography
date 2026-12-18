@@ -90,6 +90,11 @@ public final class CSharpLanguageSupport
         return Optional.of(new CSharpNamedArgumentBinder());
     }
 
+    @Override
+    public boolean supportsArgumentSelection() {
+        return true;
+    }
+
     @Nonnull
     @Override
     public IBaseMethodVisitorFactory<CSharpTree, CSharpSymbol> getBaseMethodVisitorFactory() {

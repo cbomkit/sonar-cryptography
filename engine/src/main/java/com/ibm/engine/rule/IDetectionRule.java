@@ -145,7 +145,7 @@ public interface IDetectionRule<T> {
 
         /**
          * Selects the part of the bound argument that supplies the dependency. An empty selection
-         * skips the dependency. Currently supported by exact Python and Java rules.
+         * skips the dependency. Currently supported by exact Python, Java, Go and C# rules.
          */
         @Nonnull
         ParametersFinalDetectionRuleBuilder<T> addDependingDetectionRules(

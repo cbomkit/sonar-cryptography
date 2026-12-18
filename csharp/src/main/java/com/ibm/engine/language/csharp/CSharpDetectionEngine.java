@@ -373,7 +373,16 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
     }
 
     private void dispatchDependingParameter(
-            @Nonnull Parameter<CSharpTree> parameter, @Nonnull CSharpTree expression) {
+            @Nonnull Parameter<CSharpTree> parameter, @Nonnull CSharpTree bound) {
+        CSharpTree expression = bound;
+        if (parameter.hasArgumentSelector()) {
+            // Only the expression the rule selects as the producer supplies its dependencies.
+            final Optional<CSharpTree> selected = parameter.selectArgument(bound);
+            if (selected.isEmpty()) {
+                return;
+            }
+            expression = selected.get();
+        }
         if (expression instanceof CSharpMethodInvocationTree invocation) {
             detectionStore.onDetectedDependingParameter(
                     parameter, invocation, DetectionStore.Scope.EXPRESSION);

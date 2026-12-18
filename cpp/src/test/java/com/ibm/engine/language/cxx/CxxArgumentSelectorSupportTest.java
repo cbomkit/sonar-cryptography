@@ -17,37 +17,38 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.ibm.engine.language.go;
+package com.ibm.engine.language.cxx;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Handler;
-import com.ibm.engine.model.context.PRNGContext;
+import com.ibm.engine.detection.MethodMatcher;
+import com.ibm.engine.model.context.DigestContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
+import com.sonar.cxx.sslr.api.AstNode;
 import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.Test;
-import org.sonar.plugins.go.api.Tree;
 
-class GoArgumentSelectorSupportTest {
+class CxxArgumentSelectorSupportTest {
 
     @Test
     void rejectsArgumentSelectors() {
-        IDetectionRule<Tree> rule =
-                new DetectionRuleBuilder<Tree>()
+        IDetectionRule<AstNode> rule =
+                new DetectionRuleBuilder<AstNode>()
                         .createDetectionRule()
-                        .forObjectExactTypes("example.Foo")
+                        .forObjectExactTypes(CxxLanguageTranslation.GLOBAL_SCOPE)
                         .forMethods("f")
-                        .withMethodParameter("int")
+                        .withMethodParameter(MethodMatcher.ANY)
                         .addDependingDetectionRules(List.of(), Optional::of)
-                        .buildForContext(new PRNGContext())
+                        .buildForContext(new DigestContext())
                         .withoutDependingDetectionRules();
-        GoLanguageSupport goSupport = new GoLanguageSupport();
+        CxxLanguageSupport cxxSupport = new CxxLanguageSupport();
 
         assertThatThrownBy(
-                        () -> new DetectionStore<>(0, rule, null, new Handler<>(goSupport), null))
+                        () -> new DetectionStore<>(0, rule, null, new Handler<>(cxxSupport), null))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("argument selectors");
     }

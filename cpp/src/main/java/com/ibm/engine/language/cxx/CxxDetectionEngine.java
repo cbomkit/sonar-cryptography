@@ -386,11 +386,12 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
                             .forEach(detectionStore::onReceivingNewDetection);
                 }
             } else if (!parameter.getDetectionRules().isEmpty()) {
-                if (CxxAstNodeHelper.isFunctionCall(CxxTreeUtils.skipParentheses(expression))) {
+                final AstNode unwrapped = CxxTreeUtils.skipParentheses(expression);
+                if (CxxAstNodeHelper.isFunctionCall(unwrapped)) {
                     // follow expression directly, do not find matching expression in the method
                     // scope
                     detectionStore.onDetectedDependingParameter(
-                            parameter, expression, DetectionStore.Scope.EXPRESSION);
+                            parameter, unwrapped, DetectionStore.Scope.EXPRESSION);
                 } else {
                     // handle next rules
                     detectionStore.onDetectedDependingParameter(
