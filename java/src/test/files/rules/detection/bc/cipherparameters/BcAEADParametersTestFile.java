@@ -11,12 +11,12 @@ public class BcAEADParametersTestFile {
         BlockCipher aesEngine = AESEngine.newInstance(); // Noncompliant {{(BlockCipher) AES-256}}
 
         // Generate a random key (for demonstration purposes)
-        byte[] keyBytes = new byte[16];
+        byte[] keyBytes = new byte[32];
         SecureRandom secureRandom = new SecureRandom(); // Noncompliant {{(PseudorandomNumberGenerator) PRNG}}
         secureRandom.nextBytes(keyBytes);
 
         // Initialize cipher with key and parameters
-        KeyParameter keyParameter = new KeyParameter(new byte[12], 0, 256);
+        KeyParameter keyParameter = new KeyParameter(keyBytes, 0, 32);
         AEADParameters parameters = new AEADParameters(keyParameter, 128, new byte[12]);
 
         aesEngine.init(true, parameters); // true for encryption, false for decryption

@@ -26,6 +26,8 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.TagLength;
 import com.ibm.plugin.TestBase;
 import com.ibm.plugin.rules.detection.bc.BouncyCastleJars;
@@ -44,7 +46,7 @@ class InlineCipherContextTest extends TestBase {
     }
 
     @Test
-    void eachContextKeepsItsInlineEngineAndOwnTagLength() {
+    void keepsKeyAndTagLengthsWithTheirInlineEngine() {
         CheckVerifier.newVerifier()
                 .onFile("src/test/files/rules/detection/bc/aeadcipher/InlineCipherContext.java")
                 .withChecks(this)
@@ -66,13 +68,18 @@ class InlineCipherContextTest extends TestBase {
         assertThat(nodes).singleElement().isInstanceOf(AuthenticatedEncryption.class);
         INode cipher = nodes.getFirst();
 
-        // Only the AES context is initialized with an explicit authentication tag length.
-        if (cipher.asString().equals("AES-GCM")) {
-            assertThat(engines).containsExactly("AESEngine");
+        // KeyParameter takes bytes, while AEADParameters takes the tag length in bits.
+        if (engines.equals(List.of("AESEngine"))) {
+            assertThat(cipher.asString()).isEqualTo("AES-128-GCM");
+            assertThat(cipher.hasChildOfType(KeyLength.class)).map(INode::asString).contains("128");
             assertThat(cipher.hasChildOfType(TagLength.class)).map(INode::asString).contains("96");
+            assertThat(cipher.hasChildOfType(Oid.class))
+                    .map(INode::asString)
+                    .contains("2.16.840.1.101.3.4.1.6");
         } else {
             assertThat(cipher.asString()).isEqualTo("SM4-GCM");
             assertThat(engines).containsExactly("SM4Engine");
+            assertThat(cipher.hasChildOfType(KeyLength.class)).isEmpty();
             assertThat(cipher.hasChildOfType(TagLength.class)).isEmpty();
         }
     }
