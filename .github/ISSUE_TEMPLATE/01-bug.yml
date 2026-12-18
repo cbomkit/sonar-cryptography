@@ -1,0 +1,65 @@
+name: Bug report
+description: Report a failed scan, incorrect finding or other unexpected behavior.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        [Report suspected vulnerabilities privately](https://github.com/cbomkit/sonar-cryptography/security/advisories/new).
+        Use synthetic examples and remove keys, tokens and private project details from logs and CBOMs.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Choose the closest match. Use “Not sure” if you need help narrowing it down.
+      options:
+        - Detection rules for a library or API
+        - Code analysis and value tracking
+        - CBOM output and CycloneDX
+        - SonarQube plugin
+        - Language support and parsing
+        - Builds and CI
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: languages
+    attributes:
+      label: Source languages
+      description: Select the languages you scanned. Leave blank if this applies to all languages.
+      multiple: true
+      options:
+        - Java
+        - Python
+        - Go
+        - C#
+        - C/C++
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Include the plugin, cbomkit or scanner library version. Add SonarQube, runtime and crypto library versions if relevant.
+      placeholder: "Example: plugin 1.8.0, SonarQube 26.1, Java 21, Bouncy Castle 1.86"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Include the smallest code example, scan command and settings needed to see the problem.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should happen? For a detection issue, include the expected algorithm or CBOM entry.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead? Include the relevant output or error and how it affects your work.
+    validations:
+      required: true

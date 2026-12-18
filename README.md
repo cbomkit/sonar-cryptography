@@ -52,7 +52,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `dcm4che` | [Network TLS](coverage/profiles/dcm4che.json) | 5.36.0 | 71.43% |
 | | `java-jwt` | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
 | | `jjwt` | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
-| | `nimbus-jose-jwt` | [Signature verification and decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 28.57% |
+| | `nimbus-jose-jwt` | [JWS signing and verification, JWE decryption, and ECDSA/Ed25519 constructors](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 66.67% |
 | Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
 | | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.2.1 to 4.8.0 | 64.06% |
 | Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
@@ -62,7 +62,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `fo-dicom` | [Network TLS](coverage/profiles/fo-dicom.json) | 5.2.0 | 100% |
 | | `mailkit` | [Transport security](coverage/profiles/mailkit.json) | 4.8.0 to 5.1.0 | 60% |
 | | `npgsql` | [Transport security](coverage/profiles/npgsql.json) | 10.0.0, 11.0.0 | 8.33% |
-| C/C++[^cpp-build] | `openssl` | [libcrypto cryptography](coverage/profiles/openssl-crypto.json)[^cpp-coverage] | 1.1.0 to 3.6.0 | 2.9% |
+| C/C++[^cpp-build] | `openssl` | [libcrypto cryptography](coverage/profiles/openssl-crypto.json)[^cpp-coverage] | 1.1.0 to 3.6.0 | 20.77% |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
 
@@ -70,7 +70,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 
 [^cpp-build]: C/C++ detection needs a plugin built with the `cpp` profile, and the [C++ Community Plugin (sonar-cxx)](https://github.com/SonarOpenCommunity/sonar-cxx) 2.4.0 or later installed on the server. See [Installation](#c-and-c).
 
-[^cpp-coverage]: The scope is libcrypto's cryptography API: EVP digests, ciphers, MACs, KDFs, keys, signatures, key agreement and KEM, random numbers, HPKE, and the legacy per-algorithm APIs, 828 entry points in 3.6.0. The rules cover the EVP message digests so far: the digest functions such as `EVP_sha256()`, and `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256` or `NID_sha256`, are not resolved. OpenSSL 4.x is not measured yet ([cbomkit/cribrate#21](https://github.com/cbomkit/cribrate/issues/21)).
+[^cpp-coverage]: The scope is libcrypto's cryptography API: EVP digests, ciphers, MACs, KDFs, keys, signatures, key agreement and KEM, random numbers, HPKE, and the legacy per-algorithm APIs, 828 entry points in 3.6.0. The rules cover the EVP message digests and the selection of an EVP cipher so far: the digest functions such as `EVP_sha256()`, `EVP_MD_fetch`, `EVP_get_digestbyname` and `EVP_Q_digest`, the cipher functions such as `EVP_aes_256_gcm()`, `EVP_CIPHER_fetch` and `EVP_get_cipherbyname`. Names given through header macros, such as `OSSL_DIGEST_NAME_SHA2_256`, `OSSL_CIPHER_NAME_AES_256_GCM` or `NID_sha256`, are not resolved, and neither are `EVP_get_digestbynid` and `EVP_get_cipherbynid`, which are macros themselves. OpenSSL 4.x is not measured yet ([cbomkit/cribrate#21](https://github.com/cbomkit/cribrate/issues/21)).
 
 [^pycryptodome]: Detection covers `Crypto.*` and `Cryptodome.*`; the profile measures `Crypto.*` once. See [measurement limits](coverage/README.md#pycryptodome). RSA, DSA and ECC keys are detected as dependencies of supported operations. Standalone key calls are covered for ElGamal only. A generated peer's `public_key()` may be reported as generic ECDH instead of X25519 or X448. Cipher and signature actions require an unambiguous assigned receiver. bcrypt and HPKE are not covered.
 
@@ -574,6 +574,39 @@ use, e.g. `mvn clean package -Passemble,java,python,csharp,cpp` for the default
 languages and C/C++.
 
 [^analyzer-licensing]: We introduced these build profiles after SonarSource changed the license of its analyzers ([announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/)). The profiles decide which analyzers a JAR depends on or bundles. The plugin uses the Java and Python analyzers installed in SonarQube and, with the `cpp` profile, the installed sonar-cxx plugin. The Go analyzer is bundled only when the `go` profile is selected. See the [License section](#license).
+
+### Standalone C/C++ library
+
+To scan C and C++ from Java without a SonarQube server, build `sonar-cryptography-lib`
+with the `cpp` profile. It packages the sonar-cxx parser and uses the same OpenSSL
+rules as the plugin.
+
+```sh
+mvn clean verify -Psonar-cryptography-lib,assemble,cpp -pl sonar-cryptography-lib -am
+```
+
+With the library and its runtime dependencies on the classpath:
+
+```java
+import java.io.File;
+import org.pqca.indexing.cpp.CppIndexService;
+import org.pqca.scanning.cpp.CppScannerService;
+
+class ScanCpp {
+    public static void main(String[] args) throws Exception {
+        var root = new File(args[0]);
+        var modules = new CppIndexService(root).index(null);
+        var scanner = new CppScannerService(root);
+        scanner.scan(modules).cbom().write("cbom.json");
+    }
+}
+```
+
+The indexer groups sources and headers by `CMakeLists.txt` and Makefiles. It
+also scans files outside build modules. No compilation is required. To limit
+the rules to a particular OpenSSL release, call `scanner.setLibraries("openssl@3.0")`
+before scanning. See [library assembly](docs/spec/language-module-assembly.md#build-and-package-the-library)
+for multi-language builds.
 
 ## Help and troubleshooting
 

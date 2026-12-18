@@ -29,7 +29,7 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * A detection's file path, optional source coordinates, and any evidence from a source rule.
+ * A detection's location, optional source coordinates, and any evidence from a source rule.
  *
  * <p>{@code library} is the library or platform of the detecting rule set, as it declares in
  * {@code @LibraryVersions}; enrichers dispatch on it. {@code libraryRange} is that set's range, if
@@ -44,9 +44,8 @@ public record DetectionLocation(
         @Nullable String library,
         @Nullable LibraryRange libraryRange) {
 
-    /** Preserves the file path supplied by a source scanner. */
+    /** Preserves the location supplied by the scanner. */
     public DetectionLocation {
-        // Both source and file evidence require a path and use an empty list for missing keywords.
         Objects.requireNonNull(filePath, "filePath");
         Objects.requireNonNull(keywords, "keywords");
 
@@ -67,6 +66,12 @@ public record DetectionLocation(
             @Nonnull List<String> keywords,
             @Nullable String library) {
         this(filePath, lineNumber, offSet, keywords, library, null);
+    }
+
+    /** Records a non-file location such as {@code host:port} without interpreting it as a path. */
+    @Nonnull
+    public static DetectionLocation nonFile(@Nonnull String location) {
+        return new DetectionLocation(location, null, null, List.of(), null);
     }
 
     /** Records a file using its path relative to the scan root. */

@@ -22,13 +22,21 @@ package com.ibm.engine.language.cxx;
 import com.ibm.engine.language.IScanContext;
 import com.sonar.cxx.sslr.api.AstNode;
 import com.sonar.cxx.sslr.api.Grammar;
+import java.nio.file.Path;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.api.batch.fs.InputFile;
 import org.sonar.cxx.squidbridge.SquidAstVisitorContext;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
-public record CxxScanContext(@Nonnull SquidAstVisitorContext<Grammar> squidAstVisitorContext)
+public record CxxScanContext(
+        @Nonnull SquidAstVisitorContext<Grammar> squidAstVisitorContext,
+        @Nullable Path projectDirectory)
         implements IScanContext<SquidCheck<Grammar>, AstNode> {
+    public CxxScanContext(@Nonnull SquidAstVisitorContext<Grammar> squidAstVisitorContext) {
+        this(squidAstVisitorContext, null);
+    }
+
     @Override
     public void reportIssue(
             @Nonnull SquidCheck<Grammar> currentRule,

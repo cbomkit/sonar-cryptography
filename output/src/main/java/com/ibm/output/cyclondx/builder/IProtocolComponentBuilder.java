@@ -21,12 +21,21 @@ package com.ibm.output.cyclondx.builder;
 
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Protocol;
+import com.ibm.mapper.model.Version;
+import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.evidence.Occurrence;
 
 public interface IProtocolComponentBuilder {
+    @Nonnull
+    default IProtocolComponentBuilder from(@Nonnull Protocol node) {
+        return name(node)
+                .type(node)
+                .version(node.getChildren().get(Version.class))
+                .cipherSuites(node.getChildren().get(CipherSuiteCollection.class));
+    }
 
     @Nonnull
     IProtocolComponentBuilder name(@Nullable Protocol name);

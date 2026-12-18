@@ -37,9 +37,7 @@ public class CertificateComponentBuilder implements ICertificateComponentBuilder
     @Nonnull private final CertificateProperties certificateProperties;
 
     protected CertificateComponentBuilder() {
-        this.component = new Component();
-        this.cryptoProperties = new CryptoProperties();
-        this.certificateProperties = new CertificateProperties();
+        this(new Component(), new CryptoProperties(), new CertificateProperties());
     }
 
     private CertificateComponentBuilder(
@@ -57,6 +55,20 @@ public class CertificateComponentBuilder implements ICertificateComponentBuilder
     }
 
     @Nonnull
+    public static ICertificateComponentBuilder create(@Nonnull CertificateProperties properties) {
+        return new CertificateComponentBuilder(new Component(), new CryptoProperties(), properties);
+    }
+
+    /** Keep supplied identities distinct from occurrence UUIDs, even for UUID-shaped values. */
+    @Nonnull
+    public static String nameOf(@Nonnull Certificate certificate) {
+        return certificate
+                .getIdentity()
+                .map(identity -> "certificate@id:" + identity)
+                .orElseGet(certificate::asString);
+    }
+
+    @Nonnull
     @Override
     public ICertificateComponentBuilder certificate(@Nullable Certificate certificate) {
         if (certificate == null) {
@@ -64,12 +76,7 @@ public class CertificateComponentBuilder implements ICertificateComponentBuilder
                     component, cryptoProperties, certificateProperties);
         }
 
-        // Keep supplied identities distinct from occurrence UUIDs, even for UUID-shaped values.
-        this.component.setName(
-                certificate
-                        .getIdentity()
-                        .map(identity -> "certificate@id:" + identity)
-                        .orElseGet(certificate::asString));
+        this.component.setName(nameOf(certificate));
         this.component.setBomRef(certificate.getUuid().toString());
 
         // Preserve decoded metadata without inferring missing values or relationship targets.

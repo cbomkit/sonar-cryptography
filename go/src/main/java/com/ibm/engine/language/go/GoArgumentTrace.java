@@ -22,6 +22,8 @@ package com.ibm.engine.language.go;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
 import com.ibm.engine.language.go.tree.FunctionInvocationWIthIdentifiersTree;
 import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
+import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.IDetectionRule;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -67,16 +69,64 @@ final class GoArgumentTrace {
         };
     }
 
-    /**
-     * Walk backwards through value copies at their assignment sites. A pointer copies an address
-     * instead: for {@code p := &key}, the value of key is read at {@code *p}, not at {@code &key}.
-     */
     @Nonnull
-    static Optional<Tree> resolve(@Nonnull IdentifierWithBlockTree use, @Nullable Symbol target) {
+    static Optional<Tree> resolve(
+            @Nonnull IdentifierWithBlockTree use,
+            @Nullable Symbol target,
+            @Nonnull IDetectionRule<Tree> rule) {
         if (target == null || target != use.identifierTree().symbol()) {
             return Optional.empty();
         }
-        BlockTree block = use.blockTree();
+        List<Tree> statements = preceding(use.identifierTree(), use.blockTree());
+        if (rule instanceof DetectionRule<Tree> detection
+                && detection
+                        .matchers()
+                        .getMethodNamesSerializable()
+                        .contains(GoLanguageTranslation.CONSTRUCTOR)) {
+            return GoStructTrace.resolve(use, statements);
+        }
+        return producer(target, statements, use.blockTree());
+    }
+
+    /** A field reads its right-hand side at the write, even when the struct is used much later. */
+    @Nonnull
+    static Optional<Tree> fieldValue(@Nonnull Tree expression, @Nonnull BlockTree block) {
+        Tree value = ExpressionUtils.skipParentheses(expression);
+        while (value instanceof IdentifierTree id) {
+            Tree assigned = assignmentBefore(id, block);
+            if (assigned == null) {
+                return Optional.empty();
+            }
+            value = ExpressionUtils.skipParentheses(assigned);
+        }
+        return Optional.of(value);
+    }
+
+    @Nullable private static Tree assignmentBefore(@Nonnull IdentifierTree id, @Nonnull BlockTree block) {
+        Symbol target = id.symbol();
+        if (target == null) {
+            return null;
+        }
+        for (Tree statement : preceding(id, block).reversed()) {
+            Write write = writeTo(statement, target);
+            if (write != null) {
+                return write.value();
+            }
+            if (hasNestedWrite(statement, target)) {
+                return null;
+            }
+        }
+        // An enclosing constant may have a single initializer outside this block.
+        Tree outer = target.getSafeValue();
+        return outer != null
+                        && outer.textRange().end().compareTo(block.textRange().start()) <= 0
+                        && outer.textRange().end().compareTo(id.textRange().start()) <= 0
+                ? outer
+                : null;
+    }
+
+    @Nonnull
+    private static List<Tree> preceding(@Nonnull IdentifierTree use, @Nonnull BlockTree block) {
         List<Tree> statements = block.statementOrExpressions();
         int readBefore = statements.size();
         var useSite = use.textRange().start();
@@ -84,6 +134,17 @@ final class GoArgumentTrace {
                 && statements.get(readBefore - 1).textRange().end().compareTo(useSite) > 0) {
             readBefore--;
         }
+        return statements.subList(0, readBefore);
+    }
+
+    /**
+     * Walk backwards through value copies at their assignment sites. A pointer copies an address
+     * instead: for {@code p := &key}, the value of key is read at {@code *p}, not at {@code &key}.
+     */
+    @Nonnull
+    private static Optional<Tree> producer(
+            @Nonnull Symbol target, @Nonnull List<Tree> statements, @Nonnull BlockTree block) {
+        int readBefore = statements.size();
         int cursor = readBefore;
         int pointerHops = 0;
         while (cursor > 0) {
@@ -137,14 +198,35 @@ final class GoArgumentTrace {
     // Keep the assignment target for receiver rules. By-reference calls only return an error.
     private record Write(@Nonnull Tree value, @Nonnull List<IdentifierTree> assigned) {}
 
-    @Nullable private static Write writeTo(@Nonnull Tree statement, @Nonnull Symbol target) {
+    /** Compound assignments and increments write a new value that we cannot evaluate. */
+    record Assignment(@Nonnull List<? extends Tree> targets, @Nonnull List<Tree> values) {}
+
+    @Nullable static Assignment assignmentOf(@Nonnull Tree statement) {
         if (statement instanceof VariableDeclarationTree declaration) {
-            return assignedValue(declaration.identifiers(), declaration.initializers(), target);
+            return new Assignment(declaration.identifiers(), declaration.initializers());
         }
         if (statement instanceof AssignmentExpressionTree assignment) {
-            return assignedValue(
+            return new Assignment(
                     ExpressionUtils.expressions(assignment.leftHandSide()),
-                    ExpressionUtils.expressions(assignment.statementOrExpression()),
+                    assignment.operator() == AssignmentExpressionTree.Operator.EQUAL
+                            ? ExpressionUtils.expressions(assignment.statementOrExpression())
+                            : List.of());
+        }
+        if (statement instanceof UnaryExpressionTree unary
+                && (unary.operator() == UnaryExpressionTree.Operator.INCREMENT
+                        || unary.operator() == UnaryExpressionTree.Operator.DECREMENT)) {
+            return new Assignment(List.of(unary.operand()), List.of());
+        }
+        return null;
+    }
+
+    @Nullable private static Write writeTo(@Nonnull Tree statement, @Nonnull Symbol target) {
+        Assignment assignment = assignmentOf(statement);
+        if (assignment != null) {
+            // Keep unresolved writes as barriers rather than falling back to an older value.
+            return assignedValue(
+                    assignment.targets(),
+                    assignment.values().isEmpty() ? List.of(statement) : assignment.values(),
                     target);
         }
         if (statement instanceof ExpressionStatementTree expression

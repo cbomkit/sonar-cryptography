@@ -36,13 +36,14 @@ import org.junit.jupiter.api.Test;
 
 /** Merging partially populated components, including cases no builder produces today. */
 class ComponentMergerTest {
+    private final ComponentMerger merger = new ComponentMerger();
 
     @Test
     void keptWithoutCryptoPropertiesGetsOnlyTheFunctions() {
         final Component kept = new Component();
         final Component incoming = algorithm(CryptoFunction.SIGN);
 
-        ComponentMerger.merge(kept, incoming);
+        merger.merge(kept, incoming);
 
         final CryptoProperties merged = kept.getCryptoProperties();
         assertThat(merged).isNotSameAs(incoming.getCryptoProperties());
@@ -61,7 +62,7 @@ class ComponentMergerTest {
         kept.setCryptoProperties(keptProperties);
         final Component incoming = algorithm(CryptoFunction.SIGN);
 
-        ComponentMerger.merge(kept, incoming);
+        merger.merge(kept, incoming);
 
         final AlgorithmProperties merged = kept.getCryptoProperties().getAlgorithmProperties();
         assertThat(merged).isNotSameAs(incoming.getCryptoProperties().getAlgorithmProperties());
@@ -74,7 +75,7 @@ class ComponentMergerTest {
         final Component kept = algorithm(CryptoFunction.SIGN);
         final Component incoming = algorithm(CryptoFunction.VERIFY);
 
-        ComponentMerger.merge(kept, incoming);
+        merger.merge(kept, incoming);
         incoming.getCryptoProperties().getAlgorithmProperties().getCryptoFunctions().clear();
 
         final AlgorithmProperties merged = kept.getCryptoProperties().getAlgorithmProperties();
@@ -92,7 +93,7 @@ class ComponentMergerTest {
         protocol.setAssetType(AssetType.PROTOCOL);
         kept.setCryptoProperties(protocol);
 
-        ComponentMerger.merge(kept, algorithm(CryptoFunction.SIGN));
+        merger.merge(kept, algorithm(CryptoFunction.SIGN));
 
         assertThat(kept.getCryptoProperties()).isSameAs(protocol);
         assertThat(protocol.getAlgorithmProperties()).isNull();

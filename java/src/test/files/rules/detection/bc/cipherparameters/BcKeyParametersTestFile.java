@@ -8,7 +8,7 @@ public class BcKeyParametersTestFile {
         // Create a block cipher engine
         BlockCipher aesEngine = AESEngine.newInstance(); // Noncompliant {{(BlockCipher) AES-128}}
 
-        KeyParameter parameters = new KeyParameter(new byte[12], 0, 128);
+        KeyParameter parameters = new KeyParameter(new byte[16], 0, 16);
 
         aesEngine.init(true, parameters); // true for encryption, false for decryption
     }

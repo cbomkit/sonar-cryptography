@@ -40,7 +40,7 @@ def reassigned(other):
     context = ssl.create_default_context()
     pair = (other, None)
     pair = (context, None)
-    client.connect(pair)  # Noncompliant {{no object}}
+    client.connect(pair)  # Noncompliant {{default(-) min=- max=-}}
     args = [context, None]
     args[0] = other
     client.connect(args)  # Noncompliant {{no object}}
@@ -53,5 +53,34 @@ def reassigned(other):
     client.connect(parts)  # Noncompliant {{no object}}
     context2: ssl.SSLContext = ssl.create_default_context()
     context2 = ssl.create_default_context()
-    client.connect((context2, None))  # Noncompliant {{no object}}
-    client.connect(context=context2)  # Noncompliant {{no object}}
+    client.connect((context2, None))  # Noncompliant {{default(-) min=- max=-}}
+    client.connect(context=context2)  # Noncompliant {{default(-) min=- max=-}}
+
+
+def uncertain(other, enabled, contexts):
+    client = Client()
+    ctx = ssl.create_default_context()
+    client.connect(context=ctx)  # Noncompliant {{default(-) min=- max=-}}
+    if enabled:
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    client.connect(context=ctx)  # Noncompliant {{no object}}
+
+    ctx = ssl.create_default_context()
+    for item in contexts:
+        client.connect(context=ctx)  # Noncompliant {{no object}}
+        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+    client.connect(context=ctx)  # Noncompliant {{no object}}
+
+    ctx = ssl.create_default_context()
+    ctx = other
+    client.connect(context=ctx)  # Noncompliant {{no object}}
+    ctx = ssl.create_default_context()
+    del ctx
+    client.connect(context=ctx)  # Noncompliant {{no object}}
+    ctx = ssl.create_default_context()
+    ctx, host = other
+    client.connect(context=ctx)  # Noncompliant {{no object}}
+
+    first = second
+    second = first
+    client.connect(context=second)  # Noncompliant {{no object}}

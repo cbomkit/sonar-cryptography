@@ -52,6 +52,15 @@ public final class EnrichmentHints extends Property {
         }
     }
 
+    /** This length counts the bits of a key's byte encoding, including any parity bits. */
+    public record EncodedKeyLength() implements Hint {
+        @Nonnull
+        @Override
+        public String asString() {
+            return "EncodedKeyLength";
+        }
+    }
+
     @Nonnull private final Set<Hint> hints;
 
     private EnrichmentHints(@Nonnull DetectionLocation location, @Nonnull Set<Hint> hints) {

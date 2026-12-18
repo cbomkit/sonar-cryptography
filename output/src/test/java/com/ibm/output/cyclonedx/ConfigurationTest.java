@@ -26,22 +26,28 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.mapper.model.Configuration;
 import com.ibm.mapper.model.Configuration.Setting;
 import com.ibm.mapper.model.Credential;
-import com.ibm.mapper.model.Version;
 import com.ibm.mapper.model.protocol.TLS;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.util.List;
 import java.util.stream.StreamSupport;
+import org.cyclonedx.Version;
 import org.cyclonedx.generators.BomGeneratorFactory;
 import org.cyclonedx.parsers.JsonParser;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 class ConfigurationTest {
     private static final String PATH = "etc/nginx/nginx.conf";
 
     private final ObjectMapper json = new ObjectMapper();
 
-    @Test
-    void reportsAnyFormatsScopedSettingsAndTheAssetsAtTheirLines() throws Exception {
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void reportsAnyFormatsScopedSettingsAndTheAssetsAtTheirLines(Version version) throws Exception {
         // A scanner supplies nested scopes and lines, and resolves one setting to TLS 1.3.
         Setting protocols = new Setting(List.of("http", "server"), "ssl_protocols", "TLSv1.3", 4);
         Setting key = new Setting(List.of("http", "server"), "ssl_certificate_key", "key.pem", 5);
@@ -51,15 +57,15 @@ class ConfigurationTest {
                         PATH,
                         List.of(protocols, key),
                         List.of(
-                                new TLS(new Version("1.3", protocols.locationIn(PATH))),
+                                new TLS(
+                                        new com.ibm.mapper.model.Version(
+                                                "1.3", protocols.locationIn(PATH))),
                                 new Credential("Private key file", PATH, 5)));
-        CBOMOutputFile output = new CBOMOutputFile();
-        output.add(List.of(configuration));
-        String serialized =
-                BomGeneratorFactory.createJson(output.getOptions().specVersion(), output.getBom())
-                        .toJsonString();
-        assertThat(new JsonParser().validate(serialized, output.getOptions().specVersion()))
-                .isEmpty();
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(configuration));
+        String serialized = BomGeneratorFactory.createJson(version, output.getBom()).toJsonString();
+        assertThat(new JsonParser().validate(serialized, version)).isEmpty();
         JsonNode report = json.readTree(serialized);
 
         // The configuration is data labelled by its format, and each setting by its scopes and key.

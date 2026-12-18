@@ -28,6 +28,7 @@ import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
+import com.ibm.mapper.model.EnrichmentHints.EncodedKeyLength;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
@@ -39,6 +40,7 @@ import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
+import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.BCryptPBKDF;
@@ -51,6 +53,7 @@ import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.StitchedCipher;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.algorithms.X448;
 import com.ibm.mapper.model.collections.AssetCollection;
@@ -156,6 +159,27 @@ class EnricherTest {
         enricher.enrich(location.libraryIfAny(), enriched);
         assertThat(aes.getKeyLength().map(KeyLength::getValue)).contains(aesBits);
         assertThat(aes.hasChildOfType(Oid.class).map(INode::asString)).contains(oid);
+    }
+
+    @Test
+    void distinguishesEncodedTripleDesKeysFromExplicitBitCounts() {
+        final DetectionLocation jca = location("jdk");
+        final DetectionLocation spec = new DetectionLocation("Legacy.java", 8);
+        final SecretKey encoded = new SecretKey(new TripleDES(jca));
+        final KeyLength length = new KeyLength(192, spec);
+        EnrichmentHints.add(length, new EncodedKeyLength());
+        encoded.put(length);
+        final SecretKey explicit = new SecretKey(new TripleDES(jca));
+        explicit.put(new KeyLength(192, jca));
+        final Enricher enricher = new Enricher();
+
+        final List<INode> keys = enricher.enrich(jca.libraryIfAny(), List.of(encoded, explicit));
+        final KeyLength normalized = (KeyLength) keys.getFirst().getChildren().get(KeyLength.class);
+        assertThat(normalized.getValue()).isEqualTo(168);
+        assertThat(normalized.getOrigin()).isEqualTo(NodeOrigin.ENRICHED);
+        assertThat(normalized.getDetectionContext()).isEqualTo(spec);
+        assertThat(keys.getLast().hasChildOfType(KeyLength.class).map(INode::asString))
+                .contains("192");
     }
 
     @Test

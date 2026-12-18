@@ -36,3 +36,55 @@ var output = new CBOMOutputFileFactory(options).createOutputFormat(nodes);
 Use `LifecycleChoice.Phase.OPERATIONS` for configuration read from a running
 system. To configure the CBOM returned by a `ScannerService`, call
 `scanner.setOptions(options)` before the first scan.
+
+## Decoded X.509 certificates
+
+Use `Certificate.builder(location)` to supply the fields your scanner decoded.
+For example, for a JCA `X509Certificate` named `cert` with a known signing usage
+and a private extension:
+
+```java
+import com.ibm.mapper.model.Certificate;
+import com.ibm.mapper.model.CertificateExtensions;
+import com.ibm.mapper.model.Sha256Fingerprint;
+import java.util.Set;
+
+var extensions = CertificateExtensions.builder()
+        .keyUsage(Set.of(CertificateExtensions.KeyUsage.DIGITAL_SIGNATURE))
+        .addExtension("1.2.3.4", "internal")
+        .build();
+
+var certificate = Certificate.builder(location)
+        .subjectName(cert.getSubjectX500Principal().getName())
+        .issuerName(cert.getIssuerX500Principal().getName())
+        .serialNumber(cert.getSerialNumber())
+        .fingerprint(Sha256Fingerprint.of(cert.getTBSCertificate()))
+        .extensions(extensions)
+        .build();
+```
+
+Rules read `certificate.getSerialNumber()` and `certificate.getExtensions().keyUsage()`
+directly. Omit unknown fields: an absent `basicConstraints` extension is distinct
+from `new CertificateExtensions.BasicConstraints(false, null)`.
+
+Use `addExtension(nameOrOid, value)` for extensions without typed fields.
+Rules can look them up in `certificate.getExtensions().additionalExtensions()`.
+These are separate from component properties such as trust program membership.
+
+CycloneDX 1.7 treats `authorityInformationAccess`, `certificatePolicies`,
+`crlDistributionPoints` and `signedCertificateTimestamp` as common extensions.
+The writer omits them if their value is `null`. Other names and OIDs use the
+custom form, where `null` reports the extension's presence by name alone.
+
+CycloneDX 1.7 defines the certificate fingerprint **excluding the signature**.
+The SHA-256 hash of `cert.getEncoded()` can still identify duplicate occurrences.
+Only supply a file extension when it describes the certificate itself, for
+example `crt` for a PEM certificate in `ca.crt`.
+
+For a comparable public-key fingerprint, pass the complete DER-encoded
+`SubjectPublicKeyInfo` to `PublicKey` with format `DER`. Decode PEM and other
+representations first. The writer preserves other supplied formats and bytes
+but omits their fingerprints.
+
+These fields are omitted from 1.6 output. Use `CBOM.formJSON` to read 1.7
+reports: Core 13.5.0's default Java types discard these fields on input.

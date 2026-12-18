@@ -1,8 +1,4 @@
-Sonar Cryptography Plugin ${project.version}
-
-Independently authored Sonar Cryptography Plugin code is licensed under
-Apache License 2.0. See META-INF/LICENSE.txt. Third-party components retain
-their own licences; the Apache licence does not relicense their code.
+Sonar Cryptography Go Module Third-Party Notices
 
 This JAR contains portions of the Go analyzer.
 
@@ -39,8 +35,10 @@ within the public source archive.
 
 Packaging
 
-Analyzer bytecode is combined with this plugin using Maven Shade with
-minimizeJar enabled. Unused classes are removed; package names are not relocated.
+The SonarQube plugin uses Maven Shade with minimizeJar enabled to remove unused
+classes. It relocates org.sonar.plugins.go.api and its subpackages to
+com.ibm.plugin.internal.go.api to avoid conflicts with the server's Go analyzer.
+The standalone library keeps the original Go package names.
 Analyzer source archives and the namespaced legal files are copied without changes.
 The build configuration is in go/pom.xml and sonar-cryptography-plugin/pom.xml
 in the matching release at https://github.com/cbomkit/sonar-cryptography.

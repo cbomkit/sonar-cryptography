@@ -163,34 +163,9 @@ public final class SignatureReorganizer {
                                 rsaSignatureScheme(
                                         rsa.hasChildOfType(Padding.class).orElse(null),
                                         rsa.getDetectionContext());
-                        if (scheme == null) {
-                            return false;
-                        }
-                        if (scheme instanceof RSAssaPSS) {
-                            // PSS only signs, so the padding alone names the scheme.
-                            return true;
-                        }
-                        // The algorithm and, when a key holds it, the key carry the operations.
-                        final List<INode> holders =
-                                parent instanceof Key ? List.of(node, parent) : List.of(node);
-                        final boolean signs =
-                                holders.stream()
-                                        .anyMatch(holder ->
-                                                holder.hasChildOfType(Sign.class).isPresent()
-                                                        || holder.hasChildOfType(Verify.class)
-                                                                .isPresent());
-                        final boolean otherUse =
-                                holders.stream()
-                                        .anyMatch(holder ->
-                                                Stream.of(
-                                                                Encrypt.class,
-                                                                Decrypt.class,
-                                                                Encapsulate.class,
-                                                                Decapsulate.class)
-                                                        .anyMatch(use ->
-                                                                holder.hasChildOfType(use)
-                                                                        .isPresent()));
-                        return signs && !otherUse;
+                        // PSS only signs, so the padding alone names the scheme.
+                        return scheme instanceof RSAssaPSS
+                                || (scheme != null && usedOnlyForSignatures(rsa, parent));
                     })
                     .perform((node, parent, roots) -> {
                         final Algorithm scheme =
@@ -241,6 +216,25 @@ public final class SignatureReorganizer {
                         parent.put(scheme);
                         return roots;
                     });
+
+    /** Operations can be on the algorithm, on its key, or split between the two. */
+    private static boolean usedOnlyForSignatures(@Nonnull INode algorithm, @Nullable INode parent) {
+        final List<INode> holders =
+                parent instanceof Key ? List.of(algorithm, parent) : List.of(algorithm);
+        boolean signs = false;
+        for (INode holder : holders) {
+            if (holder.hasChildOfType(Encrypt.class).isPresent()
+                    || holder.hasChildOfType(Decrypt.class).isPresent()
+                    || holder.hasChildOfType(Encapsulate.class).isPresent()
+                    || holder.hasChildOfType(Decapsulate.class).isPresent()) {
+                return false;
+            }
+            signs |=
+                    holder.hasChildOfType(Sign.class).isPresent()
+                            || holder.hasChildOfType(Verify.class).isPresent();
+        }
+        return signs;
+    }
 
     /**
      * The RSA signature scheme a padding names, or {@code null}. {@code PSS} and {@code PKCS1} are
@@ -294,15 +288,16 @@ public final class SignatureReorganizer {
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("MOVE_PSS_FROM_UNDER_SIGN_FUNCTION_TO_UNDER_KEY")
                     .forNodeKind(PrivateKey.class)
-                    .withDetectionCondition((node, parent, roots) -> {
-                        final Optional<INode> func = node.hasChildOfType(Sign.class);
-                        return func.filter(iNode ->
-                                        node.hasChildOfType(PublicKeyEncryption.class).isPresent()
-                                                && iNode.hasChildOfType(
-                                                                ProbabilisticSignatureScheme.class)
-                                                        .isPresent())
-                                .isPresent();
-                    })
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(Sign.class)
+                                            .flatMap(sign ->
+                                                    sign.hasChildOfType(
+                                                            ProbabilisticSignatureScheme.class))
+                                            .isPresent()
+                                    && node.hasChildOfType(PublicKeyEncryption.class)
+                                            .filter(algorithm ->
+                                                    usedOnlyForSignatures(algorithm, node))
+                                            .isPresent())
                     .perform((node, parent, roots) -> {
                         final Optional<INode> func = node.hasChildOfType(Sign.class);
                         if (func.isPresent()) {
@@ -328,6 +323,10 @@ public final class SignatureReorganizer {
                         return roots;
                     });
 
+    /**
+     * A private key can carry the signing operation without a padding node (pyca's PKCS1v15). Use
+     * the same test as for explicit PKCS1 padding before replacing its RSA.
+     */
     @Nonnull
     public static final IReorganizerRule MAKE_RSA_TO_SIGNATURE =
             new ReorganizerRuleBuilder()
@@ -335,9 +334,9 @@ public final class SignatureReorganizer {
                     .forNodeKind(PrivateKey.class)
                     .withDetectionCondition((node, parent, roots) ->
                             node.hasChildOfType(PublicKeyEncryption.class)
-                                    .filter(iNode ->
-                                            node.hasChildOfType(Sign.class).isPresent()
-                                                    && iNode instanceof RSA)
+                                    .filter(algorithm ->
+                                            algorithm instanceof RSA
+                                                    && usedOnlyForSignatures(algorithm, node))
                                     .isPresent())
                     .perform((node, parent, roots) -> {
                         final Optional<INode> pke = node.hasChildOfType(PublicKeyEncryption.class);

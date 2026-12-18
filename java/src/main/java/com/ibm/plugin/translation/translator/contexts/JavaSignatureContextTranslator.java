@@ -32,6 +32,7 @@ import com.ibm.mapper.mapper.bc.BcOperationModeSigningMapper;
 import com.ibm.mapper.mapper.bc.BcParameterMapper;
 import com.ibm.mapper.mapper.bc.BcSignatureMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
+import com.ibm.mapper.mapper.nimbus.NimbusSignatureMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.functionality.Sign;
@@ -97,6 +98,17 @@ public final class JavaSignatureContextTranslator extends JavaAbstractLibraryTra
             return bcParameterMapper
                     .parse(algorithmParameter.asString(), detectionLocation)
                     .map(f -> f);
+        }
+        return Optional.empty();
+    }
+
+    @Override
+    protected @Nonnull Optional<INode> translateNimbus(
+            @Nonnull IValue<Tree> value,
+            @Nonnull DetectionContext detectionContext,
+            @Nonnull DetectionLocation detectionLocation) {
+        if (value instanceof ValueAction<Tree> provider) {
+            return new NimbusSignatureMapper().parse(provider.asString(), detectionLocation);
         }
         return Optional.empty();
     }

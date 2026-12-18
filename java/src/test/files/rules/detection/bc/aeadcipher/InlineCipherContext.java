@@ -7,8 +7,8 @@ import org.bouncycastle.crypto.params.KeyParameter;
 
 class InlineCipherContext {
     void configure(byte[] key, byte[] nonce) {
-        GCMModeCipher aes = GCMBlockCipher.newInstance(AESEngine.newInstance()); // Noncompliant {{(AuthenticatedEncryption) AES-GCM}}
+        GCMModeCipher aes = GCMBlockCipher.newInstance(AESEngine.newInstance()); // Noncompliant {{(AuthenticatedEncryption) AES-128-GCM}}
         GCMModeCipher sm4 = GCMBlockCipher.newInstance(new SM4Engine()); // Noncompliant {{(AuthenticatedEncryption) SM4-GCM}}
-        aes.init(true, new AEADParameters(new KeyParameter(key), 96, nonce));
+        aes.init(true, new AEADParameters(new KeyParameter(key, 0, 16), 96, nonce));
     }
 }

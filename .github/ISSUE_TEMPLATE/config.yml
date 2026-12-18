@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability privately
+    url: https://github.com/cbomkit/sonar-cryptography/security/advisories/new
+    about: Use a private advisory for suspected vulnerabilities in this project.
+  - name: Ask a question
+    url: https://github.com/cbomkit/sonar-cryptography/discussions
+    about: Get help with installation, running a scan or interpreting a CBOM.

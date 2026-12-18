@@ -33,17 +33,21 @@ import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.functionality.Decapsulate;
+import com.ibm.mapper.model.functionality.Decrypt;
+import com.ibm.mapper.model.functionality.Encapsulate;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS1;
+import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.mapper.reorganizer.Reorganizer;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** {@link SignatureReorganizer#RSA_PADDING_NAMES_SIGNATURE_SCHEME}. */
+/** RSA signature schemes with explicit padding and with an implicit private-key signature. */
 class RsaSignatureSchemeReorganizerTest {
     private static final DetectionLocation LOCATION =
             new DetectionLocation("testfile", 1, 1, List.of("test"), "TEST");
@@ -61,7 +65,7 @@ class RsaSignatureSchemeReorganizerTest {
 
         assertThat(reorganized).isInstanceOf(RSA.class);
         assertThat(reorganized.getKind()).isEqualTo(Signature.class);
-        assertThat(reorganized.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256");
+        assertThat(reorganized.asString()).isEqualTo("RSA-PKCS1-1.5-SHA-256-2048");
         assertThat(reorganized.hasChildOfType(KeyLength.class).map(INode::asString))
                 .hasValue("2048");
         assertThat(reorganized.hasChildOfType(Padding.class).map(INode::asString))
@@ -183,10 +187,47 @@ class RsaSignatureSchemeReorganizerTest {
         assertThat(key.hasChildOfType(Signature.class)).isEmpty();
     }
 
+    @Test
+    void aSigningKeyCannotOverrideOtherUsesOnItsRsa() {
+        for (INode otherUse :
+                List.of(
+                        new Encrypt(LOCATION),
+                        new Decrypt(LOCATION),
+                        new Encapsulate(LOCATION),
+                        new Decapsulate(LOCATION))) {
+            final RSA rsa = new RSA(LOCATION);
+            rsa.put(otherUse);
+            final PrivateKey key = new PrivateKey((PublicKeyEncryption) rsa);
+            key.put(new Sign(LOCATION));
+
+            reorganize(key, SignatureReorganizer.MAKE_RSA_TO_SIGNATURE);
+
+            assertThat(key.hasChildOfType(PublicKeyEncryption.class))
+                    .as(otherUse.asString())
+                    .containsSame(rsa);
+            assertThat(key.hasChildOfType(Signature.class)).isEmpty();
+        }
+    }
+
+    @Test
+    void verificationOnTheAlgorithmCountsEvenWithoutAnOperationOnTheKey() {
+        final RSA rsa = new RSA(LOCATION);
+        rsa.put(new Verify(LOCATION));
+        final PrivateKey key = new PrivateKey((PublicKeyEncryption) rsa);
+
+        reorganize(key, SignatureReorganizer.MAKE_RSA_TO_SIGNATURE);
+
+        assertThat(key.hasChildOfType(PublicKeyEncryption.class)).isEmpty();
+        assertThat(key.hasChildOfType(Signature.class).orElseThrow().hasChildOfType(Verify.class))
+                .isPresent();
+    }
+
     private static INode reorganize(INode root) {
-        final List<INode> roots =
-                new Reorganizer(List.of(SignatureReorganizer.RSA_PADDING_NAMES_SIGNATURE_SCHEME))
-                        .reorganize(List.of(root));
+        return reorganize(root, SignatureReorganizer.RSA_PADDING_NAMES_SIGNATURE_SCHEME);
+    }
+
+    private static INode reorganize(INode root, IReorganizerRule rule) {
+        final List<INode> roots = new Reorganizer(List.of(rule)).reorganize(List.of(root));
         assertThat(roots).hasSize(1);
         return roots.getFirst();
     }

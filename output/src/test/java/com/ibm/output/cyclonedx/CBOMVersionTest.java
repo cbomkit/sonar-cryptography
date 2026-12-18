@@ -25,13 +25,20 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
+import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaCipherMapper;
+import com.ibm.mapper.mapper.jca.JcaCurveMapper;
+import com.ibm.mapper.mapper.openpgp.OpenPgpPublicKeyMapper;
+import com.ibm.mapper.mapper.openssl.OpenSslTlsMapper;
+import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
+import com.ibm.mapper.mapper.ssl.NamedGroupMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.KeyAgreement;
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.PrivateKey;
@@ -72,6 +79,7 @@ import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.io.File;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.StreamSupport;
 import org.cyclonedx.Version;
@@ -87,7 +95,7 @@ class CBOMVersionTest {
     @TempDir Path directory;
 
     @Test
-    void directConstructionUsesTheLatestSupportedMapping() throws Exception {
+    void directConstructionUsesTheLatestSupportedVersion() throws Exception {
         final CBOMOutputFile output = new CBOMOutputFile();
         output.add(
                 List.of(
@@ -142,6 +150,51 @@ class CBOMVersionTest {
         assertThat(dtls.required("version").asText()).isEqualTo("1.2");
         assertThat(ec.required("ellipticCurve").asText()).isEqualTo("nist/P-256");
         assertThat(ec.required("algorithmFamily").asText()).isEqualTo("ECDSA");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void publicKeyReferencesElGamalWithTheSuppliedKeyLength(Version version) throws Exception {
+        final Algorithm algorithm =
+                (Algorithm)
+                        new JcaAlgorithmMapper()
+                                .parse("OID.1.3.14.7.2.1.1", LOCATION)
+                                .orElseThrow();
+        algorithm.put(new KeyLength(2048, LOCATION));
+        final PublicKey key = new PublicKey(LOCATION, "DER", algorithm);
+        final CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(key));
+
+        final JsonNode report = save(output, version);
+        assertPublicKeyAlgorithm(report, key, "ElGamal-2048", "pke");
+        assertThat(named(report, "ElGamal-2048").at("/cryptoProperties/oid").asText())
+                .isEqualTo("1.3.14.7.2.1.1");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void openPgpKeysReferenceDistinctSigningAndAgreementAlgorithms(Version version)
+            throws Exception {
+        final OpenPgpPublicKeyMapper mapper = new OpenPgpPublicKeyMapper();
+        final Algorithm p256 =
+                new JcaCurveMapper().parse("1.2.840.10045.3.1.7", LOCATION).orElseThrow();
+        final PublicKey signing = new PublicKey(LOCATION, "OpenPGP", mapper.resolve(19, p256));
+        final PublicKey agreement = new PublicKey(LOCATION, "OpenPGP", mapper.resolve(18, p256));
+        final PublicKey legacy =
+                new PublicKey(LOCATION, "OpenPGP", mapper.resolve(18, new X25519(LOCATION)));
+        final CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(signing, agreement, legacy));
+
+        final JsonNode report = save(output, version);
+        assertPublicKeyAlgorithm(report, signing, "ECDSA-secp256r1", "signature");
+        assertPublicKeyAlgorithm(report, agreement, "ECDH-secp256r1", "key-agree");
+        assertPublicKeyAlgorithm(report, legacy, "x25519", "key-agree");
     }
 
     @ParameterizedTest
@@ -215,6 +268,133 @@ class CBOMVersionTest {
         assertThat(tls.required("relatedCryptographicAssets").elements())
                 .toIterable()
                 .containsExactlyInAnyOrder(link("algorithm", exchange), link("algorithm", kem));
+    }
+
+    @Test
+    void groupsBySuppliedIdentityAcrossVersionsAndByNameForSettings() throws Exception {
+        final DetectionLocation shared = DetectionLocation.nonFile("192.0.2.1:443");
+        final String a = "192.0.2.1:443 sni=a.example.test";
+        final String b = "192.0.2.1:443 sni=b.example.test";
+        final var tls13 = new com.ibm.mapper.model.Version("1.3", shared);
+        final var tls12 = new com.ibm.mapper.model.Version("1.2", shared);
+        final TLS source = new TLS(new com.ibm.mapper.model.Version("1.3", LOCATION), " ");
+        final TLS setting =
+                new OpenSslTlsMapper()
+                        .protocolBound("TLSv1.3", new DetectionLocation("openssl.cnf"))
+                        .orElseThrow();
+        final CBOMOutputFile output =
+                factory17()
+                        .createOutputFormat(
+                                List.of(
+                                        new TLS(tls13, a),
+                                        new TLS(tls13, b),
+                                        new TLS(tls12, a),
+                                        source,
+                                        setting));
+
+        final JsonNode report = save(output, Version.VERSION_17);
+        assertThat(report.findValues("protocolProperties")).hasSize(3);
+        // Only the two observations of a.example.test disagree on the negotiated version.
+        final String version = "/cryptoProperties/protocolProperties/version";
+        assertThat(named(report, "protocol@id:" + a).at(version).isMissingNode()).isTrue();
+        assertThat(named(report, "protocol@id:" + b).at(version).asText()).isEqualTo("1.3");
+        assertThat(
+                        named(report, "TLSv1.3")
+                                .at("/evidence/occurrences")
+                                .findValuesAsText("location"))
+                .containsExactly("Example.java", "openssl.cnf");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void keepsGroupsAndPresentedChainsSpecificToEachEndpoint(Version version) throws Exception {
+        final DetectionLocation a = DetectionLocation.nonFile("a.example.test:443");
+        final DetectionLocation b = DetectionLocation.nonFile("b.example.test:443");
+        final TLS first = endpoint(a, "X25519MLKEM768");
+        first.put(certificate(a, "leafA"));
+        first.put(certificate(a, "intermediate"));
+        final TLS second = endpoint(b, "secp256r1");
+        second.put(certificate(b, "leafB"));
+
+        // The intermediate was already reported from a file, with a different occurrence UUID.
+        final Certificate bundled = certificate(new DetectionLocation("ca.pem"), "intermediate");
+        final CBOMOptions options =
+                CBOMOptions.builder().projectDirectory(directory).specVersion(version).build();
+        final CBOMOutputFile output =
+                new CBOMOutputFileFactory(options)
+                        .createOutputFormat(List.of(bundled, first, second));
+        output.getBom();
+        output.add(List.of(first.deepCopy()));
+
+        final JsonNode report = save(output, version);
+        assertThat(report.findValues("protocolProperties")).hasSize(2);
+        assertThat(report.findValues("certificateProperties")).hasSize(3);
+        assertEndpoint(
+                report,
+                "a.example.test:443",
+                "X25519MLKEM768",
+                "certificate@id:leafA",
+                "certificate@id:intermediate");
+        assertEndpoint(report, "b.example.test:443", "secp256r1", "certificate@id:leafB");
+        assertThat(report.required("dependencies")).hasSize(2);
+        for (JsonNode dependency : report.required("dependencies")) {
+            final JsonNode parent = namedByRef(report, dependency.required("ref").asText());
+            assertThat(dependency.required("dependsOn"))
+                    .isEqualTo(parent.at("/cryptoProperties/protocolProperties/cryptoRefArray"));
+        }
+    }
+
+    private TLS endpoint(DetectionLocation location, String group) {
+        final TLS tls =
+                new TLS(new com.ibm.mapper.model.Version("1.3", location), location.filePath());
+        tls.put(new NamedGroupMapper().parse(group, location).orElseThrow());
+        final CipherSuite suite =
+                new CipherSuiteMapper()
+                        .parseOpenSsl("TLS_AES_128_GCM_SHA256", location)
+                        .orElseThrow();
+        tls.put(new CipherSuiteCollection(List.of(suite)));
+        return tls;
+    }
+
+    private Certificate certificate(DetectionLocation location, String identity) {
+        return new Certificate(location, identity, null, null, null, null, "DER", null, null);
+    }
+
+    private void assertEndpoint(JsonNode report, String endpoint, String group, String... chain) {
+        final JsonNode component = named(report, "protocol@id:" + endpoint);
+        assertThat(component.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactly(endpoint);
+        assertThat(component.at("/evidence/occurrences/0/additionalContext").asText())
+                .isEqualTo(group);
+        final JsonNode protocol = component.at("/cryptoProperties/protocolProperties");
+        assertThat(protocol.required("type").asText()).isEqualTo("tls");
+        assertThat(protocol.required("version").asText()).isEqualTo("1.3");
+        final JsonNode suite = protocol.at("/cipherSuites/0");
+        final JsonNode refs = protocol.required("cryptoRefArray");
+        assertThat(refs).containsAll(suite.required("algorithms"));
+        final List<String> certificates = new ArrayList<>();
+        final List<JsonNode> links = new ArrayList<>();
+        for (JsonNode ref : refs) {
+            final JsonNode target = namedByRef(report, ref.asText());
+            final String type = target.at("/cryptoProperties/assetType").asText();
+            if (type.equals("certificate")) {
+                certificates.add(target.required("name").asText());
+            }
+            links.add(link(type, ref));
+        }
+        assertThat(certificates).containsExactly(chain);
+        if (report.required("specVersion").asText().equals("1.7")) {
+            assertThat(suite.required("tlsGroups"))
+                    .extracting(JsonNode::asText)
+                    .containsExactly(group);
+            assertThat(protocol.required("relatedCryptographicAssets"))
+                    .containsExactlyElementsOf(links);
+        } else {
+            assertThat(suite.has("tlsGroups")).isFalse();
+            assertThat(protocol.has("relatedCryptographicAssets")).isFalse();
+        }
     }
 
     @Test
@@ -439,14 +619,24 @@ class CBOMVersionTest {
                                         new TLS(
                                                 new com.ibm.mapper.model.Version(
                                                         "1.3", LOCATION))));
+        // A report read before the suites arrive needs a temporary, unnamed 1.7 suite.
+        final JsonNode initial =
+                named(save(output, version), "TLS").at("/cryptoProperties/protocolProperties");
+        if (version == Version.VERSION_17) {
+            assertThat(initial.required("cipherSuites")).hasSize(1);
+            assertThat(initial.at("/cipherSuites/0").has("name")).isFalse();
+        } else {
+            assertThat(initial.has("cipherSuites")).isFalse();
+        }
         output.add(List.of(new TLS(new NamedGroup("X25519MLKEM768", LOCATION)), suites));
         final JsonNode report = save(output, version);
         final JsonNode tls = named(report, "TLS").at("/cryptoProperties/protocolProperties");
         final JsonNode tls13 = named(report, "TLSv1.3").at("/cryptoProperties/protocolProperties");
+        assertThat(tls.required("cipherSuites")).hasSize(2);
+        assertThat(tls.required("cipherSuites").findValuesAsText("name"))
+                .containsExactly("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384");
         if (version == Version.VERSION_16) {
             assertThat(report.findValues("tlsGroups")).isEmpty();
-            assertThat(tls.required("cipherSuites").findValuesAsText("name"))
-                    .containsExactly("TLS_AES_128_GCM_SHA256", "TLS_AES_256_GCM_SHA384");
             return;
         }
         // The groups apply to every suite the configuration allows, each named once.
@@ -527,6 +717,17 @@ class CBOMVersionTest {
 
     private JsonNode algorithm(JsonNode report, String name) {
         return named(report, name).at("/cryptoProperties/algorithmProperties");
+    }
+
+    private void assertPublicKeyAlgorithm(
+            JsonNode report, PublicKey key, String name, String primitive) {
+        final JsonNode material =
+                namedByRef(report, key.getUuid().toString())
+                        .at("/cryptoProperties/relatedCryptoMaterialProperties");
+        final JsonNode target = namedByRef(report, material.required("algorithmRef").asText());
+        assertThat(target.required("name").asText()).isEqualTo(name);
+        assertThat(target.at("/cryptoProperties/algorithmProperties/primitive").asText())
+                .isEqualTo(primitive);
     }
 
     private JsonNode named(JsonNode report, String name) {

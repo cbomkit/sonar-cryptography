@@ -20,11 +20,15 @@
 package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
+import java.math.BigInteger;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -41,10 +45,15 @@ public final class Certificate implements IAsset {
     @Nullable private final String identity;
     @Nullable private final String subjectName;
     @Nullable private final String issuerName;
+    @Nullable private final BigInteger serialNumber;
     @Nullable private final Instant notValidBefore;
     @Nullable private final Instant notValidAfter;
+    @Nullable private final Sha256Fingerprint fingerprint;
     @Nullable private final String certificateFormat;
+    @Nullable private final String certificateFileExtension;
+    @Nonnull private final CertificateExtensions extensions;
     @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
+    @Nonnull private final Set<Certificate> issuers = new LinkedHashSet<>();
 
     /**
      * @param detectionLocation where this occurrence of the certificate was found
@@ -63,25 +72,42 @@ public final class Certificate implements IAsset {
             @Nullable String certificateFormat,
             @Nullable PublicKey subjectPublicKey,
             @Nullable Algorithm signatureAlgorithm) {
+        this(
+                builder(detectionLocation)
+                        .identity(identity)
+                        .subjectName(subjectName)
+                        .issuerName(issuerName)
+                        .notValidBefore(notValidBefore)
+                        .notValidAfter(notValidAfter)
+                        .certificateFormat(certificateFormat)
+                        .subjectPublicKey(subjectPublicKey)
+                        .signatureAlgorithm(signatureAlgorithm));
+    }
+
+    private Certificate(@Nonnull Builder builder) {
         // Preserve decoded metadata independently of either algorithm family.
         this.uuid = UUID.randomUUID();
-        this.detectionLocation = Objects.requireNonNull(detectionLocation, "detectionLocation");
-        this.identity = identity == null || identity.isBlank() ? null : identity;
-        this.subjectName = subjectName;
-        this.issuerName = issuerName;
-        this.notValidBefore = notValidBefore;
-        this.notValidAfter = notValidAfter;
-        this.certificateFormat = certificateFormat;
+        this.detectionLocation = builder.detectionLocation;
+        this.identity = builder.identity;
+        this.subjectName = builder.subjectName;
+        this.issuerName = builder.issuerName;
+        this.serialNumber = builder.serialNumber;
+        this.notValidBefore = builder.notValidBefore;
+        this.notValidAfter = builder.notValidAfter;
+        this.fingerprint = builder.fingerprint;
+        this.certificateFormat = builder.certificateFormat;
+        this.certificateFileExtension = builder.certificateFileExtension;
+        this.extensions = builder.extensions;
 
         // Keep both relationships in the node tree so normal copying and traversal retain them.
-        if (subjectPublicKey != null) {
-            put(subjectPublicKey);
+        if (builder.subjectPublicKey != null) {
+            put(builder.subjectPublicKey);
         }
-        if (signatureAlgorithm != null) {
-            if (!isSignatureAlgorithm(signatureAlgorithm)) {
+        if (builder.signatureAlgorithm != null) {
+            if (!isSignatureAlgorithm(builder.signatureAlgorithm)) {
                 throw new IllegalArgumentException("The issuer algorithm must be a signature");
             }
-            put(signatureAlgorithm);
+            put(builder.signatureAlgorithm);
         }
     }
 
@@ -92,9 +118,14 @@ public final class Certificate implements IAsset {
         this.identity = certificate.identity;
         this.subjectName = certificate.subjectName;
         this.issuerName = certificate.issuerName;
+        this.serialNumber = certificate.serialNumber;
         this.notValidBefore = certificate.notValidBefore;
         this.notValidAfter = certificate.notValidAfter;
+        this.fingerprint = certificate.fingerprint;
         this.certificateFormat = certificate.certificateFormat;
+        this.certificateFileExtension = certificate.certificateFileExtension;
+        this.extensions = certificate.extensions;
+        this.issuers.addAll(certificate.issuers);
 
         // Copy both relationship subtrees without sharing their mutable child maps.
         for (INode child : certificate.children.values()) {
@@ -123,6 +154,27 @@ public final class Certificate implements IAsset {
     }
 
     @Nonnull
+    public Optional<BigInteger> getSerialNumber() {
+        return Optional.ofNullable(serialNumber);
+    }
+
+    /**
+     * Records an issuer identified by the caller without verifying the signature. A self-signed
+     * root can refer to itself and cross-signed certificates can refer to each other. The report
+     * resolves each reference by supplied identity or, if absent, by occurrence UUID. It omits
+     * issuers that were never added to the report.
+     */
+    public void addIssuer(@Nonnull Certificate issuer) {
+        issuers.add(Objects.requireNonNull(issuer, "issuer"));
+    }
+
+    /** Issuer references in insertion order, separate from the children copied by traversal. */
+    @Nonnull
+    public Set<Certificate> getIssuers() {
+        return Collections.unmodifiableSet(issuers);
+    }
+
+    @Nonnull
     public Optional<Instant> getNotValidBefore() {
         return Optional.ofNullable(notValidBefore);
     }
@@ -133,8 +185,23 @@ public final class Certificate implements IAsset {
     }
 
     @Nonnull
+    public Optional<Sha256Fingerprint> getFingerprint() {
+        return Optional.ofNullable(fingerprint);
+    }
+
+    @Nonnull
     public Optional<String> getCertificateFormat() {
         return Optional.ofNullable(certificateFormat);
+    }
+
+    @Nonnull
+    public Optional<String> getCertificateFileExtension() {
+        return Optional.ofNullable(certificateFileExtension);
+    }
+
+    @Nonnull
+    public CertificateExtensions getExtensions() {
+        return extensions;
     }
 
     @Nonnull
@@ -155,8 +222,13 @@ public final class Certificate implements IAsset {
         return child instanceof Algorithm && Signature.class.isAssignableFrom(child.getKind());
     }
 
+    /** A certificate passed here is an {@linkplain #addIssuer issuer reference}, not a child. */
     @Override
     public void put(@Nonnull INode child) {
+        if (child instanceof Certificate issuer) {
+            addIssuer(issuer);
+            return;
+        }
         // A certificate has one issuer signature, even when its replacement has a different kind.
         if (isSignatureAlgorithm(child)) {
             children.values().removeIf(Certificate::isSignatureAlgorithm);
@@ -229,5 +301,111 @@ public final class Certificate implements IAsset {
     @Override
     public int hashCode() {
         return uuid.hashCode();
+    }
+
+    /** Supply only the fields known to the decoder for this occurrence. */
+    @Nonnull
+    public static Builder builder(@Nonnull DetectionLocation detectionLocation) {
+        return new Builder(detectionLocation);
+    }
+
+    public static final class Builder {
+        @Nonnull private final DetectionLocation detectionLocation;
+        @Nullable private String identity;
+        @Nullable private String subjectName;
+        @Nullable private String issuerName;
+        @Nullable private BigInteger serialNumber;
+        @Nullable private Instant notValidBefore;
+        @Nullable private Instant notValidAfter;
+        @Nullable private Sha256Fingerprint fingerprint;
+        @Nullable private String certificateFormat;
+        @Nullable private String certificateFileExtension;
+        @Nullable private PublicKey subjectPublicKey;
+        @Nullable private Algorithm signatureAlgorithm;
+        @Nonnull private CertificateExtensions extensions = CertificateExtensions.EMPTY;
+
+        private Builder(@Nonnull DetectionLocation detectionLocation) {
+            this.detectionLocation = Objects.requireNonNull(detectionLocation, "detectionLocation");
+        }
+
+        /** Groups occurrences, for example by the hash of the entire DER certificate. */
+        @Nonnull
+        public Builder identity(@Nullable String identity) {
+            this.identity = identity == null || identity.isBlank() ? null : identity;
+            return this;
+        }
+
+        @Nonnull
+        public Builder subjectName(@Nullable String subjectName) {
+            this.subjectName = subjectName;
+            return this;
+        }
+
+        @Nonnull
+        public Builder issuerName(@Nullable String issuerName) {
+            this.issuerName = issuerName;
+            return this;
+        }
+
+        @Nonnull
+        public Builder serialNumber(@Nullable BigInteger serialNumber) {
+            this.serialNumber = serialNumber;
+            return this;
+        }
+
+        @Nonnull
+        public Builder notValidBefore(@Nullable Instant notValidBefore) {
+            this.notValidBefore = notValidBefore;
+            return this;
+        }
+
+        @Nonnull
+        public Builder notValidAfter(@Nullable Instant notValidAfter) {
+            this.notValidAfter = notValidAfter;
+            return this;
+        }
+
+        /** SHA-256 of DER TBSCertificate, excluding the signature. */
+        @Nonnull
+        public Builder fingerprint(@Nullable Sha256Fingerprint fingerprint) {
+            this.fingerprint = fingerprint;
+            return this;
+        }
+
+        @Nonnull
+        public Builder certificateFormat(@Nullable String certificateFormat) {
+            this.certificateFormat = certificateFormat;
+            return this;
+        }
+
+        /** The certificate file's suffix without the dot, if known. */
+        @Nonnull
+        public Builder certificateFileExtension(@Nullable String certificateFileExtension) {
+            this.certificateFileExtension = certificateFileExtension;
+            return this;
+        }
+
+        @Nonnull
+        public Builder subjectPublicKey(@Nullable PublicKey subjectPublicKey) {
+            this.subjectPublicKey = subjectPublicKey;
+            return this;
+        }
+
+        @Nonnull
+        public Builder signatureAlgorithm(@Nullable Algorithm signatureAlgorithm) {
+            this.signatureAlgorithm = signatureAlgorithm;
+            return this;
+        }
+
+        @Nonnull
+        public Builder extensions(@Nonnull CertificateExtensions extensions) {
+            this.extensions = Objects.requireNonNull(extensions, "extensions");
+            return this;
+        }
+
+        @Nonnull
+        public Certificate build() {
+            return new Certificate(this);
+        }
     }
 }

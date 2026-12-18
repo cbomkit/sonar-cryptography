@@ -35,7 +35,8 @@ import org.cyclonedx.model.Property;
  * Writes the library ranges of a component's findings as {@code cbomkit:library} properties, e.g.
  * {@code bcprov@[1.84,)}. CycloneDX has no properties on an occurrence, so the component lists the
  * range of each of its findings once, and {@value #ANY_RELEASE} if a platform rule, whose findings
- * record no range, found it too. A component found only by platform rules has no property.
+ * record no range, found it too. Only detection locations supply this property, so a component
+ * found only by platform rules has no library property.
  */
 public final class LibraryRangeProperties {
 
@@ -52,7 +53,8 @@ public final class LibraryRangeProperties {
 
     void writeTo(@Nonnull String componentId, @Nonnull Component component) {
         final Set<String> values = valuesByComponent.getOrDefault(componentId, Set.of());
-        if (values.stream().allMatch(ANY_RELEASE::equals)) {
+        final boolean hasRange = !values.stream().allMatch(ANY_RELEASE::equals);
+        if (!hasRange && component.getProperties() == null) {
             return;
         }
         final List<Property> properties =
@@ -60,12 +62,11 @@ public final class LibraryRangeProperties {
                         ? new ArrayList<>()
                         : new ArrayList<>(component.getProperties());
         properties.removeIf(property -> PROPERTY_NAME.equals(property.getName()));
-        for (String value : values) {
-            final Property property = new Property();
-            property.setName(PROPERTY_NAME);
-            property.setValue(value);
-            properties.add(property);
+        if (hasRange) {
+            for (String value : values) {
+                properties.add(new Property(PROPERTY_NAME, value));
+            }
         }
-        component.setProperties(properties);
+        component.setProperties(properties.isEmpty() ? null : properties);
     }
 }
