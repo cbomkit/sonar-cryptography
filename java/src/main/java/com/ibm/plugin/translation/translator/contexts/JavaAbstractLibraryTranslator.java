@@ -40,6 +40,7 @@ public abstract class JavaAbstractLibraryTranslator implements IContextTranslati
         return switch (detectionLocation.libraryIfAny().orElse("")) {
             case "jdk" -> translateJCA(value, detectionContext, detectionLocation);
             case "bcprov" -> translateBC(value, detectionContext, detectionLocation);
+            case "nimbus-jose-jwt" -> translateNimbus(value, detectionContext, detectionLocation);
             default -> Optional.of(new Unknown(detectionLocation));
         };
     }
@@ -55,4 +56,12 @@ public abstract class JavaAbstractLibraryTranslator implements IContextTranslati
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation);
+
+    @Nonnull
+    protected Optional<INode> translateNimbus(
+            @Nonnull IValue<Tree> value,
+            @Nonnull DetectionContext detectionContext,
+            @Nonnull DetectionLocation detectionLocation) {
+        return Optional.empty();
+    }
 }
