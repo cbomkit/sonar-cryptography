@@ -47,7 +47,7 @@ final class PythonInteger {
         }
         Expression source = PythonExpressionResolver.traceVariable(expression).orElse(null);
         if (source instanceof NumericLiteral literal) {
-            return PythonSemantic.literalType(literal).is("int")
+            return literal.type().canBeOrExtend("int")
                     ? Math.toIntExact(literal.valueAsLong())
                     : null;
         }

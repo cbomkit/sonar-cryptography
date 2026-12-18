@@ -4,6 +4,34 @@ from cryptography.hazmat.primitives.asymmetric import ec
 var_generic = 42
 private_key, other_var = ec.generate_private_key(var_generic), "test" # Noncompliant {{42}}
 
+# Arithmetic supplies one integer, including through assignments and grouping.
+key_bytes = 16
+bits = ((key_bytes + 8) * 8)
+ec.generate_private_key(bits) # Noncompliant {{192}}
+ec.generate_private_key(+(1 << 8)) # Noncompliant {{256}}
+ec.generate_private_key(0x100) # Noncompliant {{256}}
+
+def key_from_bytes(length):
+    return ec.generate_private_key(length * 8) # Noncompliant {{256}}
+
+key_from_bytes(length=32)
+
+# A computed index selects one element only when it is in range.
+sizes = [128, 192, 256]
+ec.generate_private_key(sizes[1 + 1]) # Noncompliant {{256}}
+ec.generate_private_key(sizes[2 + 1])
+
+# No operand alone establishes the value of an unresolved or non-integer expression.
+def unknown_size(length):
+    ec.generate_private_key(length * 8)
+
+ec.generate_private_key(256 / 2)
+ec.generate_private_key(32.0 * 8)
+ec.generate_private_key(b"x" * 32)
+ec.generate_private_key(32 // 0)
+ec.generate_private_key(2**31)
+ec.generate_private_key(2_147_483_648)
+
 # Resolve imported class as a method parameter, in case of tuples
 other_var, private_key = "test", ec.generate_private_key(ec.SECP384R1()) # Noncompliant {{SECP384R1}}
 

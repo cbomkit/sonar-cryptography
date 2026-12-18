@@ -5,3 +5,7 @@ from test.module import Foo
 # The entire rule is suppressed — not just parameter a.
 # → rule does NOT fire.
 result = Foo.f(42, 42)
+
+# An int fails the str check even when computed or too large to capture.
+result = Foo.f(32 * 8, 42)
+result = Foo.f(2_147_483_648, 42)

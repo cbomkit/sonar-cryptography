@@ -8,3 +8,5 @@ aesgcm = AESGCM(key)
 nonce = os.urandom(12)
 ct = aesgcm.encrypt(nonce, data, aad)
 aesgcm.decrypt(nonce, ct, aad)
+
+key_256 = AESGCM.generate_key(bit_length=32 * 8) # Noncompliant {{(SecretKey) AES}}
