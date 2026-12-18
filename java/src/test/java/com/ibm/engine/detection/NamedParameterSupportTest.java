@@ -22,12 +22,12 @@ package com.ibm.engine.detection;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ibm.engine.language.java.JavaArgumentTrace;
 import com.ibm.engine.language.java.JavaLanguageSupport;
 import com.ibm.engine.model.context.PRNGContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import java.util.List;
-import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -52,22 +52,22 @@ class NamedParameterSupportTest {
     }
 
     @Test
-    void rejectsArgumentSelectorsOnUnsupportedLanguage() {
+    void acceptsArgumentSelectors() {
         IDetectionRule<Tree> rule =
                 new DetectionRuleBuilder<Tree>()
                         .createDetectionRule()
                         .forObjectExactTypes("example.Foo")
                         .forMethods("f")
-                        .withMethodParameter("int[]")
-                        .addDependingDetectionRules(List.of(), Optional::of)
+                        .withMethodParameter("example.Header")
+                        .addDependingDetectionRules(
+                                List.of(),
+                                JavaArgumentTrace.builder("example.Header$Builder", "build"))
                         .buildForContext(new PRNGContext())
                         .withoutDependingDetectionRules();
         JavaLanguageSupport javaSupport = new JavaLanguageSupport();
 
-        assertThatThrownBy(
-                        () -> new DetectionStore<>(0, rule, null, new Handler<>(javaSupport), null))
-                .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("argument selectors");
+        assertThatCode(() -> new DetectionStore<>(0, rule, null, new Handler<>(javaSupport), null))
+                .doesNotThrowAnyException();
     }
 
     @Test
