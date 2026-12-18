@@ -1,8 +1,4 @@
-Sonar Cryptography Plugin ${project.version}
-
-Independently authored Sonar Cryptography Plugin code is licensed under
-Apache License 2.0. See META-INF/LICENSE.txt. Third-party components retain
-their own licences; the Apache licence does not relicense their code.
+Sonar Cryptography Go Module Third-Party Notices
 
 This JAR contains portions of the Go analyzer.
 
