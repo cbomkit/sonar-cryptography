@@ -573,7 +573,7 @@ which runs its checks; see [C and C++](#c-and-c). Add the other languages you
 use, e.g. `mvn clean package -Passemble,java,python,csharp,cpp` for the default
 languages and C/C++.
 
-[^analyzer-licensing]: We introduced these build profiles because SonarSource moved its analyzers from LGPLv3 to the Sonar Source-Available License v1.0 (SSAL). The plugin uses the Java and Python analyzers installed in SonarQube, and, with the `cpp` profile, the sonar-cxx plugin installed in SonarQube. SonarGo is bundled only when the `go` profile is selected. See [SonarSource's licensing announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/) and the [License section](#license).
+[^analyzer-licensing]: We introduced these build profiles after SonarSource changed the license of its analyzers ([announcement](https://www.sonarsource.com/blog/better-free-sonarqube-experience/)). The profiles decide which analyzers a JAR depends on or bundles. The plugin uses the Java and Python analyzers installed in SonarQube and, with the `cpp` profile, the installed sonar-cxx plugin. The Go analyzer is bundled only when the `go` profile is selected. See the [License section](#license).
 
 ### Standalone C/C++ library
 
@@ -625,24 +625,28 @@ start a discussion using [GitHub Discussions](https://github.com/cbomkit/sonar-c
 ## License
 
 The independently authored code in this repository is licensed under the
-[Apache License 2.0](LICENSE.txt). Builds with the `go` profile bundle sonar-go under the
-[Sonar Source-Available License v1.0](https://www.sonarsource.com/license/ssal-1-0-0/),
-subject to its individual-file licence notices. These JARs include
-`META-INF/THIRD-PARTY-NOTICES.txt`, the analyzer's original legal files under
-`META-INF/third-party/analyzers/`, and its matching Maven source JAR under
-`META-INF/third-party/analyzer-sources/`. A pinned public SonarGo source ZIP in
-the same directory contains source code and build scripts for the native
-`sonar-go-to-slang` converter and the analyzer's shaded Java modules. The
-converter executables come from the SonarGo dependency. The notices record the
-Maven and native build revisions, the public source snapshot, and how the
-sources were matched to the published binaries.
+[Apache License 2.0](LICENSE.txt). Which third-party components a plugin JAR
+contains, and so which licenses apply to it, depends on the languages you
+build it with (see [Build](#build)).
 
-These packaging materials do not establish that every use is permitted by SSAL.
-The permitted-purpose restrictions and the provenance and licence notices of
-any adapted implementation code still require review before release.
+| Language | Profile | Built by default | Bundled in the JAR | Required in SonarQube |
+|---|---|---|---|---|
+| Java | `java` | yes | — | SonarJava (included with SonarQube) |
+| Python | `python` | yes | — | SonarPython (included with SonarQube) |
+| C# | `csharp` | yes | [CBOMkit C# parser](https://github.com/fynnth/cbomkit-csharp-parser) (EPL-2.0), ANTLR 4 runtime (BSD-3-Clause) | — |
+| C/C++ | `cpp` | no (opt-in) | — | [sonar-cxx](https://github.com/SonarOpenCommunity/sonar-cxx) 2.4.0+ (LGPL-3.0) |
+| Go | `go` | no (opt-in) | [sonar-go](https://github.com/SonarSource/sonar-go), see [Go builds](#go-builds) | — |
 
-SonarQube plugin builds with the `cpp` profile run in the sonar-cxx plugin that you
-install, which is licensed under the
-[GNU Lesser General Public License v3.0](https://github.com/SonarOpenCommunity/sonar-cxx/blob/master/LICENSE).
-Standalone library builds with `cpp` bundle the sonar-cxx parser modules, their
-source JARs and license notices.
+Every build also bundles shared libraries under Apache-2.0, MIT, and BSD
+licenses. Each JAR's `META-INF/THIRD-PARTY-NOTICES.txt` lists exactly the
+components that JAR contains, with their license texts.
+
+### Go builds
+
+Builds with the `go` profile bundle sonar-go, which is licensed under the
+[Sonar Source-Available License v1.0](https://www.sonarsource.com/license/ssal-1-0-0/)
+(SSAL). SSAL limits the purposes the analyzer may be used for. Check that your
+use is allowed before you build or distribute a Go-enabled JAR. These JARs
+include the analyzer's original legal files and its corresponding source under
+`META-INF/third-party/`. `META-INF/THIRD-PARTY-NOTICES.txt` describes how those
+sources match the published binaries.
