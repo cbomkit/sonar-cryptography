@@ -63,16 +63,21 @@ import org.sonar.cxx.utils.CxxConstantUtils;
  * rather than calling a member function on it. A call is an invocation on a variable when it is a
  * call of a member function on the variable, or when its first argument is the variable or its
  * address, {@code SHA256_Update(&c, ...)}: the EVP API and the legacy {@code Init} and {@code
- * Update} functions pass their object first. Depending rules follow such a handle from the variable
- * a call's result is stored in, as {@code EVP_MD_CTX_new()} returns the context, or from a
- * parameter that declares them, as {@code EVP_DigestInit_ex(ctx, ...)} returns only a status. A
- * result that is not stored is the handle of the call it is the first argument of.
+ * Update} functions pass their object first. A rule whose function is given the object at another
+ * position declares that parameter with {@code receivesFollowedObject()}, as for the context of
+ * {@code SHA256_Final(md, &c)} or the cipher of {@code EVP_EncryptInit_ex(ctx, cipher, ...)}. Its
+ * call is then an invocation on the variable only when the declared argument is the variable or its
+ * address, not when the first one is or the variable is the receiver. Depending rules follow such a
+ * handle from the variable a call's result is stored in, as {@code EVP_MD_CTX_new()} returns the
+ * context, or from a parameter that declares them, as {@code EVP_DigestInit_ex(ctx, ...)} returns
+ * only a status. A result that is not stored is the handle of the call it is the first argument of,
+ * or the declared argument of.
  *
- * <p>Not followed: an object passed at another position, as in {@code SHA256_Final(md, &c)}, {@code
- * AES_encrypt(in, out, &key)} or {@code RSA_sign(..., rsa)}; a handle copied to another variable,
- * passed through a cast or stored through one; and a variable that holds more than one object, such
- * as a context that is freed and created again. The calls on a handle are not ordered, so a context
- * initialized twice has the calls that follow either initialization.
+ * <p>Not followed: an object passed at a position other than the first, which the rule does not
+ * declare, as in {@code RSA_sign(..., rsa)} without a declaration; a handle copied to another
+ * variable, passed through a cast or stored through one; and a variable that holds more than one
+ * object, such as a context that is freed and created again. The calls on a handle are not ordered,
+ * so a context initialized twice has the calls that follow either initialization.
  */
 public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbol> {
 
@@ -274,10 +279,23 @@ public final class CxxDetectionEngine implements IDetectionEngine<AstNode, Symbo
             if (variable == null) {
                 return false;
             }
+            final Optional<Integer> declared =
+                    detectionStore.getDetectionRule().followedObjectIndex();
+            if (declared.isPresent()) {
+                return CxxTreeUtils.isCallOnHandle(methodInvocation, variable, declared.get());
+            }
             return CxxAstNodeHelper.isInvocationOnVariable(methodInvocation, variable, true)
-                    || CxxTreeUtils.isCallOnHandle(methodInvocation, variable);
+                    || CxxTreeUtils.isCallOnHandle(methodInvocation, variable, 0);
         }
         return false;
+    }
+
+    /**
+     * The argument a call of this engine's rule is given the followed object as: the one the rule
+     * declares, otherwise the first.
+     */
+    int followedObjectPosition() {
+        return detectionStore.getDetectionRule().followedObjectIndex().orElse(0);
     }
 
     @Override

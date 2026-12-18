@@ -315,6 +315,29 @@ final class DetectionRuleBuilderImpl<T>
 
     @Nonnull
     @Override
+    public IDetectionRule.ParametersFinalDetectionRuleBuilder<T> receivesFollowedObject() {
+        if (parameterType == null) {
+            throw new IllegalStateException(
+                    "receivesFollowedObject() must follow a parameter declaration.");
+        }
+        if (parameters.stream().anyMatch(Parameter::receivesFollowedObject)) {
+            throw new IllegalStateException(
+                    "Only one parameter of a rule can receive the followed object.");
+        }
+        parameters.add(
+                new Parameter<>(
+                        parameterType,
+                        parameters.size(),
+                        parameterShouldMatchExactTypes,
+                        pendingKeywordName,
+                        pendingKeywordOptional,
+                        true));
+        resetParameter();
+        return copy();
+    }
+
+    @Nonnull
+    @Override
     public IDetectionRule.PositionBuilder<T> shouldBeDetectedAs(
             @Nonnull IValueFactory<T> valueFactory) {
         this.buildingNewDetectionParameter = true;

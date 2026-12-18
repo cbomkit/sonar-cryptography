@@ -90,6 +90,15 @@ public interface ILanguageSupport<R, T, S, P> {
     }
 
     /**
+     * Whether the adapter follows an object into the argument a rule declares with {@link
+     * IDetectionRule.ParametersFactoryBuilder#receivesFollowedObject()}. The default means this
+     * language does not; {@link DetectionStore} rejects such rules when they are instantiated.
+     */
+    default boolean supportsFollowedObjectPosition() {
+        return false;
+    }
+
+    /**
      * Returns an object that can be used to visit methods and perform analysis.
      *
      * <p>The returned visitor will be used to analyze the methods in the code represented by the

@@ -25,6 +25,7 @@ import com.ibm.engine.language.ILanguageTranslation;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.model.factory.IActionFactory;
 import java.util.List;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
@@ -39,6 +40,15 @@ public record DetectionRule<T>(
     @Override
     public boolean hasNamedMethodParameters() {
         return parameters.stream().anyMatch(parameter -> parameter.getKeywordName().isPresent());
+    }
+
+    @Nonnull
+    @Override
+    public Optional<Integer> followedObjectIndex() {
+        return parameters.stream()
+                .filter(Parameter::receivesFollowedObject)
+                .map(Parameter::getIndex)
+                .findFirst();
     }
 
     @Override

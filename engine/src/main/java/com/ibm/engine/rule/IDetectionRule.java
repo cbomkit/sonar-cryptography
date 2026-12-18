@@ -43,6 +43,16 @@ public interface IDetectionRule<T> {
         return false;
     }
 
+    /**
+     * The index of the parameter declared with {@link
+     * ParametersFactoryBuilder#receivesFollowedObject()}. Empty means the language adapter decides
+     * where a followed call is given the object, as it does for every rule that declares none.
+     */
+    @Nonnull
+    default Optional<Integer> followedObjectIndex() {
+        return Optional.empty();
+    }
+
     boolean match(@Nonnull T expression, @Nonnull ILanguageTranslation<T> translation);
 
     boolean shouldMatchExactTypes();
@@ -151,6 +161,23 @@ public interface IDetectionRule<T> {
         ParametersFinalDetectionRuleBuilder<T> addDependingDetectionRules(
                 @Nonnull List<IDetectionRule<T>> detectionRules,
                 @Nonnull Function<T, Optional<T>> selectArgument);
+
+        /**
+         * Declares that this parameter receives the object that a parent rule follows into the
+         * call, either from the result of its producer ({@code withDependingDetectionRules}) or
+         * from one of its parameters ({@code addDependingDetectionRules}). Use it on a follow-up
+         * rule whose call is given the object at a fixed position, such as the cipher in {@code
+         * EVP_EncryptInit_ex(ctx, cipher, impl, key, iv)}. The call is then followed only if the
+         * object is at this position, and not where the language adapter otherwise expects it.
+         *
+         * <p>At most one parameter of a rule can be declared. A rule that declares none keeps the
+         * adapter's behavior. Currently supported by C/C++ rules; other languages reject the rule
+         * when creating the detection store.
+         *
+         * @throws IllegalStateException if another parameter of the rule already receives it
+         */
+        @Nonnull
+        ParametersFinalDetectionRuleBuilder<T> receivesFollowedObject();
 
         @Nonnull
         InvokedObjectDependingDetectionRules<T> buildForContext(

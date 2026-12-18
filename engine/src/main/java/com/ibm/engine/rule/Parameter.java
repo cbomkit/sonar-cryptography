@@ -35,6 +35,7 @@ public class Parameter<T> {
     @Nullable private final String keywordName;
     private final boolean keywordOptional;
     @Nullable private final Function<T, Optional<T>> argumentSelector;
+    private final boolean receivesFollowedObject;
 
     protected Parameter(
             @Nonnull Class<? extends Parameter> type,
@@ -52,7 +53,8 @@ public class Parameter<T> {
                 detectionRules,
                 keywordName,
                 keywordOptional,
-                null);
+                null,
+                false);
     }
 
     private Parameter(
@@ -63,7 +65,8 @@ public class Parameter<T> {
             @Nonnull List<IDetectionRule<T>> detectionRules,
             @Nullable String keywordName,
             boolean keywordOptional,
-            @Nullable Function<T, Optional<T>> argumentSelector) {
+            @Nullable Function<T, Optional<T>> argumentSelector,
+            boolean receivesFollowedObject) {
         this.type = type;
         this.parameterType = parameterType;
         this.index = index;
@@ -72,6 +75,7 @@ public class Parameter<T> {
         this.keywordName = keywordName;
         this.keywordOptional = keywordOptional;
         this.argumentSelector = argumentSelector;
+        this.receivesFollowedObject = receivesFollowedObject;
     }
 
     public Parameter(
@@ -115,7 +119,28 @@ public class Parameter<T> {
                 detectionRules,
                 keywordName,
                 keywordOptional,
-                selectArgument);
+                selectArgument,
+                false);
+    }
+
+    /** A parameter that receives the object a parent rule follows into the call. */
+    public Parameter(
+            @Nonnull String parameterType,
+            int index,
+            boolean shouldMatchExactTypes,
+            @Nullable String keywordName,
+            boolean keywordOptional,
+            boolean receivesFollowedObject) {
+        this(
+                Parameter.class,
+                parameterType,
+                index,
+                shouldMatchExactTypes,
+                List.of(),
+                keywordName,
+                keywordOptional,
+                null,
+                receivesFollowedObject);
     }
 
     public boolean hasArgumentSelector() {
@@ -156,5 +181,10 @@ public class Parameter<T> {
 
     public boolean isKeywordOptional() {
         return keywordOptional;
+    }
+
+    /** Whether a call is given the object a parent rule follows as this argument. */
+    public boolean receivesFollowedObject() {
+        return receivesFollowedObject;
     }
 }

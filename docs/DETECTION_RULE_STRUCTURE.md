@@ -249,6 +249,33 @@ traces a selected local variable to its producer. An empty result skips the depe
 child for that parameter. Neither language has a builder selector yet, because no Go or .NET rule
 passes a built object. C/C++ rules still reject selectors when the detection store is created.
 
+### C/C++ handle position
+
+A C API passes the object it operates on as an argument, not as a receiver. By default, a C/C++
+follow-up rule matches a call that is given the followed object as its first argument, as in
+`EVP_DigestInit_ex(ctx, ...)`. If the call takes the object at another position, declare that
+parameter with `receivesFollowedObject()`:
+
+```java
+// EVP_EncryptInit_ex(ctx, cipher, impl, key, iv), followed from EVP_aes_256_gcm()
+.forMethods("EVP_EncryptInit_ex")
+.shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
+.withMethodParameter(MethodMatcher.ANY)
+.withMethodParameter(MethodMatcher.ANY)
+.receivesFollowedObject()
+.withMethodParameter(MethodMatcher.ANY)
+...
+```
+
+The declared argument can be the variable that holds the object, its address (`&c`), or an
+unstored result such as `EVP_aes_256_gcm()`. The call is followed only if the object is at that
+position; it is not followed if the object is the first argument or the receiver. This keeps
+`EVP_CIPHER_CTX_copy(out, in)` apart from a call on `out`. `receivesFollowedObject()` comes
+directly after the parameter's declaration, so that parameter neither captures a value nor has
+depending rules. A rule declares at most one such parameter, and only C/C++ supports it: other
+languages reject the rule when the detection store is created. See
+[CxxFollowedObjectPositionTest](../cpp/src/test/java/com/ibm/plugin/rules/detection/CxxFollowedObjectPositionTest.java).
+
 Then, `buildForContext(DetectionContext detectionValueContext)` defines the detection context ([`DetectionContext`](../engine/src/main/java/com/ibm/engine/model/context/DetectionContext.java)) for all the detected values of your rule (but detections from dependent rules have their own context).
 A detection context is therefore linked to each detected value, and is designed to categorize your findings and to help you carry additional information that is not present in the detected value.
 For example, suppose you have two function calls `Cipher.getInstance("AES")` and `SecretKeyFactory.getInstance("AES")`. When writing detection rules to capture their cryptography information, you will in both cases capture the algorithm value "AES".
