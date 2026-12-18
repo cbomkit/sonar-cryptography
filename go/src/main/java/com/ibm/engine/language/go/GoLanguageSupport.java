@@ -90,6 +90,11 @@ public final class GoLanguageSupport
         return GoBaseMethodVisitor::new;
     }
 
+    @Override
+    public boolean supportsArgumentSelection() {
+        return true;
+    }
+
     @Nonnull
     @Override
     public Optional<Tree> getEnclosingMethod(@Nonnull Tree expression) {

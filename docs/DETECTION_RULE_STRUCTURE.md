@@ -240,6 +240,15 @@ A statically imported constant resolves as its qualified form does, so `ES256` a
 analyzed source resolves to its initializer, so `Other.ES256` initialized to
 `JWSAlgorithm.RS256` yields `RS256`, not its own name.
 
+### Argument selectors in Go and C#
+
+Go and C# rules accept a selector too, written as a `Function<T, Optional<T>>` over the language's
+own tree. It receives the bound argument: in C#, the argument the named binder placed for the
+parameter. Whatever it returns is followed the way an unselected argument would be, so Go still
+traces a selected local variable to its producer. An empty result skips the dependency, leaving no
+child for that parameter. Neither language has a builder selector yet, because no Go or .NET rule
+passes a built object. C/C++ rules still reject selectors when the detection store is created.
+
 Then, `buildForContext(DetectionContext detectionValueContext)` defines the detection context ([`DetectionContext`](../engine/src/main/java/com/ibm/engine/model/context/DetectionContext.java)) for all the detected values of your rule (but detections from dependent rules have their own context).
 A detection context is therefore linked to each detected value, and is designed to categorize your findings and to help you carry additional information that is not present in the detected value.
 For example, suppose you have two function calls `Cipher.getInstance("AES")` and `SecretKeyFactory.getInstance("AES")`. When writing detection rules to capture their cryptography information, you will in both cases capture the algorithm value "AES".

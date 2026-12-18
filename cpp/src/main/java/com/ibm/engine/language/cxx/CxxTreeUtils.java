@@ -322,6 +322,10 @@ final class CxxTreeUtils {
                 && current.getFirstChild().is(CxxPunctuator.BR_LEFT)
                 && current.getLastChild().is(CxxPunctuator.BR_RIGHT)) {
             current = current.getChildren().get(1);
+            // The parenthesized operand is an expression node around a single expression.
+            while (current.is(CxxGrammarImpl.expression) && current.getNumberOfChildren() == 1) {
+                current = current.getFirstChild();
+            }
         }
         return current;
     }

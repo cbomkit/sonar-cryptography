@@ -657,8 +657,16 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             @Nonnull Parameter<Tree> parameter,
             @Nonnull Tree expression,
             @Nonnull BlockTree blockTree) {
-
-        Tree argument = GoArgumentTrace.wrap(expression, blockTree);
+        Tree selected = expression;
+        if (parameter.hasArgumentSelector()) {
+            // Only the expression the rule selects as the producer supplies its dependencies.
+            Optional<Tree> selection = parameter.selectArgument(expression);
+            if (selection.isEmpty()) {
+                return;
+            }
+            selected = selection.get();
+        }
+        Tree argument = GoArgumentTrace.wrap(selected, blockTree);
         detectionStore.onDetectedDependingParameter(
                 parameter,
                 argument,
