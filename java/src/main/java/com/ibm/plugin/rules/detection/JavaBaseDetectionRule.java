@@ -80,7 +80,11 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
      */
     @Override
     public void leaveFile(@Nonnull JavaFileScannerContext context) {
-        JavaAggregator.getLanguageSupport().notifyLeaveFile(context.getInputFile());
+        try {
+            javaTranslationProcess.finishFile(this::update);
+        } finally {
+            JavaAggregator.getLanguageSupport().notifyLeaveFile(context.getInputFile());
+        }
     }
 
     /**
@@ -98,9 +102,16 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
                             .createDetectionExecutive(tree, rule, scanContext);
 
             // Attach the finding callback before starting the rule.
-            detectionExecutive.subscribe(this::update);
+            detectionExecutive.subscribe(this::onFinding);
             detectionExecutive.start();
         });
+    }
+
+    private void onFinding(
+            @Nonnull Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext> finding) {
+        if (!javaTranslationProcess.collect(finding)) {
+            update(finding);
+        }
     }
 
     /**

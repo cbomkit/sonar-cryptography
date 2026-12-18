@@ -46,24 +46,24 @@
       "library": "nimbus-jose-jwt",
       "language": "java",
       "coveragePercent": 66.67,
-      "completePercent": 44.44,
+      "completePercent": 66.67,
       "eligible": 9,
       "recognized": 6,
-      "complete": 4,
+      "complete": 6,
       "entryPoints": 21,
-      "coveredEntryPoints": 14,
+      "coveredEntryPoints": 16,
       "unclassified": 0,
       "drift": 0,
       "types": {
         "com.nimbusds.jose.JWEObject": {"covered":[],"uncovered":["decrypt(com.nimbusds.jose.JWEDecrypter)","decrypt(com.nimbusds.jose.JWEDecrypter, java.util.Set)"]},
-        "com.nimbusds.jose.JWSObject": {"covered":["verify(com.nimbusds.jose.JWSVerifier)"],"uncovered":["sign(com.nimbusds.jose.JWSSigner)"]},
+        "com.nimbusds.jose.JWSObject": {"covered":["sign(com.nimbusds.jose.JWSSigner)","verify(com.nimbusds.jose.JWSVerifier)"],"uncovered":[]},
         "com.nimbusds.jose.JWSObjectJSON$Signature": {"covered":[],"uncovered":["verify(com.nimbusds.jose.JWSVerifier)"]},
         "com.nimbusds.jose.crypto.ECDSASigner": {"covered":["<init>(com.nimbusds.jose.jwk.ECKey)","<init>(com.nimbusds.jose.jwk.ECKey, java.util.Set)","<init>(java.security.PrivateKey, com.nimbusds.jose.jwk.Curve)","<init>(java.security.PrivateKey, com.nimbusds.jose.jwk.Curve, java.util.Set)","<init>(java.security.interfaces.ECPrivateKey)","<init>(java.security.interfaces.ECPrivateKey, java.util.Set)"],"uncovered":[]},
         "com.nimbusds.jose.crypto.ECDSAVerifier": {"covered":["<init>(com.nimbusds.jose.jwk.ECKey)","<init>(java.security.interfaces.ECPublicKey)","<init>(java.security.interfaces.ECPublicKey, java.util.Set)"],"uncovered":[]},
         "com.nimbusds.jose.crypto.Ed25519Signer": {"covered":["<init>(com.nimbusds.jose.jwk.OctetKeyPair)"],"uncovered":[]},
         "com.nimbusds.jose.crypto.Ed25519Verifier": {"covered":["<init>(com.nimbusds.jose.jwk.OctetKeyPair)","<init>(com.nimbusds.jose.jwk.OctetKeyPair, java.util.Set)"],"uncovered":[]},
         "com.nimbusds.jwt.EncryptedJWT": {"covered":[],"uncovered":["decrypt(com.nimbusds.jose.JWEDecrypter)","decrypt(com.nimbusds.jose.JWEDecrypter, java.util.Set)"]},
-        "com.nimbusds.jwt.SignedJWT": {"covered":["verify(com.nimbusds.jose.JWSVerifier)"],"uncovered":["sign(com.nimbusds.jose.JWSSigner)"]}
+        "com.nimbusds.jwt.SignedJWT": {"covered":["sign(com.nimbusds.jose.JWSSigner)","verify(com.nimbusds.jose.JWSVerifier)"],"uncovered":[]}
       }
     },
     {

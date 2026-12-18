@@ -20,6 +20,8 @@
 package com.ibm.plugin.translation;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.detection.Finding;
+import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.enricher.Enricher;
 import com.ibm.mapper.ITranslationProcess;
@@ -29,6 +31,7 @@ import com.ibm.mapper.reorganizer.Reorganizer;
 import com.ibm.mapper.utils.Utils;
 import com.ibm.plugin.translation.translator.JavaTranslator;
 import java.util.List;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.JavaCheck;
 import org.sonar.plugins.java.api.JavaFileScannerContext;
@@ -39,9 +42,23 @@ public final class JavaTranslationProcess
         extends ITranslationProcess<JavaCheck, Tree, Symbol, JavaFileScannerContext> {
 
     private static final Enricher ENRICHER = new Enricher();
+    private final NimbusSignatures nimbusSignatures = new NimbusSignatures();
 
     public JavaTranslationProcess(@Nonnull List<IReorganizerRule> reorganizerRules) {
         super(reorganizerRules);
+    }
+
+    /** Returns true for evidence that needs to be combined with other findings in this file. */
+    public boolean collect(
+            @Nonnull Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext> finding) {
+        return finding.detectionStore().getDetectionValueContext() instanceof SignatureContext
+                && nimbusSignatures.collect(finding);
+    }
+
+    /** Report deferred findings while their source trees and scanner context are still live. */
+    public void finishFile(
+            @Nonnull Consumer<Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext>> report) {
+        nimbusSignatures.finish(report);
     }
 
     @Override
@@ -53,6 +70,7 @@ public final class JavaTranslationProcess
         // 1. Translate
         final JavaTranslator javaTranslator = new JavaTranslator();
         final List<INode> translatedValues = javaTranslator.translate(rootDetectionStore);
+        nimbusSignatures.applyHeader(rootDetectionStore, translatedValues);
         Utils.printNodeTree("translated ", translatedValues);
 
         // 2. Reorganize

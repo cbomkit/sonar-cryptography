@@ -44,6 +44,27 @@ public final class JavaArgumentTrace {
     private JavaArgumentTrace() {}
 
     /**
+     * Follows a chain of single-assignment locals to its initializer. Non-local expressions are
+     * returned unchanged so callers can check the identity of a constructor or constant.
+     */
+    @Nonnull
+    public static Optional<ExpressionTree> resolveLocal(@Nonnull ExpressionTree expression) {
+        ExpressionTree current = expression;
+        for (int depth = 0; depth < MAX_DEPTH; depth++) {
+            current = skipParenthesesAndCasts(current);
+            if (!(current instanceof IdentifierTree id) || !id.symbol().isLocalVariable()) {
+                return Optional.of(current);
+            }
+            var value = initializer(id.symbol());
+            if (value.isEmpty()) {
+                return Optional.empty();
+            }
+            current = value.get();
+        }
+        return Optional.empty();
+    }
+
+    /**
      * Selects the call that produced an argument, following a builder of the exact {@code type}
      * from its {@code terminal} call back through the declared {@code steps} to the call that
      * created the builder. An argument that is not built is selected as it is, so the same rule

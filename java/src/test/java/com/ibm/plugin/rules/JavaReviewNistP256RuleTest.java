@@ -19,6 +19,8 @@
  */
 package com.ibm.plugin.rules;
 
+import com.ibm.plugin.TestJars;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.sonar.java.checks.verifier.CheckVerifier;
 
@@ -29,6 +31,7 @@ class JavaReviewNistP256RuleTest {
         CheckVerifier.newVerifier()
                 .onFile("src/test/files/rules/ReviewNistP256TestFile.java")
                 .withChecks(new JavaReviewNistP256Rule())
+                .withClassPath(List.of(TestJars.jar("nimbus-jose-jwt-9.40.jar")))
                 .verifyIssues();
     }
 }

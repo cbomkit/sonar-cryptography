@@ -17,7 +17,7 @@ import java.security.interfaces.ECPublicKey;
 class NimbusSignatureTestFile {
     void issue(String body, String token, ECPrivateKey privateKey, ECPublicKey publicKey) throws Exception {
         JWSObject jws = new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ES256).build(), new Payload(body));
-        jws.sign(new ECDSASigner(privateKey)); // Noncompliant {{(Signature) ECDSA}}
+        jws.sign(new ECDSASigner(privateKey)); // Noncompliant {{(Signature) ECDSA-secp256r1-SHA-256}}
         JWSObject.parse(token).verify(new ECDSAVerifier(publicKey)); // Noncompliant {{(Signature) ECDSA}}
     }
 

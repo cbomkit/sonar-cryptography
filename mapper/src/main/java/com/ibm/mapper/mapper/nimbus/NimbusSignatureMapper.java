@@ -24,6 +24,11 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
+import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.curves.Secp256k1;
+import com.ibm.mapper.model.curves.Secp256r1;
+import com.ibm.mapper.model.curves.Secp384r1;
+import com.ibm.mapper.model.curves.Secp521r1;
 import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
@@ -44,6 +49,32 @@ public final class NimbusSignatureMapper implements IMapper {
             case "Ed25519Verifier" -> signature(new Ed25519(location), new Verify(location));
             case null, default -> Optional.empty();
         };
+    }
+
+    /** RFC 7518 section 3.4 and RFC 8812 section 3.2 specify both the curve and the digest. */
+    public static void applyHeader(@Nonnull ECDSA signature, @Nonnull String algorithm) {
+        var location = signature.getDetectionContext();
+        switch (algorithm) {
+            case "ES256" -> {
+                signature.put(new Secp256r1(location));
+                signature.put(new SHA2(256, location));
+            }
+            case "ES256K" -> {
+                signature.put(new Secp256k1(location));
+                signature.put(new SHA2(256, location));
+            }
+            case "ES384" -> {
+                signature.put(new Secp384r1(location));
+                signature.put(new SHA2(384, location));
+            }
+            case "ES512" -> {
+                signature.put(new Secp521r1(location));
+                signature.put(new SHA2(512, location));
+            }
+            default -> {
+                // No ECDSA parameters can be inferred.
+            }
+        }
     }
 
     @Nonnull
