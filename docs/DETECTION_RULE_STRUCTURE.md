@@ -206,6 +206,40 @@ distinguished by arity, that band is what keeps one rule per overload from also 
 overload. A required parameter that cannot be filled rejects the call outright, since that means
 the call is a different overload than the rule describes.
 
+### Java builder arguments
+
+A Java argument is often the result of a builder, as in
+`new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ES256).keyID(id).build(), body)`. A plain
+`addDependingDetectionRules` follows the outer `build()` call, but the algorithm is set on the
+constructor at the start of the chain. Select that constructor with
+`JavaArgumentTrace.builder(type, terminal, steps...)` and match it with an ordinary
+`forConstructor()` rule:
+
+```java
+.withMethodParameter("com.nimbusds.jose.JWSHeader")
+.addDependingDetectionRules(
+        List.of(header),
+        JavaArgumentTrace.builder(
+                "com.nimbusds.jose.JWSHeader$Builder", "build", "keyID", "type"))
+```
+
+The selector walks from the `terminal` call back through the declared `steps` to the call that
+created the builder, inline or through local variables. An argument that is not built, such as
+`new JWSHeader(JWSAlgorithm.ES256)`, is selected unchanged and reaches the same rules. Declare only
+steps that cannot change the value you capture: in Nimbus, `JWEHeader.Builder.alg(...)` replaces
+the constructor's algorithm, so it must not be a step of a rule that reads that algorithm.
+
+A local variable is followed to its initializer only if it is never assigned again, and each use
+of a followed builder must call declared steps, optionally ending with the terminal. A parameter,
+a field, an undeclared step or a builder passed to another method supplies nothing. A parsed or
+copied object is selected as the call that returned it, so a constructor rule does not match it.
+See [ResolveBuilderArgumentTest](../java/src/test/java/com/ibm/plugin/rules/resolve/ResolveBuilderArgumentTest.java).
+
+A statically imported constant resolves as its qualified form does, so `ES256` after
+`import static com.nimbusds.jose.JWSAlgorithm.ES256` yields `ES256`. A static field declared in the
+analyzed source resolves to its initializer, so `Other.ES256` initialized to
+`JWSAlgorithm.RS256` yields `RS256`, not its own name.
+
 Then, `buildForContext(DetectionContext detectionValueContext)` defines the detection context ([`DetectionContext`](../engine/src/main/java/com/ibm/engine/model/context/DetectionContext.java)) for all the detected values of your rule (but detections from dependent rules have their own context).
 A detection context is therefore linked to each detected value, and is designed to categorize your findings and to help you carry additional information that is not present in the detected value.
 For example, suppose you have two function calls `Cipher.getInstance("AES")` and `SecretKeyFactory.getInstance("AES")`. When writing detection rules to capture their cryptography information, you will in both cases capture the algorithm value "AES".

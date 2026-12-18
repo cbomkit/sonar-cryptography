@@ -156,6 +156,11 @@ public final class JavaLanguageSupport
     }
 
     @Override
+    public boolean supportsArgumentSelection() {
+        return true;
+    }
+
+    @Override
     public boolean isDetachableCall(@Nonnull Tree tree) {
         if (!(tree instanceof MethodInvocationTree invocation)) {
             // Enum accesses and other kinds stay retained in this iteration.

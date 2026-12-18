@@ -354,6 +354,16 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             if (value.isEmpty()) {
                 MemberSelectExpressionTree memberSelectExpressionTree =
                         (MemberSelectExpressionTree) tree;
+                if (isStaticFieldInSource(memberSelectExpressionTree.identifier())
+                        && !isReceiver(memberSelectExpressionTree)) {
+                    // Like an unqualified use, a field declared here resolves to its value.
+                    return resolveVariableValues(
+                            clazz,
+                            memberSelectExpressionTree.identifier(),
+                            valueFactory,
+                            selections,
+                            resolvingVariables);
+                }
                 selections.addFirst(memberSelectExpressionTree);
                 return resolveValues(
                         clazz,
@@ -460,7 +470,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         try {
             VariableTree variableTree = (VariableTree) symbol.declaration();
             if (variableTree == null) {
-                return Collections.emptyList();
+                return resolveImportedConstant(clazz, identifierTree, selections);
             }
             LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
 
@@ -497,6 +507,47 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         } finally {
             resolvingVariables.remove(symbol);
         }
+    }
+
+    /**
+     * A statically imported constant, such as {@code ES256} after {@code import static
+     * com.nimbusds.jose.JWSAlgorithm.ES256}, resolves as its qualified form {@code
+     * JWSAlgorithm.ES256} does: to its value if it is a compile-time constant, otherwise to its
+     * name. A compiled enum constant resolves to nothing either way.
+     */
+    @Nonnull
+    private <O> List<ResolvedValue<O, Tree>> resolveImportedConstant(
+            @Nonnull Class<O> clazz,
+            @Nonnull IdentifierTree identifierTree,
+            @Nonnull LinkedList<Tree> selections) {
+        final Symbol symbol = identifierTree.symbol();
+        if (!selections.isEmpty() || !symbol.isStatic() || symbol.isEnum()) {
+            return Collections.emptyList();
+        }
+        Optional<O> value = resolveConstant(clazz, identifierTree);
+        if (value.isEmpty() && clazz.isAssignableFrom(String.class)) {
+            value = Optional.of(clazz.cast(identifierTree.name()));
+        }
+        return value.map(v -> List.of(new ResolvedValue<>(v, (Tree) identifierTree)))
+                .orElse(Collections.emptyList());
+    }
+
+    /** A static field declared in this file, whose initializer is visible. */
+    private static boolean isStaticFieldInSource(@Nonnull IdentifierTree identifier) {
+        final Symbol symbol = identifier.symbol();
+        final Symbol owner = symbol.owner();
+        return symbol.isVariableSymbol()
+                && symbol.isStatic()
+                && !symbol.isEnum()
+                && symbol.declaration() instanceof VariableTree
+                && owner != null
+                && owner.isTypeSymbol();
+    }
+
+    private static boolean isReceiver(@Nonnull ExpressionTree expression) {
+        final Tree current = JavaTreeUtils.skipEnclosingCastsAndParentheses(expression);
+        return current.parent() instanceof MemberSelectExpressionTree select
+                && select.expression() == current;
     }
 
     private <O> List<ResolvedValue<O, Tree>> resolveJavaProperties(
@@ -1037,7 +1088,14 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                             .forEach(detectionStore::onReceivingNewDetection);
                 }
             } else if (!parameter.getDetectionRules().isEmpty()) {
-                if (expression instanceof MethodInvocationTree methodInvocationTree) {
+                if (parameter.hasArgumentSelector()) {
+                    // Only the call selected as the argument's producer supplies its dependencies.
+                    parameter
+                            .selectArgument(expression)
+                            .ifPresent(producer ->
+                                    detectionStore.onDetectedDependingParameter(
+                                            parameter, producer, DetectionStore.Scope.EXPRESSION));
+                } else if (expression instanceof MethodInvocationTree methodInvocationTree) {
                     // methods are part of the outer scope
                     resolveValuesInOuterScope(methodInvocationTree, parameter);
                     // follow expression directly, do not find matching expression in the method
