@@ -23,6 +23,7 @@ import com.ibm.engine.detection.DetectionStore;
 import com.ibm.engine.detection.Handler;
 import com.ibm.engine.detection.IDetectionEngine;
 import com.ibm.engine.detection.MethodDetection;
+import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.detection.ResolvedValue;
 import com.ibm.engine.detection.TraceSymbol;
 import com.ibm.engine.detection.ValueDetection;
@@ -169,28 +170,8 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             for (CSharpTree statement : blockTree.getStatements()) {
                 processStatement(traceSymbol, statement);
             }
-        } else if (tree instanceof CSharpMethodInvocationTree invocation) {
-            if (traceSymbol.is(TraceSymbol.State.SYMBOL)
-                    && !isInvocationOnVariable(invocation, traceSymbol)) {
-                return;
-            }
-            handler.addCallToCallStack(invocation, detectionStore.getScanContext(), null);
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(invocation, handler.getLanguageSupport().translation())) {
-                analyseMethodInvocation(invocation);
-            }
-        } else if (tree instanceof CSharpObjectCreationTree creation) {
-            if (traceSymbol.is(TraceSymbol.State.SYMBOL)
-                    && !isInitForVariable(creation, traceSymbol)) {
-                return;
-            }
-            handler.addCallToCallStack(creation, detectionStore.getScanContext(), null);
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(creation, handler.getLanguageSupport().translation())) {
-                analyseObjectCreation(creation);
-            }
+        } else {
+            processStatement(traceSymbol, tree);
         }
     }
 
@@ -212,7 +193,7 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             if (detectionStore
                     .getDetectionRule()
                     .match(invocation, handler.getLanguageSupport().translation())) {
-                analyseMethodInvocation(invocation);
+                analyseMethodInvocation(invocation, traceSymbol.is(TraceSymbol.State.SYMBOL));
             }
         } else if (statement instanceof CSharpObjectCreationTree creation) {
             if (traceSymbol.is(TraceSymbol.State.SYMBOL)
@@ -232,8 +213,18 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
     // Invocation / creation analysis
     // -------------------------------------------------------------------------
 
-    private void analyseMethodInvocation(@Nonnull CSharpMethodInvocationTree invocation) {
-        analyse(invocation, invocation.getArguments());
+    private void analyseMethodInvocation(
+            @Nonnull CSharpMethodInvocationTree invocation, boolean receiverCall) {
+        final CSharpDetectionEngine engine =
+                receiverCall
+                                && detectionStore
+                                        .getDetectionValueContext()
+                                        .get("collectCalls")
+                                        .map(Boolean::parseBoolean)
+                                        .orElse(false)
+                        ? new CSharpDetectionEngine(detectionStore.newCollectedCall(), handler)
+                        : this;
+        engine.analyse(invocation, invocation.getArguments());
     }
 
     private void analyseObjectCreation(@Nonnull CSharpObjectCreationTree creation) {
@@ -291,6 +282,19 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             @Nonnull Parameter<CSharpTree> parameter,
             @Nonnull CSharpTree expression,
             @Nonnull CSharpTree parentTree) {
+        // A member of the expected type supplies its own name. A property on another type
+        // needs a getter rule: the spelling of the property alone does not give its value.
+        if (!parameter.getDetectionRules().isEmpty()
+                && !MethodMatcher.ANY.equals(parameter.getParameterType())
+                && CSharpExpressionResolver.resolve(expression)
+                        instanceof CSharpMemberAccessTree member
+                && !parameter.getParameterType().equals(member.getRootType())) {
+            final CSharpMethodInvocationTree getter = member.asGetter();
+            if (getter != null) {
+                dispatchDependingParameter(parameter, getter);
+            }
+            return;
+        }
         if (parameter.is(DetectableParameter.class)) {
             DetectableParameter<CSharpTree> detectable =
                     (DetectableParameter<CSharpTree>) parameter;
@@ -308,9 +312,9 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
                             new ResolvedValue<>(expression, expression);
                     detectionStore.onReceivingNewDetection(
                             new ValueDetection<>(presence, detectable, parentTree, parentTree));
-                } else if (!parameter.getDetectionRules().isEmpty()) {
-                    dispatchDependingParameter(parameter, expression);
                 }
+                // A constructor rule can identify the argument's type, but must not turn a
+                // possibly null parameter or field into evidence that the object is present.
                 return;
             }
             List<ResolvedValue<Object, CSharpTree>> resolved =
@@ -374,16 +378,11 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
 
     private void dispatchDependingParameter(
             @Nonnull Parameter<CSharpTree> parameter, @Nonnull CSharpTree expression) {
-        if (expression instanceof CSharpMethodInvocationTree invocation) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, invocation, DetectionStore.Scope.EXPRESSION);
-        } else if (expression instanceof CSharpObjectCreationTree creation) {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, creation, DetectionStore.Scope.EXPRESSION);
-        } else {
-            detectionStore.onDetectedDependingParameter(
-                    parameter, expression, DetectionStore.Scope.EXPRESSION);
-        }
+        // Follow the same factory call whether it appears inline or in a local initializer.
+        detectionStore.onDetectedDependingParameter(
+                parameter,
+                CSharpExpressionResolver.resolve(expression),
+                DetectionStore.Scope.EXPRESSION);
     }
 
     // -------------------------------------------------------------------------
@@ -521,22 +520,9 @@ public final class CSharpDetectionEngine implements IDetectionEngine<CSharpTree,
             return Collections.emptyList(); // G1
         }
         CSharpVariable variable = scope.lookup(identifier.getName());
-        if (variable == null) {
-            return Collections.emptyList(); // G1: unknown/untracked identifier — never guess
-        }
-        if (variable.kind() == CSharpVariable.Kind.PARAMETER && variable.initializer() == null) {
-            // A parameter only has a value when every call site in the same file agreed on one
-            // (see CSharpTreeConverter#resolveParametersFromCallSites); otherwise it is unknown.
-            return Collections.emptyList();
-        }
-        if ((variable.kind() == CSharpVariable.Kind.LOCAL
-                        || variable.kind() == CSharpVariable.Kind.FIELD)
-                && variable.assignmentCount() != 1) {
-            return Collections.emptyList(); // G4: no initializer, or conflicting reassignments
-        }
-        CSharpTree initializer = variable.initializer();
+        CSharpTree initializer = CSharpExpressionResolver.singleInitializer(variable);
         if (initializer == null) {
-            return Collections.emptyList();
+            return Collections.emptyList(); // G1: unknown/untracked identifier — never guess
         }
         if (!resolving.add(variable)) {
             return Collections.emptyList(); // cycle guard (e.g. `a = b; b = a;`)

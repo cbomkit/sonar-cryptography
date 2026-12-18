@@ -19,7 +19,9 @@
  */
 package com.ibm.engine.language.csharp.tree;
 
+import java.util.List;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
  * Represents a C# member access expression such as {@code CipherMode.CBC} or {@code
@@ -114,5 +116,27 @@ public final class CSharpMemberAccessTree implements CSharpTree {
     @Nonnull
     public String getMemberName() {
         return memberName;
+    }
+
+    /**
+     * Expose {@code Type.Value.Property} to a depending rule as {@code Type.get_Property(this:
+     * Type.Value)}. A longer path does not identify a single member of the declared type.
+     */
+    @Nullable public CSharpMethodInvocationTree asGetter() {
+        int dot = qualifier.indexOf('.');
+        if (dot < 0 || dot != qualifier.lastIndexOf('.')) {
+            return null;
+        }
+        CSharpMemberAccessTree receiver =
+                new CSharpMemberAccessTree(line, column, rootType, qualifier.substring(dot + 1));
+        return new CSharpMethodInvocationTree(
+                line,
+                column,
+                rootType,
+                "get_" + memberName,
+                List.of(new CSharpArgument("this", receiver)),
+                null,
+                null,
+                null);
     }
 }

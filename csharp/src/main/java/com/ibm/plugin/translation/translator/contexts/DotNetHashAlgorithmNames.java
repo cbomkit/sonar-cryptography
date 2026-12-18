@@ -25,6 +25,7 @@ import com.ibm.mapper.model.algorithms.MD5;
 import com.ibm.mapper.model.algorithms.SHA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.SHA3;
+import com.ibm.mapper.model.algorithms.shake.SHAKE;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -51,6 +52,30 @@ public final class DotNetHashAlgorithmNames {
 
     private DotNetHashAlgorithmNames() {
         // utility
+    }
+
+    /** Resolve a constant digest OID supplied to SignPreHash or VerifyPreHash. */
+    @Nonnull
+    static Optional<INode> parseOid(@Nonnull String oid, @Nonnull DetectionLocation location) {
+        return switch (oid) {
+            case "1.2.840.113549.2.5" -> Optional.of(new MD5(location));
+            case "1.3.14.3.2.26" -> Optional.of(new SHA(location));
+            case "2.16.840.1.101.3.4.2.1" -> Optional.of(new SHA2(256, location));
+            case "2.16.840.1.101.3.4.2.2" -> Optional.of(new SHA2(384, location));
+            case "2.16.840.1.101.3.4.2.3" -> Optional.of(new SHA2(512, location));
+            case "2.16.840.1.101.3.4.2.4" -> Optional.of(new SHA2(224, location));
+            case "2.16.840.1.101.3.4.2.5" ->
+                    Optional.of(new SHA2(224, new SHA2(512, location), location));
+            case "2.16.840.1.101.3.4.2.6" ->
+                    Optional.of(new SHA2(256, new SHA2(512, location), location));
+            case "2.16.840.1.101.3.4.2.7" -> Optional.of(new SHA3(224, location));
+            case "2.16.840.1.101.3.4.2.8" -> Optional.of(new SHA3(256, location));
+            case "2.16.840.1.101.3.4.2.9" -> Optional.of(new SHA3(384, location));
+            case "2.16.840.1.101.3.4.2.10" -> Optional.of(new SHA3(512, location));
+            case "2.16.840.1.101.3.4.2.11" -> Optional.of(new SHAKE(128, location));
+            case "2.16.840.1.101.3.4.2.12" -> Optional.of(new SHAKE(256, location));
+            default -> Optional.empty();
+        };
     }
 
     /** Returns the digest a {@code HashAlgorithmName} member name denotes, if it is a known one. */

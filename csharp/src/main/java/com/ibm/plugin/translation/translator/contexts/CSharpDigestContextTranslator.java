@@ -61,6 +61,9 @@ public final class CSharpDigestContextTranslator implements IContextTranslation<
                 default -> Optional.empty();
             };
         } else if (value instanceof Algorithm<?>) {
+            if ("HASH_ALGORITHM_NAME".equals(detectionContext.get("kind").orElse(""))) {
+                return DotNetHashAlgorithmNames.parseAsNode(value.asString(), detectionLocation);
+            }
             // HashAlgorithm.Create(string) — string table verified against the official API
             // reference (learn.microsoft.com), see DotNetAlgorithmFactory javadoc. Unlike the
             // ValueAction branch above (fixed per-class identity), the concrete digest here is

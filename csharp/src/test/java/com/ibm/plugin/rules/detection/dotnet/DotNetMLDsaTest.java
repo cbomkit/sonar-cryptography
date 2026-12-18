@@ -30,10 +30,15 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.HashMLDSA;
+import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.plugin.CSharpVerifier;
@@ -51,11 +56,8 @@ import org.junit.jupiter.api.Test;
  * VerifyData}/{@code SignMu}/{@code VerifyMu}/{@code SignPreHash}/{@code VerifyPreHash} instance
  * operations, and the {@code CompositeMLDsa}/{@code CompositeMLDsaCng} counterparts.
  *
- * <p>Every top-level finding translates to a {@link com.ibm.mapper.model.algorithms.MLDSA} node
- * (kind {@link Signature}). When the {@code MLDsaAlgorithm} parameter set is captured, {@code
- * node.asString()} is {@code "ML-DSA-44"}/{@code "ML-DSA-65"}/{@code "ML-DSA-87"}, the node carries
- * a {@link ParameterSetIdentifier} child and — added by the enricher, confirmed from the actual
- * debug output — an {@link Oid} child. For {@code CompositeMLDsa}, the full {@code
+ * <p>Pre-hash operations yield {@link HashMLDSA}, other uses yield {@link MLDSA}. Both carry the
+ * key's {@link ParameterSetIdentifier} when known. For {@code CompositeMLDsa}, the full {@code
  * CompositeMLDsaAlgorithm} name (e.g. {@code "MLDsa44WithECDsaP256"}) is captured verbatim as the
  * {@link ParameterSetIdentifier} (see DotNetMLDsa's class javadoc for why), which the enricher does
  * not recognize, so it falls back to the generic NIST signature base OID.
@@ -88,8 +90,8 @@ import org.junit.jupiter.api.Test;
  *   14 TestVerifyData    → ML-DSA-65, Verify child
  *   15 TestSignMu        → ML-DSA-65, Sign child
  *   16 TestVerifyMu      → ML-DSA-65, Verify child
- *   17 TestSignPreHash   → ML-DSA-65, Sign child
- *   18 TestVerifyPreHash → ML-DSA-65, Verify child
+ *   17 TestSignPreHash   → HashML-DSA-65-SHA-512, Sign child
+ *   18 TestVerifyPreHash → HashML-DSA-65-SHA-512, Verify child
  *
  * Section 5 – CompositeMLDsa algorithm-parameterized creation (findings 19–21):
  *   19 TestCompositeGenerateKey       → ML-DSA-MLDsa44WithECDsaP256
@@ -110,15 +112,25 @@ import org.junit.jupiter.api.Test;
  *   28 TestCompositeSignData   → ML-DSA-MLDsa44WithECDsaP256, Sign child
  *   29 TestCompositeVerifyData → ML-DSA-MLDsa44WithECDsaP256, Verify child
  *
- * Section 9 – combined usage pattern (finding 30):
+ * Section 9 – combined usage and pre-hash variants:
  *   30 TestFullFlow → ML-DSA-87, Sign child, Verify child
+ *   31 TestUnknownPreHash → HashML-DSA-44
+ *   32 TestPureAndPreHash → ML-DSA-87 and HashML-DSA-87-SHA-384
+ *   33 TestPreHashImportedKey → HashML-DSA-SHA-512
+ *   34 TestPreHashLookup → HashML-DSA-65-SHA-512
+ *   35 TestDifferentPreHashes → SHA-512, SHA3-512 and an unknown digest on one key
+ *   36 TestUnknownPreHashLookup → HashML-DSA-44, ignoring an unrelated SHA-512 lookup
+ *   37 TestUnrelatedPreHashMembers → no digest from similarly named members of other types
  * </pre>
  */
 class DotNetMLDsaTest extends TestBase {
 
+    private int findings;
+
     @Test
     void test() throws Exception {
         CSharpVerifier.verify("rules/detection/dotnet/DotNetMLDsaTestFile.cs", this);
+        assertThat(findings).isEqualTo(38);
     }
 
     @Override
@@ -129,13 +141,21 @@ class DotNetMLDsaTest extends TestBase {
                             detectionStore,
             @Nonnull List<INode> nodes) {
 
-        // Every top-level finding must be ML-DSA
+        findings++;
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(KeyContext.class);
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
         IValue<CSharpTree> primary = detectionStore.getDetectionValues().get(0);
         assertThat(primary).isInstanceOf(ValueAction.class);
         assertThat(primary.asString()).isEqualTo("ML-DSA");
 
+        if (findingId == 32) {
+            assertPureAndPreHash(nodes);
+            return;
+        }
+        if (findingId == 35) {
+            assertDifferentPreHashes(nodes);
+            return;
+        }
         assertThat(nodes).hasSize(1);
         INode node = nodes.get(0);
         assertThat(node.getKind()).isEqualTo(Signature.class);
@@ -176,13 +196,17 @@ class DotNetMLDsaTest extends TestBase {
                 assertParameterSet(detectionStore, node, "MLDsa65", "65");
                 assertThat(node.getChildren().get(Verify.class)).isNotNull();
             }
-            case 17 -> {
-                assertParameterSet(detectionStore, node, "MLDsa65", "65");
-                assertThat(node.getChildren().get(Sign.class)).isNotNull();
-            }
-            case 18 -> {
-                assertParameterSet(detectionStore, node, "MLDsa65", "65");
-                assertThat(node.getChildren().get(Verify.class)).isNotNull();
+            case 17, 18, 34 -> {
+                assertThat(node).isExactlyInstanceOf(HashMLDSA.class);
+                assertThat(node.asString()).isEqualTo("HashML-DSA-65-SHA-512");
+                assertChild(node, ParameterSetIdentifier.class, "65");
+                assertChild(node, MessageDigest.class, "SHA-512");
+                assertThat(node.getChildren().get(MessageDigest.class).getOrigin())
+                        .isEqualTo(NodeOrigin.DETECTED);
+                assertChild(node, Oid.class, "2.16.840.1.101.3.4.3.33");
+                assertThat(node.getChildren())
+                        .containsKey(findingId == 17 ? Sign.class : Verify.class);
+                assertNoChild(node, findingId == 17 ? Verify.class : Sign.class);
             }
 
             // -----------------------------------------------------------------
@@ -217,6 +241,19 @@ class DotNetMLDsaTest extends TestBase {
                 assertThat(node.getChildren().get(Sign.class)).isNotNull();
                 assertThat(node.getChildren().get(Verify.class)).isNotNull();
             }
+            case 31, 36, 37 -> {
+                assertThat(node.asString()).isEqualTo("HashML-DSA-44");
+                assertChild(node, Verify.class, "VERIFY");
+                assertNoChild(node, MessageDigest.class);
+                assertNoChild(node, ExtendableOutputFunction.class);
+                assertNoChild(node, Oid.class);
+            }
+            case 33 -> {
+                assertThat(node.asString()).isEqualTo("HashML-DSA-SHA-512");
+                assertChild(node, Sign.class, "SIGN");
+                assertNoChild(node, ParameterSetIdentifier.class);
+                assertNoChild(node, Oid.class);
+            }
 
             default -> throw new IllegalStateException("Unexpected findingId: " + findingId);
         }
@@ -225,6 +262,40 @@ class DotNetMLDsaTest extends TestBase {
     // -------------------------------------------------------------------------
     // Assertion helpers
     // -------------------------------------------------------------------------
+
+    private static void assertPureAndPreHash(@Nonnull List<INode> nodes) {
+        assertThat(nodes)
+                .extracting(INode::asString)
+                .containsExactlyInAnyOrder("ML-DSA-87", "HashML-DSA-87-SHA-384");
+        for (INode signature : nodes) {
+            assertChild(signature, Sign.class, "SIGN");
+            if (signature instanceof HashMLDSA) {
+                assertChild(signature, MessageDigest.class, "SHA-384");
+                assertNoChild(signature, Oid.class);
+            } else {
+                assertChild(signature, Oid.class, "2.16.840.1.101.3.4.3.19");
+                assertNoChild(signature, MessageDigest.class);
+            }
+        }
+    }
+
+    private static void assertDifferentPreHashes(@Nonnull List<INode> nodes) {
+        assertThat(nodes)
+                .extracting(INode::asString)
+                .containsExactlyInAnyOrder(
+                        "HashML-DSA-65-SHA-512", "HashML-DSA-65-SHA3-512", "HashML-DSA-65");
+        for (INode signature : nodes) {
+            assertChild(signature, Sign.class, "SIGN");
+            if (signature.asString().equals("HashML-DSA-65")) {
+                assertChild(signature, Verify.class, "VERIFY");
+                assertNoChild(signature, MessageDigest.class);
+                assertNoChild(signature, Oid.class);
+            } else {
+                assertNoChild(signature, Verify.class);
+                assertThat(signature.hasChildOfType(MessageDigest.class)).isPresent();
+            }
+        }
+    }
 
     private void assertParameterSet(
             @Nonnull DetectionStore<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> store,
@@ -241,6 +312,7 @@ class DotNetMLDsaTest extends TestBase {
                 .isEqualTo(expectedRawIdentifier);
 
         assertThat(node.asString()).isEqualTo("ML-DSA-" + expectedParameterSet);
+        assertNoChild(node, MessageDigest.class);
 
         INode parameterSetIdentifier = node.getChildren().get(ParameterSetIdentifier.class);
         assertThat(parameterSetIdentifier).isNotNull();

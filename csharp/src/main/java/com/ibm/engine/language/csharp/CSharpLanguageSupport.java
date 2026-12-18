@@ -87,7 +87,7 @@ public final class CSharpLanguageSupport
     @Nonnull
     @Override
     public Optional<IArgumentBinder<CSharpTree>> namedArgumentBinder() {
-        return Optional.of(new CSharpNamedArgumentBinder());
+        return Optional.of(new CSharpNamedArgumentBinder(translation));
     }
 
     @Nonnull

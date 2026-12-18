@@ -28,6 +28,7 @@ import com.ibm.engine.rule.version.RuleSetVersions;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.collections.AbstractAssetCollection;
+import com.ibm.mapper.model.collections.MergeableCollection;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -181,35 +182,42 @@ public abstract class ITranslator<R, T, S, P> {
                 @Nonnull DetectionStore<R, T, S, P> child,
                 @Nonnull Map<Integer, List<INode>> mapOfParentNodes) {
 
-            Map<Integer, List<INode>> nodes = translator.apply(child);
+            if (child.isCallCollection()) {
+                // Finish each action's own subtree before merging it with other receiver calls.
+                final List<INode> calls =
+                        child.getChildrenForMethod().stream()
+                                .flatMap(call ->
+                                        new Traverser<>(call, translator).translate().stream())
+                                .toList();
+                if (!calls.isEmpty()) {
+                    appendToParents(id, mapOfParentNodes, List.of(new MergeableCollection(calls)));
+                }
+                return;
+            }
+            final Map<Integer, List<INode>> nodes = translator.apply(child);
             // collect nodes and add to parent
             final List<INode> newNodesCollection =
                     nodes.values().stream().flatMap(List::stream).toList();
 
             if (!newNodesCollection.isEmpty()) {
-                Optional.ofNullable(mapOfParentNodes.get(id))
-                        .ifPresentOrElse(
-                                parentNodes -> this.append(parentNodes, newNodesCollection),
-                                () -> {
-                                    // no parent node with related id
-                                    if (mapOfParentNodes.isEmpty()) {
-                                        mapOfParentNodes.put(
-                                                -1, newNodesCollection); // add node as main
-                                    } else {
-                                        mapOfParentNodes.values().stream()
-                                                .findFirst()
-                                                .ifPresent(parentNodes ->
-                                                        this.append(
-                                                                parentNodes, newNodesCollection));
-                                    }
-                                });
+                appendToParents(id, mapOfParentNodes, newNodesCollection);
             }
+            travers(child, nodes.isEmpty() ? mapOfParentNodes : nodes);
+        }
 
-            if (nodes.isEmpty()) {
-                nodes = mapOfParentNodes;
+        private void appendToParents(
+                int id,
+                @Nonnull Map<Integer, List<INode>> mapOfParentNodes,
+                @Nonnull List<INode> newNodesCollection) {
+            if (mapOfParentNodes.isEmpty()) {
+                mapOfParentNodes.put(-1, newNodesCollection);
+                return;
             }
-            // next iteration
-            travers(child, nodes);
+            // A depending rule can supply a parameter for which there is no separate parent node.
+            final List<INode> parents = mapOfParentNodes.get(id);
+            append(
+                    parents != null ? parents : mapOfParentNodes.values().iterator().next(),
+                    newNodesCollection);
         }
 
         private void append(

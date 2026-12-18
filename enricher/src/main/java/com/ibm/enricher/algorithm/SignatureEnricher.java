@@ -71,10 +71,9 @@ public class SignatureEnricher implements IEnricher {
      * HashSLH-DSA when its digest is the one FIPS 205 pairs with that parameter set.
      *
      * <p>Which of the two a node is depends only on its class. A digest under a pure SLH-DSA node
-     * hashes the message before it is signed, which leaves the signature pure SLH-DSA. A
-     * HashSLH-DSA node without a digest had a pure parameter set; Bouncy Castle's {@code
-     * HashSLHDSASigner} then uses the paired digest, which is added here. It pre-hashes a pure
-     * parameter set with the same digest in every release.
+     * hashes the message before it is signed, which leaves the signature pure SLH-DSA. Only Bouncy
+     * Castle's {@code HashSLHDSASigner} implies the paired digest for a pure parameter set. In .NET
+     * the caller supplies the digest OID, which may be unknown.
      */
     @Nonnull
     private Signature enrichSLHDSA(@Nonnull SPHINCSPlus slhDsa) {
@@ -89,9 +88,9 @@ public class SignatureEnricher implements IEnricher {
             final MessageDigest paired =
                     parameterSet.get().preHash(slhDsa.getDetectionContext(), NodeOrigin.ENRICHED);
             final Optional<INode> preHash = hashSlhDsa.getPreHash();
-            if (preHash.isEmpty()) {
+            if (preHash.isEmpty() && usesPairedDigest(slhDsa)) {
                 hashSlhDsa.put(paired);
-            } else if (!preHash.get().asString().equals(paired.asString())) {
+            } else if (preHash.isEmpty() || !preHash.get().asString().equals(paired.asString())) {
                 return slhDsa;
             }
             oid = parameterSet.get().hashOid();
@@ -106,9 +105,8 @@ public class SignatureEnricher implements IEnricher {
      * Adds the OID of an ML-DSA parameter set: arcs 17 to 19 for pure ML-DSA, and 32 to 34 for
      * HashML-DSA with SHA-512, the only digest FIPS 204 assigns HashML-DSA OIDs for.
      *
-     * <p>As for SLH-DSA, the class alone decides which of the two a node is. A HashML-DSA node
-     * without a digest had a pure parameter set; Bouncy Castle's {@code HashMLDSASigner} then uses
-     * SHA-512, which is added here.
+     * <p>As for SLH-DSA, only Bouncy Castle's {@code HashMLDSASigner} implies the digest for a pure
+     * parameter set.
      *
      * <p>Bouncy Castle 1.81 alone hashed with SHAKE256 instead, whatever the parameter set, and its
      * signatures do not verify with other releases. The release a project uses is not known here,
@@ -133,9 +131,9 @@ public class SignatureEnricher implements IEnricher {
         final String oid;
         if (mlDsa instanceof HashMLDSA hashMlDsa) {
             final Optional<INode> preHash = hashMlDsa.getPreHash();
-            if (preHash.isEmpty()) {
+            if (preHash.isEmpty() && usesPairedDigest(mlDsa)) {
                 hashMlDsa.put(new SHA2(512, mlDsa.getDetectionContext(), NodeOrigin.ENRICHED));
-            } else if (!isSha512(preHash.get())) {
+            } else if (preHash.isEmpty() || !isSha512(preHash.get())) {
                 return mlDsa;
             }
             oid = parameterSet.get().hashOid();
@@ -144,6 +142,10 @@ public class SignatureEnricher implements IEnricher {
         }
         mlDsa.put(new Oid(oid, mlDsa.getDetectionContext()));
         return mlDsa;
+    }
+
+    private static boolean usesPairedDigest(@Nonnull Signature signature) {
+        return signature.getLibrary().filter("bcprov"::equals).isPresent();
     }
 
     private static boolean isSha512(@Nonnull INode digest) {

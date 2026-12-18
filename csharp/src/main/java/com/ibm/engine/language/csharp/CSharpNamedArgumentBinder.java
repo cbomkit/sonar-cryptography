@@ -21,17 +21,21 @@ package com.ibm.engine.language.csharp;
 
 import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.language.IArgumentBinder;
+import com.ibm.engine.language.ILanguageTranslation;
 import com.ibm.engine.language.csharp.tree.CSharpArgument;
+import com.ibm.engine.language.csharp.tree.CSharpMemberAccessTree;
 import com.ibm.engine.language.csharp.tree.CSharpMethodInvocationTree;
 import com.ibm.engine.language.csharp.tree.CSharpObjectCreationTree;
 import com.ibm.engine.language.csharp.tree.CSharpTree;
 import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
  * Binds the arguments of a C# method invocation or object creation to the parameters declared by a
@@ -65,7 +69,9 @@ import javax.annotation.Nonnull;
  *   <li><b>Position.</b> The argument at the parameter's index fills it, but only when that
  *       argument carries no keyword of its own and its inferred type is not definitely incompatible
  *       with the declared type. Requiring the slot to be unnamed is what stops a keyword argument
- *       from being attributed to a parameter it was not written for.
+ *       from being attributed to a parameter it was not written for. For a call with an unknown
+ *       return type, a unique type match elsewhere takes priority if only one parameter declares
+ *       that type.
  *   <li><b>Type.</b> Failing both, the parameter is filled from the call's arguments by type, but
  *       only when <em>exactly one</em> unnamed argument has a type assignable to the declared type.
  *       Uniqueness is the whole safeguard: it resolves the case of two .NET overloads that share an
@@ -79,10 +85,15 @@ import javax.annotation.Nonnull;
  *
  * <p>Type comparison uses {@link CSharpTypeInference#isDefinitelyIncompatible}, which is stricter
  * than the predicate behind the matcher: an argument of unknown type still fills a parameter, but a
- * recognized primitive never fills a parameter declared as a known cryptography type, nor the other
- * way round. A parameter declared {@link MethodMatcher#ANY} accepts anything.
+ * recognized primitive cannot stand in for a distinct type declared by the rule. A parameter
+ * declared {@link MethodMatcher#ANY} accepts anything.
  */
 final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
+    @Nonnull private final ILanguageTranslation<CSharpTree> translation;
+
+    CSharpNamedArgumentBinder(@Nonnull ILanguageTranslation<CSharpTree> translation) {
+        this.translation = translation;
+    }
 
     @Nonnull
     @Override
@@ -108,8 +119,18 @@ final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
 
         final Map<Integer, CSharpTree> bindings = new HashMap<>();
         final boolean[] consumed = new boolean[arguments.size()];
+        final List<Parameter<CSharpTree>> producers =
+                parameters.stream()
+                        .filter(p ->
+                                !MethodMatcher.ANY.equals(p.getParameterType())
+                                        && !p.getDetectionRules().isEmpty())
+                        .toList();
+        final String[] types = new String[arguments.size()];
+        for (int i = 0; i < arguments.size(); i++) {
+            types[i] = argumentType(arguments.get(i).value(), producers);
+        }
         for (Parameter<CSharpTree> parameter : parameters) {
-            final int slot = findArgument(parameter, arguments, consumed);
+            final int slot = findArgument(parameter, parameters, arguments, types, consumed);
             if (slot < 0) {
                 if (isRequired(parameter)) {
                     return Optional.empty();
@@ -120,6 +141,48 @@ final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
             bindings.put(parameter.getIndex(), arguments.get(slot).value());
         }
         return Optional.of(Map.copyOf(bindings));
+    }
+
+    /**
+     * A producer declared on a typed parameter gives local evidence for the type of its result.
+     * Check the same expression as the depending rule, including a single-assignment local. Two
+     * different declared types claiming the same expression provide no evidence for reordering.
+     */
+    @Nullable private String argumentType(
+            @Nonnull CSharpTree argument, @Nonnull List<Parameter<CSharpTree>> producers) {
+        final String inferred = CSharpTypeInference.infer(argument);
+        if (producers.isEmpty()) {
+            return inferred;
+        }
+        final CSharpTree source = CSharpExpressionResolver.resolve(argument);
+        final CSharpTree call =
+                source instanceof CSharpMemberAccessTree member ? member.asGetter() : source;
+        if (!(call instanceof CSharpMethodInvocationTree
+                || call instanceof CSharpObjectCreationTree)) {
+            return inferred;
+        }
+        String result = null;
+        for (Parameter<CSharpTree> parameter : producers) {
+            if (parameter.getDetectionRules().stream().noneMatch(rule -> matches(rule, call))) {
+                continue;
+            }
+            if (result != null && !result.equals(parameter.getParameterType())) {
+                return inferred;
+            }
+            result = parameter.getParameterType();
+        }
+        return result != null ? result : inferred;
+    }
+
+    private boolean matches(
+            @Nonnull IDetectionRule<CSharpTree> producer, @Nonnull CSharpTree call) {
+        if (!producer.match(call, translation)) {
+            return false;
+        }
+        // Named-parameter matchers check only the receiver and name, not the overload.
+        return !(producer instanceof DetectionRule<CSharpTree> rule)
+                || !rule.hasNamedMethodParameters()
+                || bind(rule, call).isPresent();
     }
 
     private static boolean isRequired(@Nonnull Parameter<CSharpTree> parameter) {
@@ -133,7 +196,9 @@ final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
      */
     private static int findArgument(
             @Nonnull Parameter<CSharpTree> parameter,
+            @Nonnull List<Parameter<CSharpTree>> parameters,
             @Nonnull List<CSharpArgument> arguments,
+            @Nonnull String[] types,
             @Nonnull boolean[] consumed) {
         final String expectedType = parameter.getParameterType();
 
@@ -147,14 +212,34 @@ final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
         }
 
         final int index = parameter.getIndex();
-        if (index < arguments.size() && !consumed[index]) {
-            CSharpArgument candidate = arguments.get(index);
-            if (!candidate.isNamed() && !incompatible(candidate, expectedType)) {
-                return index;
-            }
+        if (index >= arguments.size() || consumed[index] || arguments.get(index).isNamed()) {
+            return findUniqueByType(arguments, types, expectedType, consumed);
+        }
+        if (MethodMatcher.ANY.equals(expectedType)) {
+            return index;
+        }
+        if (types[index] != null) {
+            return CSharpTypeInference.isDefinitelyIncompatible(
+                            types[index], expectedType, parameters)
+                    ? findUniqueByType(arguments, types, expectedType, consumed)
+                    : index;
         }
 
-        return findUniqueByType(arguments, expectedType, consumed);
+        // An unknown buffer-producing call, for example, should not hide the only positively
+        // identified string argument in a shifted overload. Keep positional binding for ties.
+        if (CSharpExpressionResolver.resolve(arguments.get(index).value())
+                        instanceof CSharpMethodInvocationTree
+                && parameters.stream()
+                        .noneMatch(other ->
+                                other != parameter
+                                        && CSharpTypeInference.isDefinitelyAssignable(
+                                                other.getParameterType(), expectedType))) {
+            int unique = findUniqueByType(arguments, types, expectedType, consumed);
+            if (unique >= 0) {
+                return unique;
+            }
+        }
+        return index;
     }
 
     /**
@@ -165,6 +250,7 @@ final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
      */
     private static int findUniqueByType(
             @Nonnull List<CSharpArgument> arguments,
+            @Nonnull String[] types,
             @Nonnull String expectedType,
             @Nonnull boolean[] consumed) {
         if (MethodMatcher.ANY.equals(expectedType)) {
@@ -176,7 +262,7 @@ final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
             if (consumed[i] || argument.isNamed()) {
                 continue;
             }
-            String inferred = CSharpTypeInference.infer(argument.value());
+            String inferred = types[i];
             if (inferred == null
                     || !CSharpTypeInference.isDefinitelyAssignable(inferred, expectedType)) {
                 continue;
@@ -187,15 +273,5 @@ final class CSharpNamedArgumentBinder implements IArgumentBinder<CSharpTree> {
             found = i;
         }
         return found;
-    }
-
-    private static boolean incompatible(
-            @Nonnull CSharpArgument argument, @Nonnull String expectedType) {
-        if (MethodMatcher.ANY.equals(expectedType)) {
-            return false;
-        }
-        String inferred = CSharpTypeInference.infer(argument.value());
-        return inferred != null
-                && CSharpTypeInference.isDefinitelyIncompatible(inferred, expectedType);
     }
 }

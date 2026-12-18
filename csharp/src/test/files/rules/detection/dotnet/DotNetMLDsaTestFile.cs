@@ -9,6 +9,7 @@
  * here and why (in particular the Composite ML-DSA modeling compromise).
  */
 
+using System;
 using System.Security.Cryptography;
 
 public class DotNetMLDsaTest
@@ -145,9 +146,7 @@ public class DotNetMLDsaTest
     {
         var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa65);
         byte[] hash = new byte[64];
-        string hashOid = "2.16.840.1.101.3.4.2.3";
-        byte[] context = new byte[0];
-        byte[] signature = dsa.SignPreHash(hash, hashOid, context);
+        byte[] signature = dsa.SignPreHash(hash, "2.16.840.1.101.3.4.2.3");
     }
 
     public void TestVerifyPreHash()
@@ -262,5 +261,56 @@ public class DotNetMLDsaTest
         byte[] context = new byte[0];
         byte[] signature = dsa.SignData(data, context);
         bool ok = dsa.VerifyData(data, signature, context);
+    }
+
+    public void TestUnknownPreHash(string oid, byte[] hash, byte[] signature)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa44);
+        dsa.VerifyPreHash(hash, signature, oid);
+    }
+
+    public void TestPureAndPreHash(byte[] data, byte[] hash, Span<byte> destination)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa87);
+        dsa.SignData(data);
+        dsa.SignPreHash(hash, destination, "2.16.840.1.101.3.4.2.2");
+    }
+
+    public void TestPreHashImportedKey(byte[] key, byte[] hash)
+    {
+        var dsa = MLDsa.ImportPkcs8PrivateKey(key);
+        dsa.SignPreHash(hash, "2.16.840.1.101.3.4.2.3");
+    }
+
+    public void TestPreHashLookup(byte[] hash, byte[] signature)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa65);
+        string oid = CryptoConfig.MapNameToOID(HashAlgorithmName.SHA512.Name);
+        dsa.VerifyPreHash(hash, signature, oid);
+    }
+
+    public void TestDifferentPreHashes(byte[] hash, byte[] signature, string oid)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa65);
+        dsa.SignPreHash(hash, "2.16.840.1.101.3.4.2.3");
+        dsa.SignPreHash(hash, oid);
+        dsa.SignPreHash(hash, "2.16.840.1.101.3.4.2.10");
+        dsa.VerifyPreHash(hash, signature, oid);
+    }
+
+    public void TestUnknownPreHashLookup(byte[] hash, byte[] signature, string name)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa44);
+        string otherOid = CryptoConfig.MapNameToOID("SHA512");
+        string oid = CryptoConfig.MapNameToOID(name);
+        dsa.VerifyPreHash(hash, signature, oid);
+    }
+
+    public void TestUnrelatedPreHashMembers(byte[] hash, byte[] signature)
+    {
+        var dsa = MLDsa.GenerateKey(MLDsaAlgorithm.MLDsa44);
+        dsa.VerifyPreHash(hash, signature, CryptoConfig.MapNameToOID(Other.SHA512.Name));
+        dsa.VerifyPreHash(hash, signature, CryptoConfig.MapNameToOID(Other.SHA512));
+        dsa.VerifyPreHash(hash, signature, Other.MapNameToOID("SHA512"));
     }
 }

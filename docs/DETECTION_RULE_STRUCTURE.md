@@ -200,6 +200,18 @@ one feeds the `MethodMatcher`, where a wrong rejection loses the whole detection
 feed this binder, where a wrong rejection only leaves one parameter uncaptured while a wrong
 acceptance would attach a value to the wrong parameter.
 
+The C# binder takes library types from the active rule. Declare distinctive types on the
+parameters that distinguish overloads. A depending rule on a typed parameter also identifies a
+call or constructor that produces that type, including through a single-assignment local. For
+example, `DotNetPreHash` declares `CryptoConfig.MapNameToOID` on the `string` parameter
+`hashAlgorithmOid`. This lets the binder find the OID after a destination buffer without a
+global table of method return types. A call of unknown type at the usual position yields to
+a known type only when both the matching argument and the parameter of that type are unique.
+
+To read `Type.Value.Property` as an argument, attach a depending rule for `Type.get_Property`
+with a `this` parameter of type `Type`. The parameter receives `Type.Value`, so its value
+factory can read `Value`. A property on a different type does not match the getter.
+
 A call is accepted only when its argument count lies in the band `[required, declared]`, where
 `required` counts the positional and non-optional named parameters. Because .NET overloads are
 distinguished by arity, that band is what keeps one rule per overload from also matching a sibling
@@ -218,6 +230,14 @@ A rule does not name its library itself: the [`DetectionRuleSet`](../engine/src/
 
 And finally, we can finish the specification of the detection rules by adding top level dependent detection rules with `withDependingDetectionRules(List<IDetectionRule<T>> detectionRules)` (or not, using `withoutDependingDetectionRules()` instead).
 These are similar to the parameter dependent rules, but instead of applying these rules on a parameter, they are applied to the object itself, i.e. to the object with which the rule matched in the first place[^2].
+
+For a C# receiver rule whose arguments can differ between calls on the same object, set
+`"collectCalls", "true"` in the detection context. The mapper then builds each action with
+its own arguments before combining the actions in a `MergeableCollection`. For example,
+[`DotNetPreHash`](../csharp/src/main/java/com/ibm/plugin/rules/detection/dotnet/DotNetPreHash.java)
+uses a value factory for a constant digest OID and a parameter depending rule for
+`CryptoConfig.MapNameToOID`. If a second call has an unknown OID, it retains its own
+action without inheriting the first call's digest.
 
 [^2]: Currently, findings of top level dependent detection rules are added below *each* (top level and parameter) detections of the rules in the tree of detected values, *except* for parameter detections using `asChildOfParameterWithId`. More information [here](https://github.com/cbomkit/sonar-cryptography/pull/142).
 

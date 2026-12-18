@@ -268,4 +268,14 @@ public class FoDicomUsage
         var server = DicomServerFactory.Create<DicomCEchoProvider>(104, null);
     }
 
+    // A method parameter may still be null even when its only visible caller supplied an object.
+    public void ServerWithExternalAcceptor(ITlsAcceptor acceptor)
+    {
+        var server = DicomServerFactory.Create<DicomCEchoProvider>(104, tlsAcceptor: acceptor);
+    }
+
+    public void CallServerWithAcceptor()
+    {
+        ServerWithExternalAcceptor(new DefaultTlsAcceptor("./cert.p12", "pw"));
+    }
 }

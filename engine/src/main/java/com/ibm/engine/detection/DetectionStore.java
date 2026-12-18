@@ -69,6 +69,7 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
      * action related to the detected method
      */
     @Nullable IAction<T> actionValue;
+    private boolean callCollection;
 
     public DetectionStore(
             final int level,
@@ -231,6 +232,25 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
 
     public void attach(@Nonnull final DetectionStore<R, T, S, P> detectionStore) {
         this.attach(-1, detectionStore);
+    }
+
+    /**
+     * Keep each match of a receiver rule in its own store when the arguments describe that
+     * particular action. Otherwise a second match replaces the action but retains both sets of
+     * arguments. These are matches of the same rule, not additional rule visits.
+     */
+    @Nonnull
+    public DetectionStore<R, T, S, P> newCollectedCall() {
+        callCollection = true;
+        final DetectionStore<R, T, S, P> call =
+                new DetectionStore<>(
+                        level + 1, detectionRule, scanContext, handler, statusReporting);
+        attach(call);
+        return call;
+    }
+
+    public boolean isCallCollection() {
+        return callCollection;
     }
 
     public void attach(int index, @Nonnull final DetectionStore<R, T, S, P> detectionStore) {

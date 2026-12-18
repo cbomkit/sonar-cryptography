@@ -38,10 +38,8 @@ import javax.annotation.Nonnull;
 /**
  * Translates {@link com.ibm.engine.model.context.SignatureContext} detections for .NET APIs.
  *
- * <p>Besides the sign and verify actions themselves, this carries the two parameters that every
- * .NET signing call states explicitly: the {@code HashAlgorithmName} that is signed over, and, for
- * RSA, the {@code RSASignaturePadding}. Both are attached as children of the signature action, so a
- * component records that it signs with, say, SHA-256 and PSS rather than only that it signs.
+ * <p>The signature action carries its digest and, for RSA, its padding. Pre-hash actions are kept
+ * distinct until the reorganizer can combine them with the key's parameter set.
  */
 public final class CSharpSignatureContextTranslator implements IContextTranslation<CSharpTree> {
 
@@ -57,6 +55,9 @@ public final class CSharpSignatureContextTranslator implements IContextTranslati
                 case VERIFY -> Optional.of(new Verify(detectionLocation));
             };
         } else if (value instanceof Algorithm<?>) {
+            if ("PRE_HASH".equals(detectionContext.get("kind").orElse(""))) {
+                return DotNetHashAlgorithmNames.parseOid(value.asString(), detectionLocation);
+            }
             // A SignatureMethod URI (DotNetXml), or the HashAlgorithmName of SignData and similar.
             return DotNetXmlAlgorithmUris.signature(value.asString(), detectionLocation)
                     .or(() ->
