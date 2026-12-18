@@ -67,6 +67,16 @@ class PycaAESGCMTest extends TestBase {
         IValue<Tree> value = detectionStore.getDetectionValues().get(0);
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SecretKeyContext.class);
         assertThat(value).isInstanceOf(KeySize.class);
+        if (findingId == 1) {
+            assertThat(value.asString()).isEqualTo("256");
+            assertThat(nodes).hasSize(1);
+            assertThat(
+                            nodes.getFirst()
+                                    .hasChildOfType(AuthenticatedEncryption.class)
+                                    .map(INode::asString))
+                    .contains("AES-256-GCM");
+            return;
+        }
         assertThat(value.asString()).isEqualTo("128");
 
         assertThat(detectionStore.getChildren()).hasSize(2);

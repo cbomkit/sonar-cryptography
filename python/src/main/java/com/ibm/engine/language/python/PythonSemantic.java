@@ -21,7 +21,6 @@ package com.ibm.engine.language.python;
 
 import com.ibm.engine.detection.IType;
 import com.ibm.engine.detection.ResolvedValue;
-import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -53,6 +52,7 @@ import org.sonar.plugins.python.api.tree.Name;
 import org.sonar.plugins.python.api.tree.NoneExpression;
 import org.sonar.plugins.python.api.tree.NumericLiteral;
 import org.sonar.plugins.python.api.tree.ParameterList;
+import org.sonar.plugins.python.api.tree.ParenthesizedExpression;
 import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.RegularArgument;
 import org.sonar.plugins.python.api.tree.ReturnStatement;
@@ -64,6 +64,7 @@ import org.sonar.plugins.python.api.tree.SubscriptionExpression;
 import org.sonar.plugins.python.api.tree.Token;
 import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.plugins.python.api.tree.Tuple;
+import org.sonar.plugins.python.api.tree.UnaryExpression;
 
 public final class PythonSemantic {
     @Nonnull private static final Logger LOGGER = LoggerFactory.getLogger(PythonSemantic.class);
@@ -206,15 +207,7 @@ public final class PythonSemantic {
                         true,
                         null,
                         new LinkedList<>());
-        // call would enhance the results
-        final List<Tree> results =
-                values.stream()
-                        .map(ResolvedValue::tree)
-                        .collect(java.util.stream.Collectors.toCollection(LinkedList::new));
-
-        if (results.isEmpty()) {
-            // Tries (with few hope) to obtain the type from the Symbol, otherwise returns "*"
-            // (meaning ANY type)
+        if (values.isEmpty()) {
             if (tree instanceof Name name) {
                 Symbol nameSymbol = name.symbol();
                 if (nameSymbol instanceof ClassSymbol nameClassSymbol
@@ -223,13 +216,22 @@ public final class PythonSemantic {
                             Objects.equals(nameClassSymbol.fullyQualifiedName(), string));
                 }
             }
-            // Otherwise, we accept all types
+            // Sonar can know an expression's type even when its value cannot be folded.
+            if (tree instanceof Expression expression) {
+                return Optional.of(inferredType(expression));
+            }
             return Optional.of((String string) -> true);
         }
 
         // Obtain the type from the content
         List<IType> typesList = new LinkedList<>();
-        for (Tree resultTree : results) {
+        for (ResolvedValue<Object, Tree> result : values) {
+            // Sonar may report an unknown type for a folded expression such as 32 * 8.
+            if (result.value() instanceof Integer) {
+                typesList.add("int"::equals);
+                continue;
+            }
+            Tree resultTree = result.tree();
             switch (resultTree.getKind()) {
                 case NAME:
                     final Name nameTree = (Name) resultTree;
@@ -261,7 +263,7 @@ public final class PythonSemantic {
                     }
                     break;
                 case STRING_LITERAL, NUMERIC_LITERAL, LIST_LITERAL, DICTIONARY_LITERAL, SET_LITERAL:
-                    typesList.add(literalType((Expression) resultTree));
+                    typesList.add(inferredType((Expression) resultTree));
                     break;
                 case NONE:
                     typesList.add((String string) -> string.equals("None"));
@@ -281,8 +283,8 @@ public final class PythonSemantic {
     }
 
     @Nonnull
-    static IType literalType(@Nonnull Expression literal) {
-        return type -> literal.type().canBeOrExtend(type);
+    private static IType inferredType(@Nonnull Expression expression) {
+        return type -> expression.type().canBeOrExtend(type);
     }
 
     /**
@@ -333,25 +335,6 @@ public final class PythonSemantic {
         }
         return fullyQualifiedNameStringType.equals(wantedStringType)
                 || shortenedFullyQualifiedNameStringType.equals(wantedStringType);
-    }
-
-    /**
-     * Helper function for extracing the value from NumericLiterals. NumericLiterals can have int,
-     * float or string values. The python scanner only cares about ints as indexes of lists. All
-     * other numerics will be handled as strings.
-     *
-     * @param indexLiteralTree parsed NumericLiteral
-     * @return Integer object for int values, String otherwise
-     */
-    @Nonnull
-    private static Object getNumericValue(@Nonnull NumericLiteral indexLiteralTree) {
-        String value = indexLiteralTree.valueAsString();
-        try {
-            return Integer.valueOf(value);
-        } catch (NumberFormatException e) {
-            // fall thru
-        }
-        return value;
     }
 
     /**
@@ -747,36 +730,39 @@ public final class PythonSemantic {
                     detectionEngine,
                     alreadyResolvedTrees);
 
-        } else if (tree.is(Tree.Kind.TUPLE)) {
+        } else if (tree instanceof Tuple || tree instanceof ListLiteral) {
+            List<Expression> elements =
+                    tree instanceof Tuple tuple
+                            ? tuple.elements()
+                            : ((ListLiteral) tree).elements().expressions();
+            if (subscriptionIndex instanceof Integer index) {
+                // A known out-of-range index cannot select any of the elements.
+                if (index < 0 || index >= elements.size()) {
+                    return List.of();
+                }
+                return resolveValues(
+                        clazz,
+                        elements.get(index),
+                        argsMappingList,
+                        null,
+                        returnEnclosingParam,
+                        isResolvingType,
+                        detectionEngine,
+                        alreadyResolvedTrees);
+            }
+
             List<ResolvedValue<O, Tree>> result = new LinkedList<>();
-            Tuple tupleTree = (Tuple) tree;
-            if (subscriptionIndex instanceof Integer intSubscriptionIndex
-                    && intSubscriptionIndex < tupleTree.elements().size()) {
-                // Resolve the right tuple when there is a `subscriptionIndex`
+            for (Expression element : elements) {
                 result.addAll(
                         resolveValues(
                                 clazz,
-                                tupleTree.elements().get(intSubscriptionIndex),
+                                element,
                                 argsMappingList,
-                                null,
+                                subscriptionIndex,
                                 returnEnclosingParam,
                                 isResolvingType,
                                 detectionEngine,
                                 alreadyResolvedTrees));
-            } else {
-                // If there is no valid `subscriptionIndex`, resolve all the elements of the tuple
-                for (Expression tupleMemberTree : tupleTree.elements()) {
-                    result.addAll(
-                            resolveValues(
-                                    clazz,
-                                    tupleMemberTree,
-                                    argsMappingList,
-                                    subscriptionIndex,
-                                    returnEnclosingParam,
-                                    isResolvingType,
-                                    detectionEngine,
-                                    alreadyResolvedTrees));
-                }
             }
             return result;
         } else if (tree.is(Tree.Kind.SUBSCRIPTION)) {
@@ -805,8 +791,7 @@ public final class PythonSemantic {
                 for (ResolvedValue<O, Tree> resolvedValue : resolvedSubscriptionIndexList) {
                     Tree resolvedSubscriptionIndex = resolvedValue.tree();
 
-                    if (resolvedSubscriptionIndex instanceof NumericLiteral indexLiteralTree) {
-                        Object index = getNumericValue(indexLiteralTree);
+                    if (resolvedValue.value() instanceof Integer index && index >= 0) {
                         result.addAll(
                                 resolveValues(
                                         clazz,
@@ -874,44 +859,6 @@ public final class PythonSemantic {
                                 isResolvingType,
                                 detectionEngine,
                                 alreadyResolvedTrees));
-            }
-            return result;
-        } else if (tree.is(Tree.Kind.LIST_LITERAL)) {
-            LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
-
-            ListLiteral listLiteralTree = (ListLiteral) tree;
-            List<Expression> listExpressions = listLiteralTree.elements().expressions();
-            if (!listExpressions.isEmpty()
-                    && subscriptionIndex instanceof Integer intSubscriptionIndex
-                    && intSubscriptionIndex < listExpressions.size()) {
-                // Case where the list is not empty and we know the subscription index: we resolve
-                // the right expression, and we remove the subscription index for future
-                // resolutions, now that it has been utilized
-                result.addAll(
-                        resolveValues(
-                                clazz,
-                                listExpressions.get(intSubscriptionIndex),
-                                argsMappingList,
-                                null,
-                                returnEnclosingParam,
-                                isResolvingType,
-                                detectionEngine,
-                                alreadyResolvedTrees));
-            } else {
-                // Case where we don't know the subscription index, or it is not valid: we resolve
-                // everything
-                for (Expression expressionTree : listExpressions) {
-                    result.addAll(
-                            resolveValues(
-                                    clazz,
-                                    expressionTree,
-                                    argsMappingList,
-                                    subscriptionIndex,
-                                    returnEnclosingParam,
-                                    isResolvingType,
-                                    detectionEngine,
-                                    alreadyResolvedTrees));
-                }
             }
             return result;
         } else if (tree.is(Tree.Kind.DICTIONARY_LITERAL)) {
@@ -982,27 +929,16 @@ public final class PythonSemantic {
                                 alreadyResolvedTrees));
             }
             return result;
-        } else if (tree instanceof BinaryExpression binaryExpressionTree) {
-            LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
-
-            List<Expression> listExpressions =
-                    Arrays.asList(
-                            binaryExpressionTree.leftOperand(),
-                            binaryExpressionTree.rightOperand());
-            // In case of a binary expression, we resolve both sides
-            for (Expression expressionTree : listExpressions) {
-                result.addAll(
-                        resolveValues(
-                                clazz,
-                                expressionTree,
-                                argsMappingList,
-                                null,
-                                returnEnclosingParam,
-                                isResolvingType,
-                                detectionEngine,
-                                alreadyResolvedTrees));
-            }
-            return result;
+        } else if (tree instanceof ParenthesizedExpression grouped) {
+            return resolveValues(
+                    clazz,
+                    grouped.expression(),
+                    argsMappingList,
+                    subscriptionIndex,
+                    returnEnclosingParam,
+                    isResolvingType,
+                    detectionEngine,
+                    alreadyResolvedTrees);
         } else {
             // When this case is reached, the Tree *must* be a value. If a non-value tree goes
             // through this case, it will *not* recursively resolve this tree.
@@ -1015,8 +951,7 @@ public final class PythonSemantic {
     /**
      * Resolve certain trees to a value they contain.
      *
-     * @param tree - a Tree, that is expected to be a Name, a Literal or a None (if it is another
-     *     type of tree, the function will return an empty result)
+     * @param tree - a name, literal, integer expression or None
      * @return An optional value of class {@code clazz}, but in general a {@code String}, containing
      *     the resolved value if it exists
      */
@@ -1026,19 +961,17 @@ public final class PythonSemantic {
             return Optional.empty();
         }
 
-        Object result = "";
-        if (tree instanceof NumericLiteral numericLiteralTree) {
-            String resultString = numericLiteralTree.valueAsString();
+        Object result;
+        if (tree instanceof BinaryExpression
+                || tree instanceof UnaryExpression
+                || tree instanceof NumericLiteral literal && literal.type().canBeOrExtend("int")) {
+            // Only the result of the whole expression can supply a value to a rule.
+            result = PythonInteger.evaluate((Expression) tree).orElse(null);
+        } else if (tree instanceof NumericLiteral numericLiteralTree) {
             try {
-                result = Integer.parseInt(resultString);
-            } catch (NumberFormatException e1) {
-                try {
-                    result = Double.parseDouble(resultString);
-                } catch (NumberFormatException e2) {
-                    LOGGER.debug(
-                            "The detected NumericLiteral with value '{}' could not be converted to an Integer or a Double",
-                            resultString);
-                }
+                result = Double.parseDouble(numericLiteralTree.valueAsString());
+            } catch (NumberFormatException invalid) {
+                return Optional.empty();
             }
         } else if (tree instanceof StringLiteral stringLiteralTree) {
             result = stringLiteralTree.trimmedQuotesValue();
@@ -1051,13 +984,10 @@ public final class PythonSemantic {
             LOGGER.debug(
                     "Detected tree type {} used in `resolveConstant` that is not currently supported",
                     tree.getKind());
-        }
-
-        try {
-            return Optional.ofNullable(clazz.cast(result));
-        } catch (ClassCastException exc) {
             return Optional.empty();
         }
+
+        return Optional.ofNullable(result).filter(clazz::isInstance).map(clazz::cast);
     }
 
     /**
