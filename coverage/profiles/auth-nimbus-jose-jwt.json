@@ -1,7 +1,7 @@
 {
   "$schema": "urn:cbomkit:cribrate:scope-profile:1",
   "schemaVersion": 1,
-  "name": "Nimbus JOSE + JWT signature verification",
+  "name": "Nimbus JOSE + JWT signing, verification and decryption",
   "reviewedVersions": ["10.11"],
   "library": "nimbus-jose-jwt",
   "language": "java",
@@ -13,15 +13,20 @@
   "typeSelection": "explicit",
   "packages": [
     {"name": "com.nimbusds.jose", "recursive": false},
+    {"name": "com.nimbusds.jose.crypto", "recursive": false},
     {"name": "com.nimbusds.jwt", "recursive": false}
   ],
   "families": {
-    "Token verification": ["com.nimbusds.jose.JOSEObject"]
+    "Token signatures": ["com.nimbusds.jose.JOSEObject"]
   },
   "explicitTypes": {
-    "com.nimbusds.jose.JWSObject": {"family": "Token verification", "methodsOnly": true, "methods": ["verify"], "reason": "JWS signature verification"},
-    "com.nimbusds.jose.JWSObjectJSON$Signature": {"family": "Token verification", "methodsOnly": true, "methods": ["verify"], "reason": "Verification of one signature in a JSON-serialized JWS"},
-    "com.nimbusds.jwt.SignedJWT": {"family": "Token verification", "methodsOnly": true, "methods": ["verify"], "reason": "Signed JWT verification"},
+    "com.nimbusds.jose.JWSObject": {"family": "Token signatures", "methodsOnly": true, "methods": ["sign", "verify"], "reason": "JWS signing and verification"},
+    "com.nimbusds.jose.JWSObjectJSON$Signature": {"family": "Token signatures", "methodsOnly": true, "methods": ["verify"], "reason": "Verification of one signature in a JSON-serialized JWS"},
+    "com.nimbusds.jwt.SignedJWT": {"family": "Token signatures", "methodsOnly": true, "methods": ["sign", "verify"], "reason": "JWT signing and verification inherited from JWSObject"},
+    "com.nimbusds.jose.crypto.ECDSASigner": {"family": "Signature algorithm", "reason": "Selects ECDSA for signing"},
+    "com.nimbusds.jose.crypto.ECDSAVerifier": {"family": "Signature algorithm", "reason": "Selects ECDSA for verification"},
+    "com.nimbusds.jose.crypto.Ed25519Signer": {"family": "Signature algorithm", "reason": "Selects Ed25519 for signing"},
+    "com.nimbusds.jose.crypto.Ed25519Verifier": {"family": "Signature algorithm", "reason": "Selects Ed25519 for verification"},
     "com.nimbusds.jose.JWEObject": {"family": "Token decryption", "methodsOnly": true, "methods": ["decrypt"], "reason": "JWE decryption"},
     "com.nimbusds.jwt.EncryptedJWT": {"family": "Token decryption", "methodsOnly": true, "methods": ["decrypt"], "reason": "Encrypted JWT decryption"}
   },
@@ -32,7 +37,8 @@
   },
   "notes": [
     "The detector's auth group spans several SDKs; this profile measures the Nimbus JOSE + JWT artifact only.",
-    "Each token type counts once through its verification or decryption methods, including inherited overloads.",
+    "Each token type counts through its signing, verification or decryption methods, including inherited overloads.",
+    "The JWT authentication rule matches verify even when the signature algorithm is unknown. This profile measures the ECDSA and Ed25519 signer and verifier constructors separately.",
     "Nimbus OpenID Connect validators ship in com.nimbusds:oauth2-oidc-sdk and need a separate profile."
   ]
 }
