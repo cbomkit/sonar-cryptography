@@ -109,16 +109,19 @@ public final class PythonSemantic {
         if (!(expression instanceof StringLiteral literal)) {
             return Optional.empty();
         }
-        // Sonar also represents bytes and templates as StringLiteral and may infer any type.
-        for (StringElement element : literal.stringElements()) {
-            String prefix = element.prefix().toLowerCase(Locale.ROOT);
-            if (prefix.contains("b")
-                    || prefix.contains("t")
-                    || !element.formattedExpressions().isEmpty()) {
-                return Optional.empty();
-            }
+        if (!isTextLiteral(literal)
+                || literal.stringElements().stream()
+                        .anyMatch(element -> !element.formattedExpressions().isEmpty())) {
+            return Optional.empty();
         }
         return Optional.of(literal.trimmedQuotesValue());
+    }
+
+    /** Sonar also represents bytes and templates as StringLiteral and may infer any type. */
+    static boolean isTextLiteral(@Nonnull StringLiteral literal) {
+        return literal.stringElements().stream()
+                .map(element -> element.prefix().toLowerCase(Locale.ROOT))
+                .noneMatch(prefix -> prefix.contains("b") || prefix.contains("t"));
     }
 
     @Nonnull

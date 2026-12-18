@@ -20,6 +20,7 @@
 package com.ibm.mapper;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.model.IAction;
 import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.rule.RuleSets;
@@ -108,7 +109,7 @@ public abstract class ITranslator<R, T, S, P> {
         store.getActionValue()
                 .ifPresent(actionValue -> {
                     final Optional<INode> translatedNode =
-                            this.translate(actionValue, context, filePath);
+                            translateAction(actionValue, store, filePath);
                     translatedNode.ifPresent(node -> {
                         final List<INode> newNodes = new ArrayList<>();
                         newNodes.add(node);
@@ -126,6 +127,15 @@ public abstract class ITranslator<R, T, S, P> {
             nodes.computeIfAbsent(id, n -> new ArrayList<>()).addAll(translatedNodesForId);
         });
         return nodes;
+    }
+
+    /** An action may need several captured settings together to identify a single asset. */
+    @Nonnull
+    protected Optional<INode> translateAction(
+            @Nonnull IAction<T> action,
+            @Nonnull DetectionStore<R, T, S, P> store,
+            @Nonnull String filePath) {
+        return translate(action, store.getDetectionValueContext(), filePath);
     }
 
     @Nonnull
