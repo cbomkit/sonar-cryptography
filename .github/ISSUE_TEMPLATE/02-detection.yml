@@ -1,0 +1,51 @@
+name: Detection request
+description: Request coverage for a new cryptographic library, API or algorithm.
+labels: [enhancement, "area:rules"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check the [current coverage](https://github.com/cbomkit/sonar-cryptography#language-and-behavior-support) first.
+        If a supported API gives an incorrect result, use the bug report form.
+        For a new programming language, use the feature request form.
+  - type: dropdown
+    id: languages
+    attributes:
+      label: Source languages
+      description: Select the languages that use this API.
+      multiple: true
+      options:
+        - Java
+        - Python
+        - Go
+        - C#
+        - C/C++
+    validations:
+      required: true
+  - type: input
+    id: library
+    attributes:
+      label: Library and version
+      description: Include the package or module name. For a standard library, give the runtime version.
+      placeholder: "Example: org.bouncycastle:bcpkix-jdk18on 1.86"
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: Example usage
+      description: Share a short example with imports and synthetic data. A link to the API documentation also helps.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected findings
+      description: What should the CBOM record for this example? Include any relevant algorithm, mode, key length or operation.
+    validations:
+      required: true
+  - type: textarea
+    id: impact
+    attributes:
+      label: Use case
+      description: What does the scan miss today, and how does that affect your inventory?

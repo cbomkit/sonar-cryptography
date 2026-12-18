@@ -1,0 +1,58 @@
+name: Feature request
+description: Suggest a new language, integration or improvement to the scanner or CBOM.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a new cryptographic API in a supported language, use the detection request form.
+        For a new language, see the [language support guide](https://github.com/cbomkit/sonar-cryptography/blob/main/docs/LANGUAGE_SUPPORT.md).
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      description: Choose the closest match. For a new language, select “Language support and parsing”.
+      options:
+        - Detection rules for a library or API
+        - Code analysis and value tracking
+        - CBOM output and CycloneDX
+        - SonarQube plugin
+        - Language support and parsing
+        - Builds and CI
+        - Not sure
+    validations:
+      required: true
+  - type: dropdown
+    id: languages
+    attributes:
+      label: Source languages
+      description: Select any that apply. If the language is missing, name it in the use case below.
+      multiple: true
+      options:
+        - Java
+        - Python
+        - Go
+        - C#
+        - C/C++
+        - JavaScript / TypeScript
+        - Ruby
+        - Rust
+  - type: textarea
+    id: problem
+    attributes:
+      label: Use case
+      description: What are you trying to do, and what prevents you from doing it today?
+    validations:
+      required: true
+  - type: textarea
+    id: outcome
+    attributes:
+      label: Desired behavior
+      description: Describe one example that would let us verify the feature works.
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Include relevant versions, a workaround or links to related work. For a new language, mention any parser or analyzer you have tried.
