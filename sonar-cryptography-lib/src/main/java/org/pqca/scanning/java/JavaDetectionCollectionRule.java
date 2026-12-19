@@ -32,25 +32,24 @@ import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Tree;
 
 public class JavaDetectionCollectionRule extends JavaInventoryRule {
-    private final Consumer<List<INode>> handler;
-    @Nonnull private final Path projectDirectory;
+  private final Consumer<List<INode>> handler;
+  @Nonnull private final Path projectDirectory;
 
-    public JavaDetectionCollectionRule(
-            @Nonnull Consumer<List<INode>> findingConsumer, @Nonnull Path projectDirectory) {
-        this.handler = findingConsumer;
-        this.projectDirectory = projectDirectory;
-    }
+  public JavaDetectionCollectionRule(
+      @Nonnull Consumer<List<INode>> findingConsumer, @Nonnull Path projectDirectory) {
+    this.handler = findingConsumer;
+    this.projectDirectory = projectDirectory;
+  }
 
-    @Override
-    @Nonnull
-    public Path projectDirectory() {
-        return projectDirectory;
-    }
+  @Override
+  @Nonnull
+  public Path projectDirectory() {
+    return projectDirectory;
+  }
 
-    @Override
-    public void update(@Nonnull Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext> finding) {
-        super.update(finding);
-        final List<INode> nodes = javaTranslationProcess.initiate(finding.detectionStore());
-        handler.accept(nodes);
-    }
+  @Override
+  public void update(@Nonnull Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext> finding) {
+    final List<INode> nodes = javaTranslationProcess.initiate(finding.detectionStore());
+    handler.accept(nodes);
+  }
 }

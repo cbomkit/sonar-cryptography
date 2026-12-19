@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.plugin.PythonAggregator;
 import java.io.File;
+import java.util.ArrayList;
 import java.util.List;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.evidence.Occurrence;
@@ -35,102 +36,96 @@ import org.pqca.scanning.ScanResultDTO;
 import org.pqca.utils.AssertableCBOM;
 
 class PythonScannerServiceTest {
+  private static final String PY_TEST_BASE_DIR = "src/test/files/python/pyca";
 
-    private static final String PY_TEST_BASE_DIR = "src/test/files/python/pyca";
+  @Test
+  void scansFernetAndItsAlgorithms() throws ClientDisconnected {
+    // Index the Python fixture containing a Fernet call.
+    final File projectDirectory = new File(PY_TEST_BASE_DIR);
+    final PythonIndexService pythonIndexService = new PythonIndexService(projectDirectory);
+    final List<ProjectModule> projectModules = pythonIndexService.index(null);
+    assertThat(projectModules).hasSize(1);
+    final ProjectModule projectModule = projectModules.getFirst();
+    assertThat(projectModule.inputFileList()).hasSize(1);
 
-    @Test
-    void scansFernetAndItsAlgorithms() throws ClientDisconnected {
-        // Index the Python fixture containing a Fernet call.
-        final File projectDirectory = new File(PY_TEST_BASE_DIR);
-        final PythonIndexService pythonIndexService = new PythonIndexService(projectDirectory);
-        final List<ProjectModule> projectModules = pythonIndexService.index(null);
-        assertThat(projectModules).hasSize(1);
-        final ProjectModule projectModule = projectModules.getFirst();
-        assertThat(projectModule.inputFileList()).hasSize(1);
+    // Run the standalone Python scanner against the indexed module.
+    final PythonScannerService pythonScannerService = new PythonScannerService(projectDirectory);
+    ScanResultDTO scanResult = pythonScannerService.scan(projectModules);
 
-        // Run the standalone Python scanner against the indexed module.
-        final PythonScannerService pythonScannerService =
-                new PythonScannerService(projectDirectory);
-        ScanResultDTO scanResult = pythonScannerService.scan(projectModules);
+    // Verify the algorithms and key reported at the Fernet call site.
+    assertThat(scanResult.numberOfScannedFiles()).isEqualTo(1);
+    AssertableCBOM assertableCBOM = new AssertableCBOM(scanResult.cbom());
+    assertableCBOM.hasNumberOfDetections(5);
+    assertThat(PythonAggregator.getDetectedNodes()).isEmpty();
 
-        // Verify the algorithms and key reported at the Fernet call site.
-        assertThat(scanResult.numberOfScannedFiles()).isEqualTo(1);
-        AssertableCBOM assertableCBOM = new AssertableCBOM(scanResult.cbom());
-        assertableCBOM.hasNumberOfDetections(5);
-        assertThat(PythonAggregator.getDetectedNodes()).isEmpty();
+    assertThat(assertableCBOM.hasDetectionWithNameAt("SHA-256", "generate_key.py", 4)).isTrue();
 
-        assertThat(assertableCBOM.hasDetectionWithNameAt("SHA-256", "generate_key.py", 4)).isTrue();
+    assertThat(assertableCBOM.hasDetectionWithNameAt("AES-128-CBC-PKCS7", "generate_key.py", 4))
+        .isTrue();
 
-        assertThat(assertableCBOM.hasDetectionWithNameAt("AES-128-CBC-PKCS7", "generate_key.py", 4))
-                .isTrue();
+    assertThat(assertableCBOM.hasDetectionWithNameAt("HMAC-SHA-256", "generate_key.py", 4))
+        .isTrue();
 
-        assertThat(assertableCBOM.hasDetectionWithNameAt("HMAC-SHA-256", "generate_key.py", 4))
-                .isTrue();
+    assertThat(assertableCBOM.hasDetectionWithNameAt("Fernet", "generate_key.py", 4)).isTrue();
 
-        assertThat(assertableCBOM.hasDetectionWithNameAt("Fernet", "generate_key.py", 4)).isTrue();
+    assertThat(assertableCBOM.hasDetectionWithNameAt("secret-key", "generate_key.py", 4)).isTrue();
+  }
 
-        assertThat(assertableCBOM.hasDetectionWithNameAt("secret-key", "generate_key.py", 4))
-                .isTrue();
-    }
+  @Test
+  void runsThePycaRulesForASelectionThatListsCryptography() throws ClientDisconnected {
+    final File projectDirectory = new File(PY_TEST_BASE_DIR);
+    final List<ProjectModule> projectModules = new PythonIndexService(projectDirectory).index(null);
 
-    @Test
-    void runsThePycaRulesForASelectionThatListsCryptography() throws ClientDisconnected {
-        final File projectDirectory = new File(PY_TEST_BASE_DIR);
-        final List<ProjectModule> projectModules =
-                new PythonIndexService(projectDirectory).index(null);
+    // A selection with another language's library is tested in
+    // LibrarySettingAcrossLanguagesTest.
+    final PythonScannerService scanner = new PythonScannerService(projectDirectory);
+    scanner.setLibraries("cryptography@44.0.0");
+    new AssertableCBOM(scanner.scan(projectModules).cbom()).hasNumberOfDetections(5);
+  }
 
-        // A selection with another language's library is tested in
-        // LibrarySettingAcrossLanguagesTest.
-        final PythonScannerService scanner = new PythonScannerService(projectDirectory);
-        scanner.setLibraries("cryptography@44.0.0");
-        new AssertableCBOM(scanner.scan(projectModules).cbom()).hasNumberOfDetections(5);
-    }
+  @Test
+  void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws ClientDisconnected {
+    // Scan the three Cipher calls from the issue fixture.
+    final File directory = new File("src/test/files/python/pyca-aes-key-size");
+    final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
+    final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
 
-    @Test
-    void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws ClientDisconnected {
-        // Scan the three Cipher calls from the issue fixture.
-        final File directory = new File("src/test/files/python/pyca-aes-key-size");
-        final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
-        final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
+    // Check that each key size has a distinct CBOM component at its Cipher call.
+    assertThat(result.numberOfScannedFiles()).isEqualTo(1);
+    assertThat(result.cbom().cycloneDXbom().getComponents())
+        .extracting(Component::getName,
+            component
+            -> component.getCryptoProperties().getAlgorithmProperties().getParameterSetIdentifier(),
+            component
+            -> component.getEvidence().getOccurrences().stream().map(Occurrence::getLine).toList())
+        .containsExactlyInAnyOrder(tuple("AES-128-CBC", "128", List.of(11)),
+            tuple("AES-192-CBC", "192", List.of(15)), tuple("AES-256-CBC", "256", List.of(19)));
+  }
 
-        // Check that each key size has a distinct CBOM component at its Cipher call.
-        assertThat(result.numberOfScannedFiles()).isEqualTo(1);
-        assertThat(result.cbom().cycloneDXbom().getComponents())
-                .extracting(
-                        Component::getName,
-                        component ->
-                                component
-                                        .getCryptoProperties()
-                                        .getAlgorithmProperties()
-                                        .getParameterSetIdentifier(),
-                        component ->
-                                component.getEvidence().getOccurrences().stream()
-                                        .map(Occurrence::getLine)
-                                        .toList())
-                .containsExactlyInAnyOrder(
-                        tuple("AES-128-CBC", "128", List.of(11)),
-                        tuple("AES-192-CBC", "192", List.of(15)),
-                        tuple("AES-256-CBC", "256", List.of(19)));
-    }
+  @Test
+  void followsOnlyTheInlineAesConstructorPassedToEachCipher() throws ClientDisconnected {
+    // Scan several inline constructors in the same function.
+    final File directory = new File("src/test/files/python/pyca-inline-aes");
+    final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
+    final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
 
-    @Test
-    void followsOnlyTheInlineAesConstructorPassedToEachCipher() throws ClientDisconnected {
-        // Scan several inline constructors in the same function.
-        final File directory = new File("src/test/files/python/pyca-inline-aes");
-        final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
-        final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
+    // Verify that each constructor supplies a size only to the Cipher that received it.
+    assertThat(result.cbom().cycloneDXbom().getComponents())
+        .extracting(Component::getName,
+            component
+            -> component.getEvidence().getOccurrences().stream().map(Occurrence::getLine).toList())
+        .containsExactlyInAnyOrder(tuple("AES-128-CBC", List.of(6)),
+            tuple("AES-192-CBC", List.of(8)), tuple("AES-CBC", List.of(10)));
+  }
 
-        // Verify that each constructor supplies a size only to the Cipher that received it.
-        assertThat(result.cbom().cycloneDXbom().getComponents())
-                .extracting(
-                        Component::getName,
-                        component ->
-                                component.getEvidence().getOccurrences().stream()
-                                        .map(Occurrence::getLine)
-                                        .toList())
-                .containsExactlyInAnyOrder(
-                        tuple("AES-128-CBC", List.of(6)),
-                        tuple("AES-192-CBC", List.of(8)),
-                        tuple("AES-CBC", List.of(10)));
-    }
+  @Test
+  void findingsProcessedByCollectorOnly() throws ClientDisconnected {
+    final File directory = new File(PY_TEST_BASE_DIR);
+    final PythonScannerService scanner = new PythonScannerService(directory);
+    final List<Integer> aggregated = new ArrayList<>();
+
+    scanner.scan(new PythonIndexService(directory).index(null),
+        nodes -> aggregated.add(PythonAggregator.getDetectedNodes().size()));
+    assertThat(aggregated).isNotEmpty().containsOnly(0);
+  }
 }
