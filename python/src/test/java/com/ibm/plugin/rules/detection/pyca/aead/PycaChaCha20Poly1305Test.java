@@ -46,7 +46,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
 class PycaChaCha20Poly1305Test extends TestBase {
-
     @Test
     void test() {
         PythonCheckVerifier.verify(
@@ -58,6 +57,20 @@ class PycaChaCha20Poly1305Test extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
+        if (findingId == 1) {
+            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(CipherContext.class);
+            assertThat(detectionStore.getDetectionValues())
+                    .singleElement()
+                    .satisfies(v -> assertThat(v.asString()).isEqualTo("ChaCha20Poly1305"));
+            assertThat(nodes)
+                    .singleElement()
+                    .satisfies(n -> assertThat(n.asString()).isEqualTo("ChaCha20-Poly1305"));
+            assertThat(detectionStore.getChildren())
+                    .flatExtracting(DetectionStore::getDetectionValues)
+                    .extracting(IValue::asString)
+                    .contains("ENCRYPT", "DECRYPT");
+            return;
+        }
         /*
          * Detection Store
          */
