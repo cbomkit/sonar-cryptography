@@ -21,6 +21,7 @@ package com.ibm.engine.language.python;
 
 import com.ibm.engine.detection.IType;
 import com.ibm.engine.detection.ResolvedValue;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
@@ -231,6 +232,10 @@ public final class PythonSemantic {
                 typesList.add("int"::equals);
                 continue;
             }
+            if (result.value() instanceof String && result.tree() instanceof BinaryExpression) {
+                typesList.add("str"::equals);
+                continue;
+            }
             Tree resultTree = result.tree();
             switch (resultTree.getKind()) {
                 case NAME:
@@ -394,7 +399,6 @@ public final class PythonSemantic {
 
         // Case disjunction depending on the type of Tree
         if (tree.is(Tree.Kind.NAME)) {
-
             LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
             Name nameTree = (Name) tree;
 
@@ -939,6 +943,16 @@ public final class PythonSemantic {
                     isResolvingType,
                     detectionEngine,
                     alreadyResolvedTrees);
+        } else if (tree instanceof BinaryExpression binary
+                && PythonInteger.evaluate(binary).isEmpty()) {
+            return resolveOperands(
+                    clazz,
+                    binary,
+                    argsMappingList,
+                    returnEnclosingParam,
+                    isResolvingType,
+                    detectionEngine,
+                    alreadyResolvedTrees);
         } else {
             // When this case is reached, the Tree *must* be a value. If a non-value tree goes
             // through this case, it will *not* recursively resolve this tree.
@@ -946,6 +960,77 @@ public final class PythonSemantic {
             return value.map(t -> List.of(new ResolvedValue<>(t, tree)))
                     .orElse(Collections.emptyList());
         }
+    }
+
+    @Nonnull
+    private static <O> List<ResolvedValue<O, Tree>> resolveOperands(
+            @Nonnull Class<O> clazz,
+            @Nonnull BinaryExpression binary,
+            @Nonnull
+                    LinkedList<Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>
+                            argsMappingList,
+            boolean returnEnclosingParam,
+            boolean isResolvingType,
+            @Nullable PythonDetectionEngine detectionEngine,
+            @Nonnull
+                    List<Pair<Tree, Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>>
+                            alreadyResolvedTrees) {
+        final String operator = binary.operator().value();
+        if (!List.of("or", "and", "|", "+").contains(operator)) {
+            return List.of();
+        }
+
+        final List<List<ResolvedValue<Object, Tree>>> operands = new ArrayList<>();
+        for (Expression operand : List.of(binary.leftOperand(), binary.rightOperand())) {
+            operands.add(
+                    resolveValues(
+                            Object.class,
+                            operand,
+                            argsMappingList,
+                            null,
+                            returnEnclosingParam,
+                            isResolvingType,
+                            detectionEngine,
+                            new ArrayList<>(alreadyResolvedTrees)));
+        }
+
+        if (operator.equals("+")) {
+            final Optional<String> left = singleString(operands.get(0));
+            final Optional<String> right = singleString(operands.get(1));
+            return left.flatMap(l -> right.map(l::concat))
+                    .filter(clazz::isInstance)
+                    .map(text -> List.of(new ResolvedValue<O, Tree>(clazz.cast(text), binary)))
+                    .orElseGet(List::of);
+        }
+
+        final List<ResolvedValue<Object, Tree>> values =
+                operands.stream().flatMap(List::stream).toList();
+
+        if (operator.equals("|") && values.stream().anyMatch(v -> v.value() instanceof Integer)) {
+            return List.of();
+        }
+        return values.stream()
+                .filter(v -> clazz.isInstance(v.value()))
+                .map(v -> new ResolvedValue<>(clazz.cast(v.value()), v.tree()))
+                .toList();
+    }
+
+    @Nonnull
+    private static Optional<String> singleString(
+            @Nonnull List<ResolvedValue<Object, Tree>> values) {
+        if (values.size() != 1) {
+            return Optional.empty();
+        }
+        final ResolvedValue<Object, Tree> value = values.getFirst();
+
+        return value.tree() instanceof BinaryExpression
+                ? Optional.of(value.value())
+                        .filter(String.class::isInstance)
+                        .map(String.class::cast)
+                : Optional.of(value.tree())
+                        .filter(StringLiteral.class::isInstance)
+                        .map(StringLiteral.class::cast)
+                        .flatMap(PythonSemantic::resolveStringLiteral);
     }
 
     /**
