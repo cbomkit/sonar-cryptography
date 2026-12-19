@@ -25,34 +25,29 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
-import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
-@LibraryVersions(library = "nimbus-jose-jwt", note = "ECDSA and Ed25519 signers and verifiers")
+@LibraryVersions(library = "nimbus-jose-jwt", note = "ECDSA verification and Ed25519 providers")
 public final class NimbusSignatureProvider extends DetectionRuleSet<Tree> {
-    private static final List<String> PROVIDERS =
-            List.of("ECDSASigner", "ECDSAVerifier", "Ed25519Signer", "Ed25519Verifier");
+    @Nonnull
+    static IDetectionRule<Tree> provider(@Nonnull String name) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectExactTypes("com.nimbusds.jose.crypto." + name)
+                .forConstructor()
+                .shouldBeDetectedAs(new ValueActionFactory<>(name))
+                .withAnyParameters()
+                .buildForContext(new SignatureContext())
+                .withoutDependingDetectionRules();
+    }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        List<IDetectionRule<Tree>> rules = new ArrayList<>();
-        for (String provider : PROVIDERS) {
-            rules.add(
-                    new DetectionRuleBuilder<Tree>()
-                            .createDetectionRule()
-                            .forObjectExactTypes("com.nimbusds.jose.crypto." + provider)
-                            .forConstructor()
-                            .shouldBeDetectedAs(
-                                    provider.startsWith("ECDSA")
-                                            ? NimbusJws.HEADER_ALGORITHM.forArgument(provider)
-                                            : new ValueActionFactory<>(provider))
-                            .withAnyParameters()
-                            .buildForContext(new SignatureContext())
-                            .withoutDependingDetectionRules());
-        }
-        return rules;
+        // ECDSASigner is a dependency of NimbusJws.sign; registering it here would report it twice.
+        return List.of(
+                provider("ECDSAVerifier"), provider("Ed25519Signer"), provider("Ed25519Verifier"));
     }
 }

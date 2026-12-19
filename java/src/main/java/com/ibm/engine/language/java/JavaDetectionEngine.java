@@ -304,12 +304,6 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             @Nonnull Tree expression,
             @Nullable IValueFactory<Tree> valueFactory) {
         if (expression instanceof ExpressionTree expressionTree) {
-            if (valueFactory instanceof JavaStaticField field) {
-                return field.resolve(expressionTree)
-                        .filter(id -> clazz.isInstance(id.name()))
-                        .map(id -> List.of(new ResolvedValue<O, Tree>(clazz.cast(id.name()), id)))
-                        .orElse(List.of());
-            }
             return resolveValues(
                     clazz, expressionTree, valueFactory, new LinkedList<>(), new HashSet<>());
         }
@@ -1081,10 +1075,8 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                         resolveValuesInInnerScope(
                                 Object.class, expression, detectableParameter.getiValueFactory());
                 if (resolvedValues.isEmpty()) {
-                    // A later hook can supply a value, but cannot establish a field's identity.
-                    if (!(detectableParameter.getiValueFactory() instanceof JavaStaticField)) {
-                        resolveValuesInOuterScope(expression, detectableParameter);
-                    }
+                    // goto outer scope
+                    resolveValuesInOuterScope(expression, detectableParameter);
                 } else {
                     resolvedValues.stream()
                             .map(resolvedValue ->

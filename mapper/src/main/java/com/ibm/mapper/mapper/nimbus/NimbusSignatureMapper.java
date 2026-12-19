@@ -21,15 +21,9 @@ package com.ibm.mapper.mapper.nimbus;
 
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
-import com.ibm.mapper.model.algorithms.SHA2;
-import com.ibm.mapper.model.curves.Secp256k1;
-import com.ibm.mapper.model.curves.Secp256r1;
-import com.ibm.mapper.model.curves.Secp384r1;
-import com.ibm.mapper.model.curves.Secp521r1;
 import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
@@ -50,27 +44,6 @@ public final class NimbusSignatureMapper implements IMapper {
             case "Ed25519Verifier" -> signature(new Ed25519(location), new Verify(location));
             case null, default -> Optional.empty();
         };
-    }
-
-    /** RFC 7518 section 3.4 and RFC 8812 section 3.2 specify both the curve and the digest. */
-    @Nonnull
-    public static Optional<INode> parseHeader(
-            @Nonnull String algorithm, @Nonnull DetectionLocation location) {
-        return switch (algorithm) {
-            case "ES256" -> ecdsa(new Secp256r1(location), 256);
-            case "ES256K" -> ecdsa(new Secp256k1(location), 256);
-            case "ES384" -> ecdsa(new Secp384r1(location), 384);
-            case "ES512" -> ecdsa(new Secp521r1(location), 512);
-            default -> Optional.empty();
-        };
-    }
-
-    @Nonnull
-    private static Optional<INode> ecdsa(@Nonnull EllipticCurve curve, int digestBits) {
-        var location = curve.getDetectionContext();
-        var signature = new ECDSA(curve, location);
-        signature.put(new SHA2(digestBits, location));
-        return Optional.of(signature);
     }
 
     @Nonnull

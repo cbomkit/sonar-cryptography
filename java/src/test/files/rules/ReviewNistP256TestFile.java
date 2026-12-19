@@ -31,10 +31,11 @@ class ReviewNistP256TestFile {
     }
 
     void jws(Payload body, String encoded, ECPrivateKey priv, ECPublicKey pub) throws Exception {
-        var signer = new ECDSASigner(priv); // Noncompliant {{Review this use of NIST P-256 for post-quantum migration.}}
-        var token = new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ES256).build(), body);
+        var signer = new ECDSASigner(priv);
+        var token = new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ES256).build(), body); // Noncompliant {{Review this use of NIST P-256 for post-quantum migration.}}
         token.sign(signer);
-        token.verify(new ECDSAVerifier(pub)); // Noncompliant {{Review this use of NIST P-256 for post-quantum migration.}}
+        token.verify(new ECDSAVerifier(pub));
         JWSObject.parse(encoded).verify(new ECDSAVerifier(pub));
+        new JWSObject(new JWSHeader(JWSAlgorithm.ES256), body);
     }
 }

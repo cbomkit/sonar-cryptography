@@ -20,10 +20,9 @@
 package com.ibm.plugin.rules.detection.nimbus;
 
 import com.ibm.engine.language.java.JavaArgumentTrace;
-import com.ibm.engine.language.java.JavaReceiverValue;
-import com.ibm.engine.language.java.JavaStaticField;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
+import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
@@ -32,7 +31,7 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
-/** The token supplies the algorithm, while each sign or verify call identifies a provider use. */
+/** A token's header selects the algorithm for the signer passed to its sign method. */
 @LibraryVersions(library = "nimbus-jose-jwt")
 public final class NimbusJws extends DetectionRuleSet<Tree> {
     private static final String JOSE = "com.nimbusds.jose.";
@@ -40,8 +39,6 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
     private static final String JWT = "com.nimbusds.jwt.SignedJWT";
     private static final String BUILDER = JOSE + "JWSHeader$Builder";
     private static final String ALGORITHM = JOSE + "JWSAlgorithm";
-    static final JavaReceiverValue HEADER_ALGORITHM =
-            new JavaReceiverValue(new AlgorithmFactory<>());
 
     private static final IDetectionRule<Tree> HEADER =
             new DetectionRuleBuilder<Tree>()
@@ -49,7 +46,18 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                     .forObjectExactTypes(JOSE + "JWSHeader", BUILDER)
                     .forConstructor()
                     .withMethodParameter(ALGORITHM)
-                    .shouldBeDetectedAs(new JavaStaticField(ALGORITHM, new AlgorithmFactory<>()))
+                    .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .buildForContext(new SignatureContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SIGN =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes(JWS, JWT)
+                    .forMethods("sign")
+                    .withMethodParameter(JOSE + "JWSSigner")
+                    .addDependingDetectionRules(
+                            List.of(NimbusSignatureProvider.provider("ECDSASigner")))
                     .buildForContext(new SignatureContext())
                     .withoutDependingDetectionRules();
 
@@ -59,7 +67,7 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                 .createDetectionRule()
                 .forObjectExactTypes(type)
                 .forConstructor()
-                .shouldBeDetectedAs(HEADER_ALGORITHM.fromParameter(0))
+                .shouldBeDetectedAs(new ValueActionFactory<>("JWS"))
                 .withMethodParameter(JOSE + "JWSHeader")
                 .addDependingDetectionRules(
                         List.of(HEADER),
@@ -79,29 +87,12 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                                 "base64URLEncodePayload"))
                 .withMethodParameter(payload)
                 .buildForContext(new SignatureContext())
-                .withoutDependingDetectionRules();
-    }
-
-    @Nonnull
-    private static IDetectionRule<Tree> operation(
-            @Nonnull String method, @Nonnull String provider) {
-        return new DetectionRuleBuilder<Tree>()
-                .createDetectionRule()
-                .forObjectTypes(JWS, JWT)
-                .forMethods(method)
-                .shouldBeDetectedAs(HEADER_ALGORITHM.onInvocation())
-                .withMethodParameter(JOSE + provider)
-                .buildForContext(new SignatureContext())
-                .withoutDependingDetectionRules();
+                .withDependingDetectionRules(List.of(SIGN));
     }
 
     @Override
     @Nonnull
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(
-                token(JWS, JOSE + "Payload"),
-                token(JWT, "com.nimbusds.jwt.JWTClaimsSet"),
-                operation("sign", "JWSSigner"),
-                operation("verify", "JWSVerifier"));
+        return List.of(token(JWS, JOSE + "Payload"), token(JWT, "com.nimbusds.jwt.JWTClaimsSet"));
     }
 }

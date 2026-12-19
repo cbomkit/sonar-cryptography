@@ -30,6 +30,7 @@ import com.ibm.mapper.model.EnrichmentHints;
 import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.EnrichmentHints.EncodedKeyLength;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Identifier;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mac;
@@ -47,6 +48,7 @@ import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDH;
+import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.HKDF;
 import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.algorithms.RSA;
@@ -180,6 +182,25 @@ class EnricherTest {
         assertThat(normalized.getDetectionContext()).isEqualTo(spec);
         assertThat(keys.getLast().hasChildOfType(KeyLength.class).map(INode::asString))
                 .contains("192");
+    }
+
+    @Test
+    void appliesJwsIdentifiersOnlyToNimbusSignatures() {
+        final DetectionLocation nimbus = location("nimbus-jose-jwt");
+        final ECDSA signed = new ECDSA(nimbus);
+        final ECDSA otherLibrary = new ECDSA(location("jdk"));
+        final Identifier header = new Identifier("ES256", nimbus);
+        signed.put(header);
+        otherLibrary.put(header);
+
+        new Enricher().enrich(nimbus.libraryIfAny(), List.of(signed, otherLibrary));
+
+        assertThat(signed.asString()).isEqualTo("ECDSA-secp256r1-SHA-256");
+        assertThat(signed.hasChildOfType(Oid.class).map(INode::asString))
+                .contains("1.2.840.10045.4.3.2");
+        assertThat(signed.hasChildOfType(Identifier.class)).isEmpty();
+        assertThat(otherLibrary.asString()).isEqualTo("ECDSA");
+        assertThat(otherLibrary.hasChildOfType(Identifier.class)).contains(header);
     }
 
     @Test

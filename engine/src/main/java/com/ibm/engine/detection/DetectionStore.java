@@ -233,15 +233,6 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
         this.attach(-1, detectionStore);
     }
 
-    /** Attach a value inferred for this action under the same rule and detection context. */
-    public void attachValue(@Nonnull IValue<T> value) {
-        var child =
-                new DetectionStore<>(
-                        level + 1, detectionRule, scanContext, handler, statusReporting);
-        child.addValue(-1, value);
-        attach(child);
-    }
-
     public void attach(int index, @Nonnull final DetectionStore<R, T, S, P> detectionStore) {
         this.children.compute(
                 index,
