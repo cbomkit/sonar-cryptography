@@ -71,6 +71,26 @@ class NamedParameterSupportTest {
     }
 
     @Test
+    void rejectsReceiverParameterOnUnsupportedLanguage() {
+        IDetectionRule<Tree> rule =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes("example.Foo")
+                        .forMethods("f")
+                        .withMethodParameter("int")
+                        .withMethodParameter("example.Bar")
+                        .asReceiver()
+                        .buildForContext(new PRNGContext())
+                        .withoutDependingDetectionRules();
+        JavaLanguageSupport javaSupport = new JavaLanguageSupport();
+
+        assertThatThrownBy(
+                        () -> new DetectionStore<>(0, rule, null, new Handler<>(javaSupport), null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("receiver parameters");
+    }
+
+    @Test
     void stillAcceptsPositionalRuleOnUnsupportedLanguage() {
         IDetectionRule<Tree> rule =
                 new DetectionRuleBuilder<Tree>()

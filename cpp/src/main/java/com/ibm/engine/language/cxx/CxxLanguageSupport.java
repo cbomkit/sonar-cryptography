@@ -86,6 +86,11 @@ public final class CxxLanguageSupport
         return CxxBaseMethodVisitor::new;
     }
 
+    @Override
+    public boolean supportsReceiverParameters() {
+        return true;
+    }
+
     @Nonnull
     @Override
     public Optional<AstNode> getEnclosingMethod(@Nonnull AstNode expression) {

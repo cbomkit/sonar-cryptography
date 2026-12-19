@@ -156,28 +156,30 @@ final class CxxTreeUtils {
     }
 
     /**
-     * Returns whether a call of a function, not of a member function, is given the handle as its
-     * first argument, {@code f(handle, ...)}, as C APIs pass the object they operate on.
+     * Returns whether a call of a function, not of a member function, is given the handle as the
+     * argument at {@code position}, {@code f(handle, ...)} for the first, as C APIs pass the object
+     * they operate on.
      */
-    static boolean isCallOnHandle(@Nonnull AstNode call, @Nonnull Symbol handle) {
+    static boolean isCallOnHandle(@Nonnull AstNode call, @Nonnull Symbol handle, int position) {
         if (isMemberInvocation(call)) {
             return false;
         }
         final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(call);
-        return !arguments.isEmpty()
-                && extractPassedVariable(arguments.get(0))
+        return position < arguments.size()
+                && extractPassedVariable(arguments.get(position))
                         .filter(variable -> variable == handle)
                         .isPresent();
     }
 
     /**
      * Returns the call of a function, not of a member function, that is given the result of a call
-     * as its first argument, e.g. {@code f(...)} for {@code g()} in {@code f(g(), x)}. Only the
-     * closest enclosing call is considered, so {@code f(h(g()))} gives {@code g()} to {@code h}
-     * alone, and a part of the result, as in {@code f(g()->field)}, is not the result.
+     * as the argument at {@code position}, e.g. {@code f(...)} for {@code g()} in {@code f(g(), x)}
+     * and the first. Only the closest enclosing call is considered, so {@code f(h(g()))} gives
+     * {@code g()} to {@code h} alone, and a part of the result, as in {@code f(g()->field)}, is not
+     * the result.
      */
     @Nonnull
-    static Optional<AstNode> getCallOnHandle(@Nonnull AstNode call) {
+    static Optional<AstNode> getCallOnHandle(@Nonnull AstNode call, int position) {
         if (!isWholeCall(call)) {
             return Optional.empty();
         }
@@ -189,7 +191,7 @@ final class CxxTreeUtils {
             return Optional.empty();
         }
         final List<AstNode> arguments = CxxAstNodeHelper.getFunctionCallArguments(enclosing);
-        if (arguments.isEmpty() || unwrap(arguments.get(0)) != call) {
+        if (position >= arguments.size() || unwrap(arguments.get(position)) != call) {
             return Optional.empty();
         }
         return Optional.of(enclosing);

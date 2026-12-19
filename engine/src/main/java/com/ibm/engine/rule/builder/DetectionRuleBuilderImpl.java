@@ -315,6 +315,27 @@ final class DetectionRuleBuilderImpl<T>
 
     @Nonnull
     @Override
+    public IDetectionRule.ParametersFinalDetectionRuleBuilder<T> asReceiver() {
+        if (parameterType == null) {
+            throw new IllegalStateException("asReceiver() must follow a parameter declaration.");
+        }
+        if (parameters.stream().anyMatch(Parameter::isReceiver)) {
+            throw new IllegalStateException("Only one parameter of a rule can be the receiver.");
+        }
+        parameters.add(
+                new Parameter<>(
+                        parameterType,
+                        parameters.size(),
+                        parameterShouldMatchExactTypes,
+                        pendingKeywordName,
+                        pendingKeywordOptional,
+                        true));
+        resetParameter();
+        return copy();
+    }
+
+    @Nonnull
+    @Override
     public IDetectionRule.PositionBuilder<T> shouldBeDetectedAs(
             @Nonnull IValueFactory<T> valueFactory) {
         this.buildingNewDetectionParameter = true;

@@ -249,6 +249,37 @@ traces a selected local variable to its producer. An empty result skips the depe
 child for that parameter. Neither language has a builder selector yet, because no Go or .NET rule
 passes a built object. C/C++ rules still reject selectors when the detection store is created.
 
+### C/C++ receiver arguments
+
+A rule attached with `withDependingDetectionRules` matches the calls on its parent's object,
+`object.method(...)`. A C API has no such call: it gives the object to a function as an argument.
+By default, a C/C++ follow-up rule therefore takes the first argument as the receiver, as `ctx` in
+`EVP_DigestInit_ex(ctx, ...)`. If the function takes the object at another position, declare that
+parameter with `asReceiver()`:
+
+```java
+// EVP_EncryptInit_ex(ctx, cipher, impl, key, iv), followed from EVP_aes_256_gcm()
+.forMethods("EVP_EncryptInit_ex")
+.shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
+.withMethodParameter(MethodMatcher.ANY)
+.withMethodParameter(MethodMatcher.ANY)
+.asReceiver()
+.withMethodParameter(MethodMatcher.ANY)
+...
+```
+
+The same holds for a handle the parent passes on with `addDependingDetectionRules`, such as the
+context of `SHA256_Init(&c)` that `SHA256_Final(md, &c)` receives second.
+
+The receiver argument can be the variable that holds the object, its address (`&c`), or an
+unstored result such as `EVP_aes_256_gcm()`. The call matches only if the object is that argument;
+it does not match if the object is the first argument or if a member function is called on it. This
+keeps `EVP_CIPHER_CTX_copy(out, in)` apart from a call on `out`. `asReceiver()` comes directly
+after the parameter's declaration, so that parameter neither captures a value nor has depending
+rules. A rule has at most one receiver parameter, and only C/C++ supports it: other languages
+reject the rule when the detection store is created. See
+[CxxReceiverParameterTest](../cpp/src/test/java/com/ibm/plugin/rules/detection/CxxReceiverParameterTest.java).
+
 Then, `buildForContext(DetectionContext detectionValueContext)` defines the detection context ([`DetectionContext`](../engine/src/main/java/com/ibm/engine/model/context/DetectionContext.java)) for all the detected values of your rule (but detections from dependent rules have their own context).
 A detection context is therefore linked to each detected value, and is designed to categorize your findings and to help you carry additional information that is not present in the detected value.
 For example, suppose you have two function calls `Cipher.getInstance("AES")` and `SecretKeyFactory.getInstance("AES")`. When writing detection rules to capture their cryptography information, you will in both cases capture the algorithm value "AES".
