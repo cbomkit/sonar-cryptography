@@ -48,7 +48,7 @@ public final class JavaArgumentTrace {
      * returned unchanged so callers can check the identity of a constructor or constant.
      */
     @Nonnull
-    public static Optional<ExpressionTree> resolveLocal(@Nonnull ExpressionTree expression) {
+    static Optional<ExpressionTree> resolveLocal(@Nonnull ExpressionTree expression) {
         ExpressionTree current = expression;
         for (int depth = 0; depth < MAX_DEPTH; depth++) {
             current = skipParenthesesAndCasts(current);

@@ -21,6 +21,7 @@ package com.ibm.mapper.mapper.nimbus;
 
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
@@ -52,29 +53,24 @@ public final class NimbusSignatureMapper implements IMapper {
     }
 
     /** RFC 7518 section 3.4 and RFC 8812 section 3.2 specify both the curve and the digest. */
-    public static void applyHeader(@Nonnull ECDSA signature, @Nonnull String algorithm) {
-        var location = signature.getDetectionContext();
-        switch (algorithm) {
-            case "ES256" -> {
-                signature.put(new Secp256r1(location));
-                signature.put(new SHA2(256, location));
-            }
-            case "ES256K" -> {
-                signature.put(new Secp256k1(location));
-                signature.put(new SHA2(256, location));
-            }
-            case "ES384" -> {
-                signature.put(new Secp384r1(location));
-                signature.put(new SHA2(384, location));
-            }
-            case "ES512" -> {
-                signature.put(new Secp521r1(location));
-                signature.put(new SHA2(512, location));
-            }
-            default -> {
-                // No ECDSA parameters can be inferred.
-            }
-        }
+    @Nonnull
+    public static Optional<INode> parseHeader(
+            @Nonnull String algorithm, @Nonnull DetectionLocation location) {
+        return switch (algorithm) {
+            case "ES256" -> ecdsa(new Secp256r1(location), 256);
+            case "ES256K" -> ecdsa(new Secp256k1(location), 256);
+            case "ES384" -> ecdsa(new Secp384r1(location), 384);
+            case "ES512" -> ecdsa(new Secp521r1(location), 512);
+            default -> Optional.empty();
+        };
+    }
+
+    @Nonnull
+    private static Optional<INode> ecdsa(@Nonnull EllipticCurve curve, int digestBits) {
+        var location = curve.getDetectionContext();
+        var signature = new ECDSA(curve, location);
+        signature.put(new SHA2(digestBits, location));
+        return Optional.of(signature);
     }
 
     @Nonnull

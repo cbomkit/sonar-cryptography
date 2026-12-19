@@ -240,6 +240,35 @@ A statically imported constant resolves as its qualified form does, so `ES256` a
 analyzed source resolves to its initializer, so `Other.ES256` initialized to
 `JWSAlgorithm.RS256` yields `RS256`, not its own name.
 
+### Java constants and receiver values
+
+To require a particular declaring class, use
+`.shouldBeDetectedAs(new JavaStaticField("com.nimbusds.jose.JWSAlgorithm", new AlgorithmFactory<>()))`
+on the parameter. This captures the name of a `static final` field declared by that class. It
+accepts qualified names, static imports and single-assignment locals. A same-named field declared
+elsewhere, a reassigned local or a method parameter supplies no value.
+
+In `token.sign(signer)`, the token's header configures the signer. To report the signer once at
+its constructor, share one `JavaReceiverValue` across three Java rules:
+
+```java
+static final JavaReceiverValue ALGORITHM = new JavaReceiverValue(new AlgorithmFactory<>());
+
+// On the token constructor, read parameter 0 or its direct dependency.
+.shouldBeDetectedAs(ALGORITHM.fromParameter(0))
+// On the one-argument instance method, associate the receiver with its argument.
+.shouldBeDetectedAs(ALGORITHM.onInvocation())
+// On the signer constructor, report the action and any agreed value.
+.shouldBeDetectedAs(ALGORITHM.forArgument("ECDSASigner"))
+```
+
+Register all three as root rules. Only the argument's producer reports a finding. At the end of
+the file the Java engine passes the agreed string to the factory and attaches the result as a
+child at the producer's location. For a local, every use must be a matched call whose receiver
+supplies the same single value. A field, an escape, a reassignment or an unresolved receiver
+leaves the producer's action alone. See
+[ResolveReceiverValueTest](../java/src/test/java/com/ibm/plugin/rules/resolve/ResolveReceiverValueTest.java).
+
 ### Argument selectors in Go and C#
 
 Go and C# rules accept a selector too, written as a `Function<T, Optional<T>>` over the language's

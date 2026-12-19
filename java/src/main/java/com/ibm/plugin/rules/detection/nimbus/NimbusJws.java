@@ -20,20 +20,16 @@
 package com.ibm.plugin.rules.detection.nimbus;
 
 import com.ibm.engine.language.java.JavaArgumentTrace;
-import com.ibm.engine.model.IAction;
-import com.ibm.engine.model.ValueAction;
+import com.ibm.engine.language.java.JavaReceiverValue;
+import com.ibm.engine.language.java.JavaStaticField;
 import com.ibm.engine.model.context.SignatureContext;
-import com.ibm.engine.model.factory.ValueActionFactory;
+import com.ibm.engine.model.factory.AlgorithmFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
-import java.util.Optional;
 import javax.annotation.Nonnull;
-import org.sonar.plugins.java.api.tree.IdentifierTree;
-import org.sonar.plugins.java.api.tree.MemberSelectExpressionTree;
-import org.sonar.plugins.java.api.tree.NewClassTree;
 import org.sonar.plugins.java.api.tree.Tree;
 
 /** The token supplies the algorithm, while each sign or verify call identifies a provider use. */
@@ -44,36 +40,18 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
     private static final String JWT = "com.nimbusds.jwt.SignedJWT";
     private static final String BUILDER = JOSE + "JWSHeader$Builder";
     private static final String ALGORITHM = JOSE + "JWSAlgorithm";
+    static final JavaReceiverValue HEADER_ALGORITHM =
+            new JavaReceiverValue(new AlgorithmFactory<>());
 
     private static final IDetectionRule<Tree> HEADER =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectExactTypes(JOSE + "JWSHeader", BUILDER)
                     .forConstructor()
-                    .shouldBeDetectedAs(NimbusJws::algorithm)
                     .withMethodParameter(ALGORITHM)
+                    .shouldBeDetectedAs(new JavaStaticField(ALGORITHM, new AlgorithmFactory<>()))
                     .buildForContext(new SignatureContext())
                     .withoutDependingDetectionRules();
-
-    @Nonnull
-    private static Optional<IAction<Tree>> algorithm(@Nonnull Tree tree) {
-        // The field must belong to Nimbus. A field called ES256 on another class may hold RS256.
-        if (!(tree instanceof NewClassTree header) || header.arguments().size() != 1) {
-            return Optional.empty();
-        }
-        var expression = JavaArgumentTrace.resolveLocal(header.arguments().getFirst()).orElse(null);
-        var field =
-                expression instanceof MemberSelectExpressionTree select
-                        ? select.identifier()
-                        : expression;
-        if (field instanceof IdentifierTree id
-                && id.symbol().isStatic()
-                && id.symbol().owner() != null
-                && id.symbol().owner().type().is(ALGORITHM)) {
-            return Optional.of(new ValueAction<>(id.name(), tree));
-        }
-        return Optional.empty();
-    }
 
     @Nonnull
     private static IDetectionRule<Tree> token(@Nonnull String type, @Nonnull String payload) {
@@ -81,7 +59,7 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                 .createDetectionRule()
                 .forObjectExactTypes(type)
                 .forConstructor()
-                .shouldBeDetectedAs(new ValueActionFactory<>("token"))
+                .shouldBeDetectedAs(HEADER_ALGORITHM.fromParameter(0))
                 .withMethodParameter(JOSE + "JWSHeader")
                 .addDependingDetectionRules(
                         List.of(HEADER),
@@ -111,7 +89,7 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                 .createDetectionRule()
                 .forObjectTypes(JWS, JWT)
                 .forMethods(method)
-                .shouldBeDetectedAs(new ValueActionFactory<>(method))
+                .shouldBeDetectedAs(HEADER_ALGORITHM.onInvocation())
                 .withMethodParameter(JOSE + provider)
                 .buildForContext(new SignatureContext())
                 .withoutDependingDetectionRules();

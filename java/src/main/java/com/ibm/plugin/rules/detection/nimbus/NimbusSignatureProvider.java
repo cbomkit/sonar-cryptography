@@ -45,7 +45,10 @@ public final class NimbusSignatureProvider extends DetectionRuleSet<Tree> {
                             .createDetectionRule()
                             .forObjectExactTypes("com.nimbusds.jose.crypto." + provider)
                             .forConstructor()
-                            .shouldBeDetectedAs(new ValueActionFactory<>(provider))
+                            .shouldBeDetectedAs(
+                                    provider.startsWith("ECDSA")
+                                            ? NimbusJws.HEADER_ALGORITHM.forArgument(provider)
+                                            : new ValueActionFactory<>(provider))
                             .withAnyParameters()
                             .buildForContext(new SignatureContext())
                             .withoutDependingDetectionRules());

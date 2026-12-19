@@ -63,7 +63,7 @@ class NimbusSignatureTest extends TestBase {
     void detectsInlineAndLocalProvidersOnce() {
         scan("NimbusSignatureTestFile.java");
         assertThat(providers)
-                .containsExactly(
+                .containsExactlyInAnyOrder(
                         "ECDSASigner", "ECDSAVerifier", "Ed25519Signer", "Ed25519Verifier");
     }
 

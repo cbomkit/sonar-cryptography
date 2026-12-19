@@ -21,6 +21,7 @@ package com.ibm.plugin.rules.detection;
 
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.executive.DetectionExecutive;
+import com.ibm.engine.language.java.JavaFileFindings;
 import com.ibm.engine.language.java.JavaScanContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
@@ -44,6 +45,7 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
         implements IReportableDetectionRule<Tree> {
 
     private final boolean isInventory;
+    private final JavaFileFindings findings = new JavaFileFindings(this::update);
     @Nonnull protected final JavaTranslationProcess javaTranslationProcess;
     @Nonnull protected final List<IDetectionRule<Tree>> detectionRules;
 
@@ -73,15 +75,15 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
     }
 
     /**
-     * When a file finishes analysis, detach its still-retained recorded calls so the file's AST
-     * becomes garbage-collectable. Same-file detections have already fired with the live context.
+     * Finish same-file findings with the live scanner context, then detach retained calls so the
+     * file's AST can be collected.
      *
      * @param context the scanner context of the file that finished analysis
      */
     @Override
     public void leaveFile(@Nonnull JavaFileScannerContext context) {
         try {
-            javaTranslationProcess.finishFile(this::update);
+            findings.finish();
         } finally {
             JavaAggregator.getLanguageSupport().notifyLeaveFile(context.getInputFile());
         }
@@ -102,16 +104,9 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
                             .createDetectionExecutive(tree, rule, scanContext);
 
             // Attach the finding callback before starting the rule.
-            detectionExecutive.subscribe(this::onFinding);
+            detectionExecutive.subscribe(findings);
             detectionExecutive.start();
         });
-    }
-
-    private void onFinding(
-            @Nonnull Finding<JavaCheck, Tree, Symbol, JavaFileScannerContext> finding) {
-        if (!javaTranslationProcess.collect(finding)) {
-            update(finding);
-        }
     }
 
     /**
