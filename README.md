@@ -52,7 +52,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `dcm4che` | [Network TLS](coverage/profiles/dcm4che.json) | 5.36.0 | 71.43% |
 | | `java-jwt` | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
 | | `jjwt` | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
-| | `nimbus-jose-jwt` | [JWS signing and verification, JWE decryption, and ECDSA/Ed25519 constructors](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 66.67% |
+| | `nimbus-jose-jwt` | [JWS signing and verification, JWE decryption, and ECDSA/Ed25519 constructors](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 76.19% |
 | Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
 | | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.2.1 to 4.8.0 | 64.06% |
 | Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |

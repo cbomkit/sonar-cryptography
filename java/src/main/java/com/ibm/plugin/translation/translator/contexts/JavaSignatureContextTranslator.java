@@ -110,6 +110,9 @@ public final class JavaSignatureContextTranslator extends JavaAbstractLibraryTra
         if (value instanceof ValueAction<Tree> provider) {
             return new NimbusSignatureMapper().parse(provider.asString(), detectionLocation);
         }
+        if (value instanceof com.ibm.engine.model.Algorithm<Tree> algorithm) {
+            return NimbusSignatureMapper.parseHeader(algorithm.asString(), detectionLocation);
+        }
         return Optional.empty();
     }
 }

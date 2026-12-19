@@ -1,0 +1,61 @@
+import static com.nimbusds.jose.JWSAlgorithm.ES256;
+
+import com.nimbusds.jose.JWSAlgorithm;
+import com.nimbusds.jose.JWSHeader;
+import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.JWSSigner;
+import com.nimbusds.jose.JWSVerifier;
+import com.nimbusds.jose.Payload;
+import com.nimbusds.jose.crypto.ECDSASigner;
+import com.nimbusds.jose.crypto.ECDSAVerifier;
+import com.nimbusds.jwt.JWTClaimsSet;
+import com.nimbusds.jwt.SignedJWT;
+import java.security.interfaces.ECPrivateKey;
+import java.security.interfaces.ECPublicKey;
+
+class NimbusJwsHeaders {
+    void independentTokens(Payload body, JWTClaimsSet claims, ECPrivateKey priv, ECPublicKey pub) throws Exception {
+        JWSSigner signer = new ECDSASigner(priv);
+        JWSHeader.Builder builder = new JWSHeader.Builder(JWSAlgorithm.ES384);
+        builder.keyID("ES256");
+        JWSHeader header = builder.build();
+        SignedJWT jwt = new SignedJWT(header, claims); // Noncompliant {{(Signature) ECDSA-secp384r1-SHA-384}}
+        JWSObject token = new JWSObject(new JWSHeader(ES256), body); // Noncompliant {{(Signature) ECDSA-secp256r1-SHA-256}}
+        JWSVerifier verifier = new ECDSAVerifier(pub); // Noncompliant {{(Signature) ECDSA}}
+        token.sign(new ECDSASigner(priv));
+        jwt.sign(signer);
+        jwt.verify(new ECDSAVerifier(pub)); // Noncompliant {{(Signature) ECDSA}}
+        token.verify(verifier);
+    }
+
+    void curves(Payload body, ECPrivateKey key) throws Exception {
+        new JWSObject(new JWSHeader.Builder(JWSAlgorithm.ES512).keyID("ES256").build(), body) // Noncompliant {{(Signature) ECDSA-secp521r1-SHA-512}}
+                .sign(new ECDSASigner(key));
+        JWSObject koblitz = new JWSObject(new JWSHeader(JWSAlgorithm.ES256K), body); // Noncompliant {{(Signature) ECDSA-secp256k1-SHA-256}}
+        koblitz.sign(new ECDSASigner(key));
+    }
+
+    void noEcdsaSigner(Payload body, JWSSigner signer) throws Exception {
+        new JWSObject(new JWSHeader(ES256), body);
+        new JWSObject(new JWSHeader(ES256), body).sign(signer);
+    }
+
+    static class Other {
+        static final JWSAlgorithm ES256 = JWSAlgorithm.RS256;
+    }
+
+    void unknown(Payload body, ECPrivateKey key, boolean flag) throws Exception {
+        JWSObject shadowed = new JWSObject(new JWSHeader(Other.ES256), body); // Noncompliant {{(Signature) ECDSA}}
+        shadowed.sign(new ECDSASigner(key));
+        JWSHeader.Builder builder = new JWSHeader.Builder(ES256);
+        if (flag) builder = new JWSHeader.Builder(JWSAlgorithm.ES384);
+        new JWSObject(builder.build(), body).sign(new ECDSASigner(key)); // Noncompliant {{(Signature) ECDSA}}
+    }
+
+    void locals(Payload body, ECPrivateKey key) throws Exception {
+        JWSAlgorithm alg = JWSAlgorithm.ES384;
+        JWSObject token = new JWSObject(new JWSHeader(alg), body); // Noncompliant {{(Signature) ECDSA-secp384r1-SHA-384}}
+        JWSSigner signer = new ECDSASigner(key);
+        token.sign(signer);
+    }
+}

@@ -30,6 +30,7 @@ import com.ibm.mapper.reorganizer.rules.CipherParameterReorganizer;
 import com.ibm.mapper.reorganizer.rules.CipherSuiteReorganizer;
 import com.ibm.mapper.reorganizer.rules.KeyReorgenizer;
 import com.ibm.mapper.reorganizer.rules.MacReorganizer;
+import com.ibm.mapper.reorganizer.rules.NimbusReorganizer;
 import com.ibm.mapper.reorganizer.rules.SignatureReorganizer;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -55,6 +56,7 @@ public final class JavaReorganizerRules {
                 MacReorganizer.MERGE_UNKNOWN_MAC_PARENT_AND_CIPHER_CHILD,
                 MacReorganizer.MOVE_SOME_MAC_CHILDREN_UNDER_BLOCKCIPHER,
                 MacReorganizer.MOVE_TAG_LENGTH_UNDER_MAC,
+                NimbusReorganizer.APPLY_NIMBUS_JWS_HEADER,
                 SignatureReorganizer.MERGE_UNKNOWN_SIGNATURE_PARENT_AND_CHILD,
                 SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
                         Sign.class, Signature.class),

@@ -39,6 +39,7 @@
     "The detector's auth group spans several SDKs; this profile measures the Nimbus JOSE + JWT artifact only.",
     "Each token type counts through its signing, verification or decryption methods, including inherited overloads.",
     "The JWT authentication rule matches verify even when the signature algorithm is unknown. This profile measures the ECDSA and Ed25519 signer and verifier constructors separately.",
+    "ECDSASigner constructors are matched through sign on a constructed JWSObject or SignedJWT. Its header selects the curve and digest for ES256, ES256K, ES384 or ES512. ECDSAVerifier constructors report ECDSA without a curve or digest.",
     "Nimbus OpenID Connect validators ship in com.nimbusds:oauth2-oidc-sdk and need a separate profile."
   ]
 }

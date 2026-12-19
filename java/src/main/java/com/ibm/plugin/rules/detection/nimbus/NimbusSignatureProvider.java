@@ -25,31 +25,46 @@ import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
-import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
-@LibraryVersions(library = "nimbus-jose-jwt", note = "ECDSA and Ed25519 signers and verifiers")
+@LibraryVersions(library = "nimbus-jose-jwt", note = "ECDSA verification and Ed25519 providers")
 public final class NimbusSignatureProvider extends DetectionRuleSet<Tree> {
-    private static final List<String> PROVIDERS =
-            List.of("ECDSASigner", "ECDSAVerifier", "Ed25519Signer", "Ed25519Verifier");
+
+    private static final IDetectionRule<Tree> ECDSA_VERIFIER =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes("com.nimbusds.jose.crypto.ECDSAVerifier")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("ECDSAVerifier"))
+                    .withAnyParameters()
+                    .buildForContext(new SignatureContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> ED25519_SIGNER =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes("com.nimbusds.jose.crypto.Ed25519Signer")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("Ed25519Signer"))
+                    .withAnyParameters()
+                    .buildForContext(new SignatureContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> ED25519_VERIFIER =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes("com.nimbusds.jose.crypto.Ed25519Verifier")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("Ed25519Verifier"))
+                    .withAnyParameters()
+                    .buildForContext(new SignatureContext())
+                    .withoutDependingDetectionRules();
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        List<IDetectionRule<Tree>> rules = new ArrayList<>();
-        for (String provider : PROVIDERS) {
-            rules.add(
-                    new DetectionRuleBuilder<Tree>()
-                            .createDetectionRule()
-                            .forObjectExactTypes("com.nimbusds.jose.crypto." + provider)
-                            .forConstructor()
-                            .shouldBeDetectedAs(new ValueActionFactory<>(provider))
-                            .withAnyParameters()
-                            .buildForContext(new SignatureContext())
-                            .withoutDependingDetectionRules());
-        }
-        return rules;
+        return List.of(ECDSA_VERIFIER, ED25519_SIGNER, ED25519_VERIFIER);
     }
 }
