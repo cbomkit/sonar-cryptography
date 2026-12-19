@@ -32,7 +32,6 @@ import com.ibm.enricher.algorithm.SHA3Enricher;
 import com.ibm.enricher.algorithm.SignatureEnricher;
 import com.ibm.enricher.algorithm.TagOrDigestEnricher;
 import com.ibm.enricher.algorithm.jca.JcaTripleDesKeyEnricher;
-import com.ibm.enricher.algorithm.nimbus.NimbusSignatureEnricher;
 import com.ibm.enricher.algorithm.pyca.PycaAesXtsEnricher;
 import com.ibm.enricher.algorithm.pycryptodome.PyCryptodomeHmacEnricher;
 import com.ibm.enricher.algorithm.pycryptodome.PyCryptodomeKeyAgreementEnricher;
@@ -53,7 +52,6 @@ public final class Enricher {
     private static final Map<String, List<IEnricher>> LIBRARY_ENRICHERS =
             Map.of(
                     "jdk", List.of(new JcaTripleDesKeyEnricher()),
-                    "nimbus-jose-jwt", List.of(new NimbusSignatureEnricher()),
                     "cryptography", List.of(new PycaAesXtsEnricher()),
                     "pycryptodome",
                             List.of(

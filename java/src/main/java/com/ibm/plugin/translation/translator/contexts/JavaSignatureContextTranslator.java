@@ -34,7 +34,6 @@ import com.ibm.mapper.mapper.bc.BcSignatureMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.nimbus.NimbusSignatureMapper;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.Identifier;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
@@ -112,8 +111,7 @@ public final class JavaSignatureContextTranslator extends JavaAbstractLibraryTra
             return new NimbusSignatureMapper().parse(provider.asString(), detectionLocation);
         }
         if (value instanceof com.ibm.engine.model.Algorithm<Tree> algorithm) {
-            // A JWS header identifies the scheme, but only a signer establishes a signature.
-            return Optional.of(new Identifier(algorithm.asString(), detectionLocation));
+            return NimbusSignatureMapper.parseHeader(algorithm.asString(), detectionLocation);
         }
         return Optional.empty();
     }

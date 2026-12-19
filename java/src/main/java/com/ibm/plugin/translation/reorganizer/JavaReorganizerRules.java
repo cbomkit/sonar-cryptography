@@ -20,9 +20,11 @@
 package com.ibm.plugin.translation.reorganizer;
 
 import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
+import com.ibm.mapper.reorganizer.builder.ReorganizerRuleBuilder;
 import com.ibm.mapper.reorganizer.rules.AeadBlockCipherReorganizer;
 import com.ibm.mapper.reorganizer.rules.AsymmetricBlockCipherReorganizer;
 import com.ibm.mapper.reorganizer.rules.BlockCipherReorganizer;
@@ -38,6 +40,34 @@ public final class JavaReorganizerRules {
     private JavaReorganizerRules() {
         // private
     }
+
+    /**
+     * The mapped JWS header is a child of the signer, or a root if no signer matched. Apply its
+     * parameters before the general signature merge so evidence stays at the signer constructor.
+     */
+    private static final IReorganizerRule APPLY_NIMBUS_JWS_HEADER =
+            new ReorganizerRuleBuilder()
+                    .createReorganizerRule("APPLY_NIMBUS_JWS_HEADER")
+                    .forNodeKind(Signature.class)
+                    .withDetectionCondition((node, parent, roots) ->
+                            parent == null
+                                    && node instanceof ECDSA signature
+                                    && "nimbus-jose-jwt"
+                                            .equals(signature.getDetectionContext().library())
+                                    && (signature.getChildren().get(Signature.class)
+                                                    instanceof ECDSA
+                                            || signature.getDigest().isPresent()))
+                    .perform((node, parent, roots) -> {
+                        if (node.getChildren().get(Signature.class) instanceof ECDSA header) {
+                            node.removeChildOfType(Signature.class);
+                            header.getChildren().values().forEach(node::put);
+                        } else if (node.hasChildOfType(Sign.class).isEmpty()
+                                && node.hasChildOfType(Verify.class).isEmpty()) {
+                            // An unsigned header alone is not evidence of a signature.
+                            return roots.stream().filter(root -> root != node).toList();
+                        }
+                        return roots;
+                    });
 
     @Nonnull
     public static List<IReorganizerRule> rules() {
@@ -55,6 +85,7 @@ public final class JavaReorganizerRules {
                 MacReorganizer.MERGE_UNKNOWN_MAC_PARENT_AND_CIPHER_CHILD,
                 MacReorganizer.MOVE_SOME_MAC_CHILDREN_UNDER_BLOCKCIPHER,
                 MacReorganizer.MOVE_TAG_LENGTH_UNDER_MAC,
+                APPLY_NIMBUS_JWS_HEADER,
                 SignatureReorganizer.MERGE_UNKNOWN_SIGNATURE_PARENT_AND_CHILD,
                 SignatureReorganizer.moveNodesFromUnderFunctionalityUnderParent(
                         Sign.class, Signature.class),

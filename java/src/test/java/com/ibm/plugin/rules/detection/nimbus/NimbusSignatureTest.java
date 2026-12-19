@@ -27,7 +27,6 @@ import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.Identifier;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Sign;
@@ -160,7 +159,7 @@ class NimbusSignatureTest extends TestBase {
                                 .flatMap(signer -> signer.getActionValue().stream())
                                 .toList();
                 if (signers.isEmpty()) {
-                    assertThat(nodes).allMatch(Identifier.class::isInstance);
+                    assertThat(nodes).isEmpty();
                     return;
                 }
                 assertThat(signers).hasSize(1);
@@ -173,6 +172,7 @@ class NimbusSignatureTest extends TestBase {
             assertThat(nodes).hasSize(1);
             var signature = nodes.getFirst();
             assertThat(signature.getKind()).isEqualTo(Signature.class);
+            assertThat(signature.getChildren()).doesNotContainKey(Signature.class);
             if (signature.asString().equals("ECDSA")) {
                 assertThat(signature.getChildren())
                         .doesNotContainKeys(EllipticCurve.class, MessageDigest.class);
