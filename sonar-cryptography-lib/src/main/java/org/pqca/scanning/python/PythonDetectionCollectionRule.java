@@ -32,25 +32,24 @@ import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Tree;
 
 public class PythonDetectionCollectionRule extends PythonInventoryRule {
-    private final Consumer<List<INode>> handler;
-    @Nonnull private final Path projectDirectory;
+  private final Consumer<List<INode>> handler;
+  @Nonnull private final Path projectDirectory;
 
-    public PythonDetectionCollectionRule(
-            @Nonnull Consumer<List<INode>> findingConsumer, @Nonnull Path projectDirectory) {
-        this.handler = findingConsumer;
-        this.projectDirectory = projectDirectory;
-    }
+  public PythonDetectionCollectionRule(
+      @Nonnull Consumer<List<INode>> findingConsumer, @Nonnull Path projectDirectory) {
+    this.handler = findingConsumer;
+    this.projectDirectory = projectDirectory;
+  }
 
-    @Override
-    @Nonnull
-    public Path projectDirectory() {
-        return projectDirectory;
-    }
+  @Override
+  @Nonnull
+  public Path projectDirectory() {
+    return projectDirectory;
+  }
 
-    @Override
-    public void update(@Nonnull Finding<PythonCheck, Tree, Symbol, PythonVisitorContext> finding) {
-        super.update(finding);
-        final List<INode> nodes = pythonTranslationProcess.initiate(finding.detectionStore());
-        handler.accept(nodes);
-    }
+  @Override
+  public void update(@Nonnull Finding<PythonCheck, Tree, Symbol, PythonVisitorContext> finding) {
+    final List<INode> nodes = pythonTranslationProcess.initiate(finding.detectionStore());
+    handler.accept(nodes);
+  }
 }

@@ -31,17 +31,16 @@ import java.util.List;
 import java.util.function.Consumer;
 
 public class CSharpDetectionCollectionRule extends CSharpInventoryRule {
-    private final Consumer<List<INode>> handler;
+  private final Consumer<List<INode>> handler;
 
-    public CSharpDetectionCollectionRule(@Nonnull Consumer<List<INode>> findingConsumer) {
-        this.handler = findingConsumer;
-    }
+  public CSharpDetectionCollectionRule(@Nonnull Consumer<List<INode>> findingConsumer) {
+    this.handler = findingConsumer;
+  }
 
-    @Override
-    public void update(
-            @Nonnull Finding<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> finding) {
-        super.update(finding);
-        final List<INode> nodes = csharpTranslationProcess.initiate(finding.detectionStore());
-        handler.accept(nodes);
-    }
+  @Override
+  public void update(
+      @Nonnull Finding<CSharpCheck, CSharpTree, CSharpSymbol, CSharpScanContext> finding) {
+    final List<INode> nodes = csharpTranslationProcess.initiate(finding.detectionStore());
+    handler.accept(nodes);
+  }
 }
