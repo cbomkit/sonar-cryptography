@@ -76,7 +76,7 @@ public abstract class TestBase {
         assertThat(service.getName()).isEqualTo(Constants.SCANNER_NAME);
         assertThat(service.getProvider()).isNotNull();
         final OrganizationalEntity entity = service.getProvider();
-        assertThat(entity.getName()).isEqualTo(Constants.SCANNER_VENDOR);
+        assertThat(entity.getName()).isEqualTo("PQCA");
         // assert bom content
         assertThat.accept(bom);
     }

@@ -31,7 +31,7 @@ public final class Constants {
     }
 
     public static final String SCANNER_NAME = "Sonar Cryptography Plugin";
-    public static final String SCANNER_VENDOR = "IBM";
+    public static final String SCANNER_VENDOR = "PQCA";
     public static final String SCANNER_VERSION = scannerVersion();
 
     @Nonnull

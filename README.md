@@ -421,7 +421,7 @@ has [experimental behavior annotations](#configuration) enabled.
     "tools": {
       "services": [
         {
-          "provider": { "name": "IBM" },
+          "provider": { "name": "PQCA" },
           "name": "Sonar Cryptography Plugin",
           "version": "2.0.0-SNAPSHOT"
         }
