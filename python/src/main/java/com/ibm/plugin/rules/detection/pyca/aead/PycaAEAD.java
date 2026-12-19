@@ -25,6 +25,7 @@ import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.factory.CipherActionFactory;
 import com.ibm.engine.model.factory.KeyActionFactory;
+import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
@@ -37,7 +38,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 @SuppressWarnings("java:S1192")
 @LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaAEAD extends DetectionRuleSet<Tree> {
-
     private static final String TYPE =
             "cryptography.hazmat.primitives.ciphers.aead.ChaCha20Poly1305";
 
@@ -74,9 +74,20 @@ public final class PycaAEAD extends DetectionRuleSet<Tree> {
                     .withDependingDetectionRules(
                             List.of(ENCRYPT_CHACHA20POLY1305, DECRYPT_CHACHA20POLY1305));
 
+    private static final IDetectionRule<Tree> NEW_CHACHA20POLY1305 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes(TYPE)
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("ChaCha20Poly1305"))
+                    .withAnyParameters()
+                    .buildForContext(new CipherContext(Map.of("algorithm", "ChaCha20Poly1305")))
+                    .withDependingDetectionRules(
+                            List.of(ENCRYPT_CHACHA20POLY1305, DECRYPT_CHACHA20POLY1305));
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(GENERATION_CHACHA20POLY1305);
+        return List.of(GENERATION_CHACHA20POLY1305, NEW_CHACHA20POLY1305);
     }
 }

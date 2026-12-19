@@ -65,15 +65,15 @@ import org.sonar.plugins.python.api.tree.Tree;
 
 @SuppressWarnings("java:S1301")
 public final class PycaCipherContextTranslator implements IContextTranslation<Tree> {
-
     @Override
     public @Nonnull Optional<INode> translate(
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
         final PycaCipherMapper pycaCipherMapper = new PycaCipherMapper();
-        if (value instanceof Algorithm<Tree>) {
-            if (detectionContext.get("kind").map(k -> k.equals("AEAD")).orElse(false)) {
+        final boolean aead = detectionContext.get("kind").filter("AEAD"::equals).isPresent();
+        if (value instanceof Algorithm<Tree> || (aead && value instanceof ValueAction<Tree>)) {
+            if (aead) {
                 return switch (value.asString().toUpperCase().trim()) {
                     case "AESGCM" ->
                             Optional.of(new AES(new GCM(detectionLocation), detectionLocation));

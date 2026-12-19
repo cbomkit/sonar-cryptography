@@ -48,7 +48,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
 class PycaAESGCMTest extends TestBase {
-
     @Test
     void test() {
         PythonCheckVerifier.verify(
@@ -60,6 +59,16 @@ class PycaAESGCMTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
+        if (findingId == 1) {
+            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(CipherContext.class);
+            assertThat(detectionStore.getDetectionValues())
+                    .singleElement()
+                    .satisfies(v -> assertThat(v.asString()).isEqualTo("AESGCM"));
+            assertThat(nodes)
+                    .singleElement()
+                    .satisfies(n -> assertThat(n.asString()).isEqualTo("AES-GCM"));
+            return;
+        }
         /*
          * Detection Store
          */
@@ -67,7 +76,7 @@ class PycaAESGCMTest extends TestBase {
         IValue<Tree> value = detectionStore.getDetectionValues().get(0);
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SecretKeyContext.class);
         assertThat(value).isInstanceOf(KeySize.class);
-        if (findingId == 1) {
+        if (findingId == 2) {
             assertThat(value.asString()).isEqualTo("256");
             assertThat(nodes).hasSize(1);
             assertThat(
