@@ -34,65 +34,95 @@ import org.sonar.plugins.java.api.tree.Tree;
 /** A token's header selects the algorithm for the signer passed to its sign method. */
 @LibraryVersions(library = "nimbus-jose-jwt")
 public final class NimbusJws extends DetectionRuleSet<Tree> {
-    private static final String JOSE = "com.nimbusds.jose.";
-    private static final String JWS = JOSE + "JWSObject";
-    private static final String JWT = "com.nimbusds.jwt.SignedJWT";
-    private static final String BUILDER = JOSE + "JWSHeader$Builder";
-    private static final String ALGORITHM = JOSE + "JWSAlgorithm";
 
     private static final IDetectionRule<Tree> HEADER =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectExactTypes(JOSE + "JWSHeader", BUILDER)
+                    .forObjectExactTypes(
+                            "com.nimbusds.jose.JWSHeader", "com.nimbusds.jose.JWSHeader$Builder")
                     .forConstructor()
-                    .withMethodParameter(ALGORITHM)
+                    .withMethodParameter("com.nimbusds.jose.JWSAlgorithm")
                     .shouldBeDetectedAs(new AlgorithmFactory<>())
+                    .buildForContext(new SignatureContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> ECDSA_SIGNER =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes("com.nimbusds.jose.crypto.ECDSASigner")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("ECDSASigner"))
+                    .withAnyParameters()
                     .buildForContext(new SignatureContext())
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SIGN =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
-                    .forObjectTypes(JWS, JWT)
+                    .forObjectTypes("com.nimbusds.jose.JWSObject", "com.nimbusds.jwt.SignedJWT")
                     .forMethods("sign")
-                    .withMethodParameter(JOSE + "JWSSigner")
-                    .addDependingDetectionRules(
-                            List.of(NimbusSignatureProvider.provider("ECDSASigner")))
+                    .withMethodParameter("com.nimbusds.jose.JWSSigner")
+                    .addDependingDetectionRules(List.of(ECDSA_SIGNER))
                     .buildForContext(new SignatureContext())
                     .withoutDependingDetectionRules();
 
-    @Nonnull
-    private static IDetectionRule<Tree> token(@Nonnull String type, @Nonnull String payload) {
-        return new DetectionRuleBuilder<Tree>()
-                .createDetectionRule()
-                .forObjectExactTypes(type)
-                .forConstructor()
-                .shouldBeDetectedAs(new ValueActionFactory<>("JWS"))
-                .withMethodParameter(JOSE + "JWSHeader")
-                .addDependingDetectionRules(
-                        List.of(HEADER),
-                        JavaArgumentTrace.builder(
-                                BUILDER,
-                                "build",
-                                "type",
-                                "contentType",
-                                "criticalParams",
-                                "jwkURL",
-                                "jwk",
-                                "x509CertURL",
-                                "x509CertThumbprint",
-                                "x509CertSHA256Thumbprint",
-                                "x509CertChain",
-                                "keyID",
-                                "base64URLEncodePayload"))
-                .withMethodParameter(payload)
-                .buildForContext(new SignatureContext())
-                .withDependingDetectionRules(List.of(SIGN));
-    }
+    private static final IDetectionRule<Tree> JWS_OBJECT =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes("com.nimbusds.jose.JWSObject")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("JWS"))
+                    .withMethodParameter("com.nimbusds.jose.JWSHeader")
+                    .addDependingDetectionRules(
+                            List.of(HEADER),
+                            JavaArgumentTrace.builder(
+                                    "com.nimbusds.jose.JWSHeader$Builder",
+                                    "build",
+                                    "type",
+                                    "contentType",
+                                    "criticalParams",
+                                    "jwkURL",
+                                    "jwk",
+                                    "x509CertURL",
+                                    "x509CertThumbprint",
+                                    "x509CertSHA256Thumbprint",
+                                    "x509CertChain",
+                                    "keyID",
+                                    "base64URLEncodePayload"))
+                    .withMethodParameter("com.nimbusds.jose.Payload")
+                    .buildForContext(new SignatureContext())
+                    .withDependingDetectionRules(List.of(SIGN));
+
+    private static final IDetectionRule<Tree> SIGNED_JWT =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes("com.nimbusds.jwt.SignedJWT")
+                    .forConstructor()
+                    .shouldBeDetectedAs(new ValueActionFactory<>("JWS"))
+                    .withMethodParameter("com.nimbusds.jose.JWSHeader")
+                    .addDependingDetectionRules(
+                            List.of(HEADER),
+                            JavaArgumentTrace.builder(
+                                    "com.nimbusds.jose.JWSHeader$Builder",
+                                    "build",
+                                    "type",
+                                    "contentType",
+                                    "criticalParams",
+                                    "jwkURL",
+                                    "jwk",
+                                    "x509CertURL",
+                                    "x509CertThumbprint",
+                                    "x509CertSHA256Thumbprint",
+                                    "x509CertChain",
+                                    "keyID",
+                                    "base64URLEncodePayload"))
+                    .withMethodParameter("com.nimbusds.jwt.JWTClaimsSet")
+                    .buildForContext(new SignatureContext())
+                    .withDependingDetectionRules(List.of(SIGN));
 
     @Override
     @Nonnull
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(token(JWS, JOSE + "Payload"), token(JWT, "com.nimbusds.jwt.JWTClaimsSet"));
+        return List.of(JWS_OBJECT, SIGNED_JWT);
     }
 }
