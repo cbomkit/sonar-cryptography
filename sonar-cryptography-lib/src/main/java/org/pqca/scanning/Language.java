@@ -19,10 +19,37 @@
  */
 package org.pqca.scanning;
 
+import java.util.Set;
+import javax.annotation.Nonnull;
+
 public enum Language {
-    JAVA,
-    PYTHON,
-    GO,
-    CSHARP,
-    CPP
+  JAVA("java"),
+  PYTHON("python", "py"),
+  GO("go"),
+  CSHARP("cs"),
+  CPP("cxx", "c", "cc", "cpp", "cxx", "c++", "h", "hh", "hpp", "hxx", "h++", "ipp", "inl", "tpp",
+      "cppm", "ixx");
+
+  @Nonnull private final String sonarKey;
+  @Nonnull private final Set<String> fileExtensions;
+
+  Language(@Nonnull String sonarKey, @Nonnull String... fileExtensions) {
+    this.sonarKey = sonarKey;
+    this.fileExtensions = Set.of(fileExtensions);
+  }
+
+  Language(@Nonnull String sonarKey) {
+    this.sonarKey = sonarKey;
+    this.fileExtensions = Set.of(sonarKey);
+  }
+
+  @Nonnull
+  public Set<String> fileExtensions() {
+    return fileExtensions;
+  }
+
+  @Nonnull
+  public String sonarKey() {
+    return sonarKey;
+  }
 }
