@@ -31,10 +31,10 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import org.junit.jupiter.api.Test;
 
-class DetectionRuleBuilderFollowedObjectTest {
+class DetectionRuleBuilderReceiverTest {
 
     @Test
-    void declaresTheParameterThatReceivesTheFollowedObject() {
+    void declaresTheReceiverParameter() {
         IDetectionRule<Object> rule =
                 new DetectionRuleBuilder<>()
                         .createDetectionRule()
@@ -42,15 +42,15 @@ class DetectionRuleBuilderFollowedObjectTest {
                         .forMethods("bar")
                         .withMethodParameter(ANY)
                         .withMethodParameter(ANY)
-                        .receivesFollowedObject()
+                        .asReceiver()
                         .withMethodParameter(ANY)
                         .shouldBeDetectedAs(new AlgorithmFactory<>())
                         .buildForContext(new PRNGContext())
                         .withoutDependingDetectionRules();
 
-        assertThat(rule.followedObjectIndex()).hasValue(1);
+        assertThat(rule.receiverIndex()).hasValue(1);
         assertThat(((DetectionRule<Object>) rule).parameters())
-                .extracting(Parameter::receivesFollowedObject)
+                .extracting(Parameter::isReceiver)
                 .containsExactly(false, true, false);
     }
 
@@ -66,7 +66,7 @@ class DetectionRuleBuilderFollowedObjectTest {
                         .buildForContext(new PRNGContext())
                         .withoutDependingDetectionRules();
 
-        assertThat(rule.followedObjectIndex()).isEmpty();
+        assertThat(rule.receiverIndex()).isEmpty();
     }
 
     @Test
@@ -81,7 +81,7 @@ class DetectionRuleBuilderFollowedObjectTest {
                         .buildForContext(new PRNGContext())
                         .withoutDependingDetectionRules();
 
-        assertThat(rule.followedObjectIndex()).isEmpty();
+        assertThat(rule.receiverIndex()).isEmpty();
     }
 
     @Test
@@ -94,8 +94,8 @@ class DetectionRuleBuilderFollowedObjectTest {
                                 .forObjectTypes("com.example.Foo")
                                 .forMethods("bar")
                                 .withMethodParameter(ANY)
-                                .receivesFollowedObject()
+                                .asReceiver()
                                 .withMethodParameter(ANY)
-                                .receivesFollowedObject());
+                                .asReceiver());
     }
 }

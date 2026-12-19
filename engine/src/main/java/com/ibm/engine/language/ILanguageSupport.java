@@ -90,11 +90,11 @@ public interface ILanguageSupport<R, T, S, P> {
     }
 
     /**
-     * Whether the adapter follows an object into the argument a rule declares with {@link
-     * IDetectionRule.ParametersFactoryBuilder#receivesFollowedObject()}. The default means this
-     * language does not; {@link DetectionStore} rejects such rules when they are instantiated.
+     * Whether the adapter matches a call on the argument a rule declares with {@link
+     * IDetectionRule.ParametersFactoryBuilder#asReceiver()}. The default means this language does
+     * not; {@link DetectionStore} rejects such rules when they are instantiated.
      */
-    default boolean supportsFollowedObjectPosition() {
+    default boolean supportsReceiverParameters() {
         return false;
     }
 

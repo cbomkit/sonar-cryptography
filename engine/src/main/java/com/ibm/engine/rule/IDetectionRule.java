@@ -44,12 +44,12 @@ public interface IDetectionRule<T> {
     }
 
     /**
-     * The index of the parameter declared with {@link
-     * ParametersFactoryBuilder#receivesFollowedObject()}. Empty means the language adapter decides
-     * where a followed call is given the object, as it does for every rule that declares none.
+     * The index of the parameter declared with {@link ParametersFactoryBuilder#asReceiver()}. Empty
+     * means the language adapter decides where a call receives the parent rule's object, as it does
+     * for every rule that declares none.
      */
     @Nonnull
-    default Optional<Integer> followedObjectIndex() {
+    default Optional<Integer> receiverIndex() {
         return Optional.empty();
     }
 
@@ -163,21 +163,22 @@ public interface IDetectionRule<T> {
                 @Nonnull Function<T, Optional<T>> selectArgument);
 
         /**
-         * Declares that this parameter receives the object that a parent rule follows into the
-         * call, either from the result of its producer ({@code withDependingDetectionRules}) or
-         * from one of its parameters ({@code addDependingDetectionRules}). Use it on a follow-up
-         * rule whose call is given the object at a fixed position, such as the cipher in {@code
-         * EVP_EncryptInit_ex(ctx, cipher, impl, key, iv)}. The call is then followed only if the
-         * object is at this position, and not where the language adapter otherwise expects it.
+         * Declares this parameter as the receiver of the parent rule's object, for a call that is
+         * given that object as an argument rather than being called on it. The object comes from
+         * the parent's result ({@code withDependingDetectionRules}), as {@code EVP_aes_256_gcm()}
+         * is received as the cipher of {@code EVP_EncryptInit_ex(ctx, cipher, impl, key, iv)}, or
+         * from the parent's argument ({@code addDependingDetectionRules}), as the context of {@code
+         * SHA256_Init(&c)} is received by {@code SHA256_Final(md, &c)}. The call then matches only
+         * if this argument is the object, not where the language adapter otherwise expects it.
          *
-         * <p>At most one parameter of a rule can be declared. A rule that declares none keeps the
-         * adapter's behavior. Currently supported by C/C++ rules; other languages reject the rule
-         * when creating the detection store.
+         * <p>At most one parameter of a rule can be the receiver. A rule that declares none keeps
+         * the adapter's behavior. Currently supported by C/C++ rules; other languages reject the
+         * rule when creating the detection store.
          *
-         * @throws IllegalStateException if another parameter of the rule already receives it
+         * @throws IllegalStateException if another parameter of the rule is already the receiver
          */
         @Nonnull
-        ParametersFinalDetectionRuleBuilder<T> receivesFollowedObject();
+        ParametersFinalDetectionRuleBuilder<T> asReceiver();
 
         @Nonnull
         InvokedObjectDependingDetectionRules<T> buildForContext(

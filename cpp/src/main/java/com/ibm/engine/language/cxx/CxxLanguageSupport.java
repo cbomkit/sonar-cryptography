@@ -87,7 +87,7 @@ public final class CxxLanguageSupport
     }
 
     @Override
-    public boolean supportsFollowedObjectPosition() {
+    public boolean supportsReceiverParameters() {
         return true;
     }
 

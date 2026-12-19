@@ -315,14 +315,12 @@ final class DetectionRuleBuilderImpl<T>
 
     @Nonnull
     @Override
-    public IDetectionRule.ParametersFinalDetectionRuleBuilder<T> receivesFollowedObject() {
+    public IDetectionRule.ParametersFinalDetectionRuleBuilder<T> asReceiver() {
         if (parameterType == null) {
-            throw new IllegalStateException(
-                    "receivesFollowedObject() must follow a parameter declaration.");
+            throw new IllegalStateException("asReceiver() must follow a parameter declaration.");
         }
-        if (parameters.stream().anyMatch(Parameter::receivesFollowedObject)) {
-            throw new IllegalStateException(
-                    "Only one parameter of a rule can receive the followed object.");
+        if (parameters.stream().anyMatch(Parameter::isReceiver)) {
+            throw new IllegalStateException("Only one parameter of a rule can be the receiver.");
         }
         parameters.add(
                 new Parameter<>(

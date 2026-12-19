@@ -48,21 +48,21 @@ import org.sonar.cxx.squidbridge.api.Symbol;
 import org.sonar.cxx.squidbridge.checks.SquidCheck;
 
 /**
- * A depending rule that declares {@code receivesFollowedObject()} follows the object into the
- * argument it declares, and into no other: from the variable a call's result is stored in, from an
- * unstored result, and from a parameter that declares depending rules.
+ * A depending rule that declares a parameter with {@code asReceiver()} matches a call only if the
+ * parent rule's object is that argument, and no other: from the variable a call's result is stored
+ * in, from an unstored result, and from a parameter that declares depending rules.
  */
-class CxxFollowedObjectPositionTest extends TestBase {
+class CxxReceiverParameterTest extends TestBase {
 
     private final List<String> found = new ArrayList<>();
 
-    CxxFollowedObjectPositionTest() {
-        super(RuleSets.rulesOf(PositionRules.class));
+    CxxReceiverParameterTest() {
+        super(RuleSets.rulesOf(ReceiverRules.class));
     }
 
     @Test
     void test() {
-        CxxVerifier.verify("rules/detection/CxxFollowedObjectPositionTestFile.c", this);
+        CxxVerifier.verify("rules/detection/CxxReceiverParameterTestFile.c", this);
         assertThat(found)
                 .containsExactly(
                         "4:EVP_aes_256_gcm>5:ENCRYPT",
@@ -118,13 +118,13 @@ class CxxFollowedObjectPositionTest extends TestBase {
     }
 
     /**
-     * {@code EVP_aes_256_gcm()} is followed into the cipher {@code EVP_EncryptInit_ex} takes
-     * second, {@code EVP_CIPHER_CTX_new()} into the source {@code EVP_CIPHER_CTX_copy} takes
-     * second, and {@code SHA256_Init(c)} declares its handle parameter, followed into the context
-     * {@code SHA256_Final} takes second. Each followed call adds a value of its own.
+     * {@code EVP_EncryptInit_ex} receives {@code EVP_aes_256_gcm()} as its cipher, the second
+     * argument; {@code EVP_CIPHER_CTX_copy} receives {@code EVP_CIPHER_CTX_new()} as its source,
+     * the second; and {@code SHA256_Final} receives the context of {@code SHA256_Init(c)}, which
+     * declares its handle parameter, as its second. Each followed call adds a value of its own.
      */
     @LibraryVersions(library = "openssl", note = "test rules")
-    static final class PositionRules extends DetectionRuleSet<AstNode> {
+    static final class ReceiverRules extends DetectionRuleSet<AstNode> {
 
         // int EVP_EncryptInit_ex(EVP_CIPHER_CTX *ctx, const EVP_CIPHER *type, ENGINE *impl,
         //                        const unsigned char *key, const unsigned char *iv)
@@ -136,7 +136,7 @@ class CxxFollowedObjectPositionTest extends TestBase {
                         .shouldBeDetectedAs(new CipherActionFactory<>(CipherAction.Action.ENCRYPT))
                         .withMethodParameter(MethodMatcher.ANY)
                         .withMethodParameter(MethodMatcher.ANY)
-                        .receivesFollowedObject()
+                        .asReceiver()
                         .withMethodParameter(MethodMatcher.ANY)
                         .withMethodParameter(MethodMatcher.ANY)
                         .withMethodParameter(MethodMatcher.ANY)
@@ -162,7 +162,7 @@ class CxxFollowedObjectPositionTest extends TestBase {
                         .shouldBeDetectedAs(new ValueActionFactory<>("copy"))
                         .withMethodParameter(MethodMatcher.ANY)
                         .withMethodParameter(MethodMatcher.ANY)
-                        .receivesFollowedObject()
+                        .asReceiver()
                         .buildForContext(new CipherContext())
                         .withoutDependingDetectionRules();
 
@@ -185,7 +185,7 @@ class CxxFollowedObjectPositionTest extends TestBase {
                         .shouldBeDetectedAs(new ValueActionFactory<>("final"))
                         .withMethodParameter(MethodMatcher.ANY)
                         .withMethodParameter(MethodMatcher.ANY)
-                        .receivesFollowedObject()
+                        .asReceiver()
                         .buildForContext(new DigestContext())
                         .withoutDependingDetectionRules();
 

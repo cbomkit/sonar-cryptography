@@ -35,7 +35,7 @@ public class Parameter<T> {
     @Nullable private final String keywordName;
     private final boolean keywordOptional;
     @Nullable private final Function<T, Optional<T>> argumentSelector;
-    private final boolean receivesFollowedObject;
+    private final boolean receiver;
 
     protected Parameter(
             @Nonnull Class<? extends Parameter> type,
@@ -66,7 +66,7 @@ public class Parameter<T> {
             @Nullable String keywordName,
             boolean keywordOptional,
             @Nullable Function<T, Optional<T>> argumentSelector,
-            boolean receivesFollowedObject) {
+            boolean receiver) {
         this.type = type;
         this.parameterType = parameterType;
         this.index = index;
@@ -75,7 +75,7 @@ public class Parameter<T> {
         this.keywordName = keywordName;
         this.keywordOptional = keywordOptional;
         this.argumentSelector = argumentSelector;
-        this.receivesFollowedObject = receivesFollowedObject;
+        this.receiver = receiver;
     }
 
     public Parameter(
@@ -123,14 +123,14 @@ public class Parameter<T> {
                 false);
     }
 
-    /** A parameter that receives the object a parent rule follows into the call. */
+    /** A parameter that may be the receiver of the parent rule's object. */
     public Parameter(
             @Nonnull String parameterType,
             int index,
             boolean shouldMatchExactTypes,
             @Nullable String keywordName,
             boolean keywordOptional,
-            boolean receivesFollowedObject) {
+            boolean receiver) {
         this(
                 Parameter.class,
                 parameterType,
@@ -140,7 +140,7 @@ public class Parameter<T> {
                 keywordName,
                 keywordOptional,
                 null,
-                receivesFollowedObject);
+                receiver);
     }
 
     public boolean hasArgumentSelector() {
@@ -183,8 +183,8 @@ public class Parameter<T> {
         return keywordOptional;
     }
 
-    /** Whether a call is given the object a parent rule follows as this argument. */
-    public boolean receivesFollowedObject() {
-        return receivesFollowedObject;
+    /** Whether this argument is the receiver of the parent rule's object. */
+    public boolean isReceiver() {
+        return receiver;
     }
 }

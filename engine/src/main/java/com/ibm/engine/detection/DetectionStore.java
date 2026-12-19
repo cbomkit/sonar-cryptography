@@ -94,10 +94,10 @@ public class DetectionStore<R, T, S, P> implements IHookDetectionObserver<R, T, 
                     "This language does not support argument selectors in detection rules: "
                             + handler.getLanguageSupport().getClass().getSimpleName());
         }
-        if (detectionRule.followedObjectIndex().isPresent()
-                && !handler.getLanguageSupport().supportsFollowedObjectPosition()) {
+        if (detectionRule.receiverIndex().isPresent()
+                && !handler.getLanguageSupport().supportsReceiverParameters()) {
             throw new IllegalStateException(
-                    "This language does not support declaring the argument that receives a followed object: "
+                    "This language does not support receiver parameters in detection rules: "
                             + handler.getLanguageSupport().getClass().getSimpleName());
         }
     }

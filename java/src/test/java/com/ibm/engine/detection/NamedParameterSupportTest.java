@@ -71,7 +71,7 @@ class NamedParameterSupportTest {
     }
 
     @Test
-    void rejectsFollowedObjectPositionOnUnsupportedLanguage() {
+    void rejectsReceiverParameterOnUnsupportedLanguage() {
         IDetectionRule<Tree> rule =
                 new DetectionRuleBuilder<Tree>()
                         .createDetectionRule()
@@ -79,7 +79,7 @@ class NamedParameterSupportTest {
                         .forMethods("f")
                         .withMethodParameter("int")
                         .withMethodParameter("example.Bar")
-                        .receivesFollowedObject()
+                        .asReceiver()
                         .buildForContext(new PRNGContext())
                         .withoutDependingDetectionRules();
         JavaLanguageSupport javaSupport = new JavaLanguageSupport();
@@ -87,7 +87,7 @@ class NamedParameterSupportTest {
         assertThatThrownBy(
                         () -> new DetectionStore<>(0, rule, null, new Handler<>(javaSupport), null))
                 .isInstanceOf(IllegalStateException.class)
-                .hasMessageContaining("receives a followed object");
+                .hasMessageContaining("receiver parameters");
     }
 
     @Test

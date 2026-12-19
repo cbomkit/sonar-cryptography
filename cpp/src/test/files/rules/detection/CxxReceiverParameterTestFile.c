@@ -13,14 +13,14 @@ void cipher_passed_inline_second(EVP_CIPHER_CTX *ctx, unsigned char *key, unsign
 }
 
 void cipher_given_first(unsigned char *key, unsigned char *iv) {
-    // The rule declares the second argument, so the first is not followed.
+    // The rule declares the second argument as the receiver, so the first is not followed.
     const EVP_CIPHER *cipher = EVP_aes_256_gcm(); // Noncompliant {{(AuthenticatedEncryption) AES-256-GCM}}
     EVP_EncryptInit_ex(cipher, NULL, NULL, key, iv);
     EVP_EncryptInit_ex(EVP_aes_256_gcm(), NULL, NULL, key, iv); // Noncompliant {{(AuthenticatedEncryption) AES-256-GCM}}
 }
 
 void cipher_given_elsewhere(EVP_CIPHER_CTX *ctx, unsigned char *iv) {
-    // Nor is another argument, or a call that is not the whole declared argument.
+    // Nor is another argument, or a call that is not the whole receiver argument.
     const EVP_CIPHER *cipher = EVP_aes_256_gcm(); // Noncompliant {{(AuthenticatedEncryption) AES-256-GCM}}
     EVP_EncryptInit_ex(ctx, NULL, NULL, cipher, iv);
     EVP_EncryptInit_ex(ctx, NULL, NULL, EVP_aes_256_gcm(), iv); // Noncompliant {{(AuthenticatedEncryption) AES-256-GCM}}

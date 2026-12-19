@@ -66,8 +66,8 @@ public class CxxBaseMethodVisitor implements IBaseMethodVisitor<AstNode> {
     /**
      * A result that is not stored is a handle only to the call given it as its first argument, e.g.
      * {@code EVP_DigestInit_ex} in {@code EVP_DigestInit_ex(EVP_MD_CTX_new(), md, NULL)}, or as the
-     * argument the rule declares, e.g. {@code EVP_EncryptInit_ex} in {@code EVP_EncryptInit_ex(ctx,
-     * EVP_aes_256_gcm(), NULL, key, iv)}.
+     * argument the rule declares with {@code asReceiver()}, e.g. {@code EVP_EncryptInit_ex} in
+     * {@code EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), NULL, key, iv)}.
      */
     @Override
     public void visitReceiverCalls(@Nonnull AstNode method, @Nonnull AstNode receiver) {
@@ -76,9 +76,7 @@ public class CxxBaseMethodVisitor implements IBaseMethodVisitor<AstNode> {
             return;
         }
         final int position =
-                detectionEngine instanceof CxxDetectionEngine cxx
-                        ? cxx.followedObjectPosition()
-                        : 0;
+                detectionEngine instanceof CxxDetectionEngine cxx ? cxx.receiverPosition() : 0;
         CxxTreeUtils.getCallOnHandle(receiver, position).ifPresent(detectionEngine::run);
     }
 

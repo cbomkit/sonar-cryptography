@@ -44,9 +44,9 @@ public record DetectionRule<T>(
 
     @Nonnull
     @Override
-    public Optional<Integer> followedObjectIndex() {
+    public Optional<Integer> receiverIndex() {
         return parameters.stream()
-                .filter(Parameter::receivesFollowedObject)
+                .filter(Parameter::isReceiver)
                 .map(Parameter::getIndex)
                 .findFirst();
     }
