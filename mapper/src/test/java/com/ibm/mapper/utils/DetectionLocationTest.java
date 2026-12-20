@@ -28,8 +28,11 @@ import com.ibm.mapper.model.algorithms.RSA;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 class DetectionLocationTest {
@@ -64,7 +67,16 @@ class DetectionLocationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", ".", "..", "../input.bin", "data/../../input.bin"})
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Windows paths cannot end in a space")
+    @CsvSource({"' ', ' '", "'./ ', ' '", "'dir/ ', 'dir/ '"})
+    void preservesWhitespaceOnlyFileNames(String path, String expected) {
+        assertThat(new DetectionLocation(path).filePath()).isEqualTo(expected);
+        assertThat(new DetectionLocation(path, 1).filePath()).isEqualTo(expected);
+        assertThat(new DetectionLocation(path, 1, 0).filePath()).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", ".", "dir/..", "..", "../input.bin", "data/../../input.bin"})
     void rejectsPathsOutsideTheScanOrWithoutAFile(String path) {
         assertThatIllegalArgumentException().isThrownBy(() -> new DetectionLocation(path));
     }
