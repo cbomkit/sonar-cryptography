@@ -24,7 +24,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /** A digest, such as a signed content digest or a time-stamp message imprint. */
-public final class DigestMaterial extends AbstractCryptoMaterial {
+public final class DigestMaterial extends AbstractCryptographyMaterial {
     private DigestMaterial(@Nonnull Builder<DigestMaterial> builder) {
         super(builder, MessageDigest.class);
     }

@@ -23,7 +23,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /** A time-stamp token. Its message imprint and the digest covered by its signature are distinct. */
-public final class TokenMaterial extends AbstractCryptoMaterial {
+public final class TokenMaterial extends AbstractCryptographyMaterial {
     private TokenMaterial(@Nonnull Builder<TokenMaterial> builder) {
         super(builder, null);
     }

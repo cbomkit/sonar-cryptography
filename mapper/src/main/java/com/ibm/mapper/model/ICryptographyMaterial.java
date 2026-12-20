@@ -21,10 +21,10 @@ package com.ibm.mapper.model;
 
 /**
  * Marks an occurrence of cryptographic material, including keys, credentials, signatures, digests
- * and tokens. Use {@code node instanceof ICryptoMaterial} to find these nodes as a group. {@link
- * INode#is(Class)} still checks the exact kind, such as {@link PublicKey}.
+ * and tokens. Use {@code node instanceof ICryptographyMaterial} to find these nodes as a group.
+ * {@link INode#is(Class)} still checks the exact kind, such as {@link PublicKey}.
  *
  * <p>Algorithm parameters such as {@link SaltLength} describe a size without identifying an
  * occurrence of the material itself.
  */
-public interface ICryptoMaterial extends ILocatedNode {}
+public interface ICryptographyMaterial extends ILocatedNode {}

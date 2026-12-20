@@ -91,7 +91,7 @@ reports: Core 13.5.0's default Java types discard these fields on input.
 
 ## Signatures, digests and time stamps
 
-Use `node instanceof com.ibm.mapper.model.ICryptoMaterial` to find keys,
+Use `node instanceof com.ibm.mapper.model.ICryptographyMaterial` to find keys,
 credentials, signatures, digests and tokens. Use `node.is(SignatureMaterial.class)`
 to select an exact kind. Algorithm parameters such as `SaltLength` stay outside
 the interface even when CycloneDX reports them as material.

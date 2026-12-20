@@ -32,7 +32,7 @@ import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.utils.DetectionLocation;
 import org.junit.jupiter.api.Test;
 
-class CryptoMaterialTest {
+class CryptographyMaterialTest {
     private static final DetectionLocation LOCATION = new DetectionLocation("signed/doc.p7s");
 
     @Test
@@ -43,7 +43,7 @@ class CryptoMaterialTest {
         var token = TokenMaterial.builder(LOCATION).build();
 
         assertThat(signature.is(SignatureMaterial.class)).isTrue();
-        assertThat(signature.is(AbstractCryptoMaterial.class)).isFalse();
+        assertThat(signature.is(AbstractCryptographyMaterial.class)).isFalse();
         assertThat(signature.is(Signature.class)).isFalse();
         assertThat(signature.hasChildOfType(Signature.class)).containsSame(ecdsa);
         assertThat(digest.is(DigestMaterial.class)).isTrue();

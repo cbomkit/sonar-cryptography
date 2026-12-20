@@ -55,7 +55,7 @@ import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
-class CryptoMaterialTest {
+class CryptographyMaterialTest {
     private static final DetectionLocation DOC = new DetectionLocation("signed/doc.p7s");
     private static final DetectionLocation COPY = new DetectionLocation("copy/doc.p7s");
     private static final String MATERIAL = "/cryptoProperties/relatedCryptoMaterialProperties";

@@ -30,13 +30,13 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class ICryptoMaterialTest {
+class ICryptographyMaterialTest {
     private static final DetectionLocation LOCATION = new DetectionLocation("signed/doc.p7s");
 
     @Test
     void groupsMaterialOccurrencesWhilePreservingTheirConcreteKinds() {
         var credential = new Credential("API token", "config", 1);
-        List<ICryptoMaterial> materials =
+        List<ICryptographyMaterial> materials =
                 List.of(
                         new Key(new AES(LOCATION)),
                         new PublicKey(LOCATION, "DER"),
@@ -49,7 +49,7 @@ class ICryptoMaterialTest {
 
         assertThat(materials)
                 .allSatisfy(material -> {
-                    assertThat(material.is(ICryptoMaterial.class)).isFalse();
+                    assertThat(material.is(ICryptographyMaterial.class)).isFalse();
                     assertThat(material.is(material.getClass())).isTrue();
                     assertThat(material.getKind()).isEqualTo(material.getClass());
                     assertThat(material.deepCopy()).isInstanceOf(material.getClass());
@@ -71,6 +71,6 @@ class ICryptoMaterialTest {
                         new TagLength(128, LOCATION),
                         new Seed(128, LOCATION));
 
-        assertThat(nodes).noneMatch(ICryptoMaterial.class::isInstance);
+        assertThat(nodes).noneMatch(ICryptographyMaterial.class::isInstance);
     }
 }
