@@ -26,7 +26,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
 /** A signature found in a file, with an optional {@link Signature} algorithm. */
-public final class SignatureMaterial extends CryptoMaterial {
+public final class SignatureMaterial extends AbstractCryptoMaterial {
     private SignatureMaterial(@Nonnull Builder<SignatureMaterial> builder) {
         super(builder, Signature.class);
     }

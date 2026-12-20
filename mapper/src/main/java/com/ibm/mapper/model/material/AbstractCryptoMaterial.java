@@ -21,6 +21,7 @@ package com.ibm.mapper.model.material;
 
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.IAsset;
+import com.ibm.mapper.model.ICryptoMaterial;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.IProperty;
@@ -46,7 +47,7 @@ import javax.annotation.Nullable;
  * <p>All metadata is public in the report. Keep material bytes, digest values, signed content and
  * secrets out of the identity, format, properties and evidence.
  */
-public abstract sealed class CryptoMaterial implements IAsset
+public abstract sealed class AbstractCryptoMaterial implements IAsset, ICryptoMaterial
         permits SignatureMaterial, DigestMaterial, TokenMaterial {
     /** A relationship reported by the caller, without any assertion of verification. */
     public record Reference(@Nonnull String role, @Nonnull IAsset target) {}
@@ -60,7 +61,7 @@ public abstract sealed class CryptoMaterial implements IAsset
     @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
     @Nonnull private final List<Reference> references = new ArrayList<>();
 
-    CryptoMaterial(
+    AbstractCryptoMaterial(
             @Nonnull Builder<?> builder, @Nullable Class<? extends IPrimitive> algorithmKind) {
         this.uuid = UUID.randomUUID();
         this.location = builder.location;
@@ -73,7 +74,7 @@ public abstract sealed class CryptoMaterial implements IAsset
         }
     }
 
-    CryptoMaterial(@Nonnull CryptoMaterial source) {
+    AbstractCryptoMaterial(@Nonnull AbstractCryptoMaterial source) {
         this.uuid = source.uuid;
         this.location = source.location;
         this.identity = source.identity;
@@ -126,7 +127,7 @@ public abstract sealed class CryptoMaterial implements IAsset
     /** Copies the occurrence and its children, retaining references to the original targets. */
     @Nonnull
     @Override
-    public abstract CryptoMaterial deepCopy();
+    public abstract AbstractCryptoMaterial deepCopy();
 
     @Override
     public final void put(@Nonnull INode child) {
@@ -168,7 +169,7 @@ public abstract sealed class CryptoMaterial implements IAsset
 
     @Nonnull
     @Override
-    public Class<? extends CryptoMaterial> getKind() {
+    public Class<? extends AbstractCryptoMaterial> getKind() {
         return getClass();
     }
 
@@ -197,7 +198,7 @@ public abstract sealed class CryptoMaterial implements IAsset
 
     @Override
     public boolean equals(Object object) {
-        return object instanceof CryptoMaterial other && uuid.equals(other.uuid);
+        return object instanceof AbstractCryptoMaterial other && uuid.equals(other.uuid);
     }
 
     @Override
@@ -206,7 +207,7 @@ public abstract sealed class CryptoMaterial implements IAsset
     }
 
     /** Supply only facts known for this occurrence. */
-    public static final class Builder<T extends CryptoMaterial> {
+    public static final class Builder<T extends AbstractCryptoMaterial> {
         @Nonnull private final DetectionLocation location;
         @Nonnull private final Function<Builder<T>, T> factory;
         @Nullable private String identity;

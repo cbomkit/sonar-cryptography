@@ -43,7 +43,7 @@ class CryptoMaterialTest {
         var token = TokenMaterial.builder(LOCATION).build();
 
         assertThat(signature.is(SignatureMaterial.class)).isTrue();
-        assertThat(signature.is(CryptoMaterial.class)).isFalse();
+        assertThat(signature.is(AbstractCryptoMaterial.class)).isFalse();
         assertThat(signature.is(Signature.class)).isFalse();
         assertThat(signature.hasChildOfType(Signature.class)).containsSame(ecdsa);
         assertThat(digest.is(DigestMaterial.class)).isTrue();

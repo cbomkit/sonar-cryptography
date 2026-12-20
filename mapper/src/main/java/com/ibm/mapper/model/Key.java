@@ -28,7 +28,7 @@ import java.util.UUID;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public class Key implements IAsset, Cloneable {
+public class Key implements IAsset, ICryptoMaterial, Cloneable {
     @Nonnull protected Map<Class<? extends INode>, INode> children;
     @Nonnull protected final Class<? extends Key> kind;
     @Nonnull protected final DetectionLocation detectionLocation;

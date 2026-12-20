@@ -21,15 +21,26 @@ Eight types have no node: `signature`, `digest`, `token`, `ciphertext`,
 
 ## What does the model add?
 
+Use `com.ibm.mapper.model.ICryptoMaterial` to find occurrences of cryptographic
+material across the model. This marker extends `ILocatedNode`. `Key` and its
+subclasses, `Credential` and the new material classes implement it. Keys keep
+their `IAsset` properties. `Credential` stays a `Property` that records only
+the credential type and location. Algorithm parameters such as `SaltLength`
+remain outside the interface, even when the writer emits a material component
+for them.
+
 Give each new kind its own final class in `com.ibm.mapper.model.material`.
 Start with `SignatureMaterial`, `DigestMaterial` and `TokenMaterial` for CMS
-and RFC 3161. They extend an abstract `CryptoMaterial` that implements `IAsset`.
-The base class owns the common fields, child map, references and `deepCopy()`.
+and RFC 3161. They extend `AbstractCryptoMaterial`, which implements `IAsset`
+and `ICryptoMaterial`. The base class owns the common fields, child map,
+references and copying logic.
 
 Follow `Key` and `PublicKey`: `getKind()` returns the concrete material class
 and `is(kind)` checks exact equality. For a signature made with ECDSA:
 
 ```java
+boolean material = signature instanceof ICryptoMaterial;  // true
+signature.is(ICryptoMaterial.class);                      // false
 signature.is(SignatureMaterial.class);                    // true
 signature.is(Signature.class);                            // false
 signature.hasChildOfType(Signature.class).orElseThrow();  // the ECDSA algorithm
@@ -39,8 +50,9 @@ signature.hasChildOfType(Signature.class).orElseThrow();  // the ECDSA algorithm
 distinguishes a digest from the `functionality.Digest` operation and a salt
 from the `SaltLength` parameter.
 
-`CBOMOutputFile` handles the family with one `instanceof CryptoMaterial`
-branch. The related-material builder maps each class to its CycloneDX type.
+`CBOMOutputFile` handles the new kinds with one `instanceof AbstractCryptoMaterial`
+branch. Keys and credentials keep their existing registration and merging rules.
+The related-material builder maps each class to its CycloneDX type.
 All new kinds share component naming, registration, evidence, merging and link
 resolution. Adding a kind requires a class in `mapper` and a mapping in `output`.
 
@@ -228,7 +240,7 @@ scanner finds them.
 
 ## Alternatives considered
 
-- **One class with a `CryptoMaterial.Type` enum.** This saves a class per kind,
+- **One class with a material type enum.** This saves a class per kind,
   but `INode.is(Class)` and `hasChildOfType(Class)` cannot distinguish enum
   values. A parent that stores children by `getKind()` would give a signature
   and digest the same slot. Concrete kinds preserve the lookup contract.

@@ -46,7 +46,7 @@ import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.collections.CertificateChain;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Functionality;
-import com.ibm.mapper.model.material.CryptoMaterial;
+import com.ibm.mapper.model.material.AbstractCryptoMaterial;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.behavior.CryptoBehavior;
@@ -105,7 +105,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             createAlgorithmComponent(parentRef, algorithm);
         } else if (node instanceof Key key) {
             createKeyComponent(parentRef, key);
-        } else if (node instanceof CryptoMaterial material) {
+        } else if (node instanceof AbstractCryptoMaterial material) {
             createMaterialComponent(parentRef, material);
         } else if (node instanceof Certificate certificate) {
             createCertificateComponent(parentRef, certificate);
@@ -118,7 +118,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             createCipherSuiteComponent(parentRef, cipherSuite);
         } else if (node instanceof Configuration configuration) {
             createConfigurationComponent(parentRef, configuration);
-        } else if (node instanceof IProperty property && isRelatedCryptoMaterial(property)) {
+        } else if (node instanceof IProperty property && isReportedMaterialProperty(property)) {
             createRelatedCryptoMaterialComponent(parentRef, property);
         } else if (node instanceof ContextualEvidence evidence) {
             observeBehaviors(evidence);
@@ -254,7 +254,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                 .setSecuredBy(securedBy);
     }
 
-    private void createMaterialComponent(@Nullable String parentRef, @Nonnull CryptoMaterial node) {
+    private void createMaterialComponent(
+            @Nullable String parentRef, @Nonnull AbstractCryptoMaterial node) {
         final Component material = buildRelatedCryptoMaterial(node);
         // Resolve the algorithm before merging its single-valued reference. Each occurrence
         // contributes a dependency to the retained material, even if the references disagree.
@@ -270,12 +271,12 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                     .setAlgorithmRef(createAlgorithmComponent(ref, algorithm));
         }
         final Component kept = registry.register(parentRef, node, material);
-        for (CryptoMaterial.Reference reference : node.getReferences()) {
+        for (AbstractCryptoMaterial.Reference reference : node.getReferences()) {
             registry.observeReference(kept, reference.role(), reference.target());
         }
     }
 
-    private static boolean isRelatedCryptoMaterial(@Nonnull IProperty node) {
+    private static boolean isReportedMaterialProperty(@Nonnull IProperty node) {
         return node instanceof SaltLength
                 || node instanceof PasswordLength
                 || node instanceof InitializationVectorLength

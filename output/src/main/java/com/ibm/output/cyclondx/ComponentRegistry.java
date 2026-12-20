@@ -24,7 +24,7 @@ import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
-import com.ibm.mapper.model.material.CryptoMaterial;
+import com.ibm.mapper.model.material.AbstractCryptoMaterial;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import java.util.ArrayList;
@@ -105,7 +105,9 @@ final class ComponentRegistry {
                 components.merge(
                         id,
                         incoming,
-                        source instanceof CryptoMaterial ? merger::mergeMaterial : merger::merge);
+                        source instanceof AbstractCryptoMaterial
+                                ? merger::mergeMaterial
+                                : merger::merge);
         libraryRanges.observe(kept.getBomRef(), source.getDetectionContext());
         if (parentRef != null) {
             addDependency(parentRef, kept.getBomRef());
@@ -127,7 +129,7 @@ final class ComponentRegistry {
                             new Id(
                                     AssetType.CERTIFICATE,
                                     CertificateComponentBuilder.nameOf(certificate));
-                    case CryptoMaterial material ->
+                    case AbstractCryptoMaterial material ->
                             new Id(
                                     AssetType.RELATED_CRYPTO_MATERIAL,
                                     RelatedCryptoMaterialComponentBuilder.nameOf(material));
