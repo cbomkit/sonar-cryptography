@@ -52,7 +52,7 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `dcm4che` | [Network TLS](coverage/profiles/dcm4che.json) | 5.36.0 | 71.43% |
 | | `java-jwt` | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
 | | `jjwt` | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
-| | `nimbus-jose-jwt` | [JWS signing, verification and algorithm selection, JWE decryption](coverage/profiles/auth-nimbus-jose-jwt.json)[^nimbus] | 10.11 | 34.78% |
+| | `nimbus-jose-jwt` | [JWS signing, verification and algorithm selection, JWE decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 34.78% |
 | Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
 | | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.2.1 to 4.8.0 | 64.06% |
 | Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
@@ -65,8 +65,6 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | C/C++[^cpp-build] | `openssl` | [libcrypto cryptography](coverage/profiles/openssl-crypto.json)[^cpp-coverage] | 1.1.0 to 3.6.0 | 20.77% |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
-
-[^nimbus]: For `JWSObject.sign` and `SignedJWT.sign`, the scanner can identify ES256, ES256K, ES384 and ES512 from the header even with an injected `JWSSigner`. Ed25519 detection requires a visible signer or verifier constructor. The score cannot distinguish individual header values or track how a header or token reaches a call.
 
 [^go-build]: The default plugin includes Java, Python, and C#. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
 
