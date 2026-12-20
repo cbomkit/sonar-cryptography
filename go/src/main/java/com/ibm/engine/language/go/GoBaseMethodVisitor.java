@@ -28,6 +28,7 @@ import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import org.sonar.go.impl.BlockTreeImpl;
@@ -66,23 +67,29 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
 
     @Override
     public void visitReceiverCalls(@Nonnull Tree method, @Nonnull Tree receiver) {
-        if (method instanceof BlockTree block
-                && detectionEngine instanceof GoDetectionEngine go
-                && go.hasReceiverParameter()) {
-            detectionEngine.run(
-                    TraceSymbol.createFrom(new GoArgumentTrace.ReceiverSymbol(receiver)), block);
+        if (detectionEngine.isInitForVariable(receiver, traceSymbol)) {
+            visitMethodDefinition(method);
             return;
         }
-        if (!(receiver instanceof FunctionInvocationWIthIdentifiersTree source)) {
-            return;
-        }
-        if (traceSymbol.is(TraceSymbol.State.NO_SYMBOL)) {
+        // Inline results and reassigned variables need the exact producing expression.
+        Optional<Integer> index =
+                detectionEngine instanceof GoDetectionEngine go
+                        ? go.receiverIndex()
+                        : Optional.empty();
+        if (index.isPresent() && method instanceof BlockTree block) {
+            Tree source = GoArgumentTrace.receiverExpression(receiver);
+            visitBlock(
+                    block,
+                    candidate -> {
+                        if (GoArgumentTrace.receives(candidate, index.get(), source)) {
+                            detectionEngine.run(candidate);
+                        }
+                    });
+        } else if (traceSymbol.is(TraceSymbol.State.NO_SYMBOL)
+                && receiver instanceof FunctionInvocationWIthIdentifiersTree source) {
             for (var call = source.nextCall(); call != null; call = call.nextCall()) {
                 detectionEngine.run(call);
             }
-        } else if (method instanceof BlockTree block
-                && detectionEngine.isInitForVariable(source, traceSymbol)) {
-            detectionEngine.run(traceSymbol, block);
         }
     }
 
@@ -136,24 +143,26 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
             return;
         }
         BlockTree block;
-        Map<CompositeLiteralTree, Map<String, Tree>> fields;
+        Map<CompositeLiteralTree, GoStructTrace.Initialization> initializations;
         if (scope instanceof TopLevelTree file) {
             // Package initializers have no enclosing function block.
             block = new BlockTreeImpl(file.metaData(), file.declarations());
-            fields = Map.of();
+            initializations = Map.of();
         } else if (scope instanceof BlockTree local) {
             block = local;
-            fields = GoStructTrace.fieldsAtBlockEnd(block);
+            initializations = GoStructTrace.initializations(block);
         } else {
             return;
         }
         for (var literal : literals) {
-            var settings = fields.get(literal);
-            visit.accept(
-                    settings == null
-                            ? new CompositeLiteralWithBlockTree(literal, List.of(), block)
-                            : new CompositeLiteralWithBlockTree(
-                                    literal, List.of(), block, settings));
+            var init = initializations.get(literal);
+            if (init == null) {
+                visit.accept(new CompositeLiteralWithBlockTree(literal, List.of(), block));
+            } else {
+                List<IdentifierTree> ids =
+                        init.target() instanceof IdentifierTree id ? List.of(id) : List.of();
+                visit.accept(new CompositeLiteralWithBlockTree(literal, ids, block, init.fields()));
+            }
         }
     }
 

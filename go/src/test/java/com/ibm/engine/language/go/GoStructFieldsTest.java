@@ -115,6 +115,17 @@ class GoStructFieldsTest extends GoInventoryRule {
                     public void update(
                             @Nonnull Finding<GoCheck, Tree, Symbol, GoScanContext> finding) {
                         var store = finding.detectionStore();
+                        var engine =
+                                GoAggregator.getLanguageSupport()
+                                        .createDetectionEngineInstance(store);
+                        var expression = finding.getMarkerTree();
+                        var origin =
+                                engine.getAssignedSymbol(expression)
+                                        .map(symbol ->
+                                                engine.isInitForVariable(expression, symbol)
+                                                        ? "assigned"
+                                                        : "reassigned")
+                                        .orElse("inline");
                         var sizes =
                                 store
                                         .getChildrenForMethod()
@@ -123,8 +134,7 @@ class GoStructFieldsTest extends GoInventoryRule {
                                         .stream()
                                         .map(IValue::asString)
                                         .toList();
-                        store.getScanContext()
-                                .reportIssue(this, finding.getMarkerTree(), sizes.toString());
+                        store.getScanContext().reportIssue(this, expression, origin + " " + sizes);
                     }
                 });
     }

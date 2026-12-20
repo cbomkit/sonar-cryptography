@@ -104,8 +104,9 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         }
     }
 
-    boolean hasReceiverParameter() {
-        return detectionStore.getDetectionRule().receiverIndex().isPresent();
+    @Nonnull
+    Optional<Integer> receiverIndex() {
+        return detectionStore.getDetectionRule().receiverIndex();
     }
 
     @Nullable @Override
@@ -405,21 +406,18 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     @Nonnull
     @Override
     public Optional<TraceSymbol<Symbol>> getAssignedSymbol(@Nonnull Tree expression) {
-        // Try to get symbol from expression if it implements HasSymbol
         if (expression instanceof HasSymbol hasSymbol) {
-            Symbol symbol = hasSymbol.symbol();
-            if (symbol != null) {
-                return Optional.of(TraceSymbol.createFrom(symbol));
-            }
-        } else if (expression
-                instanceof
-                FunctionInvocationWIthIdentifiersTree functionInvocationWIthIdentifiersTree) {
-            for (IdentifierTree identifierTree :
-                    functionInvocationWIthIdentifiersTree.identifiers()) {
-                if ("error".equals(identifierTree.type()) || "_".equals(identifierTree.name())) {
-                    continue;
-                }
-                return Optional.ofNullable(identifierTree.symbol()).map(TraceSymbol::createFrom);
+            return Optional.ofNullable(hasSymbol.symbol()).map(TraceSymbol::createFrom);
+        }
+        List<IdentifierTree> identifiers =
+                switch (expression) {
+                    case FunctionInvocationWIthIdentifiersTree call -> call.identifiers();
+                    case CompositeLiteralWithBlockTree literal -> literal.identifiers();
+                    default -> List.of();
+                };
+        for (var id : identifiers) {
+            if (!"error".equals(id.type()) && !"_".equals(id.name())) {
+                return Optional.ofNullable(id.symbol()).map(TraceSymbol::createFrom);
             }
         }
         return Optional.empty();
@@ -465,13 +463,19 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     public boolean isInvocationOnVariable(
             Tree methodInvocation, @Nonnull TraceSymbol<Symbol> variableSymbol) {
         Symbol variable = variableSymbol.getSymbol();
-        var receiver = detectionStore.getDetectionRule().receiverIndex();
-        if (receiver.isPresent()) {
-            return methodInvocation instanceof FunctionInvocationWIthIdentifiersTree call
-                    && GoArgumentTrace.receives(call, receiver.get(), variable);
+        if (variable == null) {
+            return false;
         }
-        if (variable == null
-                || !(methodInvocation instanceof FunctionInvocationTree call)
+        var receiver = receiverIndex();
+        if (receiver.isPresent()) {
+            Tree value = variable.getSafeValue();
+            return value != null
+                    && GoArgumentTrace.receives(
+                            methodInvocation,
+                            receiver.get(),
+                            GoArgumentTrace.receiverExpression(value));
+        }
+        if (!(methodInvocation instanceof FunctionInvocationTree call)
                 || !(call.memberSelect() instanceof MemberSelectTree member)
                 || !(ExpressionUtils.skipParentheses(member.expression())
                         instanceof IdentifierTree owner)) {
@@ -495,8 +499,8 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         Symbol variable = variableSymbol.getSymbol();
         Tree value = variable == null ? null : variable.getSafeValue();
         return value != null
-                && newClass instanceof FunctionInvocationWIthIdentifiersTree call
-                && ExpressionUtils.skipParentheses(value) == call.invocation();
+                && GoArgumentTrace.receiverExpression(value)
+                        == GoArgumentTrace.receiverExpression(newClass);
     }
 
     /**
@@ -511,7 +515,8 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
         // Receiver rules follow uses of a result; parameter rules can trace its initializer.
         if (!traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
                 && !isInvocationOnVariable(functionInvocation, traceSymbol)
-                && !isInitForVariable(functionInvocation, traceSymbol)) {
+                && (receiverIndex().isPresent()
+                        || !isInitForVariable(functionInvocation, traceSymbol))) {
             return;
         }
         DetectionRule<Tree> detectionRule = emitDetectionAndGetRule(functionInvocation);

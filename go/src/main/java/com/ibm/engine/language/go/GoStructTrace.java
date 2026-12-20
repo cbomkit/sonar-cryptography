@@ -121,9 +121,12 @@ final class GoStructTrace {
                         value.fields));
     }
 
+    /** The first assignment of a literal and the settings written to that storage. */
+    record Initialization(@Nonnull Tree target, @Nonnull Map<String, Tree> fields) {}
+
     @Nonnull
-    static Map<CompositeLiteralTree, Map<String, Tree>> fieldsAtBlockEnd(@Nonnull BlockTree block) {
-        return new GoStructTrace().fieldsAfter(block.statementOrExpressions());
+    static Map<CompositeLiteralTree, Initialization> initializations(@Nonnull BlockTree block) {
+        return new GoStructTrace().initializations(block.statementOrExpressions());
     }
 
     /** Pointer aliases share the original field map, whereas a copy has its own. */
@@ -132,16 +135,16 @@ final class GoStructTrace {
             @Nonnull IdentifierTree argument,
             @Nonnull List<Tree> preceding) {
         GoStructTrace trace = new GoStructTrace();
-        var original = trace.fieldsAfter(preceding).get(source);
+        var original = trace.initializations(preceding).get(source);
         var target = trace.reference(argument).single();
-        return target != null && target.fields == original;
+        return original != null && target != null && target.fields == original.fields();
     }
 
     /** Keep the first storage initialized by each literal, up to its replacement. */
     @Nonnull
-    private Map<CompositeLiteralTree, Map<String, Tree>> fieldsAfter(
+    private Map<CompositeLiteralTree, Initialization> initializations(
             @Nonnull List<Tree> statements) {
-        Map<CompositeLiteralTree, Map<String, Tree>> fields = new IdentityHashMap<>();
+        Map<CompositeLiteralTree, Initialization> initializations = new IdentityHashMap<>();
         for (Tree statement : statements) {
             var assignment = visitStatement(statement);
             if (assignment == null) {
@@ -150,11 +153,12 @@ final class GoStructTrace {
             for (Tree target : assignment.targets()) {
                 Storage storage = reference(target).single();
                 if (storage != null && storage.literal != null) {
-                    fields.putIfAbsent(storage.literal, storage.fields);
+                    initializations.putIfAbsent(
+                            storage.literal, new Initialization(target, storage.fields));
                 }
             }
         }
-        return fields;
+        return initializations;
     }
 
     @Nullable private GoArgumentTrace.Assignment visitStatement(@Nonnull Tree statement) {

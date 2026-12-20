@@ -88,50 +88,43 @@ final class GoArgumentTrace {
         return producer(target, statements, use.blockTree());
     }
 
-    /** Inline results have no variable, and a reassigned variable can have several producers. */
-    static final class ReceiverSymbol extends Symbol {
-        @Nonnull private final Tree producer;
-
-        ReceiverSymbol(@Nonnull Tree producer) {
-            super("UNKNOWN");
-            this.producer = producer;
+    /** Compare the original Go nodes, including when a call takes the address of a struct. */
+    @Nonnull
+    static Tree receiverExpression(@Nonnull Tree expression) {
+        Tree value = ExpressionUtils.skipParentheses(expression);
+        if (value instanceof UnaryExpressionTree unary
+                && unary.operator() == UnaryExpressionTree.Operator.ADDRESS_OF) {
+            value = ExpressionUtils.skipParentheses(unary.operand());
         }
+        return switch (value) {
+            case CompositeLiteralWithBlockTree literal -> literal.compositeLiteralTree();
+            case FunctionInvocationWIthIdentifiersTree call -> call.invocation();
+            default -> value;
+        };
     }
 
     /** Only the declared argument may receive the traced object. */
-    static boolean receives(
-            @Nonnull FunctionInvocationWIthIdentifiersTree call,
-            int index,
-            @Nullable Symbol receiver) {
-        var arguments = call.arguments();
-        if (!(receiver instanceof ReceiverSymbol source)
-                || arguments == null
-                || index >= arguments.size()) {
+    static boolean receives(@Nonnull Tree candidate, int index, @Nonnull Tree source) {
+        if (!(candidate instanceof FunctionInvocationWIthIdentifiersTree call)
+                || call.arguments() == null
+                || index >= call.arguments().size()) {
             return false;
         }
-        Tree argument = ExpressionUtils.skipParentheses(arguments.get(index));
-        if (argument instanceof UnaryExpressionTree unary
-                && unary.operator() == UnaryExpressionTree.Operator.ADDRESS_OF) {
-            argument = ExpressionUtils.skipParentheses(unary.operand());
+        Tree argument = receiverExpression(call.arguments().get(index));
+        if (argument == source) {
+            return true;
         }
-        if (source.producer instanceof CompositeLiteralWithBlockTree literal) {
-            return argument == literal.compositeLiteralTree()
-                    || (argument instanceof IdentifierTree id
-                            && GoStructTrace.isReceiver(
-                                    literal.compositeLiteralTree(),
-                                    id,
-                                    preceding(id, call.blockTree())));
+        if (!(argument instanceof IdentifierTree id) || id.symbol() == null) {
+            return false;
         }
-        if (source.producer instanceof FunctionInvocationWIthIdentifiersTree factory) {
-            if (argument instanceof IdentifierTree id && id.symbol() != null) {
-                var producer =
-                        producer(id.symbol(), preceding(id, call.blockTree()), call.blockTree());
-                return producer.orElse(null) instanceof FunctionInvocationWIthIdentifiersTree result
-                        && result.invocation() == factory.invocation();
-            }
-            return argument == factory.invocation();
+        var statements = preceding(id, call.blockTree());
+        if (source instanceof CompositeLiteralTree literal) {
+            return GoStructTrace.isReceiver(literal, id, statements);
         }
-        return false;
+        return source instanceof FunctionInvocationTree
+                && producer(id.symbol(), statements, call.blockTree()).orElse(null)
+                        instanceof FunctionInvocationWIthIdentifiersTree result
+                && result.invocation() == source;
     }
 
     /** A field reads its right-hand side at the write, even when the struct is used much later. */
