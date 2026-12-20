@@ -23,6 +23,9 @@ import com.ibm.engine.detection.IType;
 import com.ibm.engine.detection.MatchContext;
 import com.ibm.engine.language.ILanguageTranslation;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
+import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.MethodDetectionRule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -44,10 +47,23 @@ import org.sonar.plugins.go.api.Tree;
  */
 public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
 
-    static final String CONSTRUCTOR = "<init>";
+    private static final String CONSTRUCTOR = "<init>";
 
     @Nonnull
     private static final Logger LOGGER = LoggerFactory.getLogger(GoLanguageTranslation.class);
+
+    @Nonnull
+    public static List<String> constructorTypes(@Nonnull IDetectionRule<Tree> rule) {
+        var matcher =
+                switch (rule) {
+                    case DetectionRule<Tree> detection -> detection.matchers();
+                    case MethodDetectionRule<Tree> method -> method.matchers();
+                    default -> null;
+                };
+        return matcher != null && matcher.getMethodNamesSerializable().contains(CONSTRUCTOR)
+                ? matcher.getInvokedObjectTypeStringsSerializable()
+                : List.of();
+    }
 
     @Nonnull
     @Override

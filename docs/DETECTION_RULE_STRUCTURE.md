@@ -93,12 +93,22 @@ In the tree of detected values, the values detected by these dependent detection
 
 At this point, you should have repeated all the steps starting from the `withMethodParameter` to here as many times as there are parameters in the function that you want to capture.
 
-### Go struct arguments
+### Go struct literals and arguments
 
-Attach a `forConstructor()` rule to the consuming parameter with `addDependingDetectionRules`.
-In that rule, use `withMethodParameter("MinVersion")` to name a struct field and
-`shouldBeDetectedAs(new ProtocolFactory<>())` to interpret its value. See
-[GoCryptoTLS](../go/src/main/java/com/ibm/plugin/rules/detection/gocrypto/GoCryptoTLS.java).
+Use `forConstructor()` to match a Go struct literal. Name each field with
+`withMethodParameter("MinVersion")` and interpret its value with a factory such as
+`shouldBeDetectedAs(new ProtocolFactory<>())`. A rule that declares fields matches when at
+least one of those fields is present.
+
+Include the constructor in `buildRules()` to report the configuration where it is built.
+This covers package initializers, returned literals and nested fields such as
+`http.Server.TLSConfig`. For a local variable, the adapter includes definite field writes
+in the same block up to the end of the block or replacement of the struct.
+
+Attach the constructor to a consuming parameter with `addDependingDetectionRules` to read
+the configuration at the call. [GoCryptoTLS](../go/src/main/java/com/ibm/plugin/rules/detection/gocrypto/GoCryptoTLS.java)
+uses both approaches. When a call produces a finding, it takes precedence over the standalone
+finding for that literal. Repeated calls with unchanged settings produce one finding.
 
 The Go adapter reads the fields at each call in the enclosing block. A write through a pointer
 alias updates the original, while a struct copy keeps the values it had when copied. An empty

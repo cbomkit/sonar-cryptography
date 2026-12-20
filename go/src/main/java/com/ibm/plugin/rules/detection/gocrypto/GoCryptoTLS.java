@@ -35,7 +35,8 @@ import org.sonar.plugins.go.api.Tree;
 /**
  * Detection rules for Go's crypto/tls package.
  *
- * <p>Detects usage of:
+ * <p>Reports configured {@code tls.Config} literals wherever they are built, including in HTTP
+ * servers, transports and helpers. The following calls also resolve the fields at each use:
  *
  * <ul>
  *   <li>tls.Dial(network, addr, config) - dials a TLS connection
@@ -45,10 +46,6 @@ import org.sonar.plugins.go.api.Tree;
  *   <li>tls.Server(conn, config) - creates a TLS server connection
  *   <li>tls.Client(conn, config) - creates a TLS client connection
  * </ul>
- *
- * <p>The *tls.Config parameter has depending detection rules for cipher suites
- * (GoCryptoTLSCipherSuites) and TLS versions (GoCryptoTLSVersions). When a cipher suite is
- * identified, the CipherSuiteMapper maps the IANA name to structured nodes.
  */
 @SuppressWarnings("java:S1192")
 @LibraryVersions(library = "go", platform = true, note = "every release")
@@ -151,6 +148,6 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(DIAL, DIAL_WITH_DIALER, LISTEN, NEW_LISTENER, SERVER, CLIENT);
+        return List.of(CONFIG, DIAL, DIAL_WITH_DIALER, LISTEN, NEW_LISTENER, SERVER, CLIENT);
     }
 }

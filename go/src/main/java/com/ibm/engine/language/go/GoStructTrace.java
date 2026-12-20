@@ -24,6 +24,7 @@ import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -33,6 +34,7 @@ import javax.annotation.Nullable;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.go.utils.ExpressionUtils;
 import org.sonar.go.utils.VariableHelper;
+import org.sonar.plugins.go.api.BlockTree;
 import org.sonar.plugins.go.api.CompositeLiteralTree;
 import org.sonar.plugins.go.api.IdentifierTree;
 import org.sonar.plugins.go.api.LoopTree;
@@ -41,21 +43,19 @@ import org.sonar.plugins.go.api.StarExpressionTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.UnaryExpressionTree;
 
-/** Replays local struct writes up to one argument use. Only pointer assignments share storage. */
+/** Replays local struct writes up to a use or the end of a block. Only pointers share storage. */
 final class GoStructTrace {
     @Nonnull private final Map<Symbol, Reference> bindings = new HashMap<>();
 
     /** A struct variable keeps its address when assigned a new value. */
     private static final class Storage {
         @Nullable private CompositeLiteralTree literal;
-        @Nonnull private final Map<String, Tree> fields = new HashMap<>();
+        @Nonnull private Map<String, Tree> fields = new HashMap<>();
 
         private void assign(@Nullable Storage source) {
             literal = source == null ? null : source.literal;
-            fields.clear();
-            if (source != null) {
-                fields.putAll(source.fields);
-            }
+            // Replacing a whole struct ends the previous literal's writes at this address.
+            fields = source == null ? new HashMap<>() : new HashMap<>(source.fields);
         }
     }
 
@@ -107,9 +107,7 @@ final class GoStructTrace {
             @Nonnull IdentifierWithBlockTree use, @Nonnull List<Tree> preceding) {
         GoStructTrace trace = new GoStructTrace();
         for (Tree statement : preceding) {
-            trace.visit(statement, true);
-            // A nested write can invalidate a setting but cannot establish a definite value.
-            statement.descendants().forEach(child -> trace.visit(child, false));
+            trace.visitStatement(statement);
         }
         Storage value = trace.reference(use.identifierTree()).single();
         if (value == null || value.literal == null) {
@@ -123,7 +121,37 @@ final class GoStructTrace {
                         value.fields));
     }
 
-    private void visit(@Nonnull Tree statement, boolean definite) {
+    /**
+     * Keep the first storage initialized by each literal. Its field map follows pointer writes,
+     * while a value copy or a replacement gets a separate map.
+     */
+    @Nonnull
+    static Map<CompositeLiteralTree, Map<String, Tree>> fieldsAtBlockEnd(@Nonnull BlockTree block) {
+        GoStructTrace trace = new GoStructTrace();
+        Map<CompositeLiteralTree, Map<String, Tree>> fields = new IdentityHashMap<>();
+        for (Tree statement : block.statementOrExpressions()) {
+            var assignment = trace.visitStatement(statement);
+            if (assignment == null) {
+                continue;
+            }
+            for (Tree target : assignment.targets()) {
+                Storage storage = trace.reference(target).single();
+                if (storage != null && storage.literal != null) {
+                    fields.putIfAbsent(storage.literal, storage.fields);
+                }
+            }
+        }
+        return fields;
+    }
+
+    @Nullable private GoArgumentTrace.Assignment visitStatement(@Nonnull Tree statement) {
+        var assignment = visit(statement, true);
+        // A nested write can invalidate a setting but cannot establish a definite value.
+        statement.descendants().forEach(child -> visit(child, false));
+        return assignment;
+    }
+
+    @Nullable private GoArgumentTrace.Assignment visit(@Nonnull Tree statement, boolean definite) {
         var assignment = GoArgumentTrace.assignmentOf(statement);
         if (assignment != null) {
             assign(assignment.targets(), assignment.values(), definite);
@@ -132,6 +160,7 @@ final class GoStructTrace {
                 bind(variable.identifier(), Reference.UNKNOWN, false);
             }
         }
+        return assignment;
     }
 
     private void assign(

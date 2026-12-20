@@ -34,6 +34,7 @@ import com.ibm.mapper.model.Version;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.plugin.TestBase;
+import com.ibm.plugin.rules.GoInventoryRule;
 import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -53,6 +54,16 @@ class GoCryptoTLSTest extends TestBase {
     }
 
     @Test
+    void reportsEachConfigAtItsLiteral() {
+        GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSCoverage.go", new GoInventoryRule());
+    }
+
+    @Test
+    void keepsLiteralsAndTheirSettingsSeparateAcrossScopesAndUses() {
+        GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSScopes.go", new GoInventoryRule());
+    }
+
+    @Test
     void capturesEachSettingOnceForLiteralAndAssignedConfigs() {
         GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSTestFile.go", this);
         String rsa = "TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256";
@@ -61,7 +72,13 @@ class GoCryptoTLSTest extends TestBase {
                         List.of("VersionTLS12"),
                         List.of(rsa, "TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256"));
         var bothBounds = new Settings(List.of("VersionTLS12", "VersionTLS12"), List.of(rsa));
-        assertThat(detected).containsExactly(singleBound, bothBounds, bothBounds);
+        assertThat(detected)
+                .containsExactly(
+                        singleBound,
+                        new Settings(List.of("VersionTLS13"), List.of()),
+                        bothBounds,
+                        bothBounds,
+                        bothBounds);
     }
 
     @Override
@@ -102,19 +119,24 @@ class GoCryptoTLSTest extends TestBase {
         // TLS
         INode tLSNode = nodes.get(0);
         assertThat(tLSNode.getKind()).isEqualTo(TLS.class);
-        assertThat(tLSNode.getChildren()).hasSize(2);
-        assertThat(tLSNode.asString()).isEqualTo("TLSv1.2");
+        String version = versions.contains("VersionTLS13") ? "1.3" : "1.2";
+        assertThat(tLSNode.getChildren()).hasSize(suites.isEmpty() ? 1 : 2);
+        assertThat(tLSNode.asString()).isEqualTo("TLSv" + version);
 
         // CipherSuiteCollection under TLS
         INode cipherSuiteCollectionNode = tLSNode.getChildren().get(CipherSuiteCollection.class);
-        assertThat(cipherSuiteCollectionNode).isNotNull();
-        assertThat(cipherSuiteCollectionNode.getChildren()).isEmpty();
-        assertThat(cipherSuiteCollectionNode.asString()).isEqualTo(suites.toString());
+        if (suites.isEmpty()) {
+            assertThat(cipherSuiteCollectionNode).isNull();
+        } else {
+            assertThat(cipherSuiteCollectionNode).isNotNull();
+            assertThat(cipherSuiteCollectionNode.getChildren()).isEmpty();
+            assertThat(cipherSuiteCollectionNode.asString()).isEqualTo(suites.toString());
+        }
 
         // Version under TLS
         INode versionNode = tLSNode.getChildren().get(Version.class);
         assertThat(versionNode).isNotNull();
         assertThat(versionNode.getChildren()).isEmpty();
-        assertThat(versionNode.asString()).isEqualTo("1.2");
+        assertThat(versionNode.asString()).isEqualTo(version);
     }
 }

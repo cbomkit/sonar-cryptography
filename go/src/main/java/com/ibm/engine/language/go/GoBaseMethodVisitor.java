@@ -21,13 +21,18 @@ package com.ibm.engine.language.go;
 
 import com.ibm.engine.detection.IBaseMethodVisitor;
 import com.ibm.engine.detection.IDetectionEngine;
+import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.detection.TraceSymbol;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
 import com.ibm.engine.language.go.tree.FunctionInvocationWIthIdentifiersTree;
 import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
+import org.sonar.go.impl.BlockTreeImpl;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.go.utils.ExpressionUtils;
 import org.sonar.plugins.go.api.AssignmentExpressionTree;
@@ -39,6 +44,7 @@ import org.sonar.plugins.go.api.IdentifierTree;
 import org.sonar.plugins.go.api.LeftRightHandSideTree;
 import org.sonar.plugins.go.api.MemberSelectTree;
 import org.sonar.plugins.go.api.ReturnTree;
+import org.sonar.plugins.go.api.TopLevelTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.VariableDeclarationTree;
 
@@ -117,8 +123,62 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
             @Nonnull Consumer<Tree> visit) {
         if (ExpressionUtils.skipParentheses(value) instanceof FunctionInvocationTree call) {
             visitChain(new FunctionInvocationWIthIdentifiersTree(call, assigned, block), visit);
-        } else if (value instanceof CompositeLiteralTree literal) {
-            visit.accept(new CompositeLiteralWithBlockTree(literal, assigned, block));
+        }
+    }
+
+    /** Visit nested literals even under address-of, call arguments and other struct fields. */
+    public static void visitLiterals(
+            @Nonnull Tree scope,
+            @Nonnull Set<String> typeNames,
+            @Nonnull Consumer<CompositeLiteralWithBlockTree> visit) {
+        List<CompositeLiteralTree> literals = new ArrayList<>();
+        collectLiterals(scope, typeNames, literals);
+        if (literals.isEmpty()) {
+            return;
+        }
+        BlockTree block;
+        Map<CompositeLiteralTree, Map<String, Tree>> fields;
+        if (scope instanceof TopLevelTree file) {
+            // Package initializers have no enclosing function block.
+            block = new BlockTreeImpl(file.metaData(), file.declarations());
+            fields = Map.of();
+        } else if (scope instanceof BlockTree local) {
+            block = local;
+            fields = GoStructTrace.fieldsAtBlockEnd(block);
+        } else {
+            return;
+        }
+        for (var literal : literals) {
+            var settings = fields.get(literal);
+            visit.accept(
+                    settings == null
+                            ? new CompositeLiteralWithBlockTree(literal, List.of(), block)
+                            : new CompositeLiteralWithBlockTree(
+                                    literal, List.of(), block, settings));
+        }
+    }
+
+    private static void collectLiterals(
+            Tree scope, Set<String> typeNames, List<CompositeLiteralTree> literals) {
+        for (Tree child : scope.children()) {
+            if (child instanceof BlockTree) {
+                // Sonar visits each nested block separately, with its own local bindings.
+                continue;
+            }
+            if (child instanceof CompositeLiteralTree literal) {
+                // Skip field tracing in unrelated blocks. The rule still checks the full import
+                // path.
+                Tree type =
+                        literal.type() instanceof MemberSelectTree member
+                                ? member.identifier()
+                                : literal.type();
+                if (type instanceof IdentifierTree id
+                        && (typeNames.contains(id.name())
+                                || typeNames.contains(MethodMatcher.ANY))) {
+                    literals.add(literal);
+                }
+            }
+            collectLiterals(child, typeNames, literals);
         }
     }
 

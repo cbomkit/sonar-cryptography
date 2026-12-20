@@ -14,7 +14,7 @@ func main() {
 		},
 	}
 
-	other := tls.Config{MinVersion: tls.VersionTLS13}
+	other := tls.Config{MinVersion: tls.VersionTLS13} // Noncompliant {{(TLS) TLSv1.3}}
 	_ = other
 	conn, err := tls.Dial("tcp", "example.com:443", &conf)
 	if err != nil {
@@ -37,4 +37,13 @@ func equivalentConfigs(addr string) {
 	cfg.MaxVersion = tls.VersionTLS12
 	cfg.CipherSuites = []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}
 	tls.Dial("tcp", addr, cfg)
+}
+
+func standalone() *tls.Config {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS10} // Noncompliant {{(TLS) TLSv1.2}}
+	alias := cfg
+	alias.MinVersion = tls.VersionTLS12
+	cfg.MaxVersion = tls.VersionTLS12
+	cfg.CipherSuites = []uint16{tls.TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256}
+	return cfg
 }
