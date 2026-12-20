@@ -30,12 +30,32 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.java.api.tree.Tree;
 
 /** A token's header selects the algorithm for the signer passed to its sign method. */
 @LibraryVersions(library = "nimbus-jose-jwt")
 public final class NimbusJws extends DetectionRuleSet<Tree> {
+
+    private static final Function<Tree, Optional<Tree>> HEADER_TRACE =
+            JavaArgumentTrace.builder(
+                    "com.nimbusds.jose.JWSHeader$Builder",
+                    "build",
+                    "type",
+                    "contentType",
+                    "criticalParams",
+                    "jwkURL",
+                    "jwk",
+                    "x509CertURL",
+                    "x509CertThumbprint",
+                    "x509CertSHA256Thumbprint",
+                    "x509CertChain",
+                    "keyID",
+                    "base64URLEncodePayload",
+                    "customParam",
+                    "customParams");
 
     private static final IDetectionRule<Tree> HEADER =
             new DetectionRuleBuilder<Tree>()
@@ -76,22 +96,7 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                     .forConstructor()
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWS"))
                     .withMethodParameter("com.nimbusds.jose.JWSHeader")
-                    .addDependingDetectionRules(
-                            List.of(HEADER),
-                            JavaArgumentTrace.builder(
-                                    "com.nimbusds.jose.JWSHeader$Builder",
-                                    "build",
-                                    "type",
-                                    "contentType",
-                                    "criticalParams",
-                                    "jwkURL",
-                                    "jwk",
-                                    "x509CertURL",
-                                    "x509CertThumbprint",
-                                    "x509CertSHA256Thumbprint",
-                                    "x509CertChain",
-                                    "keyID",
-                                    "base64URLEncodePayload"))
+                    .addDependingDetectionRules(List.of(HEADER), HEADER_TRACE)
                     .withMethodParameter("com.nimbusds.jose.Payload")
                     .buildForContext(new SignatureContext())
                     .withDependingDetectionRules(List.of(SIGN));
@@ -103,22 +108,7 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                     .forConstructor()
                     .shouldBeDetectedAs(new ValueActionFactory<>("JWS"))
                     .withMethodParameter("com.nimbusds.jose.JWSHeader")
-                    .addDependingDetectionRules(
-                            List.of(HEADER),
-                            JavaArgumentTrace.builder(
-                                    "com.nimbusds.jose.JWSHeader$Builder",
-                                    "build",
-                                    "type",
-                                    "contentType",
-                                    "criticalParams",
-                                    "jwkURL",
-                                    "jwk",
-                                    "x509CertURL",
-                                    "x509CertThumbprint",
-                                    "x509CertSHA256Thumbprint",
-                                    "x509CertChain",
-                                    "keyID",
-                                    "base64URLEncodePayload"))
+                    .addDependingDetectionRules(List.of(HEADER), HEADER_TRACE)
                     .withMethodParameter("com.nimbusds.jwt.JWTClaimsSet")
                     .buildForContext(new SignatureContext())
                     .withDependingDetectionRules(List.of(SIGN));
