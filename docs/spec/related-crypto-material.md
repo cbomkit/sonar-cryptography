@@ -4,98 +4,120 @@
 
 Issue: [#822](https://github.com/cbomkit/sonar-cryptography/issues/822)
 
-## Why add a material node?
+## Why add material nodes?
 
 File scanners such as the CBOMkit CLI decode cryptographic material that is
 neither a key nor a credential. A CMS `SignedData` holds one `SignerInfo` per
 signer. Each has a digest algorithm, a signature algorithm, a signer identifier
-and possibly an RFC 3161 time-stamp token, which has its own signer. The model has
-no node for any of these. A caller can add the algorithms, but can't say that
-they belong to a signature or which certificate's key made it.
+and possibly an RFC 3161 time-stamp token, which has its own signer. A caller
+can report the algorithms, but can't say that they belong to a particular
+signature or which certificate identifies its signer.
 [cbomkit/cbomkit#431](https://github.com/cbomkit/cbomkit/issues/431)
 
-CycloneDX 1.6 and 1.7 define 19 types of `related-crypto-material`. On `main`,
-the writer reports keys (`Key`), credentials (`Credential`) and the salt,
-password, IV and nonce lengths of an algorithm. `TagLength` hasn't been written
-since [#341](https://github.com/cbomkit/sonar-cryptography/pull/341), and `Seed`
-never was. Eight types have no node: `signature`, `digest`, `token`,
-`ciphertext`, `shared-secret`, `additional-data`, `other` and `unknown`.
-
-The writer fills only `type`, `size` and `format`, plus a public key's `value`
-and 1.7 `fingerprint`, and a key's `algorithmRef` and `securedBy`. A material
-component links only to algorithms. There is no way to state that a
-signature was made by the key in a certain certificate.
-
-The length nodes describe a parameter of an algorithm that code configures. A
-signature in a file is an instance with its own evidence and relationships.
-Mixing the two would make the parameter nodes carry references they never use.
+CycloneDX 1.6 and 1.7 define 19 types of `related-crypto-material`. The writer
+already reports keys, credentials and several algorithm parameters as material.
+Eight types have no node: `signature`, `digest`, `token`, `ciphertext`,
+`shared-secret`, `additional-data`, `other` and `unknown`.
 
 ## What does the model add?
 
-Add `com.ibm.mapper.model.CryptoMaterial`, an `IAsset` for material without a
-dedicated node. `CryptoMaterial.Type` has 13 values: `SIGNATURE`, `DIGEST`,
-`TOKEN`, `CIPHERTEXT`, `SHARED_SECRET`, `ADDITIONAL_DATA`, `SEED`, `SALT`,
-`NONCE`, `INITIALIZATION_VECTOR`, `TAG`, `OTHER` and `UNKNOWN`. Keys keep `Key`
-and its subclasses. Credentials and passwords found in files keep `Credential`.
-The length nodes keep describing how code configures an algorithm. A salt, nonce,
-IV, tag or seed found as a value in a file uses `CryptoMaterial`.
+Give each new kind its own final class in `com.ibm.mapper.model.material`.
+Start with `SignatureMaterial`, `DigestMaterial` and `TokenMaterial` for CMS
+and RFC 3161. They extend an abstract `CryptoMaterial` that implements `IAsset`.
+The base class owns the common fields, child map, references and `deepCopy()`.
+
+Follow `Key` and `PublicKey`: `getKind()` returns the concrete material class
+and `is(kind)` checks exact equality. For a signature made with ECDSA:
 
 ```java
-// Components are named per type, so a signature and its digest can share an identity.
-String signer = sha256Hex(signerInfo.getEncoded(ASN1Encoding.DER));
-var digest = CryptoMaterial.builder(CryptoMaterial.Type.DIGEST, location)
-        .identity(signer)
+signature.is(SignatureMaterial.class);                    // true
+signature.is(Signature.class);                            // false
+signature.hasChildOfType(Signature.class).orElseThrow();  // the ECDSA algorithm
+```
+
+`Signature` already denotes the algorithm primitive. The `Material` suffix also
+distinguishes a digest from the `functionality.Digest` operation and a salt
+from the `SaltLength` parameter.
+
+`CBOMOutputFile` handles the family with one `instanceof CryptoMaterial`
+branch. The related-material builder maps each class to its CycloneDX type.
+All new kinds share component naming, registration, evidence, merging and link
+resolution. Adding a kind requires a class in `mapper` and a mapping in `output`.
+
+### Example: a CMS signer
+
+```java
+// A signature and its digest can share an identifier because their kinds differ.
+String signerInfoId = sha256Hex(signerInfo.getEncoded(ASN1Encoding.DER));
+var digest = DigestMaterial.builder(location)
+        .identity(signerInfoId)
         .algorithm(sha512)
         .build();
-var signature = CryptoMaterial.builder(CryptoMaterial.Type.SIGNATURE, location)
-        .identity(signer)
+var signature = SignatureMaterial.builder(location)
+        .identity(signerInfoId)
         .format("CMS")
         .algorithm(ecdsaWithSha512)
         .build();
-signature.relate("digest", digest);
-signature.relate("signer", certificate);
+signature.addDigest(digest);
+signature.addSigner(certificate);
 output.add(List.of(certificate, digest, signature));
 ```
 
 | Field | Meaning |
 | --- | --- |
-| type | Required. Written as `relatedCryptoMaterialProperties.type`. |
+| kind | The concrete class determines `relatedCryptoMaterialProperties.type`, e.g. `SignatureMaterial` maps to `signature`. |
 | location | Required. Where this occurrence was found, written as its evidence. |
 | identity | Optional, supplied by the caller. Equal identities of the same type group occurrences into one component named `<type>@id:<identity>`. Without one, the component is named `<type>@<uuid>`. |
 | algorithm | Optional. The one algorithm that produced the material, written as a child like a key's algorithm. A token has none. |
 | size | Optional, in bits. Supply it only when the encoding fixes it, as for a digest. |
 | format | Optional label chosen by the scanner, such as `CMS`. Never read from the scanned file. |
 
-The node has no `value`. It can't carry signature bytes, digest values, signed
-content or secrets. The identity appears in the report. Derive it from the
-encoded structure, such as the DER `SignerInfo`, never from a secret or from
-the signed content alone, because a hash of low-entropy input lets a reader
-confirm a guess. Callers can add facts with `IAsset.addProperty`, for example
-the signer's issuer and serial number when no scanned certificate matches.
+Material nodes have no `value` field. The report exposes the identity, format,
+occurrence context and custom properties. Keep signature bytes, digest values,
+signed content and secrets out of all these fields. Use `IAsset.addProperty`
+only for approved facts such as a signer's issuer and serial number when no
+scanned certificate matches.
+
+The example groups identical DER encodings of `SignerInfo`. Adding a time stamp
+changes its unsigned attributes and therefore the identifier in this example.
+Callers that need to group copies across that change must select a stable
+identifier. Never derive it from a secret or the signed content alone. Omit
+it when no safe identifier is available.
 
 ### References
 
-`relate(String role, …)` has overloads for a `Certificate`, a `Key` and another
-`CryptoMaterial`. A role is a lower-camel-case word such as `signer`. Like
-certificate issuers ([#762](https://github.com/cbomkit/sonar-cryptography/issues/762)),
-references aren't children:
+The concrete classes express which targets are valid for each role:
+
+| Source | Method | 1.7 role |
+| --- | --- | --- |
+| `SignatureMaterial` | `addSigner(Certificate)` or `addSigner(Key)` | `signer` |
+| `SignatureMaterial` | `addDigest(DigestMaterial)` | `digest` |
+| `SignatureMaterial` | `addTimestamp(TokenMaterial)` | `timestamp` |
+| `TokenMaterial` | `addMessageImprint(DigestMaterial)` | `digest` |
+| `TokenMaterial` | `addSignature(SignatureMaterial)` | `signature` |
+
+These methods record a role and target in the shared base. As with
+[certificate issuers](https://github.com/cbomkit/sonar-cryptography/issues/762),
+references live outside the child map:
 
 - A node can refer to several assets of the same kind, such as two time-stamp tokens.
-- Cycles and self-references don't recurse in the writer or in `deepCopy()`.
-- `deepCopy()` keeps the references and the identity.
+- The writer and `deepCopy()` never traverse reference targets, so cycles are safe.
+- `deepCopy()` preserves the concrete kind, UUID and identity, copies the
+  algorithm and properties, and gives the copy its own collection of references
+  to the same targets.
 - The caller adds every asset to the report. A reference never adds its target.
   The writer drops a reference to an asset that was never added.
 
 A reference resolves to the component its target was merged into. That holds
 when the target is added before or after the material, and in another file.
 Certificates and other material resolve by component name, such as
-`certificate@id:<identity>`. A key resolves to the component it was written as,
-including a certificate's subject key that merged with an earlier copy of that
-certificate.
+`certificate@id:<identity>`. When registering a key, record which `bom-ref`
+the registry retained for its UUID. A later copy of a certificate may supply a
+fresh subject key that merges into the first key. Both UUIDs must then resolve
+to the retained component.
 
-The caller decides when a reference holds. A `signer` link says the signer
-identifier matched that certificate. It doesn't mean the signature verifies.
-Core doesn't verify signatures or time stamps.
+A `signer` link to a certificate says the caller matched the signer identifier
+to that certificate. Core does not verify signatures or time stamps.
 
 ## What does the report contain?
 
@@ -148,21 +170,70 @@ The document signature is written in 1.7 as follows. The references are shortene
 }
 ```
 
-A certificate-only bundle produces no material, so it stays distinguishable.
+A certificate-only bundle still reports the certificate and its public key.
+It adds no document signature, digest or time-stamp token.
 
-## What changes for existing users?
+## How do existing callers migrate?
 
-The change only adds to the API. No existing node or report changes unless a
-caller adds `CryptoMaterial`. Public builder interfaces gain only default
-methods, so external implementations still compile. Language rules, translators
-and enrichers are unchanged. Keys, credentials and the algorithm length nodes
-keep their output. Whether `TagLength` and `Seed` should be written again is a
-separate question.
+Existing callers keep their nodes and reports. The first release adds the three
+CMS material classes. It requires no changes to language rules, translators or
+enrichers. Any additions to public builder interfaces have default implementations.
+
+| Existing input | Output and migration |
+| --- | --- |
+| `Key`, `PublicKey`, `PrivateKey`, `SecretKey` | Keep their UUIDs, key metadata, algorithm and `securedBy` handling. `addSigner` accepts the existing key directly. |
+| `Credential` | Keep grouping by credential type, including passwords and API tokens. A time-stamp token uses `TokenMaterial`. |
+| `SaltLength`, `PasswordLength`, `InitializationVectorLength`, `NonceLength` | Keep emitting `salt`, `password`, `initialization-vector` and `nonce` with the size in bits, original evidence and parent dependency. Preserve the existing name prefixes `salt@`, `password@`, `iv@` and `nonce@`. |
+| `TagLength`, `Seed` | Keep them as parameters. Neither creates a component today. Changing that behavior would affect existing reports. |
+
+### Example: salt
+
+The Java, Go, Python and C# translators already produce `SaltLength`.
+`KeyDerivationFunction.getSalt()` reads the child under `SaltLength.class`
+and returns `Optional<SaltLength>`. Replacing the child would break that
+lookup. A length alone also gives no evidence that a scanner found a particular
+salt: `BLAKE2b` adds `SaltLength(128, …)` in its constructor.
+
+```java
+var kdf = new PBKDF2(location);
+kdf.put(new SaltLength(128, location));
+```
+
+In both versions this still produces one `salt@<uuid>` component for the
+parameter, with `type: salt`, `size: 128` and a dependency **from PBKDF2 to
+the salt**. PBKDF2 consumes the salt, so the salt has no `algorithmRef` to
+PBKDF2. Each length occurrence keeps its own component, even when sizes match.
+
+When a scanner needs to identify or reference a decoded salt, introduce
+`SaltMaterial`. For that observation the scanner supplies the following child
+in place of the direct `SaltLength`:
+
+```java
+var salt = SaltMaterial.builder(location).size(128).build();
+kdf.put(salt);
+```
+
+In that follow-up, reuse `SaltLength` as the optional size child of
+`SaltMaterial`. Keep the signature of `getSalt()`: look for the direct
+`SaltLength` first, then the length inside `SaltMaterial`. Callers that inspect
+the child map directly can find the new asset under `SaltMaterial.class`.
+Existing trees keep their original keys.
+
+The writer consumes the nested length as `size` and skips it during traversal.
+This yields one `salt` component with the same dependency direction. The
+scanner replaces any default length for that input when supplying the asset.
+Never infer a salt identity from its size or location. Apply the same rule to
+IVs and nonces. Tags and seeds can gain their own material classes when a
+scanner finds them.
 
 ## Alternatives considered
 
-- **One class per type.** `Signature` already names the primitive interface,
-  and 13 classes would repeat the same fields and need 13 writer branches.
+- **One class with a `CryptoMaterial.Type` enum.** This saves a class per kind,
+  but `INode.is(Class)` and `hasChildOfType(Class)` cannot distinguish enum
+  values. A parent that stores children by `getKind()` would give a signature
+  and digest the same slot. Concrete kinds preserve the lookup contract.
+- **Free-form roles.** `relate("digest", certificate)` would compile. Typed
+  methods catch that mistake and make supported relationships discoverable.
 - **Algorithms with occurrence context.** Reporting `ECDSA-SHA-512` at
   `doc.p7s` with `additionalContext` naming the signer needs no model change.
   It hides the signer link in text that policies can't follow, and the roles
@@ -186,21 +257,22 @@ separate question.
   alternative is no token component: the document signature would link to the
   token's signature with role `timestamp`, and that signature to the message
   imprint.
-- Should roles be free words or a closed enum? This proposal uses words, as the
-  1.7 schema does, and documents `signer`, `digest`, `signature` and `timestamp`.
-- Should the salt, nonce, IV, tag and seed types wait until a scanner finds such
-  values? Including them now keeps one node per CycloneDX type, but leaves two
-  ways to write the same type.
 
 ## How can the work be split?
 
 1. This ADR.
-2. `CryptoMaterial` in `mapper` with type, identity, size, format and algorithm,
-   written by `output` in 1.6 and 1.7. Tests cover merging, conflicts, absent
-   fields and schema validation.
-3. References to certificates, keys and material, written as dependencies and
-   1.7 `relatedCryptographicAssets`. Tests cover late targets, merged targets,
-   cycles, `deepCopy()` and dropped references.
+2. Add the common base and three concrete kinds in `mapper`, with one writer in
+   `output`. Test exact kind checks, child lookup, same identity across different
+   kinds, conflicts, absent fields and both schemas. Check the existing salt,
+   password, IV, nonce, credential and key reports in both versions.
+3. Add typed references. Test the six components above and a certificate-only
+   control. Check every dependency, 1.7 role and target, and the absence of
+   `value` on new material. Cover multiple tokens, merged occurrences with
+   different links, late and merged targets, cycles, `deepCopy()` and dropped
+   references.
 4. A release, then cbomkit/cbomkit#431 for CMS signers and RFC 3161 tokens.
    [cbomkit/cbomkit#460](https://github.com/cbomkit/cbomkit/issues/460) reuses
-   the node for JAR, OpenPGP, Authenticode and image signatures.
+   these nodes for JAR, OpenPGP, Authenticode and image signatures.
+5. Add other material kinds as scanners need them. For `SaltMaterial`, check
+   `getSalt()` with direct, nested and absent lengths. Verify one component per
+   salt and separate components for independent salts of the same size.
