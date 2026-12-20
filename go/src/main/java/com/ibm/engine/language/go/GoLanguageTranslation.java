@@ -53,7 +53,7 @@ public final class GoLanguageTranslation implements ILanguageTranslation<Tree> {
     private static final Logger LOGGER = LoggerFactory.getLogger(GoLanguageTranslation.class);
 
     @Nonnull
-    public static List<String> constructorTypes(@Nonnull IDetectionRule<Tree> rule) {
+    static List<String> constructorTypes(@Nonnull IDetectionRule<Tree> rule) {
         var matcher =
                 switch (rule) {
                     case DetectionRule<Tree> detection -> detection.matchers();

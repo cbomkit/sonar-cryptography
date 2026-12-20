@@ -20,11 +20,8 @@
 package com.ibm.plugin.rules.detection;
 
 import com.ibm.engine.detection.Finding;
-import com.ibm.engine.language.go.GoBaseMethodVisitor;
-import com.ibm.engine.language.go.GoLanguageTranslation;
+import com.ibm.engine.language.go.GoRootVisitor;
 import com.ibm.engine.language.go.GoScanContext;
-import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
-import com.ibm.engine.rule.DetectionRule;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.INode;
@@ -34,18 +31,11 @@ import com.ibm.plugin.translation.GoTranslationProcess;
 import com.ibm.plugin.translation.reorganizer.GoReorganizerRules;
 import com.ibm.rules.IReportableDetectionRule;
 import com.ibm.rules.issue.Issue;
-import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.function.BiConsumer;
 import javax.annotation.Nonnull;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.plugins.go.api.BlockTree;
-import org.sonar.plugins.go.api.CompositeLiteralTree;
 import org.sonar.plugins.go.api.TopLevelTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.CheckContext;
@@ -80,81 +70,17 @@ public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetecti
 
     @Override
     public void initialize(@Nonnull InitContext init) {
-        List<IDetectionRule<Tree>> calls = new ArrayList<>();
-        List<IDetectionRule<Tree>> constructors = new ArrayList<>();
-        Set<String> typeNames = new HashSet<>();
-        for (var rule : detectionRules) {
-            var types = GoLanguageTranslation.constructorTypes(rule);
-            if (types.isEmpty()) {
-                calls.add(rule);
-            } else {
-                constructors.add(rule);
-                types.forEach(type -> typeNames.add(type.substring(type.lastIndexOf('.') + 1)));
-            }
-        }
-
-        BiConsumer<CheckContext, Tree> analyzeScope =
-                (ctx, tree) -> {
-                    var scope = new Scope(ctx);
-                    if (tree instanceof BlockTree block) {
-                        GoBaseMethodVisitor.visitBlock(block, call -> scope.analyze(call, calls));
-                    }
-                    if (!constructors.isEmpty()) {
-                        GoBaseMethodVisitor.visitLiterals(
-                                tree, typeNames, literal -> scope.analyze(literal, constructors));
-                    }
-                };
-        init.register(BlockTree.class, analyzeScope::accept);
-        if (!constructors.isEmpty()) {
-            init.register(TopLevelTree.class, analyzeScope::accept);
+        var visitor = new GoRootVisitor(detectionRules);
+        init.register(BlockTree.class, (ctx, block) -> analyzeScope(ctx, block, visitor));
+        if (visitor.hasConstructors()) {
+            init.register(TopLevelTree.class, (ctx, file) -> analyzeScope(ctx, file, visitor));
         }
     }
 
-    private record StructSite(CompositeLiteralTree literal, IDetectionRule<Tree> rule) {}
-
-    /** A use-site snapshot takes precedence over the same literal's final fields. */
-    private final class Scope {
-        private final GoScanContext context;
-        private final Map<StructSite, Set<List<Tree>>> consumed = new HashMap<>();
-
-        private Scope(CheckContext ctx) {
-            context = new GoScanContext(ctx, projectDirectory());
-        }
-
-        private void analyze(Tree tree, List<IDetectionRule<Tree>> rules) {
-            for (var rule : rules) {
-                if (tree instanceof CompositeLiteralWithBlockTree literal
-                        && consumed.containsKey(
-                                new StructSite(literal.compositeLiteralTree(), rule))) {
-                    continue;
-                }
-                // Two calls to the same factory must not share a root store.
-                var executive =
-                        GoAggregator.getLanguageSupport()
-                                .createDetectionExecutive(tree, rule, context);
-                executive.subscribe(this::report);
-                executive.start();
-            }
-        }
-
-        private void report(Finding<GoCheck, Tree, Symbol, GoScanContext> finding) {
-            if (finding.getMarkerTree() instanceof CompositeLiteralWithBlockTree argument) {
-                var rule = finding.detectionStore().getDetectionRule();
-                var site = new StructSite(argument.compositeLiteralTree(), rule);
-                // Repeated uses only add evidence when a field the rule reads has changed.
-                List<Tree> fields =
-                        rule instanceof DetectionRule<Tree> detection
-                                ? detection.parameters().stream()
-                                        .map(parameter ->
-                                                argument.fields().get(parameter.getParameterType()))
-                                        .toList()
-                                : List.of();
-                if (!consumed.computeIfAbsent(site, ignored -> new HashSet<>()).add(fields)) {
-                    return;
-                }
-            }
-            update(finding);
-        }
+    private void analyzeScope(
+            @Nonnull CheckContext ctx, @Nonnull Tree scope, @Nonnull GoRootVisitor visitor) {
+        GoScanContext scanContext = new GoScanContext(ctx, projectDirectory());
+        visitor.visit(scope, scanContext, GoAggregator.getLanguageSupport(), this::update);
     }
 
     /**

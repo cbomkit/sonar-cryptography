@@ -127,7 +127,7 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
     }
 
     /** Visit nested literals even under address-of, call arguments and other struct fields. */
-    public static void visitLiterals(
+    static void visitLiterals(
             @Nonnull Tree scope,
             @Nonnull Set<String> typeNames,
             @Nonnull Consumer<CompositeLiteralWithBlockTree> visit) {
