@@ -1,0 +1,13 @@
+{
+  "$comment": "Producer-only interface. The example service terminates TLS outside the C/C++ fixture.",
+  "producer": {"name": "Profile check fixture", "timestamp": "2026-12-20T00:00:00Z"},
+  "absent": {"management-interface": "not-applicable-to-subject"},
+  "interfaces": [{
+    "bom-ref": "fixture-api",
+    "name": "Example API",
+    "interfaceType": "service",
+    "protocol": "TLS",
+    "protocolVersion": "1.3",
+    "endpointRoles": {"server": "fixture proxy", "client": "API consumer"}
+  }]
+}

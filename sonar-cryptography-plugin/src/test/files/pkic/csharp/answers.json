@@ -1,0 +1,12 @@
+{
+  "$comment": "The example client uses the HttpClientHandler in ProfileCheckFixture.cs for a partner API.",
+  "producer": {"name": "Profile check fixture", "timestamp": "2026-12-20T00:00:00Z"},
+  "absent": {"management-interface": "not-applicable-to-subject"},
+  "interfaces": [{
+    "bom-ref": "partner-api",
+    "name": "Partner connection",
+    "interfaceType": "interconnect",
+    "scannerElement": "TLSv1.3",
+    "endpointRoles": {"client": "fixture", "server": "partner API"}
+  }]
+}

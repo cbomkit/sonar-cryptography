@@ -1,0 +1,12 @@
+{
+  "$comment": "Test producer for the shared output. The TLS version comes from the protocol component.",
+  "producer": {"name": "Profile check fixture", "timestamp": "2026-12-20T00:00:00Z"},
+  "absent": {"management-interface": "not-applicable-to-subject"},
+  "interfaces": [{
+    "bom-ref": "fixture-api",
+    "name": "Example API",
+    "interfaceType": "service",
+    "scannerElement": "TLSv1.3",
+    "endpointRoles": {"server": "fixture", "client": "API consumer"}
+  }]
+}
