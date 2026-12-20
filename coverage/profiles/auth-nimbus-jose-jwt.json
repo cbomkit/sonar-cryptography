@@ -21,25 +21,33 @@
   },
   "explicitTypes": {
     "com.nimbusds.jose.JWSObject": {"family": "Token signatures", "methodsOnly": true, "methods": ["sign", "verify"], "reason": "JWS signing and verification"},
+    "com.nimbusds.jose.JWSObjectJSON": {"family": "Token signatures", "methodsOnly": true, "methods": ["sign"], "reason": "Signing a JSON-serialized JWS with or without an unprotected header"},
     "com.nimbusds.jose.JWSObjectJSON$Signature": {"family": "Token signatures", "methodsOnly": true, "methods": ["verify"], "reason": "Verification of one signature in a JSON-serialized JWS"},
     "com.nimbusds.jwt.SignedJWT": {"family": "Token signatures", "methodsOnly": true, "methods": ["sign", "verify"], "reason": "JWT signing and verification inherited from JWSObject"},
+    "com.nimbusds.jose.JWSSigner": {"family": "Token signatures", "methodsOnly": true, "methods": ["sign"], "reason": "Direct signing with a JWS header and signing input"},
+    "com.nimbusds.jose.JWSVerifier": {"family": "Token signatures", "methodsOnly": true, "methods": ["verify"], "reason": "Direct verification with a JWS header, signing input and signature"},
+    "com.nimbusds.jose.JWSAlgorithm": {"family": "Signature algorithm", "methodsOnly": true, "methods": ["parse"], "reason": "Selects a JWS algorithm by name"},
     "com.nimbusds.jose.crypto.ECDSASigner": {"family": "Signature algorithm", "reason": "Selects ECDSA for signing"},
     "com.nimbusds.jose.crypto.ECDSAVerifier": {"family": "Signature algorithm", "reason": "Selects ECDSA for verification"},
     "com.nimbusds.jose.crypto.Ed25519Signer": {"family": "Signature algorithm", "reason": "Selects Ed25519 for signing"},
     "com.nimbusds.jose.crypto.Ed25519Verifier": {"family": "Signature algorithm", "reason": "Selects Ed25519 for verification"},
+    "com.nimbusds.jose.crypto.RSASSASigner": {"family": "Signature algorithm", "reason": "Selects RSA PKCS#1 v1.5 or RSA-PSS for signing"},
+    "com.nimbusds.jose.crypto.RSASSAVerifier": {"family": "Signature algorithm", "reason": "Selects RSA PKCS#1 v1.5 or RSA-PSS for verification"},
+    "com.nimbusds.jose.crypto.MACSigner": {"family": "Signature algorithm", "reason": "Selects HMAC for signing"},
+    "com.nimbusds.jose.crypto.MACVerifier": {"family": "Signature algorithm", "reason": "Selects HMAC for verification"},
     "com.nimbusds.jose.JWEObject": {"family": "Token decryption", "methodsOnly": true, "methods": ["decrypt"], "reason": "JWE decryption"},
     "com.nimbusds.jwt.EncryptedJWT": {"family": "Token decryption", "methodsOnly": true, "methods": ["decrypt"], "reason": "Encrypted JWT decryption"}
   },
   "factoryMethods": [],
   "supportingContracts": [],
-  "excludedTypes": {
-    "com.nimbusds.jose.JWSObjectJSON": "Container for JSON-serialized signatures; each Signature entry counts separately"
-  },
+  "excludedTypes": {},
   "notes": [
     "The detector's auth group spans several SDKs; this profile measures the Nimbus JOSE + JWT artifact only.",
     "Each token type counts through its signing, verification or decryption methods, including inherited overloads.",
-    "The JWT authentication rule matches verify even when the signature algorithm is unknown. This profile measures the ECDSA and Ed25519 signer and verifier constructors separately.",
-    "ECDSASigner constructors are matched through sign on a constructed JWSObject or SignedJWT. Its header selects the curve and digest for ES256, ES256K, ES384 or ES512. ECDSAVerifier constructors report ECDSA without a curve or digest.",
+    "The JWT authentication rule matches verify even when the signature algorithm is unknown. Signer and verifier constructors count separately.",
+    "ECDSASigner constructors are matched through sign on a constructed JWSObject or SignedJWT. Its ES256, ES256K, ES384 or ES512 header identifies ECDSA even with an injected signer. ECDSAVerifier constructors report ECDSA without a curve or digest.",
+    "Cribrate cannot score individual JWSAlgorithm constants. With an injected JWSSigner, Ed25519, RS256/384/512, PS256/384/512 and HS256/384/512 headers remain undetected. Ed25519Signer constructor coverage does not imply header support.",
+    "Entry point matches cannot test data flow. The rules miss headers supplied through fields or factory methods and sign calls through token aliases.",
     "Nimbus OpenID Connect validators ship in com.nimbusds:oauth2-oidc-sdk and need a separate profile."
   ]
 }
