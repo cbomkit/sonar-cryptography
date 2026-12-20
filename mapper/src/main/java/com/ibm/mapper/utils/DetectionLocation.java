@@ -107,7 +107,7 @@ public record DetectionLocation(
     private static String scanRelativePath(@Nonnull String relativePath) {
         // Keep file evidence inside the logical scan root without accessing the filesystem.
         Path path = Path.of(relativePath).normalize();
-        if (path.getRoot() != null || path.startsWith("..") || path.toString().isBlank()) {
+        if (path.getRoot() != null || path.startsWith("..") || path.toString().isEmpty()) {
             throw new IllegalArgumentException("Expected a file path relative to the scan root");
         }
 
