@@ -93,17 +93,39 @@ In the tree of detected values, the values detected by these dependent detection
 
 At this point, you should have repeated all the steps starting from the `withMethodParameter` to here as many times as there are parameters in the function that you want to capture.
 
-### Go struct arguments
+### Go struct literals and arguments
 
-Attach a `forConstructor()` rule to the consuming parameter with `addDependingDetectionRules`.
-In that rule, use `withMethodParameter("MinVersion")` to name a struct field and
-`shouldBeDetectedAs(new ProtocolFactory<>())` to interpret its value. See
-[GoCryptoTLS](../go/src/main/java/com/ibm/plugin/rules/detection/gocrypto/GoCryptoTLS.java).
+Use `forConstructor()` to match a Go struct literal. Name each field with
+`withMethodParameter("MinVersion")` and interpret its value with a factory such as
+`shouldBeDetectedAs(new ProtocolFactory<>())`. A rule that declares fields matches when at
+least one of those fields is present.
 
-The Go adapter reads the fields at each call in the enclosing block. A write through a pointer
-alias updates the original, while a struct copy keeps the values it had when copied. An empty
-literal can match once a declared field is set. A conditional write, an ambiguous alias write
-or an unresolved overwrite leaves the affected field unknown until a definite write replaces it.
+Choose the entry rule according to what the finding reports.
+[GoCryptoTLS](../go/src/main/java/com/ibm/plugin/rules/detection/gocrypto/GoCryptoTLS.java)
+registers only `tls.Config` in `buildRules()`. This covers package initializers, return values,
+inline arguments and nested fields such as `http.Server.TLSConfig`.
+
+To follow a struct or factory result into a function, attach the function to the producer with
+`withDependingDetectionRules` and mark the argument that receives it with `asReceiver()`.
+For example, `tls.Dial` receives the config third, while `tls.Client` receives it second.
+The adapter checks that argument against the producer, including inline literals, `&cfg` and
+pointer aliases in the same block. Each matched operation belongs to the constructor's
+finding. See [GoStructFieldsTest](../go/src/test/java/com/ibm/engine/language/go/GoStructFieldsTest.java)
+for a function that takes two arguments of the same type.
+
+For a local struct, the constructor rule includes definite field writes in the same block
+until the struct is replaced or the block ends. It reports the literal once, even when
+several calls use the struct.
+
+When a call reports an asset of its own and the struct supplies details, register the call
+and attach the constructor to its parameter with `addDependingDetectionRules`. The argument
+trace reads the fields at that call. Register the constructor separately only if it represents
+an independent finding.
+
+A write through a pointer alias updates the original, while a struct copy keeps the values
+it had when copied. An empty literal can match once a declared field is set. A conditional
+write, an ambiguous alias write or an unresolved overwrite leaves the affected field unknown
+until a definite write replaces it.
 See [GoStructFieldsTest](../go/src/test/java/com/ibm/engine/language/go/GoStructFieldsTest.java).
 
 ### Named method parameters
@@ -276,8 +298,8 @@ unstored result such as `EVP_aes_256_gcm()`. The call matches only if the object
 it does not match if the object is the first argument or if a member function is called on it. This
 keeps `EVP_CIPHER_CTX_copy(out, in)` apart from a call on `out`. `asReceiver()` comes directly
 after the parameter's declaration, so that parameter neither captures a value nor has depending
-rules. A rule has at most one receiver parameter, and only C/C++ supports it: other languages
-reject the rule when the detection store is created. See
+rules. A rule has at most one receiver parameter. C/C++ and Go support this declaration;
+other languages reject the rule when the detection store is created. See
 [CxxReceiverParameterTest](../cpp/src/test/java/com/ibm/plugin/rules/detection/CxxReceiverParameterTest.java).
 
 Then, `buildForContext(DetectionContext detectionValueContext)` defines the detection context ([`DetectionContext`](../engine/src/main/java/com/ibm/engine/model/context/DetectionContext.java)) for all the detected values of your rule (but detections from dependent rules have their own context).

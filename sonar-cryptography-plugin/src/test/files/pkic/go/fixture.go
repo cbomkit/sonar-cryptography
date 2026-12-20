@@ -5,13 +5,13 @@ import (
 	"crypto/cipher"
 	"crypto/sha256"
 	"crypto/tls"
+	"net/http"
 )
 
-func dial() (*tls.Conn, error) {
-	conf := tls.Config{
-		MinVersion: tls.VersionTLS13,
+func server() *http.Server {
+	return &http.Server{
+		TLSConfig: &tls.Config{MinVersion: tls.VersionTLS13},
 	}
-	return tls.Dial("tcp", "example.com:443", &conf)
 }
 
 func seal(key, nonce, plaintext []byte) []byte {
