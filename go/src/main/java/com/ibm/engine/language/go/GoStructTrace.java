@@ -25,7 +25,6 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -37,7 +36,6 @@ import org.sonar.go.utils.ExpressionUtils;
 import org.sonar.go.utils.VariableHelper;
 import org.sonar.plugins.go.api.BlockTree;
 import org.sonar.plugins.go.api.CompositeLiteralTree;
-import org.sonar.plugins.go.api.FunctionInvocationTree;
 import org.sonar.plugins.go.api.IdentifierTree;
 import org.sonar.plugins.go.api.LoopTree;
 import org.sonar.plugins.go.api.MemberSelectTree;
@@ -124,23 +122,14 @@ final class GoStructTrace {
     }
 
     /**
-     * A local's original field map follows writes until replacement. Calls see immutable copies.
+     * Keep the first storage initialized by each literal. Its field map follows pointer writes,
+     * while a value copy or a replacement gets a separate map.
      */
-    record Fields(Map<String, Tree> atBlockEnd, Set<Map<String, Tree>> atCalls) {
-        Fields(Map<String, Tree> atBlockEnd) {
-            this(atBlockEnd, new LinkedHashSet<>());
-        }
-    }
-
     @Nonnull
-    static Map<CompositeLiteralTree, Fields> fieldsIn(@Nonnull BlockTree block) {
+    static Map<CompositeLiteralTree, Map<String, Tree>> fieldsAtBlockEnd(@Nonnull BlockTree block) {
         GoStructTrace trace = new GoStructTrace();
-        Map<CompositeLiteralTree, Fields> fields = new IdentityHashMap<>();
+        Map<CompositeLiteralTree, Map<String, Tree>> fields = new IdentityHashMap<>();
         for (Tree statement : block.statementOrExpressions()) {
-            // Arguments are evaluated before assigning the results of a call.
-            if (!fields.isEmpty()) {
-                trace.captureArguments(statement, fields);
-            }
             var assignment = trace.visitStatement(statement);
             if (assignment == null) {
                 continue;
@@ -148,50 +137,11 @@ final class GoStructTrace {
             for (Tree target : assignment.targets()) {
                 Storage storage = trace.reference(target).single();
                 if (storage != null && storage.literal != null) {
-                    fields.computeIfAbsent(storage.literal, ignored -> new Fields(storage.fields));
+                    fields.putIfAbsent(storage.literal, storage.fields);
                 }
             }
         }
         return fields;
-    }
-
-    private void captureArguments(Tree tree, Map<CompositeLiteralTree, Fields> fields) {
-        if (tree instanceof BlockTree) {
-            return;
-        }
-        if (tree instanceof FunctionInvocationTree call && call.arguments() != null) {
-            String owner = packageOf(call.memberSelect());
-            if (owner != null) {
-                call.arguments().forEach(argument -> captureArgument(argument, owner, fields));
-            }
-        }
-        tree.children().forEach(child -> captureArguments(child, fields));
-    }
-
-    /** A call into the struct's own package consumes it. Logging it elsewhere does not. */
-    private void captureArgument(
-            Tree argument, String owner, Map<CompositeLiteralTree, Fields> fields) {
-        Storage storage = reference(argument).single();
-        if (storage == null
-                || storage.literal == null
-                || !owner.equals(packageOf(storage.literal.type()))) {
-            return;
-        }
-        Fields local = fields.get(storage.literal);
-        if (local != null) {
-            local.atCalls().add(Map.copyOf(storage.fields));
-        }
-    }
-
-    @Nullable private static String packageOf(Tree tree) {
-        if (tree instanceof MemberSelectTree member
-                && member.expression() instanceof IdentifierTree owner
-                && owner.packageName() != null
-                && !owner.packageName().isEmpty()
-                && !"UNKNOWN".equals(owner.packageName())) {
-            return owner.packageName();
-        }
-        return null;
     }
 
     @Nullable private GoArgumentTrace.Assignment visitStatement(@Nonnull Tree statement) {

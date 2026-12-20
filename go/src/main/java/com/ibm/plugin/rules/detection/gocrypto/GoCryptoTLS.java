@@ -32,7 +32,7 @@ import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
-/** The TLS settings belong to the config, wherever it is constructed or used. */
+/** Report TLS settings once at each configured {@code tls.Config} literal. */
 @LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
 

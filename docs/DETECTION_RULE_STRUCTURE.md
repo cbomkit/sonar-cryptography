@@ -106,15 +106,14 @@ registers only `tls.Config` in `buildRules()`. This covers package initializers,
 inline arguments and nested fields such as `http.Server.TLSConfig`. Calls such as `tls.Dial`
 and `tls.Client` contribute no separate finding.
 
-For a local struct passed to a function in its own package, the adapter reads its fields at
-the call. Reusing the same settings yields one finding at the literal. Changing a declared
-field between calls yields a separate finding for each configuration. If no such call sees
-a declared field, the adapter uses the definite writes through the end of the block or
-replacement of the struct.
+For a local struct, the constructor rule includes definite field writes in the same block
+until the struct is replaced or the block ends. It reports the literal once, even when
+several calls use the struct.
 
 When a call reports an asset of its own and the struct supplies details, register the call
-and attach the constructor to its parameter with `addDependingDetectionRules`. Register the
-constructor separately only if it represents an independent finding.
+and attach the constructor to its parameter with `addDependingDetectionRules`. The argument
+trace reads the fields at that call. Register the constructor separately only if it represents
+an independent finding.
 
 A write through a pointer alias updates the original, while a struct copy keeps the values
 it had when copied. An empty literal can match once a declared field is set. A conditional

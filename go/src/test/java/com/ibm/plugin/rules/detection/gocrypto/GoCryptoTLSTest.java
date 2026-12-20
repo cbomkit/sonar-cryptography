@@ -60,7 +60,7 @@ class GoCryptoTLSTest extends TestBase {
     }
 
     @Test
-    void keepsLiteralsAndTheirSettingsSeparateAcrossScopesAndUses() {
+    void reportsEachLiteralOnceAcrossScopesAndRepeatedCalls() {
         GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSScopes.go", new GoInventoryRule());
     }
 

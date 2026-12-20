@@ -536,13 +536,6 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
      * @param compositeLiteral the composite literal to analyze
      */
     private void analyseCompositeLiteral(@Nonnull CompositeLiteralWithBlockTree compositeLiteral) {
-        List<String> fieldNames =
-                detectionStore.getDetectionRule() instanceof DetectionRule<Tree> rule
-                        ? rule.matchers().getParameterTypesSerializable()
-                        : List.of();
-        if (!compositeLiteral.isFirstUseOf(fieldNames)) {
-            return;
-        }
 
         DetectionRule<Tree> detectionRule = emitDetectionAndGetRule(compositeLiteral);
         if (detectionRule == null) {

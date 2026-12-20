@@ -22,8 +22,6 @@ package com.ibm.engine.language.go.tree;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.go.impl.BaseTreeImpl;
@@ -46,8 +44,6 @@ public final class CompositeLiteralWithBlockTree extends BaseTreeImpl implements
     @Nonnull private final List<IdentifierTree> identifiers;
     @Nonnull private final BlockTree blockTree;
     @Nonnull private final Map<String, Tree> fields;
-    @Nonnull private final List<Map<String, Tree>> earlierUses;
-    private final boolean atCall;
 
     public CompositeLiteralWithBlockTree(
             @Nonnull CompositeLiteralTree compositeLiteralTree,
@@ -61,57 +57,11 @@ public final class CompositeLiteralWithBlockTree extends BaseTreeImpl implements
             @Nullable List<IdentifierTree> identifiers,
             @Nonnull BlockTree blockTree,
             @Nonnull Map<String, Tree> fields) {
-        this(compositeLiteralTree, identifiers, blockTree, fields, List.of(), false);
-    }
-
-    private CompositeLiteralWithBlockTree(
-            @Nonnull CompositeLiteralTree compositeLiteralTree,
-            @Nullable List<IdentifierTree> identifiers,
-            @Nonnull BlockTree blockTree,
-            @Nonnull Map<String, Tree> fields,
-            @Nonnull List<Map<String, Tree>> earlierUses,
-            boolean atCall) {
         super(compositeLiteralTree.metaData());
         this.compositeLiteralTree = compositeLiteralTree;
         this.identifiers = identifiers != null ? identifiers : List.of();
         this.blockTree = blockTree;
         this.fields = Map.copyOf(fields);
-        this.earlierUses = earlierUses;
-        this.atCall = atCall;
-    }
-
-    /** Give each distinct configuration its own detection store at the original literal. */
-    public static void visitLocal(
-            CompositeLiteralTree literal,
-            BlockTree block,
-            Map<String, Tree> atBlockEnd,
-            Set<Map<String, Tree>> atCalls,
-            Consumer<Tree> visit) {
-        var uses = List.copyOf(atCalls);
-        for (int i = 0; i < uses.size(); i++) {
-            visit.accept(
-                    new CompositeLiteralWithBlockTree(
-                            literal, List.of(), block, uses.get(i), uses.subList(0, i), true));
-        }
-        if (!atCalls.contains(atBlockEnd)) {
-            visit.accept(
-                    new CompositeLiteralWithBlockTree(
-                            literal, List.of(), block, atBlockEnd, uses, false));
-        }
-    }
-
-    /** Read the final fields only when no call saw a field declared by this constructor. */
-    public boolean isFirstUseOf(@Nonnull List<String> names) {
-        if (names.isEmpty()) {
-            return earlierUses.isEmpty();
-        }
-        if (!atCall) {
-            return earlierUses.stream().noneMatch(use -> names.stream().anyMatch(use::containsKey));
-        }
-        // Changes to other fields do not make a new configuration for this rule.
-        return earlierUses.stream()
-                .noneMatch(
-                        use -> names.stream().allMatch(name -> fields.get(name) == use.get(name)));
     }
 
     @Nonnull
