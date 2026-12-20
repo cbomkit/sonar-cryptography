@@ -51,7 +51,6 @@ import org.sonar.api.batch.sensor.SensorDescriptor;
  * CSharpLexer/CSharpParser, and detection checks are invoked directly for every method body found.
  */
 public class CryptoCSharpSensor implements Sensor {
-
     private static final Logger LOG = LoggerFactory.getLogger(CryptoCSharpSensor.class);
 
     private final Collection<CSharpCheck> checks;
@@ -110,11 +109,13 @@ public class CryptoCSharpSensor implements Sensor {
             content = inputFile.contents();
         } catch (IOException e) {
             LOG.warn("Unable to read file: {}", inputFile, e);
+            reportAnalysisError(context, inputFile, "Unable to read file: " + e.getMessage());
             return;
         }
 
-        CSharpParser.Compilation_unitContext parseTree = parseContent(content, inputFile);
+        CSharpParser.Compilation_unitContext parseTree = parseContent(content, inputFile, context);
         if (parseTree == null) {
+            reportAnalysisError(context, inputFile, "Unable to parse file");
             return;
         }
 
@@ -142,9 +143,21 @@ public class CryptoCSharpSensor implements Sensor {
                             inputFile,
                             e.getMessage(),
                             e);
+                    reportAnalysisError(
+                            context,
+                            inputFile,
+                            "Error running check "
+                                    + check.getClass().getSimpleName()
+                                    + ": "
+                                    + e.getMessage());
                 }
             }
         }
+    }
+
+    private static void reportAnalysisError(
+            @Nonnull SensorContext context, @Nonnull InputFile inputFile, @Nonnull String message) {
+        context.newAnalysisError().onFile(inputFile).message(message).save();
     }
 
     /**
@@ -158,7 +171,7 @@ public class CryptoCSharpSensor implements Sensor {
      * whichever attempt parsed cleaner is kept. See {@code CSharpConditionalDirectives}.
      */
     @Nullable private static CSharpParser.Compilation_unitContext parseContent(
-            @Nonnull String content, @Nonnull InputFile inputFile) {
+            @Nonnull String content, @Nonnull InputFile inputFile, @Nonnull SensorContext context) {
         try {
             ParseAttempt allBranches =
                     parseAttempt(CSharpConditionalDirectives.neutralize(content), inputFile);
@@ -173,6 +186,14 @@ public class CryptoCSharpSensor implements Sensor {
                             ? firstBranch
                             : allBranches;
             kept.listener().flushToLog();
+            if (kept.listener().errorCount() > 0) {
+                reportAnalysisError(
+                        context,
+                        inputFile,
+                        "Parsed with "
+                                + kept.listener().errorCount()
+                                + " syntax error(s) so the code was not analyzed");
+            }
             return kept.tree();
         } catch (RuntimeException e) {
             LOG.warn("Unable to parse file: {}", inputFile, e);
