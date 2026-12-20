@@ -41,6 +41,7 @@ import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.crypto.CipherSuite;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.ProtocolProperties;
+import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.data.ComponentData;
@@ -61,6 +62,22 @@ final class ComponentMerger {
         }
         mergeCryptoProperties(kept, incoming);
         mergeData(kept, incoming);
+        return kept;
+    }
+
+    /** Decoded material has intrinsic facts that can vary independently across occurrences. */
+    @Nonnull
+    Component mergeMaterial(@Nonnull Component kept, @Nonnull Component incoming) {
+        merge(kept, incoming);
+        final String ref = kept.getBomRef();
+        final RelatedCryptoMaterialProperties target =
+                kept.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        final RelatedCryptoMaterialProperties source =
+                incoming.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        target.setSize(mergeFact(ref, "size", target.getSize(), source.getSize()));
+        target.setFormat(mergeFact(ref, "format", target.getFormat(), source.getFormat()));
+        target.setAlgorithmRef(
+                mergeFact(ref, "algorithmRef", target.getAlgorithmRef(), source.getAlgorithmRef()));
         return kept;
     }
 

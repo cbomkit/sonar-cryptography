@@ -34,10 +34,13 @@ import org.cyclonedx.model.component.crypto.enums.AssetType;
 /** Resolve typed 1.7 links only after merging has established the retained BOM references. */
 final class RelatedAssets17 {
     @Nonnull private final Map<String, String> types;
+    @Nonnull private final List<ComponentRegistry.Link> references;
     @Nonnull private final List<RelatedCryptographicAsset> links = new ArrayList<>();
 
-    private RelatedAssets17(@Nonnull Map<String, String> types) {
+    private RelatedAssets17(
+            @Nonnull Map<String, String> types, @Nonnull List<ComponentRegistry.Link> references) {
         this.types = types;
+        this.references = references;
     }
 
     /**
@@ -53,23 +56,24 @@ final class RelatedAssets17 {
         }
         for (Component component : components) {
             final CryptoProperties crypto = component.getCryptoProperties();
-            if (crypto == null || crypto.getAssetType() == null) {
+            if (crypto == null
+                    || crypto.getAssetType() == null
+                    || crypto.getAssetType() == AssetType.ALGORITHM) {
                 continue;
             }
+            final RelatedAssets17 links =
+                    new RelatedAssets17(types, registry.links(component.getBomRef()));
             switch (crypto.getAssetType()) {
                 case CERTIFICATE ->
                         CertificateComponentBuilder17.finish(
-                                crypto.getCertificateProperties(),
-                                new RelatedAssets17(types),
-                                registry.issuerRefs(component.getBomRef()));
+                                crypto.getCertificateProperties(), links);
                 case RELATED_CRYPTO_MATERIAL ->
                         RelatedCryptoMaterialComponentBuilder17.finish(
-                                crypto.getRelatedCryptoMaterialProperties(),
-                                new RelatedAssets17(types));
+                                crypto.getRelatedCryptoMaterialProperties(), links);
                 case PROTOCOL ->
                         ProtocolComponentBuilder17.finish(
                                 crypto.getProtocolProperties(),
-                                new RelatedAssets17(types),
+                                links,
                                 registry.namedGroups(component));
             }
         }
@@ -106,7 +110,7 @@ final class RelatedAssets17 {
         }
     }
 
-    void add(@Nonnull String type, @Nonnull String ref) {
+    private void add(@Nonnull String type, @Nonnull String ref) {
         final RelatedCryptographicAsset asset = new RelatedCryptographicAsset();
         asset.setType(type);
         asset.setRef(ref);
@@ -114,6 +118,7 @@ final class RelatedAssets17 {
     }
 
     @Nullable List<RelatedCryptographicAsset> build() {
+        references.forEach(link -> add(link.role(), link.ref()));
         return links.isEmpty() ? null : links;
     }
 }

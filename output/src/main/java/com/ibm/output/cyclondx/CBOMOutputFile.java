@@ -46,10 +46,10 @@ import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.collections.CertificateChain;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Functionality;
+import com.ibm.mapper.model.material.CryptoMaterial;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.behavior.CryptoBehavior;
-import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.util.Utils;
 import java.nio.charset.StandardCharsets;
@@ -67,6 +67,7 @@ import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
+import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.cyclonedx.model.metadata.ToolInformation;
 
@@ -104,6 +105,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             createAlgorithmComponent(parentRef, algorithm);
         } else if (node instanceof Key key) {
             createKeyComponent(parentRef, key);
+        } else if (node instanceof CryptoMaterial material) {
+            createMaterialComponent(parentRef, material);
         } else if (node instanceof Certificate certificate) {
             createCertificateComponent(parentRef, certificate);
         } else if (node instanceof CertificateChain chain) {
@@ -152,7 +155,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                         .build();
         final Component kept = registry.register(parentRef, node, certificate);
         for (Certificate issuer : node.getIssuers()) {
-            registry.observeIssuer(kept, CertificateComponentBuilder.nameOf(issuer));
+            registry.observeReference(kept, "issuer", issuer);
         }
         addCertificateChildren(kept, node);
     }
@@ -251,6 +254,27 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                 .setSecuredBy(securedBy);
     }
 
+    private void createMaterialComponent(@Nullable String parentRef, @Nonnull CryptoMaterial node) {
+        final Component material = buildRelatedCryptoMaterial(node);
+        // Resolve the algorithm before merging its single-valued reference. Each occurrence
+        // contributes a dependency to the retained material, even if the references disagree.
+        final Algorithm algorithm = node.getAlgorithm().orElse(null);
+        if (algorithm != null) {
+            final String ref =
+                    registry.refFor(
+                            AssetType.RELATED_CRYPTO_MATERIAL,
+                            material.getName(),
+                            material.getBomRef());
+            material.getCryptoProperties()
+                    .getRelatedCryptoMaterialProperties()
+                    .setAlgorithmRef(createAlgorithmComponent(ref, algorithm));
+        }
+        final Component kept = registry.register(parentRef, node, material);
+        for (CryptoMaterial.Reference reference : node.getReferences()) {
+            registry.observeReference(kept, reference.role(), reference.target());
+        }
+    }
+
     private static boolean isRelatedCryptoMaterial(@Nonnull IProperty node) {
         return node instanceof SaltLength
                 || node instanceof PasswordLength
@@ -278,7 +302,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         final Component protocol =
                 builders.protocol((ref, algorithm) ->
                                 createAlgorithmComponent(
-                                        registry.protocolRef(name, ref), algorithm))
+                                        registry.refFor(AssetType.PROTOCOL, name, ref), algorithm))
                         .from(node)
                         .occurrences(createProtocolOccurrence(node))
                         .build();

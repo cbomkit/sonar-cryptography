@@ -21,6 +21,7 @@ package com.ibm.output.cyclondx.builder;
 
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.material.CryptoMaterial;
 import com.ibm.output.util.Utils;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -30,10 +31,12 @@ import org.cyclonedx.model.component.evidence.Occurrence;
 public interface IRelatedCryptoMaterialComponentBuilder {
     @Nonnull
     default IRelatedCryptoMaterialComponentBuilder from(@Nonnull INode node) {
-        return name(node)
-                .size(Utils.oneOf(node.getChildren().get(KeyLength.class), node))
-                .type(node)
-                .keyMetadata(node);
+        // A key length never determines the size of a signature or digest.
+        final INode size =
+                node instanceof CryptoMaterial
+                        ? node
+                        : Utils.oneOf(node.getChildren().get(KeyLength.class), node);
+        return name(node).size(size).type(node).keyMetadata(node);
     }
 
     @Nonnull

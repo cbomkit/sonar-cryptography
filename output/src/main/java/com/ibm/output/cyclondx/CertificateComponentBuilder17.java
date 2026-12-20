@@ -89,14 +89,9 @@ final class CertificateComponentBuilder17 implements ICertificateComponentBuilde
         return delegate.build();
     }
 
-    static void finish(
-            @Nonnull CertificateProperties certificate,
-            @Nonnull RelatedAssets17 links,
-            @Nonnull List<String> issuerRefs) {
+    static void finish(@Nonnull CertificateProperties certificate, @Nonnull RelatedAssets17 links) {
         links.add(certificate.getSubjectPublicKeyRef());
         links.add(certificate.getSignatureAlgorithmRef());
-        // Distinct issuer certificates can share a public key.
-        issuerRefs.forEach(ref -> links.add("issuer", ref));
         certificate.setRelatedCryptographicAssets(links.build());
     }
 

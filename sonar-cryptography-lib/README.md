@@ -88,3 +88,34 @@ but omits their fingerprints.
 
 These fields are omitted from 1.6 output. Use `CBOM.formJSON` to read 1.7
 reports: Core 13.5.0's default Java types discard these fields on input.
+
+## Signatures, digests and time stamps
+
+When a scanner decodes a CMS `SignerInfo` and matches it to `certificate`,
+it can report the signature and the digest it covers:
+
+```java
+import com.ibm.mapper.model.algorithms.ECDSA;
+import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.material.DigestMaterial;
+import com.ibm.mapper.model.material.SignatureMaterial;
+import java.util.List;
+
+var ecdsa = new ECDSA(location);
+ecdsa.put(new SHA2(512, location));
+var digest = DigestMaterial.builder(location).algorithm(new SHA2(512, location)).build();
+var signature = SignatureMaterial.builder(location).format("CMS").algorithm(ecdsa).build();
+signature.addDigest(digest);
+signature.addSigner(certificate);
+output.add(List.of(signature, digest, certificate));
+```
+
+For an RFC 3161 time stamp, attach a `TokenMaterial` with `signature.addTimestamp(token)`.
+Use `token.addMessageImprint(imprint)` and `token.addSignature(tokenSignature)`
+to link the token to its own digest and signature. Add each target to the report
+separately. The writer omits unresolved links and performs no verification.
+
+Use `.identity(id)` to group occurrences of the same kind across files. The
+identifier, format, properties and evidence appear in the report. Keep signature
+bytes, digest values, signed content and secrets out of these fields.
+See the [material model and CycloneDX examples](../docs/spec/related-crypto-material.md).

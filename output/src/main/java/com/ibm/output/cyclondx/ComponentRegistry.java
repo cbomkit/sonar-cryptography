@@ -20,16 +20,19 @@
 package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.AssetProperty;
+import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.material.CryptoMaterial;
+import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
+import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -46,10 +49,15 @@ final class ComponentRegistry {
     // after an algorithm without becoming the same component.
     private record Id(@Nullable AssetType type, @Nonnull String value) {}
 
+    private record Reference(@Nonnull String role, @Nonnull Id target) {}
+
+    record Link(@Nonnull String role, @Nonnull String ref) {}
+
     @Nonnull private final Map<Id, Component> components = new LinkedHashMap<>();
     @Nonnull private final ComponentMerger merger = new ComponentMerger();
     @Nonnull private final Map<String, Dependency> dependencies = new LinkedHashMap<>();
-    @Nonnull private final Map<String, Set<Id>> issuers = new LinkedHashMap<>();
+    @Nonnull private final Map<String, Set<Reference>> references = new LinkedHashMap<>();
+    @Nonnull private final Map<Id, Component> keyTargets = new HashMap<>();
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
     @Nonnull private final Map<String, Set<String>> namedGroups = new HashMap<>();
 
@@ -68,8 +76,17 @@ final class ComponentRegistry {
             @Nonnull Key source,
             @Nonnull Component incoming,
             @Nonnull String keyRef) {
-        return register(
-                new Id(AssetType.RELATED_CRYPTO_MATERIAL, keyRef), parentRef, source, incoming);
+        final Component kept =
+                register(
+                        new Id(AssetType.RELATED_CRYPTO_MATERIAL, keyRef),
+                        parentRef,
+                        source,
+                        incoming);
+        // A fresh subject key on a repeated certificate contributes to the first key.
+        // Keep that resolution stable even if the caller later adds the key on its own.
+        keyTargets.putIfAbsent(
+                new Id(AssetType.RELATED_CRYPTO_MATERIAL, incoming.getBomRef()), kept);
+        return kept;
     }
 
     /** Every occurrence and edge belongs to the first component registered under this identity. */
@@ -84,7 +101,11 @@ final class ComponentRegistry {
                 incoming.addProperty(new Property(property.name(), property.value()));
             }
         }
-        final Component kept = components.merge(id, incoming, merger::merge);
+        final Component kept =
+                components.merge(
+                        id,
+                        incoming,
+                        source instanceof CryptoMaterial ? merger::mergeMaterial : merger::merge);
         libraryRanges.observe(kept.getBomRef(), source.getDetectionContext());
         if (parentRef != null) {
             addDependency(parentRef, kept.getBomRef());
@@ -98,28 +119,51 @@ final class ComponentRegistry {
                 .addDependency(new Dependency(childRef));
     }
 
-    /** Collect issuer identities across all occurrences of the issued certificate. */
-    void observeIssuer(@Nonnull Component certificate, @Nonnull String issuerComponentName) {
-        issuers.computeIfAbsent(certificate.getBomRef(), ref -> new LinkedHashSet<>())
-                .add(new Id(AssetType.CERTIFICATE, issuerComponentName));
+    /** Retain only the target's lookup identity, so links never traverse the target graph. */
+    void observeReference(@Nonnull Component source, @Nonnull String role, @Nonnull IAsset target) {
+        final Id id =
+                switch (target) {
+                    case Certificate certificate ->
+                            new Id(
+                                    AssetType.CERTIFICATE,
+                                    CertificateComponentBuilder.nameOf(certificate));
+                    case CryptoMaterial material ->
+                            new Id(
+                                    AssetType.RELATED_CRYPTO_MATERIAL,
+                                    RelatedCryptoMaterialComponentBuilder.nameOf(material));
+                    case Key key ->
+                            new Id(AssetType.RELATED_CRYPTO_MATERIAL, key.getUuid().toString());
+                    default ->
+                            throw new IllegalArgumentException(
+                                    "Unsupported reference target: " + target.getKind());
+                };
+        references
+                .computeIfAbsent(source.getBomRef(), ref -> new LinkedHashSet<>())
+                .add(new Reference(role, id));
     }
 
-    /**
-     * Resolve on each read: a later add may supply the issuer under a different occurrence UUID.
-     */
+    /** Resolve on each read: a later add may supply a target under a different occurrence UUID. */
     @Nonnull
-    List<String> issuerRefs(@Nonnull String certificateRef) {
-        return issuers.getOrDefault(certificateRef, Set.of()).stream()
-                .map(components::get)
-                .filter(Objects::nonNull)
-                .map(Component::getBomRef)
-                .toList();
+    List<Link> links(@Nonnull String sourceRef) {
+        final Set<Reference> pending = references.get(sourceRef);
+        if (pending == null) {
+            return List.of();
+        }
+        final Set<Link> links = new LinkedHashSet<>();
+        for (Reference reference : pending) {
+            final Id id = reference.target();
+            final Component target = keyTargets.getOrDefault(id, components.get(id));
+            if (target != null) {
+                links.add(new Link(reference.role(), target.getBomRef()));
+            }
+        }
+        return List.copyOf(links);
     }
 
-    /** Cipher-suite algorithms are built before their enclosing protocol is registered. */
+    /** Algorithms can be built before their enclosing protocol or material is registered. */
     @Nonnull
-    String protocolRef(@Nonnull String name, @Nonnull String proposedRef) {
-        final Component kept = components.get(new Id(AssetType.PROTOCOL, name));
+    String refFor(@Nonnull AssetType type, @Nonnull String name, @Nonnull String proposedRef) {
+        final Component kept = components.get(new Id(type, name));
         return kept == null ? proposedRef : kept.getBomRef();
     }
 
@@ -142,8 +186,8 @@ final class ComponentRegistry {
     }
 
     void writeTo(@Nonnull Bom bom) {
-        for (String certificateRef : issuers.keySet()) {
-            issuerRefs(certificateRef).forEach(issuer -> addDependency(certificateRef, issuer));
+        for (String sourceRef : references.keySet()) {
+            links(sourceRef).forEach(link -> addDependency(sourceRef, link.ref()));
         }
         components
                 .values()
