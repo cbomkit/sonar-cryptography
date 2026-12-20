@@ -415,6 +415,8 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                     case CompositeLiteralWithBlockTree literal -> literal.identifiers();
                     default -> List.of();
                 };
+        // Go factories often return (value, error). Trace the first named non-error result.
+        // In `_, err := aes.NewCipher(key)`, `_` discards the block, so there is no receiver.
         for (var id : identifiers) {
             if (!"error".equals(id.type()) && !"_".equals(id.name())) {
                 return Optional.ofNullable(id.symbol()).map(TraceSymbol::createFrom);
