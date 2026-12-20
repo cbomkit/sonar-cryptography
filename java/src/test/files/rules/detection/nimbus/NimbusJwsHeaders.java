@@ -35,9 +35,12 @@ class NimbusJwsHeaders {
         koblitz.sign(new ECDSASigner(key));
     }
 
-    void noEcdsaSigner(Payload body, JWSSigner signer) throws Exception {
-        new JWSObject(new JWSHeader(ES256), body);
-        new JWSObject(new JWSHeader(ES256), body).sign(signer);
+    void signerParameter(Payload body, JWSSigner signer, JWSHeader header) throws Exception {
+        JWSObject unsigned = new JWSObject(new JWSHeader(JWSAlgorithm.ES384), body);
+        new JWSObject(new JWSHeader(ES256), body).sign(signer); // Noncompliant {{(Signature) ECDSA-secp256r1-SHA-256}}
+        new JWSObject(new JWSHeader(JWSAlgorithm.RS256), body).sign(signer);
+        JWSObject unknown = new JWSObject(header, body);
+        unknown.sign(signer);
     }
 
     static class Other {

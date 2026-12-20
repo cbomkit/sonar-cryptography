@@ -20,8 +20,10 @@
 package com.ibm.plugin.rules.detection.nimbus;
 
 import com.ibm.engine.language.java.JavaArgumentTrace;
+import com.ibm.engine.model.SignatureAction;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.engine.model.factory.AlgorithmFactory;
+import com.ibm.engine.model.factory.SignatureActionFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
@@ -61,6 +63,7 @@ public final class NimbusJws extends DetectionRuleSet<Tree> {
                     .createDetectionRule()
                     .forObjectTypes("com.nimbusds.jose.JWSObject", "com.nimbusds.jwt.SignedJWT")
                     .forMethods("sign")
+                    .shouldBeDetectedAs(new SignatureActionFactory<>(SignatureAction.Action.SIGN))
                     .withMethodParameter("com.nimbusds.jose.JWSSigner")
                     .addDependingDetectionRules(List.of(ECDSA_SIGNER))
                     .buildForContext(new SignatureContext())

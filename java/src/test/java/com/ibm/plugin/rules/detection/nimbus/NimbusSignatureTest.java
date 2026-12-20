@@ -22,6 +22,7 @@ package com.ibm.plugin.rules.detection.nimbus;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.model.SignatureAction;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.SignatureContext;
 import com.ibm.mapper.model.ContextualEvidence;
@@ -35,11 +36,14 @@ import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import com.ibm.plugin.TestBase;
 import com.ibm.plugin.TestJars;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
+import javax.tools.ToolProvider;
 import org.cyclonedx.Version;
 import org.cyclonedx.generators.BomGeneratorFactory;
 import org.cyclonedx.model.Component;
@@ -47,6 +51,7 @@ import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.sonar.java.checks.verifier.CheckVerifier;
@@ -56,6 +61,7 @@ import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Tree;
 
 class NimbusSignatureTest extends TestBase {
+    private static final String FIXTURES = "src/test/files/rules/detection/nimbus/";
     private final List<INode> findings = new ArrayList<>();
     private final List<String> providers = new ArrayList<>();
 
@@ -94,28 +100,41 @@ class NimbusSignatureTest extends TestBase {
     @EnumSource(
             value = Version.class,
             names = {"VERSION_16", "VERSION_17"})
+    void reportsSigningAtTheCallWhenTheSignerIsInjected(Version version, @TempDir Path classes)
+            throws Exception {
+        String factory = FIXTURES + "SignerFactory.java";
+        String issuer = FIXTURES + "TokenSigner.java";
+        var nimbus = TestJars.jar("nimbus-jose-jwt-9.40.jar");
+        // CheckVerifier needs compiled siblings on its classpath to resolve both classes.
+        String[] args = {"-classpath", nimbus.getPath(), "-d", classes.toString(), factory, issuer};
+        assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, args)).isZero();
+        CheckVerifier.newVerifier()
+                .onFiles(factory, issuer)
+                .withChecks(this)
+                .withClassPath(List.of(nimbus, classes.toFile()))
+                .verifyIssues();
+        assertThat(providers).isEmpty();
+
+        var components = validatedComponents(version);
+        assertThat(components).containsOnlyKeys("ECDSA-secp256r1-SHA-256", "SHA-256");
+        assertEs256Signing(components, "TokenSigner.java", 17);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
     void reportsSignaturesAndRetainsJwtVerification(Version version) throws Exception {
         scan("NimbusSignatureTestFile.java");
         assertThat(findings.stream().filter(ContextualEvidence.class::isInstance))
                 .extracting(INode::asString)
                 .containsExactly("JWT", "JWT");
 
-        var options = CBOMOptions.builder().specVersion(version).build();
-        var bom = new CBOMOutputFileFactory(options).createOutputFormat(findings).getBom();
-        var components =
-                bom.getComponents().stream()
-                        .collect(Collectors.toMap(Component::getName, Function.identity()));
+        var components = validatedComponents(version);
         assertThat(components)
                 .containsOnlyKeys(
                         "ECDSA-secp256r1-SHA-256", "SHA-256", "ECDSA", "Ed25519", "SHA-512");
-        var signed = components.get("ECDSA-secp256r1-SHA-256");
-        assertThat(signed.getCryptoProperties().getAlgorithmProperties().getCurve())
-                .isEqualTo("secp256r1");
-        assertThat(signed.getCryptoProperties().getAlgorithmProperties().getCryptoFunctions())
-                .containsExactly(CryptoFunction.SIGN);
-        assertThat(signed.getEvidence().getOccurrences())
-                .extracting(Occurrence::getLine)
-                .containsExactly(20);
+        assertEs256Signing(components, "NimbusSignatureTestFile.java", 20);
         var ec = components.get("ECDSA");
         assertThat(ec.getCryptoProperties().getAlgorithmProperties().getCurve()).isNull();
         assertThat(ec.getCryptoProperties().getAlgorithmProperties().getCryptoFunctions())
@@ -131,13 +150,34 @@ class NimbusSignatureTest extends TestBase {
         assertThat(ed.getEvidence().getOccurrences())
                 .extracting(Occurrence::getLine)
                 .containsExactlyInAnyOrder(26, 27);
+    }
+
+    private Map<String, Component> validatedComponents(Version version) throws Exception {
+        var options = CBOMOptions.builder().specVersion(version).build();
+        var bom = new CBOMOutputFileFactory(options).createOutputFormat(findings).getBom();
         String json = BomGeneratorFactory.createJson(version, bom).toJsonString();
         assertThat(new JsonParser().validate(json, version)).isEmpty();
+        return bom.getComponents().stream()
+                .collect(Collectors.toMap(Component::getName, Function.identity()));
+    }
+
+    private static void assertEs256Signing(
+            Map<String, Component> components, String file, int line) {
+        var signature = components.get("ECDSA-secp256r1-SHA-256");
+        var algorithm = signature.getCryptoProperties().getAlgorithmProperties();
+        assertThat(algorithm.getCurve()).isEqualTo("secp256r1");
+        assertThat(algorithm.getCryptoFunctions()).containsExactly(CryptoFunction.SIGN);
+        assertThat(signature.getEvidence().getOccurrences())
+                .singleElement()
+                .satisfies(occurrence -> {
+                    assertThat(occurrence.getLocation()).endsWith(file);
+                    assertThat(occurrence.getLine()).isEqualTo(line);
+                });
     }
 
     private void scan(String file) {
         CheckVerifier.newVerifier()
-                .onFile("src/test/files/rules/detection/nimbus/" + file)
+                .onFile(FIXTURES + file)
                 .withChecks(this)
                 .withClassPath(List.of(TestJars.jar("nimbus-jose-jwt-9.40.jar")))
                 .verifyIssues();
@@ -152,23 +192,37 @@ class NimbusSignatureTest extends TestBase {
         if (detectionStore.getDetectionValueContext() instanceof SignatureContext) {
             var provider = detectionStore.getActionValue().orElseThrow();
             assertThat(provider).isInstanceOf(ValueAction.class);
+            boolean signer;
             if (provider.asString().equals("JWS")) {
                 var signers =
                         detectionStore.getChildrenForMethod().stream()
                                 .flatMap(sign -> sign.getChildren().stream())
-                                .flatMap(signer -> signer.getActionValue().stream())
+                                .flatMap(child -> child.getActionValue().stream())
                                 .toList();
-                if (signers.isEmpty()) {
-                    assertThat(nodes).isEmpty();
+                if (nodes.isEmpty()) {
+                    assertThat(signers).isEmpty();
                     return;
                 }
-                assertThat(signers).hasSize(1);
-                provider = signers.getFirst();
-                assertThat(provider.asString()).isEqualTo("ECDSASigner");
+                assertThat(
+                                detectionStore.getChildrenForMethod().stream()
+                                        .flatMap(call -> call.getActionValue().stream()))
+                        .singleElement()
+                        .isInstanceOfSatisfying(
+                                SignatureAction.class,
+                                action ->
+                                        assertThat(action.getAction())
+                                                .isEqualTo(SignatureAction.Action.SIGN));
+                if (!signers.isEmpty()) {
+                    assertThat(signers).hasSize(1);
+                    assertThat(signers.getFirst().asString()).isEqualTo("ECDSASigner");
+                    providers.add(signers.getFirst().asString());
+                }
+                signer = true;
             } else {
                 assertThat(provider.asString()).isNotEqualTo("ECDSASigner");
+                providers.add(provider.asString());
+                signer = provider.asString().endsWith("Signer");
             }
-            providers.add(provider.asString());
             assertThat(nodes).hasSize(1);
             var signature = nodes.getFirst();
             assertThat(signature.getKind()).isEqualTo(Signature.class);
@@ -177,7 +231,6 @@ class NimbusSignatureTest extends TestBase {
                 assertThat(signature.getChildren())
                         .doesNotContainKeys(EllipticCurve.class, MessageDigest.class);
             }
-            boolean signer = provider.asString().endsWith("Signer");
             assertThat(signature.getChildren())
                     .containsKey(signer ? Sign.class : Verify.class)
                     .doesNotContainKey(signer ? Verify.class : Sign.class);

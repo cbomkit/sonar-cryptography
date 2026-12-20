@@ -19,42 +19,54 @@
  */
 package com.ibm.mapper.reorganizer.rules;
 
+import com.ibm.mapper.ITranslator;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.functionality.Sign;
-import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.mapper.reorganizer.builder.ReorganizerRuleBuilder;
+import java.util.ArrayList;
 
 public final class NimbusReorganizer {
 
     private NimbusReorganizer() {}
 
     /**
-     * The mapped JWS header is a child of the signer, or a root if no signer matched. Apply its
-     * parameters before the general signature merge so evidence stays at the signer constructor.
+     * A token must be signed. Either its header or the concrete signer can identify ECDSA. Keep
+     * evidence at the signer constructor when available, otherwise at the sign call.
      */
     public static final IReorganizerRule APPLY_NIMBUS_JWS_HEADER =
             new ReorganizerRuleBuilder()
                     .createReorganizerRule("APPLY_NIMBUS_JWS_HEADER")
                     .forNodeKind(Signature.class)
+                    .forNodeValue(ITranslator.UNKNOWN)
                     .withDetectionCondition((node, parent, roots) ->
                             parent == null
-                                    && node instanceof ECDSA signature
-                                    && "nimbus-jose-jwt"
-                                            .equals(signature.getDetectionContext().library())
-                                    && (signature.getChildren().get(Signature.class)
-                                                    instanceof ECDSA
-                                            || signature.getDigest().isPresent()))
+                                    && node.getLibrary()
+                                            .filter("nimbus-jose-jwt"::equals)
+                                            .isPresent())
                     .perform((node, parent, roots) -> {
-                        if (node.getChildren().get(Signature.class) instanceof ECDSA header) {
-                            node.removeChildOfType(Signature.class);
-                            header.getChildren().values().forEach(node::put);
-                        } else if (node.hasChildOfType(Sign.class).isEmpty()
-                                && node.hasChildOfType(Verify.class).isEmpty()) {
-                            // An unsigned header alone is not evidence of a signature.
-                            return roots.stream().filter(root -> root != node).toList();
+                        var result = new ArrayList<>(roots);
+                        result.remove(node);
+                        if (!(node.getChildren().get(Sign.class) instanceof Sign sign)) {
+                            return result;
                         }
-                        return roots;
+
+                        var header = node.getChildren().get(Signature.class);
+                        ECDSA signature;
+                        if (sign.getChildren().get(Signature.class) instanceof ECDSA signer) {
+                            sign.removeChildOfType(Signature.class);
+                            signature = signer;
+                        } else if (header instanceof ECDSA) {
+                            signature = new ECDSA(sign.getDetectionContext());
+                        } else {
+                            return result;
+                        }
+                        if (header instanceof ECDSA) {
+                            header.getChildren().values().forEach(signature::put);
+                        }
+                        signature.put(sign);
+                        result.add(signature);
+                        return result;
                     });
 }
