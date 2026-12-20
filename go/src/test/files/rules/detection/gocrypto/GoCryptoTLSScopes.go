@@ -2,6 +2,7 @@ package tlscoverage
 
 import (
 	secure "crypto/tls"
+	"fmt"
 	"net"
 	"net/http"
 )
@@ -33,6 +34,27 @@ func changedSettings(conn net.Conn) {
 	secure.Client(conn, conf)
 	conf.MinVersion = secure.VersionTLS12
 	secure.Client(conn, conf)
+}
+
+func usedCopies(conn net.Conn) {
+	conf := secure.Config{MinVersion: secure.VersionTLS11} // Noncompliant {{(TLS) TLSv1.1}}
+	// Noncompliant@-1 {{(TLS) TLSv1.2}}
+	copied := conf
+	alias := &conf
+	alias.MinVersion = secure.VersionTLS12
+	secure.Client(conn, &copied)
+	secure.Server(conn, alias)
+	secure.Client(conn, &conf)
+	conf.MinVersion = secure.VersionTLS13
+}
+
+func configuredLater(conn net.Conn) *secure.Config {
+	conf := &secure.Config{ServerName: "example.com"} // Noncompliant {{(TLS) TLSv1.3}}
+	secure.Client(conn, conf)
+	conf.MinVersion = secure.VersionTLS11
+	fmt.Println(conf)
+	conf.MinVersion = secure.VersionTLS13
+	return conf
 }
 
 func locals(enabled bool) {

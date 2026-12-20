@@ -124,7 +124,7 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
         }
     }
 
-    /** Visit calls before literals so findings at a use take precedence over final field values. */
+    /** Visit calls and named literals, giving each distinct configuration its own tree. */
     public static void visitScope(@Nonnull Tree scope, @Nonnull Consumer<Tree> visit) {
         if (scope instanceof BlockTree block) {
             visitBlock(block, visit);
@@ -135,24 +135,25 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
             return;
         }
         BlockTree block;
-        Map<CompositeLiteralTree, Map<String, Tree>> fields;
+        Map<CompositeLiteralTree, GoStructTrace.Fields> fields;
         if (scope instanceof TopLevelTree file) {
             // Package initializers have no enclosing function block.
             block = new BlockTreeImpl(file.metaData(), file.declarations());
             fields = Map.of();
         } else if (scope instanceof BlockTree local) {
             block = local;
-            fields = GoStructTrace.fieldsAtBlockEnd(block);
+            fields = GoStructTrace.fieldsIn(block);
         } else {
             return;
         }
         for (var literal : literals) {
-            var settings = fields.get(literal);
-            visit.accept(
-                    settings == null
-                            ? new CompositeLiteralWithBlockTree(literal, List.of(), block)
-                            : new CompositeLiteralWithBlockTree(
-                                    literal, List.of(), block, settings));
+            var local = fields.get(literal);
+            if (local == null) {
+                visit.accept(new CompositeLiteralWithBlockTree(literal, List.of(), block));
+            } else {
+                CompositeLiteralWithBlockTree.visitLocal(
+                        literal, block, local.atBlockEnd(), local.atCalls(), visit);
+            }
         }
     }
 

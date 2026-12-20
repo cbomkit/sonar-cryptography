@@ -55,6 +55,7 @@ class GoCryptoTLSTest extends TestBase {
 
     @Test
     void reportsEachConfigAtItsLiteral() {
+        assertThat(detectionRules).hasSize(1);
         GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSCoverage.go", new GoInventoryRule());
     }
 
@@ -90,6 +91,7 @@ class GoCryptoTLSTest extends TestBase {
          * Detection Store
          */
         assertThat(detectionStore).isNotNull();
+        assertThat(detectionStore.getLevel()).isZero();
         assertThat(detectionStore.getDetectionValues()).hasSize(1);
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(ProtocolContext.class);
         IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);

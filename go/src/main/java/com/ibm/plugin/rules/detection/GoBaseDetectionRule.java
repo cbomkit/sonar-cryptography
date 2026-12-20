@@ -21,7 +21,6 @@ package com.ibm.plugin.rules.detection;
 
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.language.go.GoBaseMethodVisitor;
-import com.ibm.engine.language.go.GoDetectionEngine;
 import com.ibm.engine.language.go.GoScanContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
@@ -77,7 +76,6 @@ public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetecti
 
     private void analyzeScope(@Nonnull CheckContext ctx, @Nonnull Tree scope) {
         GoScanContext scanContext = new GoScanContext(ctx, projectDirectory());
-        var report = GoDetectionEngine.distinctFindings(detectionRules, this::update);
 
         // Give each rule its own detection store for this node.
         GoBaseMethodVisitor.visitScope(
@@ -87,7 +85,7 @@ public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetecti
                         var executive =
                                 GoAggregator.getLanguageSupport()
                                         .createDetectionExecutive(tree, rule, scanContext);
-                        executive.subscribe(report);
+                        executive.subscribe(this::update);
                         executive.start();
                     }
                 });
