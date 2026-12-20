@@ -12,6 +12,7 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import java.security.interfaces.ECPrivateKey;
 import java.security.interfaces.ECPublicKey;
+import java.util.Map;
 
 class NimbusJwsHeaders {
     void independentTokens(Payload body, JWTClaimsSet claims, ECPrivateKey priv, ECPublicKey pub) throws Exception {
@@ -35,9 +36,25 @@ class NimbusJwsHeaders {
         koblitz.sign(new ECDSASigner(key));
     }
 
-    void noEcdsaSigner(Payload body, JWSSigner signer) throws Exception {
-        new JWSObject(new JWSHeader(ES256), body);
-        new JWSObject(new JWSHeader(ES256), body).sign(signer);
+    void signerParameter(Payload body, JWSSigner signer, JWSHeader header) throws Exception {
+        JWSObject unsigned = new JWSObject(new JWSHeader(JWSAlgorithm.ES384), body);
+        new JWSObject(new JWSHeader(ES256), body).sign(signer); // Noncompliant {{(Signature) ECDSA-secp256r1-SHA-256}}
+        new JWSObject(new JWSHeader(JWSAlgorithm.RS256), body).sign(signer);
+        JWSObject unknown = new JWSObject(header, body);
+        unknown.sign(signer);
+    }
+
+    void customHeaders(Payload body, JWTClaimsSet claims, JWSSigner signer) throws Exception {
+        JWSHeader header = new JWSHeader.Builder(ES256).customParam("tenant", "ES384").build();
+        SignedJWT jwt = new SignedJWT(header, claims); // Noncompliant {{(Signature) ECDSA-secp256r1-SHA-256}}
+        jwt.sign(signer);
+
+        JWSHeader.Builder builder = new JWSHeader.Builder(JWSAlgorithm.ES384);
+        builder.customParams(Map.of("tenant", "ES256"));
+        new JWSObject(builder.build(), body).sign(signer); // Noncompliant {{(Signature) ECDSA-secp384r1-SHA-384}}
+
+        JWSHeader other = new JWSHeader.Builder(JWSAlgorithm.RS256).customParam("tenant", "ES256").build();
+        new SignedJWT(other, claims).sign(signer);
     }
 
     static class Other {

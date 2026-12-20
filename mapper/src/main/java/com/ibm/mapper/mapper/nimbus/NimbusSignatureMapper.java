@@ -23,6 +23,7 @@ import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.SHA2;
@@ -34,6 +35,7 @@ import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.mapper.utils.Utils;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
@@ -44,7 +46,9 @@ public final class NimbusSignatureMapper implements IMapper {
     public Optional<INode> parse(@Nullable String provider, @Nonnull DetectionLocation location) {
         // The ECDSA classes support several curves and digests.
         return switch (provider) {
-            case "ECDSASigner" -> signature(new ECDSA(location), new Sign(location));
+            // Keep the header and the sign call on separate branches of the same token.
+            case "JWS" -> Optional.of(Utils.unknown(Signature.class, location));
+            case "ECDSASigner" -> Optional.of(new ECDSA(location));
             case "ECDSAVerifier" -> signature(new ECDSA(location), new Verify(location));
             case "Ed25519Signer" -> signature(new Ed25519(location), new Sign(location));
             case "Ed25519Verifier" -> signature(new Ed25519(location), new Verify(location));

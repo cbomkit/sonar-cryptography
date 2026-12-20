@@ -107,6 +107,10 @@ public final class JavaSignatureContextTranslator extends JavaAbstractLibraryTra
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
+        if (value instanceof SignatureAction<Tree> action
+                && action.getAction() == SignatureAction.Action.SIGN) {
+            return Optional.of(new Sign(detectionLocation));
+        }
         if (value instanceof ValueAction<Tree> provider) {
             return new NimbusSignatureMapper().parse(provider.asString(), detectionLocation);
         }

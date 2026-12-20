@@ -1,6 +1,7 @@
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
 import com.nimbusds.jose.JWSObject;
+import com.nimbusds.jose.JWSSigner;
 import com.nimbusds.jose.Payload;
 import com.nimbusds.jose.crypto.ECDSASigner;
 import com.nimbusds.jose.crypto.ECDSAVerifier;
@@ -37,5 +38,10 @@ class ReviewNistP256TestFile {
         token.verify(new ECDSAVerifier(pub));
         JWSObject.parse(encoded).verify(new ECDSAVerifier(pub));
         new JWSObject(new JWSHeader(JWSAlgorithm.ES256), body);
+    }
+
+    void injectedSigner(Payload body, JWSSigner signer) throws Exception {
+        var token = new JWSObject(new JWSHeader(JWSAlgorithm.ES256), body); // Noncompliant {{Review this use of NIST P-256 for post-quantum migration.}}
+        token.sign(signer);
     }
 }
