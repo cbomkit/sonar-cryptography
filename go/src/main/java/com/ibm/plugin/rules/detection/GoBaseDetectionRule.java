@@ -20,7 +20,8 @@
 package com.ibm.plugin.rules.detection;
 
 import com.ibm.engine.detection.Finding;
-import com.ibm.engine.language.go.GoRootVisitor;
+import com.ibm.engine.language.go.GoBaseMethodVisitor;
+import com.ibm.engine.language.go.GoDetectionEngine;
 import com.ibm.engine.language.go.GoScanContext;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.RuleSets;
@@ -70,17 +71,26 @@ public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetecti
 
     @Override
     public void initialize(@Nonnull InitContext init) {
-        var visitor = new GoRootVisitor(detectionRules);
-        init.register(BlockTree.class, (ctx, block) -> analyzeScope(ctx, block, visitor));
-        if (visitor.hasConstructors()) {
-            init.register(TopLevelTree.class, (ctx, file) -> analyzeScope(ctx, file, visitor));
-        }
+        init.register(BlockTree.class, this::analyzeScope);
+        init.register(TopLevelTree.class, this::analyzeScope);
     }
 
-    private void analyzeScope(
-            @Nonnull CheckContext ctx, @Nonnull Tree scope, @Nonnull GoRootVisitor visitor) {
+    private void analyzeScope(@Nonnull CheckContext ctx, @Nonnull Tree scope) {
         GoScanContext scanContext = new GoScanContext(ctx, projectDirectory());
-        visitor.visit(scope, scanContext, GoAggregator.getLanguageSupport(), this::update);
+        var report = GoDetectionEngine.distinctFindings(detectionRules, this::update);
+
+        // Give each rule its own detection store for this node.
+        GoBaseMethodVisitor.visitScope(
+                scope,
+                tree -> {
+                    for (var rule : detectionRules) {
+                        var executive =
+                                GoAggregator.getLanguageSupport()
+                                        .createDetectionExecutive(tree, rule, scanContext);
+                        executive.subscribe(report);
+                        executive.start();
+                    }
+                });
     }
 
     /**

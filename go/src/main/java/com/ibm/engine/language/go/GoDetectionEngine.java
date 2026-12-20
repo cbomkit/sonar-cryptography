@@ -20,6 +20,7 @@
 package com.ibm.engine.language.go;
 
 import com.ibm.engine.detection.DetectionStore;
+import com.ibm.engine.detection.Finding;
 import com.ibm.engine.detection.Handler;
 import com.ibm.engine.detection.IDetectionEngine;
 import com.ibm.engine.detection.MethodDetection;
@@ -32,12 +33,18 @@ import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
 import com.ibm.engine.model.factory.IValueFactory;
 import com.ibm.engine.rule.DetectableParameter;
 import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.go.symbols.Symbol;
@@ -81,45 +88,69 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
+        var rule = detectionStore.getDetectionRule();
         if (tree instanceof IdentifierWithBlockTree argument) {
-            GoArgumentTrace.resolve(
-                            argument, traceSymbol.getSymbol(), detectionStore.getDetectionRule())
-                    .ifPresent(this::run);
+            GoArgumentTrace.resolve(argument, traceSymbol.getSymbol(), rule).ifPresent(this::run);
         } else if (tree instanceof BlockTree blockTree) {
             GoBaseMethodVisitor.visitBlock(blockTree, candidate -> run(traceSymbol, candidate));
         } else if (!traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
                 && !isInitForVariable(tree, traceSymbol)) {
             return;
-        } else if (tree instanceof MemberSelectTree memberSelectTree) {
-            // Handle function reference passed as a parameter (e.g., sha256.New in hmac.New)
-            // The MemberSelectTree represents a function reference without invocation
-            handler.addCallToCallStack(memberSelectTree, detectionStore.getScanContext(), null);
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(memberSelectTree, handler.getLanguageSupport().translation())) {
-                this.analyseExpressionForFunctionReference(memberSelectTree);
+        } else if (tree instanceof MemberSelectTree reference) {
+            // A function passed as an argument, e.g. sha256.New in hmac.New.
+            handler.addCallToCallStack(reference, detectionStore.getScanContext(), null);
+            if (rule.match(reference, handler.getLanguageSupport().translation())) {
+                this.analyseExpressionForFunctionReference(reference);
             }
-        } else if (tree
-                instanceof
-                FunctionInvocationWIthIdentifiersTree functionInvocationWIthIdentifiersTree) {
-            handler.addCallToCallStack(
-                    functionInvocationWIthIdentifiersTree, detectionStore.getScanContext(), null);
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(
-                            functionInvocationWIthIdentifiersTree,
-                            handler.getLanguageSupport().translation())) {
-                this.analyseExpression(functionInvocationWIthIdentifiersTree);
+        } else if (tree instanceof FunctionInvocationWIthIdentifiersTree call) {
+            handler.addCallToCallStack(call, detectionStore.getScanContext(), null);
+            if (rule.match(call, handler.getLanguageSupport().translation())) {
+                this.analyseExpression(call);
             }
-        } else if (tree instanceof CompositeLiteralWithBlockTree compositeLiteralWithBlockTree) {
-            if (detectionStore
-                    .getDetectionRule()
-                    .match(
-                            compositeLiteralWithBlockTree,
-                            handler.getLanguageSupport().translation())) {
-                this.analyseCompositeLiteral(compositeLiteralWithBlockTree);
+        } else if (tree instanceof CompositeLiteralWithBlockTree literal) {
+            if (rule.match(literal, handler.getLanguageSupport().translation())) {
+                this.analyseCompositeLiteral(literal);
             }
         }
+    }
+
+    /**
+     * A constructor can be both a root rule and a dependency of a call. Share this listener across
+     * the scope so only calls that emitted a finding take precedence over the standalone literal.
+     */
+    @Nonnull
+    public static Consumer<Finding<GoCheck, Tree, Symbol, GoScanContext>> distinctFindings(
+            @Nonnull List<IDetectionRule<Tree>> roots,
+            @Nonnull Consumer<Finding<GoCheck, Tree, Symbol, GoScanContext>> report) {
+        record Site(CompositeLiteralTree literal, IDetectionRule<Tree> rule) {}
+        Map<Site, Set<List<Tree>>> uses = new HashMap<>();
+        return finding -> {
+            var rule = finding.detectionStore().getDetectionRule();
+            if (finding.getMarkerTree() instanceof CompositeLiteralWithBlockTree literal
+                    && roots.contains(rule)) {
+                var site = new Site(literal.compositeLiteralTree(), rule);
+                if (finding.level() == 0 && uses.containsKey(site)) {
+                    return;
+                }
+                if (finding.level() > 0
+                        && !uses.computeIfAbsent(site, ignored -> new HashSet<>())
+                                .add(fieldValues(literal, rule))) {
+                    return;
+                }
+            }
+            report.accept(finding);
+        };
+    }
+
+    /** A repeated use adds evidence only when a field the rule reads has changed. */
+    private static List<Tree> fieldValues(
+            CompositeLiteralWithBlockTree literal, IDetectionRule<Tree> rule) {
+        if (!(rule instanceof DetectionRule<Tree> detection)) {
+            return List.of();
+        }
+        return detection.parameters().stream()
+                .map(parameter -> literal.fields().get(parameter.getParameterType()))
+                .toList();
     }
 
     @Nullable @Override

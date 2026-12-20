@@ -22,6 +22,7 @@ package com.ibm.engine.language.go;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
 import com.ibm.engine.language.go.tree.FunctionInvocationWIthIdentifiersTree;
 import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
+import com.ibm.engine.rule.DetectionRule;
 import com.ibm.engine.rule.IDetectionRule;
 import java.util.List;
 import java.util.Optional;
@@ -77,7 +78,11 @@ final class GoArgumentTrace {
             return Optional.empty();
         }
         List<Tree> statements = preceding(use.identifierTree(), use.blockTree());
-        if (!GoLanguageTranslation.constructorTypes(rule).isEmpty()) {
+        if (rule instanceof DetectionRule<Tree> detection
+                && detection
+                        .matchers()
+                        .getMethodNamesSerializable()
+                        .contains(GoLanguageTranslation.CONSTRUCTOR)) {
             return GoStructTrace.resolve(use, statements);
         }
         return producer(target, statements, use.blockTree());

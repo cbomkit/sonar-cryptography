@@ -21,7 +21,6 @@ package com.ibm.engine.language.go;
 
 import com.ibm.engine.detection.IBaseMethodVisitor;
 import com.ibm.engine.detection.IDetectionEngine;
-import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.detection.TraceSymbol;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
 import com.ibm.engine.language.go.tree.FunctionInvocationWIthIdentifiersTree;
@@ -29,7 +28,6 @@ import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
 import org.sonar.go.impl.BlockTreeImpl;
@@ -126,13 +124,13 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
         }
     }
 
-    /** Visit nested literals even under address-of, call arguments and other struct fields. */
-    static void visitLiterals(
-            @Nonnull Tree scope,
-            @Nonnull Set<String> typeNames,
-            @Nonnull Consumer<CompositeLiteralWithBlockTree> visit) {
+    /** Visit calls before literals so findings at a use take precedence over final field values. */
+    public static void visitScope(@Nonnull Tree scope, @Nonnull Consumer<Tree> visit) {
+        if (scope instanceof BlockTree block) {
+            visitBlock(block, visit);
+        }
         List<CompositeLiteralTree> literals = new ArrayList<>();
-        collectLiterals(scope, typeNames, literals);
+        collectLiterals(scope, literals);
         if (literals.isEmpty()) {
             return;
         }
@@ -158,27 +156,18 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
         }
     }
 
-    private static void collectLiterals(
-            Tree scope, Set<String> typeNames, List<CompositeLiteralTree> literals) {
+    private static void collectLiterals(Tree scope, List<CompositeLiteralTree> literals) {
         for (Tree child : scope.children()) {
             if (child instanceof BlockTree) {
                 // Sonar visits each nested block separately, with its own local bindings.
                 continue;
             }
-            if (child instanceof CompositeLiteralTree literal) {
-                // Skip field tracing in unrelated blocks. The rule still checks the full import
-                // path.
-                Tree type =
-                        literal.type() instanceof MemberSelectTree member
-                                ? member.identifier()
-                                : literal.type();
-                if (type instanceof IdentifierTree id
-                        && (typeNames.contains(id.name())
-                                || typeNames.contains(MethodMatcher.ANY))) {
-                    literals.add(literal);
-                }
+            if (child instanceof CompositeLiteralTree literal
+                    && (literal.type() instanceof IdentifierTree
+                            || literal.type() instanceof MemberSelectTree)) {
+                literals.add(literal);
             }
-            collectLiterals(child, typeNames, literals);
+            collectLiterals(child, literals);
         }
     }
 

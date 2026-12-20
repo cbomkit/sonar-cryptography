@@ -21,6 +21,7 @@ package com.ibm.engine.language.go;
 
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.detection.MethodMatcher;
+import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.factory.IterationCountFactory;
@@ -71,6 +72,32 @@ class GoStructFieldsTest extends GoInventoryRule {
     void resolvesOnlyDefiniteFieldsAtEachUse() {
         GoAggregator.reset();
         GoVerifier.verify("engine/StructFields.go", this);
+    }
+
+    @Test
+    void oneRuleCanMatchBothCallsAndLiterals() {
+        GoAggregator.reset();
+        var rule =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes(MethodMatcher.ANY)
+                        .forMethods(MethodMatcher.ANY)
+                        .shouldBeDetectedAs(new ValueActionFactory<>("Match"))
+                        .withAnyParameters()
+                        .buildForContext(new KeyContext())
+                        .withoutDependingDetectionRules();
+        GoVerifier.verify(
+                "engine/CallsAndLiterals.go",
+                new GoInventoryRule(List.of(rule)) {
+                    @Override
+                    public void update(
+                            @Nonnull Finding<GoCheck, Tree, Symbol, GoScanContext> finding) {
+                        var tree = finding.getMarkerTree();
+                        var kind =
+                                tree instanceof CompositeLiteralWithBlockTree ? "literal" : "call";
+                        finding.detectionStore().getScanContext().reportIssue(this, tree, kind);
+                    }
+                });
     }
 
     @Override
