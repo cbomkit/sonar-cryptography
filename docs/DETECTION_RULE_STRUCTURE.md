@@ -103,8 +103,15 @@ least one of those fields is present.
 Choose the entry rule according to what the finding reports.
 [GoCryptoTLS](../go/src/main/java/com/ibm/plugin/rules/detection/gocrypto/GoCryptoTLS.java)
 registers only `tls.Config` in `buildRules()`. This covers package initializers, return values,
-inline arguments and nested fields such as `http.Server.TLSConfig`. Calls such as `tls.Dial`
-and `tls.Client` contribute no separate finding.
+inline arguments and nested fields such as `http.Server.TLSConfig`.
+
+To follow a struct or factory result into a function, attach the function to the producer with
+`withDependingDetectionRules` and mark the argument that receives it with `asReceiver()`.
+For example, `tls.Dial` receives the config third, while `tls.Client` receives it second.
+The adapter checks that argument against the producer, including inline literals, `&cfg` and
+pointer aliases in the same block. Each matched operation belongs to the constructor's
+finding. See [GoStructFieldsTest](../go/src/test/java/com/ibm/engine/language/go/GoStructFieldsTest.java)
+for a function that takes two arguments of the same type.
 
 For a local struct, the constructor rule includes definite field writes in the same block
 until the struct is replaced or the block ends. It reports the literal once, even when
@@ -291,8 +298,8 @@ unstored result such as `EVP_aes_256_gcm()`. The call matches only if the object
 it does not match if the object is the first argument or if a member function is called on it. This
 keeps `EVP_CIPHER_CTX_copy(out, in)` apart from a call on `out`. `asReceiver()` comes directly
 after the parameter's declaration, so that parameter neither captures a value nor has depending
-rules. A rule has at most one receiver parameter, and only C/C++ supports it: other languages
-reject the rule when the detection store is created. See
+rules. A rule has at most one receiver parameter. C/C++ and Go support this declaration;
+other languages reject the rule when the detection store is created. See
 [CxxReceiverParameterTest](../cpp/src/test/java/com/ibm/plugin/rules/detection/CxxReceiverParameterTest.java).
 
 Then, `buildForContext(DetectionContext detectionValueContext)` defines the detection context ([`DetectionContext`](../engine/src/main/java/com/ibm/engine/model/context/DetectionContext.java)) for all the detected values of your rule (but detections from dependent rules have their own context).

@@ -88,6 +88,42 @@ final class GoArgumentTrace {
         return producer(target, statements, use.blockTree());
     }
 
+    /**
+     * An explicit receiver must come from this producer, even if another argument has the same
+     * type.
+     */
+    static boolean receives(
+            @Nonnull FunctionInvocationWIthIdentifiersTree call,
+            int index,
+            @Nonnull Tree receiver) {
+        var arguments = call.arguments();
+        if (arguments == null || index >= arguments.size()) {
+            return false;
+        }
+        Tree argument = ExpressionUtils.skipParentheses(arguments.get(index));
+        if (argument instanceof UnaryExpressionTree unary
+                && unary.operator() == UnaryExpressionTree.Operator.ADDRESS_OF) {
+            argument = ExpressionUtils.skipParentheses(unary.operand());
+        }
+        if (receiver instanceof CompositeLiteralWithBlockTree literal) {
+            var source = literal.compositeLiteralTree();
+            return argument == source
+                    || (argument instanceof IdentifierTree id
+                            && GoStructTrace.isReceiver(
+                                    source, id, preceding(id, call.blockTree())));
+        }
+        if (receiver instanceof FunctionInvocationWIthIdentifiersTree factory) {
+            if (argument instanceof IdentifierTree id && id.symbol() != null) {
+                var producer =
+                        producer(id.symbol(), preceding(id, call.blockTree()), call.blockTree());
+                return producer.orElse(null) instanceof FunctionInvocationWIthIdentifiersTree result
+                        && result.invocation() == factory.invocation();
+            }
+            return argument == factory.invocation();
+        }
+        return false;
+    }
+
     /** A field reads its right-hand side at the write, even when the struct is used much later. */
     @Nonnull
     static Optional<Tree> fieldValue(@Nonnull Tree expression, @Nonnull BlockTree block) {

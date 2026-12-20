@@ -96,15 +96,30 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 this.analyseExpressionForFunctionReference(reference);
             }
         } else if (tree instanceof FunctionInvocationWIthIdentifiersTree call) {
-            handler.addCallToCallStack(call, detectionStore.getScanContext(), null);
-            if (rule.match(call, handler.getLanguageSupport().translation())) {
-                this.analyseExpression(call);
-            }
+            run(call, null);
         } else if (tree instanceof CompositeLiteralWithBlockTree literal) {
             if (rule.match(literal, handler.getLanguageSupport().translation())) {
                 this.analyseCompositeLiteral(literal);
             }
         }
+    }
+
+    boolean hasReceiverParameter() {
+        return detectionStore.getDetectionRule().receiverIndex().isPresent();
+    }
+
+    /** Match the signature before tracing the argument that must refer to the parent object. */
+    void run(@Nonnull FunctionInvocationWIthIdentifiersTree call, @Nullable Tree receiver) {
+        handler.addCallToCallStack(call, detectionStore.getScanContext(), null);
+        var rule = detectionStore.getDetectionRule();
+        if (!rule.match(call, handler.getLanguageSupport().translation())) {
+            return;
+        }
+        if (receiver != null
+                && !GoArgumentTrace.receives(call, rule.receiverIndex().orElseThrow(), receiver)) {
+            return;
+        }
+        analyseExpression(call);
     }
 
     @Nullable @Override

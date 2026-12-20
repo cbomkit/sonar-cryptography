@@ -28,13 +28,31 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
-import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
 /** Report TLS settings once at each configured {@code tls.Config} literal. */
 @LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
+
+    // Keep the operation and its location under the config. Only the config produces a TLS asset.
+    private static IDetectionRule<Tree> connection(
+            String name, String firstParameter, String... otherParameters) {
+        var call =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes("crypto/tls")
+                        .forMethods(name)
+                        .shouldBeDetectedAs(new ValueActionFactory<>(name))
+                        .withMethodParameter(firstParameter);
+        for (String type : otherParameters) {
+            call = call.withMethodParameter(type);
+        }
+        return call.withMethodParameter("*tls.Config")
+                .asReceiver()
+                .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                .withoutDependingDetectionRules();
+    }
 
     private static final IDetectionRule<Tree> CONFIG =
             new DetectionRuleBuilder<Tree>()
@@ -51,8 +69,15 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("MaxVersion")
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .asChildOfParameterWithId(-1)
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withDependingDetectionRules(
+                            List.of(
+                                    connection("Dial", "string", "string"),
+                                    connection("DialWithDialer", "*net.Dialer", "string", "string"),
+                                    connection("Listen", "string", "string"),
+                                    connection("NewListener", "net.Listener"),
+                                    connection("Server", "net.Conn"),
+                                    connection("Client", "net.Conn")));
 
     @Nonnull
     @Override

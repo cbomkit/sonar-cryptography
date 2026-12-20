@@ -66,6 +66,12 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
 
     @Override
     public void visitReceiverCalls(@Nonnull Tree method, @Nonnull Tree receiver) {
+        if (method instanceof BlockTree block
+                && detectionEngine instanceof GoDetectionEngine go
+                && go.hasReceiverParameter()) {
+            visitBlock(block, call -> go.run(call, receiver));
+            return;
+        }
         if (!(receiver instanceof FunctionInvocationWIthIdentifiersTree source)) {
             return;
         }
@@ -86,7 +92,9 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
     }
 
     /** Visit each call in its own right, keeping the statement's results on the outer call only. */
-    public static void visitBlock(@Nonnull BlockTree block, @Nonnull Consumer<Tree> visit) {
+    public static void visitBlock(
+            @Nonnull BlockTree block,
+            @Nonnull Consumer<? super FunctionInvocationWIthIdentifiersTree> visit) {
         for (Tree statement : block.statementOrExpressions()) {
             if (statement instanceof VariableDeclarationTree declaration) {
                 var values = declaration.initializers();
@@ -118,7 +126,7 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
             @Nonnull Tree value,
             @Nonnull List<IdentifierTree> assigned,
             @Nonnull BlockTree block,
-            @Nonnull Consumer<Tree> visit) {
+            @Nonnull Consumer<? super FunctionInvocationWIthIdentifiersTree> visit) {
         if (ExpressionUtils.skipParentheses(value) instanceof FunctionInvocationTree call) {
             visitChain(new FunctionInvocationWIthIdentifiersTree(call, assigned, block), visit);
         }
@@ -172,7 +180,8 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
     }
 
     private static void visitChain(
-            @Nonnull FunctionInvocationWIthIdentifiersTree call, @Nonnull Consumer<Tree> visit) {
+            @Nonnull FunctionInvocationWIthIdentifiersTree call,
+            @Nonnull Consumer<? super FunctionInvocationWIthIdentifiersTree> visit) {
         if (call.memberSelect() instanceof MemberSelectTree member
                 && ExpressionUtils.skipParentheses(member.expression())
                         instanceof FunctionInvocationTree receiver) {

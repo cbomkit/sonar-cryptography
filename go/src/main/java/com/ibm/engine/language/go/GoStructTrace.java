@@ -121,21 +121,34 @@ final class GoStructTrace {
                         value.fields));
     }
 
-    /**
-     * Keep the first storage initialized by each literal. Its field map follows pointer writes,
-     * while a value copy or a replacement gets a separate map.
-     */
     @Nonnull
     static Map<CompositeLiteralTree, Map<String, Tree>> fieldsAtBlockEnd(@Nonnull BlockTree block) {
+        return new GoStructTrace().fieldsAfter(block.statementOrExpressions());
+    }
+
+    /** Pointer aliases share the original field map, whereas a copy has its own. */
+    static boolean isReceiver(
+            @Nonnull CompositeLiteralTree source,
+            @Nonnull IdentifierTree argument,
+            @Nonnull List<Tree> preceding) {
         GoStructTrace trace = new GoStructTrace();
+        var original = trace.fieldsAfter(preceding).get(source);
+        var target = trace.reference(argument).single();
+        return target != null && target.fields == original;
+    }
+
+    /** Keep the first storage initialized by each literal, up to its replacement. */
+    @Nonnull
+    private Map<CompositeLiteralTree, Map<String, Tree>> fieldsAfter(
+            @Nonnull List<Tree> statements) {
         Map<CompositeLiteralTree, Map<String, Tree>> fields = new IdentityHashMap<>();
-        for (Tree statement : block.statementOrExpressions()) {
-            var assignment = trace.visitStatement(statement);
+        for (Tree statement : statements) {
+            var assignment = visitStatement(statement);
             if (assignment == null) {
                 continue;
             }
             for (Tree target : assignment.targets()) {
-                Storage storage = trace.reference(target).single();
+                Storage storage = reference(target).single();
                 if (storage != null && storage.literal != null) {
                     fields.putIfAbsent(storage.literal, storage.fields);
                 }

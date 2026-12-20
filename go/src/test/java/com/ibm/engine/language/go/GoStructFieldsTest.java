@@ -22,6 +22,7 @@ package com.ibm.engine.language.go;
 import com.ibm.engine.detection.Finding;
 import com.ibm.engine.detection.MethodMatcher;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
+import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.KeyContext;
 import com.ibm.engine.model.factory.IterationCountFactory;
@@ -72,6 +73,60 @@ class GoStructFieldsTest extends GoInventoryRule {
     void resolvesOnlyDefiniteFieldsAtEachUse() {
         GoAggregator.reset();
         GoVerifier.verify("engine/StructFields.go", this);
+    }
+
+    @Test
+    void followsOnlyTheDeclaredReceiverArgument() {
+        GoAggregator.reset();
+        var apply =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes(MethodMatcher.ANY)
+                        .forMethods("Apply")
+                        .withMethodParameter(MethodMatcher.ANY)
+                        .withMethodParameter(MethodMatcher.ANY)
+                        .asReceiver()
+                        .withMethodParameter("int")
+                        .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                        .buildForContext(new KeyContext())
+                        .withoutDependingDetectionRules();
+        var literal =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes("Options")
+                        .forConstructor()
+                        .shouldBeDetectedAs(new ValueActionFactory<>("Options"))
+                        .withoutParameters()
+                        .buildForContext(new KeyContext())
+                        .withDependingDetectionRules(List.of(apply));
+        var factory =
+                new DetectionRuleBuilder<Tree>()
+                        .createDetectionRule()
+                        .forObjectTypes(MethodMatcher.ANY)
+                        .forMethods("Make")
+                        .shouldBeDetectedAs(new ValueActionFactory<>("Options"))
+                        .withoutParameters()
+                        .buildForContext(new KeyContext())
+                        .withDependingDetectionRules(List.of(apply));
+        GoVerifier.verify(
+                "engine/ReceiverArguments.go",
+                new GoInventoryRule(List.of(literal, factory)) {
+                    @Override
+                    public void update(
+                            @Nonnull Finding<GoCheck, Tree, Symbol, GoScanContext> finding) {
+                        var store = finding.detectionStore();
+                        var sizes =
+                                store
+                                        .getChildrenForMethod()
+                                        .getFirst()
+                                        .getDetectionValues()
+                                        .stream()
+                                        .map(IValue::asString)
+                                        .toList();
+                        store.getScanContext()
+                                .reportIssue(this, finding.getMarkerTree(), sizes.toString());
+                    }
+                });
     }
 
     @Test

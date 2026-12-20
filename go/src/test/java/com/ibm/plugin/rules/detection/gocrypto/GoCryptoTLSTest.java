@@ -34,7 +34,6 @@ import com.ibm.mapper.model.Version;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.plugin.TestBase;
-import com.ibm.plugin.rules.GoInventoryRule;
 import java.util.ArrayList;
 import java.util.List;
 import javax.annotation.Nonnull;
@@ -48,20 +47,27 @@ class GoCryptoTLSTest extends TestBase {
     private record Settings(List<String> versions, List<String> suites) {}
 
     private final List<Settings> detected = new ArrayList<>();
-
-    public GoCryptoTLSTest() {
-        super(RuleSets.rulesOf(GoCryptoTLS.class));
-    }
+    private final List<List<String>> callsByConfig = new ArrayList<>();
 
     @Test
     void reportsEachConfigAtItsLiteral() {
-        assertThat(detectionRules).hasSize(1);
-        GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSCoverage.go", new GoInventoryRule());
+        assertThat(RuleSets.rulesOf(GoCryptoTLS.class)).hasSize(1);
+        GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSCoverage.go", this);
+        assertThat(callsByConfig)
+                .containsExactly(List.of("Dial"), List.of("Listen"), List.of("Dial"));
     }
 
     @Test
     void reportsEachLiteralOnceAcrossScopesAndRepeatedCalls() {
-        GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSScopes.go", new GoInventoryRule());
+        GoVerifier.verify("rules/detection/gocrypto/GoCryptoTLSScopes.go", this);
+        assertThat(callsByConfig)
+                .containsExactly(
+                        List.of("DialWithDialer"),
+                        List.of("Listen"),
+                        List.of("NewListener"),
+                        List.of("Server"),
+                        List.of("Client"),
+                        List.of("Server", "Client"));
     }
 
     @Test
@@ -100,8 +106,13 @@ class GoCryptoTLSTest extends TestBase {
 
         List<String> versions = new ArrayList<>();
         List<String> suites = new ArrayList<>();
+        List<String> calls = new ArrayList<>();
         for (var child : detectionStore.getChildren()) {
             assertThat(child.getDetectionValueContext()).isInstanceOf(ProtocolContext.class);
+            if (child.getDetectionRule().receiverIndex().isPresent()) {
+                child.getActionValue().ifPresent(action -> calls.add(action.asString()));
+                continue;
+            }
             assertThat(child.getDetectionValues()).hasSize(1);
             var value = child.getDetectionValues().getFirst();
             if (value instanceof Protocol<?>) {
@@ -110,6 +121,9 @@ class GoCryptoTLSTest extends TestBase {
                 assertThat(value).isInstanceOf(CipherSuite.class);
                 suites.add(value.asString());
             }
+        }
+        if (!calls.isEmpty()) {
+            callsByConfig.add(calls);
         }
         detected.add(new Settings(versions, suites));
 
@@ -121,7 +135,7 @@ class GoCryptoTLSTest extends TestBase {
         // TLS
         INode tLSNode = nodes.get(0);
         assertThat(tLSNode.getKind()).isEqualTo(TLS.class);
-        String version = versions.contains("VersionTLS13") ? "1.3" : "1.2";
+        String version = versions.getFirst().replace("VersionTLS1", "1.");
         assertThat(tLSNode.getChildren()).hasSize(suites.isEmpty() ? 1 : 2);
         assertThat(tLSNode.asString()).isEqualTo("TLSv" + version);
 
