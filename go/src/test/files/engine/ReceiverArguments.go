@@ -29,3 +29,17 @@ func factories(c Client) {
 	second := c.Make() // Noncompliant {{[128]}}
 	c.Apply(first, second, 128)
 }
+
+func replacements(c Client) {
+	cfg := &Options{} // Noncompliant {{[128, 192]}}
+	alias := cfg
+	c.Apply(nil, cfg, 128)
+	cfg = &Options{} // Noncompliant {{[256]}}
+	c.Apply(cfg, alias, 192)
+	c.Apply(alias, cfg, 256)
+
+	result := c.Make() // Noncompliant {{[384]}}
+	c.Apply(nil, result, 384)
+	result = c.Make() // Noncompliant {{[512]}}
+	c.Apply(nil, result, 512)
+}

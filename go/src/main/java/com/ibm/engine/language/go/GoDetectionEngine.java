@@ -86,9 +86,6 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
             GoArgumentTrace.resolve(argument, traceSymbol.getSymbol(), rule).ifPresent(this::run);
         } else if (tree instanceof BlockTree blockTree) {
             GoBaseMethodVisitor.visitBlock(blockTree, candidate -> run(traceSymbol, candidate));
-        } else if (!traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
-                && !isInitForVariable(tree, traceSymbol)) {
-            return;
         } else if (tree instanceof MemberSelectTree reference) {
             // A function passed as an argument, e.g. sha256.New in hmac.New.
             handler.addCallToCallStack(reference, detectionStore.getScanContext(), null);
@@ -96,7 +93,10 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
                 this.analyseExpressionForFunctionReference(reference);
             }
         } else if (tree instanceof FunctionInvocationWIthIdentifiersTree call) {
-            run(call, null);
+            handler.addCallToCallStack(call, detectionStore.getScanContext(), null);
+            if (rule.match(call, handler.getLanguageSupport().translation())) {
+                analyseExpression(traceSymbol, call);
+            }
         } else if (tree instanceof CompositeLiteralWithBlockTree literal) {
             if (rule.match(literal, handler.getLanguageSupport().translation())) {
                 this.analyseCompositeLiteral(literal);
@@ -106,20 +106,6 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
 
     boolean hasReceiverParameter() {
         return detectionStore.getDetectionRule().receiverIndex().isPresent();
-    }
-
-    /** Match the signature before tracing the argument that must refer to the parent object. */
-    void run(@Nonnull FunctionInvocationWIthIdentifiersTree call, @Nullable Tree receiver) {
-        handler.addCallToCallStack(call, detectionStore.getScanContext(), null);
-        var rule = detectionStore.getDetectionRule();
-        if (!rule.match(call, handler.getLanguageSupport().translation())) {
-            return;
-        }
-        if (receiver != null
-                && !GoArgumentTrace.receives(call, rule.receiverIndex().orElseThrow(), receiver)) {
-            return;
-        }
-        analyseExpression(call);
     }
 
     @Nullable @Override
@@ -479,6 +465,11 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     public boolean isInvocationOnVariable(
             Tree methodInvocation, @Nonnull TraceSymbol<Symbol> variableSymbol) {
         Symbol variable = variableSymbol.getSymbol();
+        var receiver = detectionStore.getDetectionRule().receiverIndex();
+        if (receiver.isPresent()) {
+            return methodInvocation instanceof FunctionInvocationWIthIdentifiersTree call
+                    && GoArgumentTrace.receives(call, receiver.get(), variable);
+        }
         if (variable == null
                 || !(methodInvocation instanceof FunctionInvocationTree call)
                 || !(call.memberSelect() instanceof MemberSelectTree member)
@@ -511,11 +502,18 @@ public final class GoDetectionEngine implements IDetectionEngine<Tree, Symbol> {
     /**
      * Analyzes a function invocation expression for cryptographic patterns.
      *
+     * @param traceSymbol the object a dependent call must operate on
      * @param functionInvocation the function invocation to analyze
      */
     private void analyseExpression(
+            @Nonnull TraceSymbol<Symbol> traceSymbol,
             @Nonnull FunctionInvocationWIthIdentifiersTree functionInvocation) {
-
+        // Receiver rules follow uses of a result; parameter rules can trace its initializer.
+        if (!traceSymbol.is(TraceSymbol.State.SYMBOL_IGNORED)
+                && !isInvocationOnVariable(functionInvocation, traceSymbol)
+                && !isInitForVariable(functionInvocation, traceSymbol)) {
+            return;
+        }
         DetectionRule<Tree> detectionRule = emitDetectionAndGetRule(functionInvocation);
         if (detectionRule == null) {
             return;

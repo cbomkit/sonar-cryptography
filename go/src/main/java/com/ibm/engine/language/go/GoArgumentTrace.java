@@ -88,16 +88,25 @@ final class GoArgumentTrace {
         return producer(target, statements, use.blockTree());
     }
 
-    /**
-     * An explicit receiver must come from this producer, even if another argument has the same
-     * type.
-     */
+    /** Inline results have no variable, and a reassigned variable can have several producers. */
+    static final class ReceiverSymbol extends Symbol {
+        @Nonnull private final Tree producer;
+
+        ReceiverSymbol(@Nonnull Tree producer) {
+            super("UNKNOWN");
+            this.producer = producer;
+        }
+    }
+
+    /** Only the declared argument may receive the traced object. */
     static boolean receives(
             @Nonnull FunctionInvocationWIthIdentifiersTree call,
             int index,
-            @Nonnull Tree receiver) {
+            @Nullable Symbol receiver) {
         var arguments = call.arguments();
-        if (arguments == null || index >= arguments.size()) {
+        if (!(receiver instanceof ReceiverSymbol source)
+                || arguments == null
+                || index >= arguments.size()) {
             return false;
         }
         Tree argument = ExpressionUtils.skipParentheses(arguments.get(index));
@@ -105,14 +114,15 @@ final class GoArgumentTrace {
                 && unary.operator() == UnaryExpressionTree.Operator.ADDRESS_OF) {
             argument = ExpressionUtils.skipParentheses(unary.operand());
         }
-        if (receiver instanceof CompositeLiteralWithBlockTree literal) {
-            var source = literal.compositeLiteralTree();
-            return argument == source
+        if (source.producer instanceof CompositeLiteralWithBlockTree literal) {
+            return argument == literal.compositeLiteralTree()
                     || (argument instanceof IdentifierTree id
                             && GoStructTrace.isReceiver(
-                                    source, id, preceding(id, call.blockTree())));
+                                    literal.compositeLiteralTree(),
+                                    id,
+                                    preceding(id, call.blockTree())));
         }
-        if (receiver instanceof FunctionInvocationWIthIdentifiersTree factory) {
+        if (source.producer instanceof FunctionInvocationWIthIdentifiersTree factory) {
             if (argument instanceof IdentifierTree id && id.symbol() != null) {
                 var producer =
                         producer(id.symbol(), preceding(id, call.blockTree()), call.blockTree());
