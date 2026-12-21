@@ -403,9 +403,23 @@ public final class Certificate implements IAsset {
             return this;
         }
 
+        /**
+         * Builds one occurrence with a new UUID. The first certificate receives the supplied
+         * subject key and signature algorithm and each later one its own copies, so no two
+         * certificates share an instance.
+         */
         @Nonnull
         public Certificate build() {
-            return new Certificate(this);
+            final Certificate certificate = new Certificate(this);
+
+            // The certificate owns the instances it received. Later builds start from copies.
+            if (subjectPublicKey != null) {
+                subjectPublicKey = (PublicKey) subjectPublicKey.deepCopy();
+            }
+            if (signatureAlgorithm != null) {
+                signatureAlgorithm = (Algorithm) signatureAlgorithm.deepCopy();
+            }
+            return certificate;
         }
     }
 }

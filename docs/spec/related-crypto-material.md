@@ -21,28 +21,48 @@ Eight types have no node: `signature`, `digest`, `token`, `ciphertext`,
 
 ## What does the model add?
 
+Use `com.ibm.mapper.model.ICryptographyMaterial` to find occurrences of cryptographic
+material across the model. This marker extends `ILocatedNode`. `Key` and its
+subclasses, `Credential` and the new material classes implement it. Keys keep
+their `IAsset` properties. `Credential` stays a `Property` that records only
+the credential type and location. Algorithm parameters such as `SaltLength`
+remain outside the interface, even when the writer emits a material component
+for them.
+
 Give each new kind its own final class in `com.ibm.mapper.model.material`.
 Start with `SignatureMaterial`, `DigestMaterial` and `TokenMaterial` for CMS
-and RFC 3161. They extend an abstract `CryptoMaterial` that implements `IAsset`.
-The base class owns the common fields, child map, references and `deepCopy()`.
+and RFC 3161. They extend `AbstractCryptographyMaterial`, which implements `IAsset`
+and `ICryptographyMaterial`. The base class owns the common fields, child map,
+references and copying logic.
 
 Follow `Key` and `PublicKey`: `getKind()` returns the concrete material class
 and `is(kind)` checks exact equality. For a signature made with ECDSA:
 
 ```java
-signature.is(SignatureMaterial.class);                    // true
-signature.is(Signature.class);                            // false
-signature.hasChildOfType(Signature.class).orElseThrow();  // the ECDSA algorithm
+boolean material = signature instanceof ICryptographyMaterial;  // true
+signature.is(ICryptographyMaterial.class);                      // false
+signature.is(SignatureMaterial.class);                          // true
+signature.is(Signature.class);                                  // false
+signature.hasChildOfType(Signature.class).orElseThrow();        // the ECDSA algorithm
 ```
 
 `Signature` already denotes the algorithm primitive. The `Material` suffix also
 distinguishes a digest from the `functionality.Digest` operation and a salt
 from the `SaltLength` parameter.
 
-`CBOMOutputFile` handles the family with one `instanceof CryptoMaterial`
-branch. The related-material builder maps each class to its CycloneDX type.
+`CBOMOutputFile` handles the new kinds with one
+`instanceof AbstractCryptographyMaterial` branch. Keys and credentials keep their
+existing registration and merging rules.
+The related-material builder maps each class to its CycloneDX type.
 All new kinds share component naming, registration, evidence, merging and link
-resolution. Adding a kind requires a class in `mapper` and a mapping in `output`.
+resolution. Adding a kind requires a class in `mapper` and a mapping in `output`:
+list the class and its builder in the `permits` clauses of
+`AbstractCryptographyMaterial` and `AbstractCryptographyMaterialBuilder`, and the
+switches without a `default` branch fail to compile until the kind has a name in
+`asString()`, a type in `RelatedCryptoMaterialComponentBuilder` and its
+references in `CBOMOutputFile.addMaterialReferences`. A new reference target type
+also needs a case in `ComponentRegistry.ComponentId.of`, and a new role needs a
+`ReferenceType` in `output`.
 
 ### Example: a CMS signer
 
@@ -67,8 +87,8 @@ output.add(List.of(certificate, digest, signature));
 | --- | --- |
 | kind | The concrete class determines `relatedCryptoMaterialProperties.type`, e.g. `SignatureMaterial` maps to `signature`. |
 | location | Required. Where this occurrence was found, written as its evidence. |
-| identity | Optional, supplied by the caller. Equal identities of the same type group occurrences into one component named `<type>@id:<identity>`. Without one, the component is named `<type>@<uuid>`. |
-| algorithm | Optional. The one algorithm that produced the material, written as a child like a key's algorithm. A token has none. |
+| identity | Optional, supplied by the caller. Equal identities of the same type group occurrences into one component named `<type>@id:<identity>`. Without one, the component is named `<type>@<uuid>`. `asString()` returns the same name. |
+| algorithm | Optional. The one algorithm that produced the material, and its only child. A signature needs a `Signature` kind or a subtype such as RSA-PSS's `ProbabilisticSignatureScheme`, so create RSA as `new RSA(Signature.class, location)`. A digest needs a `MessageDigest` kind. A token has none, and its builder has no `algorithm` method. `getAlgorithm()` finds the algorithm whatever its kind. |
 | size | Optional, in bits. Supply it only when the encoding fixes it, as for a digest. |
 | format | Optional label chosen by the scanner, such as `CMS`. Never read from the scanned file. |
 
@@ -76,37 +96,46 @@ Material nodes have no `value` field. The report exposes the identity, format,
 occurrence context and custom properties. Keep signature bytes, digest values,
 signed content and secrets out of all these fields. Use `IAsset.addProperty`
 only for approved facts such as a signer's issuer and serial number when no
-scanned certificate matches.
+scanned certificate matches. `put` accepts only the algorithm, so other nodes
+can't be attached and then silently dropped by the writer.
 
 The example groups identical DER encodings of `SignerInfo`. Adding a time stamp
 changes its unsigned attributes and therefore the identifier in this example.
 Callers that need to group copies across that change must select a stable
-identifier. Never derive it from a secret or the signed content alone. Omit
-it when no safe identifier is available.
+identifier. Compute it over a whole encoding: occurrences with equal identities
+merge and the component lists all of their references, so a weak identifier
+would let unrelated material add its own signer. Never derive it from a secret
+or the signed content alone. Omit it when no safe identifier is available.
 
 ### References
 
-The concrete classes express which targets are valid for each role:
+The concrete classes express which targets are valid for each role. Like
+`Certificate.addIssuer` and `getIssuers()`, each role has its own add method and
+read-only getter, and the writer chooses the 1.7 type:
 
-| Source | Method | 1.7 role |
-| --- | --- | --- |
-| `SignatureMaterial` | `addSigner(Certificate)` or `addSigner(Key)` | `signer` |
-| `SignatureMaterial` | `addDigest(DigestMaterial)` | `digest` |
-| `SignatureMaterial` | `addTimestamp(TokenMaterial)` | `timestamp` |
-| `TokenMaterial` | `addMessageImprint(DigestMaterial)` | `digest` |
-| `TokenMaterial` | `addSignature(SignatureMaterial)` | `signature` |
+| Source | Method | Getter | 1.7 type |
+| --- | --- | --- | --- |
+| `SignatureMaterial` | `addSigner(Certificate)` or `addSigner(Key)` | `getSigners()` | `signer` |
+| `SignatureMaterial` | `addDigest(DigestMaterial)` | `getDigests()` | `digest` |
+| `SignatureMaterial` | `addTimestamp(TokenMaterial)` | `getTimestamps()` | `timestamp` |
+| `TokenMaterial` | `addMessageImprint(DigestMaterial)` | `getMessageImprints()` | `digest` |
+| `TokenMaterial` | `addSignature(SignatureMaterial)` | `getSignatures()` | `signature` |
 
-These methods record a role and target in the shared base. As with
+As with
 [certificate issuers](https://github.com/cbomkit/sonar-cryptography/issues/762),
 references live outside the child map:
 
 - A node can refer to several assets of the same kind, such as two time-stamp tokens.
+  Each getter lists them in the order the caller added them.
 - The writer and `deepCopy()` never traverse reference targets, so cycles are safe.
 - `deepCopy()` preserves the concrete kind, UUID and identity, copies the
-  algorithm and properties, and gives the copy its own collection of references
+  algorithm and properties, and gives the copy its own collections of references
   to the same targets.
 - The caller adds every asset to the report. A reference never adds its target.
   The writer drops a reference to an asset that was never added.
+
+In 1.7, `relatedCryptographicAssets` lists the algorithm first, then the
+references grouped in the order of the table above.
 
 A reference resolves to the component its target was merged into. That holds
 when the target is added before or after the material, and in another file.
@@ -228,7 +257,7 @@ scanner finds them.
 
 ## Alternatives considered
 
-- **One class with a `CryptoMaterial.Type` enum.** This saves a class per kind,
+- **One class with a material type enum.** This saves a class per kind,
   but `INode.is(Class)` and `hasChildOfType(Class)` cannot distinguish enum
   values. A parent that stores children by `getKind()` would give a signature
   and digest the same slot. Concrete kinds preserve the lookup contract.

@@ -31,7 +31,7 @@ import javax.annotation.Nonnull;
  * the component name, so it must come from the detection rule (e.g. {@code "API token"}), never
  * from the scanned file or a display name built from it.
  */
-public final class Credential extends Property {
+public final class Credential extends Property implements ICryptographyMaterial {
     @Nonnull private final String credentialType;
 
     /**

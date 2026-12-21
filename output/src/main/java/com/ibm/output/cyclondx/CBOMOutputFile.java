@@ -29,6 +29,7 @@ import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.Configuration;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.Credential;
+import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
@@ -46,10 +47,13 @@ import com.ibm.mapper.model.SecuredBy;
 import com.ibm.mapper.model.collections.CertificateChain;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Functionality;
+import com.ibm.mapper.model.material.AbstractCryptographyMaterial;
+import com.ibm.mapper.model.material.DigestMaterial;
+import com.ibm.mapper.model.material.SignatureMaterial;
+import com.ibm.mapper.model.material.TokenMaterial;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.behavior.CryptoBehavior;
-import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.ProtocolComponentBuilder;
 import com.ibm.output.util.Utils;
 import java.nio.charset.StandardCharsets;
@@ -67,6 +71,7 @@ import org.cyclonedx.model.OrganizationalEntity;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
+import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.cyclonedx.model.metadata.ToolInformation;
 
@@ -104,6 +109,8 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             createAlgorithmComponent(parentRef, algorithm);
         } else if (node instanceof Key key) {
             createKeyComponent(parentRef, key, null);
+        } else if (node instanceof AbstractCryptographyMaterial material) {
+            createMaterialComponent(parentRef, material);
         } else if (node instanceof Certificate certificate) {
             createCertificateComponent(parentRef, certificate);
         } else if (node instanceof CertificateChain chain) {
@@ -115,7 +122,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
             createCipherSuiteComponent(parentRef, cipherSuite);
         } else if (node instanceof Configuration configuration) {
             createConfigurationComponent(parentRef, configuration);
-        } else if (node instanceof IProperty property && isRelatedCryptoMaterial(property)) {
+        } else if (node instanceof IProperty property && isReportedMaterialProperty(property)) {
             createRelatedCryptoMaterialComponent(parentRef, property);
         } else if (node instanceof ContextualEvidence evidence) {
             observeBehaviors(evidence);
@@ -152,7 +159,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                         .build();
         final Component kept = registry.register(parentRef, node, certificate);
         for (Certificate issuer : node.getIssuers()) {
-            registry.observeIssuer(kept, CertificateComponentBuilder.nameOf(issuer));
+            registry.addReference(kept, ReferenceType.ISSUER, issuer);
         }
         addCertificateChildren(kept, node);
     }
@@ -212,7 +219,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
         // Only a single direct algorithm can identify the key.
         if (algorithmRefs.size() == 1) {
-            registry.observeKeyAlgorithm(component, algorithmRefs.getFirst());
+            registry.mergeKeyAlgorithm(component, algorithmRefs.getFirst());
         }
     }
 
@@ -234,7 +241,53 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                 .setSecuredBy(securedBy);
     }
 
-    private static boolean isRelatedCryptoMaterial(@Nonnull IProperty node) {
+    private void createMaterialComponent(
+            @Nullable String parentRef, @Nonnull AbstractCryptographyMaterial node) {
+        final Component material = buildRelatedCryptoMaterial(node);
+        // Resolve the algorithm before merging its single-valued reference. Each occurrence
+        // contributes a dependency to the retained material, even if the references disagree.
+        final Algorithm algorithm = node.getAlgorithm().orElse(null);
+        if (algorithm != null) {
+            final String ref =
+                    registry.bomRefFor(
+                            AssetType.RELATED_CRYPTO_MATERIAL,
+                            material.getName(),
+                            material.getBomRef());
+            material.getCryptoProperties()
+                    .getRelatedCryptoMaterialProperties()
+                    .setAlgorithmRef(createAlgorithmComponent(ref, algorithm));
+        }
+        final Component kept = registry.register(parentRef, node, material);
+        addMaterialReferences(kept, node);
+    }
+
+    /** Records each typed reference of the material. A new kind must map its own references. */
+    private void addMaterialReferences(
+            @Nonnull Component kept, @Nonnull AbstractCryptographyMaterial node) {
+        switch (node) {
+            case SignatureMaterial signature -> {
+                addReferences(kept, ReferenceType.SIGNER, signature.getSigners());
+                addReferences(kept, ReferenceType.DIGEST, signature.getDigests());
+                addReferences(kept, ReferenceType.TIMESTAMP, signature.getTimestamps());
+            }
+            case TokenMaterial token -> {
+                addReferences(kept, ReferenceType.DIGEST, token.getMessageImprints());
+                addReferences(kept, ReferenceType.SIGNATURE, token.getSignatures());
+            }
+            case DigestMaterial digest -> {
+                // A digest refers to nothing.
+            }
+        }
+    }
+
+    private void addReferences(
+            @Nonnull Component kept,
+            @Nonnull ReferenceType type,
+            @Nonnull List<? extends IAsset> targets) {
+        targets.forEach(target -> registry.addReference(kept, type, target));
+    }
+
+    private static boolean isReportedMaterialProperty(@Nonnull IProperty node) {
         return node instanceof SaltLength
                 || node instanceof PasswordLength
                 || node instanceof InitializationVectorLength
@@ -261,15 +314,16 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         final Component protocol =
                 builders.protocol((ref, algorithm) ->
                                 createAlgorithmComponent(
-                                        registry.protocolRef(name, ref), algorithm))
+                                        registry.bomRefFor(AssetType.PROTOCOL, name, ref),
+                                        algorithm))
                         .from(node)
                         .occurrences(createProtocolOccurrence(node))
                         .build();
         final Component kept = registry.register(parentRef, node, protocol);
         node.hasChildOfType(NamedGroup.class)
-                .ifPresent(group -> registry.observeNamedGroup(kept, group.asString()));
+                .ifPresent(group -> registry.addNamedGroup(kept, group.asString()));
         addChildren(kept.getBomRef(), node);
-        final List<String> refs = registry.dependencyRefs(kept);
+        final List<String> refs = registry.dependenciesOf(kept);
         if (!refs.isEmpty()) {
             kept.getCryptoProperties().getProtocolProperties().setCryptoRefArray(refs);
         }

@@ -24,6 +24,7 @@ import com.ibm.output.cyclondx.CryptoProperties17MixIn.Extension;
 import com.ibm.output.cyclondx.CryptoProperties17MixIn.RelatedCryptoMaterialProperties17;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -35,6 +36,7 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.model.Component;
+import org.cyclonedx.model.Evidence;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CertificateProperties;
@@ -47,6 +49,7 @@ import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
 import org.cyclonedx.model.component.data.ComponentData;
 import org.cyclonedx.model.component.data.Content;
+import org.cyclonedx.model.component.evidence.Occurrence;
 
 /** Combines findings within one report, keeping the original BOM references and relationships. */
 final class ComponentMerger {
@@ -54,6 +57,11 @@ final class ComponentMerger {
 
     // A missing value can be filled later. A value removed after disagreement cannot.
     private final Set<Conflict> conflicts = new HashSet<>();
+
+    // Occurrences kept per component, so a merge checks for duplicates in constant time.
+    private record OccurrenceIndex(List<Occurrence> list, Set<Occurrence> seen) {}
+
+    private final Map<Component, OccurrenceIndex> occurrences = new IdentityHashMap<>();
 
     @Nonnull
     Component merge(@Nonnull Component kept, @Nonnull Component incoming) {
@@ -66,7 +74,23 @@ final class ComponentMerger {
         return kept;
     }
 
-    private static void mergeOccurrences(@Nonnull Component kept, @Nonnull Component incoming) {
+    /** Decoded material has intrinsic facts that can vary independently across occurrences. */
+    @Nonnull
+    Component mergeMaterial(@Nonnull Component kept, @Nonnull Component incoming) {
+        merge(kept, incoming);
+        final String ref = kept.getBomRef();
+        final RelatedCryptoMaterialProperties target =
+                kept.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        final RelatedCryptoMaterialProperties source =
+                incoming.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        target.setSize(mergeFact(ref, "size", target.getSize(), source.getSize()));
+        target.setFormat(mergeFact(ref, "format", target.getFormat(), source.getFormat()));
+        target.setAlgorithmRef(
+                mergeFact(ref, "algorithmRef", target.getAlgorithmRef(), source.getAlgorithmRef()));
+        return kept;
+    }
+
+    private void mergeOccurrences(@Nonnull Component kept, @Nonnull Component incoming) {
         if (incoming.getEvidence() == null) {
             return;
         }
@@ -74,11 +98,35 @@ final class ComponentMerger {
             kept.setEvidence(incoming.getEvidence());
             return;
         }
-        kept.getEvidence()
-                .setOccurrences(
-                        union(
-                                kept.getEvidence().getOccurrences(),
-                                incoming.getEvidence().getOccurrences()));
+
+        // Index the kept occurrences once, and again only if something replaced their list.
+        final Evidence evidence = kept.getEvidence();
+        OccurrenceIndex index = occurrences.get(kept);
+        if (index == null || index.list() != evidence.getOccurrences()) {
+            final Set<Occurrence> seen =
+                    evidence.getOccurrences() == null
+                            ? new LinkedHashSet<>()
+                            : new LinkedHashSet<>(evidence.getOccurrences());
+            index = new OccurrenceIndex(new ArrayList<>(seen), seen);
+            evidence.setOccurrences(index.list());
+            occurrences.put(kept, index);
+        }
+
+        // Append each new occurrence once, in order of first appearance.
+        final List<Occurrence> additions = incoming.getEvidence().getOccurrences();
+        if (additions != null) {
+            for (Occurrence occurrence : additions) {
+                if (index.seen().add(occurrence)) {
+                    index.list().add(occurrence);
+                }
+            }
+        }
+
+        // Keep the field absent rather than writing an empty list.
+        if (index.list().isEmpty()) {
+            evidence.setOccurrences(null);
+            occurrences.remove(kept);
+        }
     }
 
     private void mergeCryptoProperties(@Nonnull Component kept, @Nonnull Component incoming) {

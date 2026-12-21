@@ -108,12 +108,12 @@ final class ProtocolComponentBuilder17 implements IProtocolComponentBuilder {
     /** Resolve the references and named groups of all occurrences after merging. */
     static void finish(
             @Nonnull ProtocolProperties protocol,
-            @Nonnull RelatedAssets17 links,
+            @Nonnull RelatedAssets17 assets,
             @Nonnull List<String> groups) {
         if (protocol.getCryptoRefArray() != null) {
-            protocol.getCryptoRefArray().forEach(links::add);
+            protocol.getCryptoRefArray().forEach(assets::add);
         }
-        protocol.setRelatedCryptographicAssets(links.build());
+        protocol.setRelatedCryptographicAssets(assets.build());
         if (groups.isEmpty()) {
             return;
         }

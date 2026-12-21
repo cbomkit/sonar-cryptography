@@ -130,6 +130,28 @@ class CertificateTest {
     }
 
     @Test
+    void givesEachBuiltCertificateItsOwnSubjectKeyAndSignatureAlgorithm() {
+        PublicKey key = new PublicKey(LOCATION, "DER", new ECDSA(LOCATION));
+        ECDSA signature = new ECDSA(LOCATION);
+        Certificate.Builder builder =
+                Certificate.builder(LOCATION).subjectPublicKey(key).signatureAlgorithm(signature);
+
+        Certificate first = builder.build();
+        Certificate second = builder.build();
+        Certificate third = builder.build();
+        assertThat(first.getSubjectPublicKey()).containsSame(key);
+        assertThat(first.getSignatureAlgorithm()).containsSame(signature);
+        PublicKey copiedKey = second.getSubjectPublicKey().orElseThrow();
+        assertThat(copiedKey).isNotSameAs(key).isEqualTo(key);
+        assertThat(copiedKey.getUuid()).isEqualTo(key.getUuid());
+        assertThat(copiedKey).isNotSameAs(third.getSubjectPublicKey().orElseThrow());
+        assertThat(second.getSignatureAlgorithm().orElseThrow())
+                .isNotSameAs(signature)
+                .isEqualTo(signature)
+                .isNotSameAs(third.getSignatureAlgorithm().orElseThrow());
+    }
+
+    @Test
     void copiesIssuerReferencesWithoutTraversingThemOrSharingTheSet() {
         Certificate first =
                 new Certificate(LOCATION, "first", null, null, null, null, null, null, null);

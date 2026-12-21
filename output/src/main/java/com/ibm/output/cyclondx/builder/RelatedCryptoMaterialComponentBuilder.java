@@ -31,6 +31,10 @@ import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.TagLength;
+import com.ibm.mapper.model.material.AbstractCryptographyMaterial;
+import com.ibm.mapper.model.material.DigestMaterial;
+import com.ibm.mapper.model.material.SignatureMaterial;
+import com.ibm.mapper.model.material.TokenMaterial;
 import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
@@ -87,9 +91,32 @@ public class RelatedCryptoMaterialComponentBuilder
     }
 
     @Nonnull
+    private static RelatedCryptoMaterialType typeOf(
+            @Nonnull AbstractCryptographyMaterial material) {
+        return switch (material) {
+            case SignatureMaterial signature -> RelatedCryptoMaterialType.SIGNATURE;
+            case DigestMaterial digest -> RelatedCryptoMaterialType.DIGEST;
+            case TokenMaterial token -> RelatedCryptoMaterialType.TOKEN;
+        };
+    }
+
+    /** The model names a material as its component, so references resolve by that name. */
+    @Nonnull
+    public static String nameOf(@Nonnull AbstractCryptographyMaterial material) {
+        return material.asString();
+    }
+
+    @Nonnull
     @Override
     public IRelatedCryptoMaterialComponentBuilder name(@Nullable INode name) {
         if (name == null) {
+            return new RelatedCryptoMaterialComponentBuilder(
+                    component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
+        }
+
+        if (name instanceof AbstractCryptographyMaterial material) {
+            this.uuid = material.getUuid();
+            this.component.setName(nameOf(material));
             return new RelatedCryptoMaterialComponentBuilder(
                     component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
         }
@@ -149,7 +176,9 @@ public class RelatedCryptoMaterialComponentBuilder
         }
 
         RelatedCryptoMaterialType types = null;
-        if (type instanceof SaltLength) {
+        if (type instanceof AbstractCryptographyMaterial material) {
+            types = typeOf(material);
+        } else if (type instanceof SaltLength) {
             types = RelatedCryptoMaterialType.SALT;
         } else if (type instanceof PasswordLength) {
             types = RelatedCryptoMaterialType.PASSWORD;
@@ -187,7 +216,9 @@ public class RelatedCryptoMaterialComponentBuilder
                     component, cryptoProperties, relatedCryptoMaterialProperties, uuid);
         }
 
-        if (size instanceof SaltLength saltLength) {
+        if (size instanceof AbstractCryptographyMaterial material) {
+            this.relatedCryptoMaterialProperties.setSize(material.getSize().orElse(null));
+        } else if (size instanceof SaltLength saltLength) {
             this.relatedCryptoMaterialProperties.setSize(saltLength.getValue());
         } else if (size instanceof PasswordLength passwordLength) {
             this.relatedCryptoMaterialProperties.setSize(passwordLength.getValue());
@@ -208,7 +239,10 @@ public class RelatedCryptoMaterialComponentBuilder
     @Override
     public @Nonnull IRelatedCryptoMaterialComponentBuilder keyMetadata(@Nullable INode node) {
         // Preserve the detector's format label and clear any previously supplied public content.
-        if (node instanceof Key key) {
+        if (node instanceof AbstractCryptographyMaterial material) {
+            this.relatedCryptoMaterialProperties.setFormat(material.getFormat().orElse(null));
+            this.relatedCryptoMaterialProperties.setValue(null);
+        } else if (node instanceof Key key) {
             this.relatedCryptoMaterialProperties.setFormat(key.getKeyFormat().orElse(null));
             this.relatedCryptoMaterialProperties.setValue(null);
         }
