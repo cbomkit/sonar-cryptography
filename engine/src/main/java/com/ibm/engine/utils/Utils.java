@@ -73,21 +73,24 @@ public final class Utils {
      * <p>If the resolved value is a String instance, it will be converted to a BigInteger using the
      * string constructor, and then its bit length will be returned in an Optional<Integer>.
      *
-     * <p>If the resolved value is not a String instance, it will return an empty Optional<Integer>.
-     *
-     * <p>
+     * <p>If the resolved value is not a String instance, or is a String that is not a decimal
+     * number, it will return an empty Optional<Integer>.
      *
      * @param resolvedValue the resolved value of type O and T.
      * @return an Optional<Integer> containing the bit size of the BigInteger representation of the
-     *     resolved value, or an empty Optional<Integer> if the resolved value is not a String
-     *     instance.
+     *     resolved value, or an empty Optional<Integer> if the resolved value is not a decimal
+     *     number String.
      */
     @Nonnull
     public static <O, T> Optional<Integer> bigIntegerValueToBitSizeInteger(
             @Nonnull ResolvedValue<O, T> resolvedValue) {
-        if (resolvedValue.value() instanceof String i) {
-            return Optional.of((new BigInteger(i).bitLength()));
-        } else {
+        if (!(resolvedValue.value() instanceof String str)) {
+            return Optional.empty();
+        }
+        // The resolver can return a name, such as "TWO" for BigInteger.TWO, instead of digits.
+        try {
+            return Optional.of(new BigInteger(str).bitLength());
+        } catch (NumberFormatException e) {
             return Optional.empty();
         }
     }
