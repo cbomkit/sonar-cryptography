@@ -172,8 +172,8 @@ public interface IDetectionRule<T> {
          * if this argument is the object, not where the language adapter otherwise expects it.
          *
          * <p>At most one parameter of a rule can be the receiver. A rule that declares none keeps
-         * the adapter's behavior. Currently supported by C/C++ rules; other languages reject the
-         * rule when creating the detection store.
+         * the adapter's behavior. C/C++ and Go support receiver parameters; other languages reject
+         * the rule when creating the detection store.
          *
          * @throws IllegalStateException if another parameter of the rule is already the receiver
          */

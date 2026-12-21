@@ -61,7 +61,7 @@ public final class PycaDiffieHellman extends DetectionRuleSet<Tree> {
                     .forObjectTypes(TYPE + ".generate_parameters")
                     .forMethods("generate_private_key")
                     .shouldBeDetectedAs(new KeyActionFactory<>(KeyAction.Action.GENERATION))
-                    .withAnyParameters()
+                    .withoutParameters()
                     .buildForContext(
                             new PrivateKeyContext(
                                     Map.of(

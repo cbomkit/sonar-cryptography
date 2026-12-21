@@ -56,6 +56,7 @@ import org.cyclonedx.Version;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class CryptographyMaterialTest {
@@ -340,6 +341,50 @@ class CryptographyMaterialTest {
                 null,
                 link("signer", originalName),
                 link("signer", standaloneName));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "VERSION_16, true, true",
+        "VERSION_16, true, false",
+        "VERSION_16, false, true",
+        "VERSION_16, false, false",
+        "VERSION_17, true, true",
+        "VERSION_17, true, false",
+        "VERSION_17, false, true",
+        "VERSION_17, false, false"
+    })
+    void resolvesSignersThroughKeysJoinedByALaterIdentity(
+            Version version, boolean keyFirst, boolean readEarly) throws Exception {
+        // The first certificate occurrence does not know its subject key's identity yet.
+        var subject = new PublicKey(DOC, "DER");
+        var partial = Certificate.builder(DOC).identity("cert").subjectPublicKey(subject).build();
+        var signature = SignatureMaterial.builder(DOC).identity("doc").build();
+        signature.addSigner(subject);
+        var standalone = new PublicKey(COPY, "DER", null, null, "shared");
+        var output = output(version);
+        if (keyFirst) {
+            output.add(List.of(standalone));
+        }
+        output.add(List.of(partial, signature));
+
+        // An earlier read records the signer edge, which must then move to the retained key.
+        if (readEarly) {
+            document(output);
+        }
+
+        // A later occurrence supplies the identity, which joins the subject and standalone keys.
+        var full =
+                Certificate.builder(COPY)
+                        .identity("cert")
+                        .subjectPublicKey(new PublicKey(COPY, "DER", null, null, "shared"))
+                        .build();
+        output.add(List.of(full, standalone));
+        JsonNode report = document(output);
+        assertThat(report.findValues("relatedCryptoMaterialProperties"))
+                .extracting(properties -> properties.required("type").asText())
+                .containsExactlyInAnyOrder("public-key", "signature");
+        assertMaterial(report, "signature@id:doc", null, link("signer", "public-key@id:shared"));
     }
 
     @ParameterizedTest

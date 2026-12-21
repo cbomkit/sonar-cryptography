@@ -95,6 +95,11 @@ public final class GoLanguageSupport
         return true;
     }
 
+    @Override
+    public boolean supportsReceiverParameters() {
+        return true;
+    }
+
     @Nonnull
     @Override
     public Optional<Tree> getEnclosingMethod(@Nonnull Tree expression) {

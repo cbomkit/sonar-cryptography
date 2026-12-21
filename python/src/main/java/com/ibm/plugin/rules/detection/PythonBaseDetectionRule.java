@@ -34,6 +34,7 @@ import com.ibm.rules.issue.Issue;
 import java.util.Collections;
 import java.util.List;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
@@ -47,6 +48,8 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
     private final boolean isInventory;
     @Nonnull protected final PythonTranslationProcess pythonTranslationProcess;
     @Nonnull protected final List<IDetectionRule<Tree>> detectionRules;
+    // The context of the file being visited, built once so its facts are scanned once.
+    @Nullable private PythonScanContext scanContext;
 
     protected PythonBaseDetectionRule() {
         this.isInventory = false;
@@ -65,14 +68,27 @@ public abstract class PythonBaseDetectionRule extends PythonVisitorCheck
     }
 
     @Override
+    public void scanFile(@Nonnull PythonVisitorContext visitorContext) {
+        // One context per file carries the file's facts to every call found in it.
+        scanContext = new PythonScanContext(visitorContext, projectDirectory());
+        try {
+            super.scanFile(visitorContext);
+        } finally {
+            scanContext = null;
+        }
+    }
+
+    @Override
     public void visitCallExpression(@Nonnull CallExpression tree) {
-        PythonScanContext scanContext =
-                new PythonScanContext(this.getContext(), projectDirectory());
+        PythonScanContext context =
+                scanContext != null
+                        ? scanContext
+                        : new PythonScanContext(this.getContext(), projectDirectory());
         detectionRules.forEach(rule -> {
             // Give each rule its own detection store for this expression.
             DetectionExecutive<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionExecutive =
                     PythonAggregator.getLanguageSupport()
-                            .createDetectionExecutive(tree, rule, scanContext);
+                            .createDetectionExecutive(tree, rule, context);
 
             // Attach the finding callback before starting the rule.
             detectionExecutive.subscribe(this::update);

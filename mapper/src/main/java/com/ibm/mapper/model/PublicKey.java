@@ -21,12 +21,14 @@ package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Arrays;
+import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 public final class PublicKey extends Key {
     @Nullable private final byte[] publicKeyContent;
+    @Nullable private final String identity;
 
     public PublicKey(@Nonnull PublicKeyEncryption publicKeyEncryption) {
         this(publicKeyEncryption.getDetectionContext(), null, publicKeyEncryption);
@@ -44,8 +46,10 @@ public final class PublicKey extends Key {
         super(key, key.detectionLocation, PublicKey.class);
         if (key instanceof PublicKey publicKey) {
             this.publicKeyContent = publicKey.getPublicKeyContent().orElse(null);
+            this.identity = publicKey.identity;
         } else {
             this.publicKeyContent = null;
+            this.identity = null;
         }
     }
 
@@ -69,12 +73,33 @@ public final class PublicKey extends Key {
             @Nullable String keyFormat,
             @Nullable IAlgorithm algorithm,
             @Nullable byte[] publicKeyContent) {
+        this(detectionLocation, keyFormat, algorithm, publicKeyContent, null);
+    }
+
+    /**
+     * @param publicKeyContent the bytes to report, e.g. the complete DER SubjectPublicKeyInfo
+     * @param identity caller-supplied identifier, e.g. the SHA-256 of the DER SubjectPublicKeyInfo.
+     *     Equal identifiers share one {@code public-key@id:<identity>} component across files and
+     *     certificates. A null or blank identifier keeps UUID-based grouping.
+     */
+    public PublicKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm,
+            @Nullable byte[] publicKeyContent,
+            @Nullable String identity) {
         super(detectionLocation, keyFormat, algorithm, PublicKey.class);
+        this.identity = identity == null || identity.isBlank() ? null : identity;
         if (publicKeyContent == null) {
             this.publicKeyContent = null;
         } else {
             this.publicKeyContent = publicKeyContent.clone();
         }
+    }
+
+    @Nonnull
+    public Optional<String> getIdentity() {
+        return Optional.ofNullable(identity);
     }
 
     @Nonnull
@@ -100,11 +125,12 @@ public final class PublicKey extends Key {
     public boolean equals(Object object) {
         return object instanceof PublicKey publicKey
                 && super.equals(object)
+                && Objects.equals(identity, publicKey.identity)
                 && Arrays.equals(publicKeyContent, publicKey.publicKeyContent);
     }
 
     @Override
     public int hashCode() {
-        return 31 * super.hashCode() + Arrays.hashCode(publicKeyContent);
+        return Objects.hash(super.hashCode(), identity, Arrays.hashCode(publicKeyContent));
     }
 }

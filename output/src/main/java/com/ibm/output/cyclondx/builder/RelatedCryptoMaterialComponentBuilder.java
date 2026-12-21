@@ -154,7 +154,13 @@ public class RelatedCryptoMaterialComponentBuilder
         } else if (name instanceof TagLength) {
             stringBuilder.append("tag");
         }
-        stringBuilder.append("@").append(this.uuid);
+
+        // Keep supplied identities distinct from UUIDs, even for UUID-shaped identifiers.
+        if (name instanceof PublicKey key && key.getIdentity().isPresent()) {
+            stringBuilder.append("@id:").append(key.getIdentity().orElseThrow());
+        } else {
+            stringBuilder.append("@").append(this.uuid);
+        }
         this.component.setName(stringBuilder.toString());
 
         return new RelatedCryptoMaterialComponentBuilder(

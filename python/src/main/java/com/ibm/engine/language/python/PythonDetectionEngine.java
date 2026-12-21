@@ -88,23 +88,35 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
 
     @Override
     public void run(@Nonnull TraceSymbol<Symbol> traceSymbol, @Nonnull Tree tree) {
-        if (!(PythonArgumentTree.unwrap(tree) instanceof CallExpression call)) {
+        if (!(PythonCallTree.call(PythonArgumentTree.unwrap(tree))
+                instanceof CallExpression call)) {
             return;
         }
 
-        recordCall(call);
+        // The call carries its file's facts into matching and the call stack, so the
+        // receiver can be resolved through class attributes there.
+        Tree site = withFacts(call);
+        recordCall(site);
 
         // Both calls have the same tree kind in Python, so the rule determines the branch.
         IDetectionRule<Tree> rule = detectionStore.getDetectionRule();
         MethodMatcher<Tree> constructor = constructorMatcher(rule);
         if (constructor == null) {
-            if (rule.match(call, handler.getLanguageSupport().translation())) {
+            if (rule.match(site, handler.getLanguageSupport().translation())) {
                 analyseExpression(traceSymbol, call, tree);
             }
         } else if (matchesConstructorTrace(call, traceSymbol)
                 && matchesConstructor(call, rule, constructor)) {
             analyseExpression(traceSymbol, call, tree);
         }
+    }
+
+    /** The call with the facts of the file this store is analysing. */
+    @Nonnull
+    private Tree withFacts(@Nonnull CallExpression call) {
+        return detectionStore.getScanContext() instanceof PythonScanContext context
+                ? new PythonCallTree(call, context.facts())
+                : call;
     }
 
     @Nullable private static MethodMatcher<Tree> constructorMatcher(@Nonnull IDetectionRule<Tree> rule) {
@@ -140,7 +152,7 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
                 qualifiedName::equals, PythonLanguageTranslation.CONSTRUCTOR_NAME, parameterTypes);
     }
 
-    private void recordCall(@Nonnull CallExpression invocation) {
+    private void recordCall(@Nonnull Tree invocation) {
         handler.addCallToCallStack(invocation, detectionStore.getScanContext(), null);
     }
 
@@ -150,7 +162,8 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             @Nonnull Tree methodInvocation,
             @Nonnull Tree methodParameterIdentifier) {
         if (methodDefinition instanceof FunctionDef methodTree
-                && methodInvocation instanceof CallExpression methodInvocationTree
+                && PythonCallTree.call(methodInvocation)
+                        instanceof CallExpression methodInvocationTree
                 && methodParameterIdentifier instanceof Name identifierTree) {
             return PythonNamedArgumentBinder.extractArgumentFromMethodCaller(
                             methodTree, methodInvocationTree, identifierTree.name())
@@ -182,7 +195,8 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
             @Nonnull Tree expression,
             @Nullable IValueFactory<Tree> valueFactory) {
         if (!(methodDefinition instanceof FunctionDef methodTree)
-                || !(methodInvocation instanceof CallExpression methodInvocationTree)
+                || !(PythonCallTree.call(methodInvocation)
+                        instanceof CallExpression methodInvocationTree)
                 || !(expression instanceof Expression expressionTree)) {
             return Collections.emptyList();
         }
@@ -513,7 +527,7 @@ public final class PythonDetectionEngine implements IDetectionEngine<Tree, Symbo
         DetectionRule<Tree> detectionRule = (DetectionRule<Tree>) detectionStore.getDetectionRule();
         Optional<Map<Integer, Tree>> bindings =
                 detectionRule.hasNamedMethodParameters()
-                        ? detectionStore.bindNamedArguments(expressionTree)
+                        ? detectionStore.bindNamedArguments(withFacts(expressionTree))
                         : Optional.empty();
         if (detectionRule.hasNamedMethodParameters() && bindings.isEmpty()) {
             return;

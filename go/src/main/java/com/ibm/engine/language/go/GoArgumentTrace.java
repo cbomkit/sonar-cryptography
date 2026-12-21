@@ -88,6 +88,45 @@ final class GoArgumentTrace {
         return producer(target, statements, use.blockTree());
     }
 
+    /** Compare the original Go nodes, including when a call takes the address of a struct. */
+    @Nonnull
+    static Tree receiverExpression(@Nonnull Tree expression) {
+        Tree value = ExpressionUtils.skipParentheses(expression);
+        if (value instanceof UnaryExpressionTree unary
+                && unary.operator() == UnaryExpressionTree.Operator.ADDRESS_OF) {
+            value = ExpressionUtils.skipParentheses(unary.operand());
+        }
+        return switch (value) {
+            case CompositeLiteralWithBlockTree literal -> literal.compositeLiteralTree();
+            case FunctionInvocationWIthIdentifiersTree call -> call.invocation();
+            default -> value;
+        };
+    }
+
+    /** Only the declared argument may receive the traced object. */
+    static boolean receives(@Nonnull Tree candidate, int index, @Nonnull Tree source) {
+        if (!(candidate instanceof FunctionInvocationWIthIdentifiersTree call)
+                || call.arguments() == null
+                || index >= call.arguments().size()) {
+            return false;
+        }
+        Tree argument = receiverExpression(call.arguments().get(index));
+        if (argument == source) {
+            return true;
+        }
+        if (!(argument instanceof IdentifierTree id) || id.symbol() == null) {
+            return false;
+        }
+        var statements = preceding(id, call.blockTree());
+        if (source instanceof CompositeLiteralTree literal) {
+            return GoStructTrace.isReceiver(literal, id, statements);
+        }
+        return source instanceof FunctionInvocationTree
+                && producer(id.symbol(), statements, call.blockTree()).orElse(null)
+                        instanceof FunctionInvocationWIthIdentifiersTree result
+                && result.invocation() == source;
+    }
+
     /** A field reads its right-hand side at the write, even when the struct is used much later. */
     @Nonnull
     static Optional<Tree> fieldValue(@Nonnull Tree expression, @Nonnull BlockTree block) {

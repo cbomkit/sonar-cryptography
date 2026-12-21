@@ -28,31 +28,95 @@ import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
-import java.util.Map;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.go.api.Tree;
 
-/**
- * Detection rules for Go's crypto/tls package.
- *
- * <p>Detects usage of:
- *
- * <ul>
- *   <li>tls.Dial(network, addr, config) - dials a TLS connection
- *   <li>tls.DialWithDialer(dialer, network, addr, config) - dials with custom dialer
- *   <li>tls.Listen(network, laddr, config) - listens for TLS connections
- *   <li>tls.NewListener(inner, config) - wraps a listener with TLS
- *   <li>tls.Server(conn, config) - creates a TLS server connection
- *   <li>tls.Client(conn, config) - creates a TLS client connection
- * </ul>
- *
- * <p>The *tls.Config parameter has depending detection rules for cipher suites
- * (GoCryptoTLSCipherSuites) and TLS versions (GoCryptoTLSVersions). When a cipher suite is
- * identified, the CipherSuiteMapper maps the IANA name to structured nodes.
- */
+/** Report TLS settings once at each configured {@code tls.Config} literal. */
 @SuppressWarnings("java:S1192")
 @LibraryVersions(library = "go", platform = true, note = "every release")
 public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
+
+    // tls.Dial(network, addr string, config *Config) (*Conn, error)
+    private static final IDetectionRule<Tree> DIAL =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("crypto/tls")
+                    .forMethods("Dial")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("Dial"))
+                    .withMethodParameter("string") // network
+                    .withMethodParameter("string") // addr
+                    .withMethodParameter("*tls.Config")
+                    .asReceiver()
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withoutDependingDetectionRules();
+
+    // tls.DialWithDialer(dialer *net.Dialer, network, addr string, config *Config) (*Conn, error)
+    private static final IDetectionRule<Tree> DIAL_WITH_DIALER =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("crypto/tls")
+                    .forMethods("DialWithDialer")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("DialWithDialer"))
+                    .withMethodParameter("*net.Dialer")
+                    .withMethodParameter("string") // network
+                    .withMethodParameter("string") // addr
+                    .withMethodParameter("*tls.Config")
+                    .asReceiver()
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withoutDependingDetectionRules();
+
+    // tls.Listen(network, laddr string, config *Config) (net.Listener, error)
+    private static final IDetectionRule<Tree> LISTEN =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("crypto/tls")
+                    .forMethods("Listen")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("Listen"))
+                    .withMethodParameter("string") // network
+                    .withMethodParameter("string") // laddr
+                    .withMethodParameter("*tls.Config")
+                    .asReceiver()
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withoutDependingDetectionRules();
+
+    // tls.NewListener(inner net.Listener, config *Config) net.Listener
+    private static final IDetectionRule<Tree> NEW_LISTENER =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("crypto/tls")
+                    .forMethods("NewListener")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("NewListener"))
+                    .withMethodParameter("net.Listener")
+                    .withMethodParameter("*tls.Config")
+                    .asReceiver()
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withoutDependingDetectionRules();
+
+    // tls.Server(conn net.Conn, config *Config) *Conn
+    private static final IDetectionRule<Tree> SERVER =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("crypto/tls")
+                    .forMethods("Server")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("Server"))
+                    .withMethodParameter("net.Conn")
+                    .withMethodParameter("*tls.Config")
+                    .asReceiver()
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withoutDependingDetectionRules();
+
+    // tls.Client(conn net.Conn, config *Config) *Conn
+    private static final IDetectionRule<Tree> CLIENT =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("crypto/tls")
+                    .forMethods("Client")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("Client"))
+                    .withMethodParameter("net.Conn")
+                    .withMethodParameter("*tls.Config")
+                    .asReceiver()
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> CONFIG =
             new DetectionRuleBuilder<Tree>()
@@ -69,88 +133,13 @@ public final class GoCryptoTLS extends DetectionRuleSet<Tree> {
                     .withMethodParameter("MaxVersion")
                     .shouldBeDetectedAs(new ProtocolFactory<>())
                     .asChildOfParameterWithId(-1)
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
-
-    // tls.Dial(network, addr string, config *Config) (*Conn, error)
-    private static final IDetectionRule<Tree> DIAL =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("crypto/tls")
-                    .forMethods("Dial")
-                    .withMethodParameter("string") // network
-                    .withMethodParameter("string") // addr
-                    .withMethodParameter("*tls.Config") // config
-                    .addDependingDetectionRules(List.of(CONFIG))
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
-
-    // tls.DialWithDialer(dialer *net.Dialer, network, addr string, config *Config) (*Conn, error)
-    private static final IDetectionRule<Tree> DIAL_WITH_DIALER =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("crypto/tls")
-                    .forMethods("DialWithDialer")
-                    .withMethodParameter("*net.Dialer") // dialer
-                    .withMethodParameter("string") // network
-                    .withMethodParameter("string") // addr
-                    .withMethodParameter("*tls.Config") // config
-                    .addDependingDetectionRules(List.of(CONFIG))
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
-
-    // tls.Listen(network, laddr string, config *Config) (net.Listener, error)
-    private static final IDetectionRule<Tree> LISTEN =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("crypto/tls")
-                    .forMethods("Listen")
-                    .withMethodParameter("string") // network
-                    .withMethodParameter("string") // laddr
-                    .withMethodParameter("*tls.Config") // config
-                    .addDependingDetectionRules(List.of(CONFIG))
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
-
-    // tls.NewListener(inner net.Listener, config *Config) net.Listener
-    private static final IDetectionRule<Tree> NEW_LISTENER =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("crypto/tls")
-                    .forMethods("NewListener")
-                    .withMethodParameter("net.Listener") // inner
-                    .withMethodParameter("*tls.Config") // config
-                    .addDependingDetectionRules(List.of(CONFIG))
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
-
-    // tls.Server(conn net.Conn, config *Config) *Conn
-    private static final IDetectionRule<Tree> SERVER =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("crypto/tls")
-                    .forMethods("Server")
-                    .withMethodParameter("net.Conn") // conn
-                    .withMethodParameter("*tls.Config") // config
-                    .addDependingDetectionRules(List.of(CONFIG))
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
-
-    // tls.Client(conn net.Conn, config *Config) *Conn
-    private static final IDetectionRule<Tree> CLIENT =
-            new DetectionRuleBuilder<Tree>()
-                    .createDetectionRule()
-                    .forObjectTypes("crypto/tls")
-                    .forMethods("Client")
-                    .withMethodParameter("net.Conn") // conn
-                    .withMethodParameter("*tls.Config") // config
-                    .addDependingDetectionRules(List.of(CONFIG))
-                    .buildForContext(new ProtocolContext(Map.of("kind", "TLS")))
-                    .withoutDependingDetectionRules();
+                    .buildForContext(new ProtocolContext(ProtocolContext.Kind.TLS))
+                    .withDependingDetectionRules(
+                            List.of(DIAL, DIAL_WITH_DIALER, LISTEN, NEW_LISTENER, SERVER, CLIENT));
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(DIAL, DIAL_WITH_DIALER, LISTEN, NEW_LISTENER, SERVER, CLIENT);
+        return List.of(CONFIG);
     }
 }

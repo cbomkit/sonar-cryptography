@@ -25,7 +25,9 @@ import com.ibm.engine.language.ILanguageTranslation;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.tree.Argument;
 import org.sonar.plugins.python.api.tree.CallExpression;
@@ -46,7 +48,8 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
     @Override
     public List<String> getMethodNames(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
-        if (methodInvocation instanceof CallExpression callExpression) {
+        PythonFileFacts facts = PythonCallTree.facts(methodInvocation);
+        if (PythonCallTree.call(methodInvocation) instanceof CallExpression callExpression) {
             // Module functions can be imported under a local alias.
             if (matchContext.objectShouldMatchExactTypes()) {
                 Optional<String> imported =
@@ -67,7 +70,7 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
                 // sometimes for imported classes
                 return List.of(nameTree.name());
             } else if (callExpression.callee() instanceof QualifiedExpression member
-                    && receiverType(member).isPresent()) {
+                    && receiverType(member, facts).isPresent()) {
                 return List.of(member.name().name());
             }
         }
@@ -82,39 +85,65 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
         // invocation `X25519PrivateKey.generate()`, it should return
         // `cryptography.hazmat.primitives.asymmetric.X25519PrivateKey`, and for
         // `global_var.bit_count()`, it should return the type of `global_var`.
-        if (methodInvocation instanceof CallExpression callExpression) {
-            // For `client = lib.Client(); client.send()` the owner is lib.Client, not lib.
-            if (callExpression.callee() instanceof QualifiedExpression member) {
-                Optional<String> receiver = receiverType(member);
-                if (receiver.isPresent()) {
-                    return Optional.of(receiver.get()::equals);
-                }
-            }
-            if (matchContext.objectShouldMatchExactTypes()) {
-                // An unresolved receiver must not satisfy every concrete module rule.
-                // Explicit ANY rules are checked against the traced receiver instead.
-                Optional<String> module = PythonExpressionResolver.getCalleeModule(callExpression);
-                return Optional.of(type -> module.filter(type::equals).isPresent());
-            }
-            // We will call `resolveTreeType`, that will return an IType accepting the function name
-            // "type" (like `cryptography.hazmat.primitives.asymmetric.dsa.DSAPublicNumbers`) as
-            // well as the "invoked object type" (`cryptography.hazmat.primitives.asymmetric.dsa`)
-            // used in the rule's `forObjectTypes`
-            if (callExpression.callee() instanceof QualifiedExpression qualifiedExpression) {
-                return PythonSemantic.resolveTreeType(qualifiedExpression.name());
-            } else if (callExpression.callee() instanceof Name functionName) {
-                return PythonSemantic.resolveTreeType(functionName);
-            }
+        PythonFileFacts facts = PythonCallTree.facts(methodInvocation);
+        if (PythonCallTree.call(methodInvocation) instanceof CallExpression callExpression) {
+            // Resolving the receiver is only worth it for a rule whose method name matches.
+            boolean exact = matchContext.objectShouldMatchExactTypes();
+            return Optional.of(lazy(() -> invokedObjectType(exact, callExpression, facts)));
         }
         return Optional.empty();
     }
 
+    @Nonnull
+    private static IType invokedObjectType(
+            boolean exact, @Nonnull CallExpression callExpression, @Nonnull PythonFileFacts facts) {
+        // For `client = lib.Client(); client.send()` the owner is lib.Client, not lib.
+        if (callExpression.callee() instanceof QualifiedExpression member) {
+            Optional<String> receiver = receiverType(member, facts);
+            if (receiver.isPresent()) {
+                return receiver.get()::equals;
+            }
+        }
+        if (exact) {
+            // An unresolved receiver must not satisfy every concrete module rule.
+            // Explicit ANY rules are checked against the traced receiver instead.
+            Optional<String> module =
+                    PythonExpressionResolver.getCalleeModule(callExpression, facts);
+            return type -> module.filter(type::equals).isPresent();
+        }
+        // A rule type names the module or class of the function, so `ec.generate_private_key`
+        // satisfies `cryptography.hazmat.primitives.asymmetric.ec`. A receiver that cannot be
+        // traced to an import, such as an unknown parameter, satisfies no rule.
+        Optional<String> callee = PythonExpressionResolver.getCalleeName(callExpression, facts);
+        return type ->
+                callee.filter(name ->
+                                PythonSemantic.resolveFullyQualifiedNameStringType(name, type))
+                        .isPresent();
+    }
+
+    @Nonnull
+    private static IType lazy(@Nonnull Supplier<IType> supplier) {
+        return new IType() {
+            @Nullable private IType resolved;
+
+            @Override
+            public boolean is(@Nonnull String type) {
+                if (resolved == null) {
+                    resolved = supplier.get();
+                }
+                return resolved.is(type);
+            }
+        };
+    }
+
     // The result of factory() has the factory's qualified name, whether inline or assigned.
     @Nonnull
-    private static Optional<String> receiverType(@Nonnull QualifiedExpression member) {
-        return PythonExpressionResolver.traceVariable(member.qualifier())
+    private static Optional<String> receiverType(
+            @Nonnull QualifiedExpression member, @Nonnull PythonFileFacts facts) {
+        return PythonExpressionResolver.traceValue(member.qualifier(), facts)
                 .filter(CallExpression.class::isInstance)
-                .flatMap(PythonExpressionResolver::getQualifiedName);
+                .map(CallExpression.class::cast)
+                .flatMap(call -> PythonExpressionResolver.getCalleeName(call, facts));
     }
 
     @Nonnull
@@ -123,14 +152,14 @@ public class PythonLanguageTranslation implements ILanguageTranslation<Tree> {
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         // TODO: This does not take the subscriptionIndex into account, so it will return an IType
         // accepting the type of all
-        return PythonSemantic.resolveTreeType(methodInvocation);
+        return PythonSemantic.resolveTreeType(PythonCallTree.call(methodInvocation));
     }
 
     @Nonnull
     @Override
     public List<IType> getMethodParameterTypes(
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
-        if (methodInvocation instanceof CallExpression callExpression) {
+        if (PythonCallTree.call(methodInvocation) instanceof CallExpression callExpression) {
             List<Argument> arguments = callExpression.arguments();
             if (!arguments.isEmpty()) {
                 // Count ALL argument types including *args and **kwargs to prevent false matches

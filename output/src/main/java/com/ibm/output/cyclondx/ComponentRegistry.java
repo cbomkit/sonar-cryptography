@@ -24,6 +24,7 @@ import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.material.AbstractCryptographyMaterial;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
@@ -42,7 +43,9 @@ import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
+import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
+import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
 
 /**
  * The components and edges of one report. Occurrences of the same asset merge into the first
@@ -58,6 +61,11 @@ import org.cyclonedx.model.component.crypto.enums.AssetType;
  *       separately, earlier, later or never, so the registry stores the target's id and resolves it
  *       when the report is written. CycloneDX 1.7 also lists it by its {@link ReferenceType}.
  * </ul>
+ *
+ * <p>Several key UUIDs can share one component: a fresh subject key on a repeated certificate, or
+ * public keys with the same supplied identity. When a later certificate occurrence supplies the
+ * identity that joins two key components, the second is retired. Every UUID resolves to the
+ * retained key, and edges to a retired key are redirected when the report is written.
  */
 final class ComponentRegistry {
     /**
@@ -104,10 +112,16 @@ final class ComponentRegistry {
     /** A reference resolved to the bom-ref of the component its target merged into. */
     record ResolvedReference(@Nonnull ReferenceType type, @Nonnull String targetRef) {}
 
-    // Components in registration order, and the key UUIDs merged into another key's component.
+    // Components in registration order.
     @Nonnull private final Map<ComponentId, Component> components = new LinkedHashMap<>();
-    @Nonnull private final Map<ComponentId, Component> mergedKeys = new HashMap<>();
     @Nonnull private final ComponentMerger merger = new ComponentMerger();
+
+    // Keys that share a component, each mapped to the bom-ref of the key that absorbed it: by
+    // supplied identity, by the UUID of a key registered into another key's component, and by
+    // the bom-ref of a key component retired when a later identity joined it to another.
+    @Nonnull private final Map<String, String> publicKeyRefsByName = new HashMap<>();
+    @Nonnull private final Map<ComponentId, String> mergedKeyRefs = new HashMap<>();
+    @Nonnull private final Map<String, String> retiredKeyRefs = new HashMap<>();
 
     // Edges by the bom-ref of their source, each in order of first appearance.
     @Nonnull private final Map<String, Set<String>> dependencies = new LinkedHashMap<>();
@@ -125,24 +139,82 @@ final class ComponentRegistry {
     }
 
     /**
-     * Registers a key occurrence under {@code keyRef}: its own UUID or, for a fresh subject key on
-     * a repeated certificate, the bom-ref of that certificate's first key.
+     * Registers a key occurrence. It joins the subject key a repeated certificate already reported
+     * under {@code previousRef}, or an earlier public key with the same supplied identity.
+     * Otherwise it gets its own component under its UUID.
      */
     @Nonnull
     Component registerKey(
             @Nullable String parentRef,
             @Nonnull Key source,
             @Nonnull Component incoming,
-            @Nonnull String keyRef) {
+            @Nullable String previousRef) {
+        // A repeated certificate can group fresh subject key nodes even without a key identity.
+        String keyRef = resolveKeyRef(previousRef == null ? incoming.getBomRef() : previousRef);
+        if (source instanceof PublicKey key && key.getIdentity().isPresent()) {
+            if (previousRef != null) {
+                identifySubjectKey(keyRef, incoming.getName());
+            }
+            keyRef =
+                    publicKeyRefsByName.computeIfAbsent(
+                            incoming.getName(), name -> incoming.getBomRef());
+        }
+
+        // Register under the retained UUID so a later partial certificate can reuse its reference.
         final Component kept = register(ComponentId.ofKey(keyRef), parentRef, source, incoming);
 
-        // A key merged into another keeps its own UUID in the model. Resolve references to it to
-        // the kept component, unless that UUID was already found, so links never change target.
+        // References to this key's own UUID resolve to the kept component, unless that UUID was
+        // already found on its own, so a link never changes target.
         final ComponentId own = ComponentId.ofKey(incoming.getBomRef());
-        if (!keyRef.equals(incoming.getBomRef()) && find(own) == null) {
-            mergedKeys.put(own, kept);
+        if (!kept.getBomRef().equals(incoming.getBomRef()) && find(own) == null) {
+            mergedKeyRefs.put(own, kept.getBomRef());
         }
         return kept;
+    }
+
+    /** A partial certificate may have established the subject's UUID before its identity. */
+    private void identifySubjectKey(@Nonnull String previousRef, @Nonnull String name) {
+        // Never join two different supplied identities through a certificate.
+        final ComponentId id = ComponentId.ofKey(previousRef);
+        final Component previous = components.get(id);
+        if (publicKeyRefsByName.containsKey(previous.getName())) {
+            return;
+        }
+
+        // Retain the original reference unless another file already identified this key.
+        final String known = publicKeyRefsByName.putIfAbsent(name, previousRef);
+        if (known == null) {
+            previous.setName(name);
+            return;
+        }
+
+        // A later certificate occurrence connects two previously separate components.
+        final Component kept = components.get(ComponentId.ofKey(known));
+        merger.merge(kept, previous);
+        components.remove(id);
+        libraryRanges.merge(known, previousRef);
+        retiredKeyRefs.put(previousRef, known);
+    }
+
+    @Nonnull
+    private String resolveKeyRef(@Nonnull String ref) {
+        return retiredKeyRefs.getOrDefault(ref, ref);
+    }
+
+    /** The algorithm reference is known only after the key's children have been registered. */
+    void mergeKeyAlgorithm(@Nonnull Component key, @Nonnull String algorithmRef) {
+        final RelatedCryptoMaterialProperties material =
+                key.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        if (material.getType() == RelatedCryptoMaterialType.PUBLIC_KEY) {
+            material.setAlgorithmRef(
+                    merger.mergeFact(
+                            key.getBomRef(),
+                            "algorithmRef",
+                            material.getAlgorithmRef(),
+                            algorithmRef));
+        } else {
+            material.setAlgorithmRef(algorithmRef);
+        }
     }
 
     @Nonnull
@@ -235,8 +307,12 @@ final class ComponentRegistry {
 
     /** Writes the components and edges. Each read writes the references resolved by then. */
     void writeTo(@Nonnull Bom bom) {
-        // Record each resolved reference as a dependency. A resolved reference never changes its
-        // target, so the edges recorded by an earlier read stay valid.
+        // Move edges and key fields off keys retired since an earlier read.
+        if (!retiredKeyRefs.isEmpty()) {
+            redirectRetiredKeys();
+        }
+
+        // Record each resolved reference as a dependency. References resolve past retired keys.
         for (String sourceRef : references.keySet()) {
             for (ResolvedReference reference : resolvedReferences(sourceRef)) {
                 addDependency(sourceRef, reference.targetRef());
@@ -260,9 +336,58 @@ final class ComponentRegistry {
         bom.setDependencies(edges);
     }
 
-    /** The component an id resolves to. A merged key resolves to the key it merged into. */
+    private void redirectRetiredKeys() {
+        // Move the outgoing edges of retired keys to the retained keys.
+        retiredKeyRefs.forEach((retiredRef, retainedRef) -> {
+            final Set<String> childRefs = dependencies.remove(retiredRef);
+            if (childRefs != null) {
+                childRefs.forEach(childRef -> addDependency(retainedRef, childRef));
+            }
+        });
+
+        // Redirect incoming edges, keeping each child once in order of first appearance.
+        for (Map.Entry<String, Set<String>> parent : dependencies.entrySet()) {
+            if (parent.getValue().stream().anyMatch(retiredKeyRefs::containsKey)) {
+                parent.setValue(
+                        parent.getValue().stream()
+                                .map(this::resolveKeyRef)
+                                .collect(Collectors.toCollection(LinkedHashSet::new)));
+            }
+        }
+
+        // These are the two component fields that can refer to a public key.
+        for (Component component : components.values()) {
+            final CryptoProperties crypto = component.getCryptoProperties();
+            if (crypto == null) {
+                continue;
+            }
+            if (crypto.getCertificateProperties() != null) {
+                final var certificate = crypto.getCertificateProperties();
+                final String ref = certificate.getSubjectPublicKeyRef();
+                if (ref != null) {
+                    certificate.setSubjectPublicKeyRef(resolveKeyRef(ref));
+                }
+            } else if (crypto.getProtocolProperties() != null) {
+                final var protocol = crypto.getProtocolProperties();
+                if (protocol.getCryptoRefArray() != null) {
+                    protocol.setCryptoRefArray(dependenciesOf(component));
+                }
+            }
+        }
+    }
+
+    /**
+     * The component an id resolves to. A key UUID registered into another key's component, or a key
+     * component retired by a later identity, resolves to the key that absorbed it.
+     */
     @Nullable private Component find(@Nonnull ComponentId id) {
-        final Component merged = mergedKeys.get(id);
-        return merged == null ? components.get(id) : merged;
+        final String mergedRef = mergedKeyRefs.get(id);
+        final ComponentId target = mergedRef == null ? id : ComponentId.ofKey(mergedRef);
+        final Component component = components.get(target);
+        if (component != null || target.type() != AssetType.RELATED_CRYPTO_MATERIAL) {
+            return component;
+        }
+        final String retainedRef = retiredKeyRefs.get(target.name());
+        return retainedRef == null ? null : components.get(ComponentId.ofKey(retainedRef));
     }
 }

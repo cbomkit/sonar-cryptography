@@ -108,7 +108,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         if (node instanceof Algorithm algorithm) {
             createAlgorithmComponent(parentRef, algorithm);
         } else if (node instanceof Key key) {
-            createKeyComponent(parentRef, key);
+            createKeyComponent(parentRef, key, null);
         } else if (node instanceof AbstractCryptographyMaterial material) {
             createMaterialComponent(parentRef, material);
         } else if (node instanceof Certificate certificate) {
@@ -177,7 +177,9 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         final Algorithm signature = node.getSignatureAlgorithm().orElse(null);
         for (INode child : node.getChildren().values()) {
             if (child instanceof PublicKey key) {
-                addSubjectPublicKey(certificate.getBomRef(), properties, key);
+                properties.setSubjectPublicKeyRef(
+                        createKeyComponent(
+                                certificate.getBomRef(), key, properties.getSubjectPublicKeyRef()));
             } else if (child == signature) {
                 properties.setSignatureAlgorithmRef(
                         createAlgorithmComponent(certificate.getBomRef(), signature));
@@ -187,34 +189,18 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         }
     }
 
-    private void addSubjectPublicKey(
-            @Nonnull String certificateRef,
-            @Nonnull CertificateProperties properties,
-            @Nonnull PublicKey key) {
-        // A fresh key node for the same certificate contributes evidence to its original key.
-        final String previousRef = properties.getSubjectPublicKeyRef();
-        if (previousRef == null) {
-            properties.setSubjectPublicKeyRef(createKeyComponent(certificateRef, key));
-        } else {
-            createKeyComponent(certificateRef, key, previousRef);
-        }
-    }
-
-    @Nonnull
-    private String createKeyComponent(@Nullable String parentRef, @Nonnull Key node) {
-        return createKeyComponent(parentRef, node, node.getUuid().toString());
-    }
-
     @Nonnull
     private String createKeyComponent(
-            @Nullable String parentRef, @Nonnull Key node, @Nonnull String keyRef) {
+            @Nullable String parentRef, @Nonnull Key node, @Nullable String previousRef) {
         // Move functions to the primitive and share the key length with it.
         Utils.pushNodesDownToFirstMatch(node, IPrimitive.getKinds(), Functionality.getKinds());
         Utils.pushNodesDownToFirstMatch(
                 node, IPrimitive.getKinds(), List.of(KeyLength.class), false);
 
+        // Children and their dependencies belong to the retained key component.
         final Component key =
-                registry.registerKey(parentRef, node, buildRelatedCryptoMaterial(node), keyRef);
+                registry.registerKey(
+                        parentRef, node, buildRelatedCryptoMaterial(node), previousRef);
         addKeyChildren(key, node);
         return key.getBomRef();
     }
@@ -233,10 +219,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
 
         // Only a single direct algorithm can identify the key.
         if (algorithmRefs.size() == 1) {
-            component
-                    .getCryptoProperties()
-                    .getRelatedCryptoMaterialProperties()
-                    .setAlgorithmRef(algorithmRefs.getFirst());
+            registry.mergeKeyAlgorithm(component, algorithmRefs.getFirst());
         }
     }
 

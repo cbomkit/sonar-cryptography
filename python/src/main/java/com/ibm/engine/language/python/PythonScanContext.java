@@ -31,9 +31,25 @@ import org.sonar.plugins.python.api.PythonCheck.PreciseIssue;
 import org.sonar.plugins.python.api.PythonVisitorContext;
 import org.sonar.plugins.python.api.tree.*;
 
+/**
+ * The scan context of one file, with the file facts that its calls carry through detection.
+ *
+ * @param facts the facts of {@code pythonVisitorContext}'s file
+ */
 public record PythonScanContext(
-        @Nonnull PythonVisitorContext pythonVisitorContext, @Nullable Path projectDirectory)
+        @Nonnull PythonVisitorContext pythonVisitorContext,
+        @Nullable Path projectDirectory,
+        @Nonnull PythonFileFacts facts)
         implements IScanContext<PythonCheck, Tree> {
+
+    /** Scans the file for its facts. Build one per file, not per call. */
+    public PythonScanContext(
+            @Nonnull PythonVisitorContext pythonVisitorContext, @Nullable Path projectDirectory) {
+        this(
+                pythonVisitorContext,
+                projectDirectory,
+                PythonFileFacts.of(pythonVisitorContext.rootTree()));
+    }
 
     @Override
     public void reportIssue(

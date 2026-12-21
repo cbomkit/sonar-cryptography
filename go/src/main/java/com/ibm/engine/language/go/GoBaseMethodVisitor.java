@@ -25,9 +25,13 @@ import com.ibm.engine.detection.TraceSymbol;
 import com.ibm.engine.language.go.tree.CompositeLiteralWithBlockTree;
 import com.ibm.engine.language.go.tree.FunctionInvocationWIthIdentifiersTree;
 import com.ibm.engine.language.go.tree.IdentifierWithBlockTree;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.function.Consumer;
 import javax.annotation.Nonnull;
+import org.sonar.go.impl.BlockTreeImpl;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.go.utils.ExpressionUtils;
 import org.sonar.plugins.go.api.AssignmentExpressionTree;
@@ -39,6 +43,7 @@ import org.sonar.plugins.go.api.IdentifierTree;
 import org.sonar.plugins.go.api.LeftRightHandSideTree;
 import org.sonar.plugins.go.api.MemberSelectTree;
 import org.sonar.plugins.go.api.ReturnTree;
+import org.sonar.plugins.go.api.TopLevelTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.VariableDeclarationTree;
 
@@ -62,22 +67,29 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
 
     @Override
     public void visitReceiverCalls(@Nonnull Tree method, @Nonnull Tree receiver) {
-        if (!(receiver instanceof FunctionInvocationWIthIdentifiersTree source)) {
+        if (detectionEngine.isInitForVariable(receiver, traceSymbol)) {
+            visitMethodDefinition(method);
             return;
         }
-        if (traceSymbol.is(TraceSymbol.State.NO_SYMBOL)) {
-            for (var call = source.nextCall(); call != null; call = call.nextCall()) {
-                detectionEngine.run(call);
-            }
-        } else if (method instanceof BlockTree block
-                && detectionEngine.isInitForVariable(source, traceSymbol)) {
+        // Inline results and reassigned variables need the exact producing expression.
+        Optional<Integer> index =
+                detectionEngine instanceof GoDetectionEngine go
+                        ? go.receiverIndex()
+                        : Optional.empty();
+        if (index.isPresent() && method instanceof BlockTree block) {
+            Tree source = GoArgumentTrace.receiverExpression(receiver);
             visitBlock(
                     block,
                     candidate -> {
-                        if (detectionEngine.isInvocationOnVariable(candidate, traceSymbol)) {
+                        if (GoArgumentTrace.receives(candidate, index.get(), source)) {
                             detectionEngine.run(candidate);
                         }
                     });
+        } else if (traceSymbol.is(TraceSymbol.State.NO_SYMBOL)
+                && receiver instanceof FunctionInvocationWIthIdentifiersTree source) {
+            for (var call = source.nextCall(); call != null; call = call.nextCall()) {
+                detectionEngine.run(call);
+            }
         }
     }
 
@@ -117,8 +129,55 @@ public final class GoBaseMethodVisitor implements IBaseMethodVisitor<Tree> {
             @Nonnull Consumer<Tree> visit) {
         if (ExpressionUtils.skipParentheses(value) instanceof FunctionInvocationTree call) {
             visitChain(new FunctionInvocationWIthIdentifiersTree(call, assigned, block), visit);
-        } else if (value instanceof CompositeLiteralTree literal) {
-            visit.accept(new CompositeLiteralWithBlockTree(literal, assigned, block));
+        }
+    }
+
+    /** Visit each call and named struct literal once in its enclosing scope. */
+    public static void visitScope(@Nonnull Tree scope, @Nonnull Consumer<Tree> visit) {
+        if (scope instanceof BlockTree block) {
+            visitBlock(block, visit);
+        }
+        List<CompositeLiteralTree> literals = new ArrayList<>();
+        collectLiterals(scope, literals);
+        if (literals.isEmpty()) {
+            return;
+        }
+        BlockTree block;
+        Map<CompositeLiteralTree, GoStructTrace.Initialization> initializations;
+        if (scope instanceof TopLevelTree file) {
+            // Package initializers have no enclosing function block.
+            block = new BlockTreeImpl(file.metaData(), file.declarations());
+            initializations = Map.of();
+        } else if (scope instanceof BlockTree local) {
+            block = local;
+            initializations = GoStructTrace.initializations(block);
+        } else {
+            return;
+        }
+        for (var literal : literals) {
+            var init = initializations.get(literal);
+            if (init == null) {
+                visit.accept(new CompositeLiteralWithBlockTree(literal, List.of(), block));
+            } else {
+                List<IdentifierTree> ids =
+                        init.target() instanceof IdentifierTree id ? List.of(id) : List.of();
+                visit.accept(new CompositeLiteralWithBlockTree(literal, ids, block, init.fields()));
+            }
+        }
+    }
+
+    private static void collectLiterals(Tree scope, List<CompositeLiteralTree> literals) {
+        for (Tree child : scope.children()) {
+            if (child instanceof BlockTree) {
+                // Sonar visits each nested block separately, with its own local bindings.
+                continue;
+            }
+            if (child instanceof CompositeLiteralTree literal
+                    && (literal.type() instanceof IdentifierTree
+                            || literal.type() instanceof MemberSelectTree)) {
+                literals.add(literal);
+            }
+            collectLiterals(child, literals);
         }
     }
 

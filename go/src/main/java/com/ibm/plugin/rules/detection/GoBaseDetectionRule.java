@@ -36,6 +36,7 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import org.sonar.go.symbols.Symbol;
 import org.sonar.plugins.go.api.BlockTree;
+import org.sonar.plugins.go.api.TopLevelTree;
 import org.sonar.plugins.go.api.Tree;
 import org.sonar.plugins.go.api.checks.CheckContext;
 import org.sonar.plugins.go.api.checks.GoCheck;
@@ -43,7 +44,8 @@ import org.sonar.plugins.go.api.checks.InitContext;
 
 /**
  * Base detection rule for Go cryptographic patterns. Uses the Go registration-based pattern via
- * GoCheck.initialize(InitContext) to register handlers for function invocations.
+ * GoCheck.initialize(InitContext) to register handlers for function invocations and struct
+ * literals.
  */
 public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetectionRule<Tree> {
 
@@ -68,15 +70,16 @@ public abstract class GoBaseDetectionRule implements GoCheck, IReportableDetecti
 
     @Override
     public void initialize(@Nonnull InitContext init) {
-        init.register(BlockTree.class, this::analyzeBlock);
+        init.register(BlockTree.class, this::analyzeScope);
+        init.register(TopLevelTree.class, this::analyzeScope);
     }
 
-    private void analyzeBlock(@Nonnull CheckContext ctx, @Nonnull BlockTree block) {
+    private void analyzeScope(@Nonnull CheckContext ctx, @Nonnull Tree scope) {
         GoScanContext scanContext = new GoScanContext(ctx, projectDirectory());
 
-        // Two calls to the same factory must not share a root store.
-        GoBaseMethodVisitor.visitBlock(
-                block,
+        // Give each rule its own detection store for this node.
+        GoBaseMethodVisitor.visitScope(
+                scope,
                 tree -> {
                     for (var rule : detectionRules) {
                         var executive =

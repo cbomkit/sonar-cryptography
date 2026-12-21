@@ -51,6 +51,10 @@ public final class LibraryRangeProperties {
                 .add(location.libraryRangeIfAny().map(LibraryRange::notation).orElse(ANY_RELEASE));
     }
 
+    void merge(@Nonnull String kept, @Nonnull String previous) {
+        valuesByComponent.get(kept).addAll(valuesByComponent.remove(previous));
+    }
+
     void writeTo(@Nonnull String componentId, @Nonnull Component component) {
         final Set<String> values = valuesByComponent.getOrDefault(componentId, Set.of());
         final boolean hasRange = !values.stream().allMatch(ANY_RELEASE::equals);

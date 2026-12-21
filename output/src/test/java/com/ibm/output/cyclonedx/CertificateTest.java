@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
+import com.ibm.engine.rule.version.LibraryRange;
+import com.ibm.engine.rule.version.VersionRange;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaSignatureMapper;
 import com.ibm.mapper.model.Algorithm;
@@ -217,6 +219,70 @@ class CertificateTest {
             assertThat(component.at("/evidence/occurrences").elements())
                     .toIterable()
                     .containsExactlyInAnyOrder(bundle, file);
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void distinctCertificatesShareOneIdentifiedSubjectKey(Version version) throws Exception {
+        // Each certificate has its own identity and a freshly decoded copy of the same key.
+        byte[] spki =
+                readCertificate("certificates/ec-subject-rsa-issuer.der")
+                        .getPublicKey()
+                        .getEncoded();
+        Certificate first = certificate(new DetectionLocation("original.crt"), "original");
+        Certificate second = certificate(new DetectionLocation("renewed.crt"), "renewed");
+        Certificate duplicate = certificate(new DetectionLocation("bundle.pem"), "renewed");
+        for (Certificate certificate : List.of(first, second, duplicate)) {
+            DetectionLocation location = certificate.getDetectionContext();
+            certificate.put(
+                    new PublicKey(location, "DER", new ECDSA(location), spki, SUBJECT_KEY_SHA256));
+        }
+
+        // A standalone key and a repeated certificate must still use the retained reference.
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(first, second.deepCopy()));
+        output.getBom();
+        DetectionLocation standalone = new DetectionLocation("public.pem");
+        output.add(
+                List.of(
+                        duplicate,
+                        new PublicKey(standalone, "DER", null, spki, SUBJECT_KEY_SHA256)));
+
+        // Check the two certificates, one key and two algorithms, including all dependency edges.
+        JsonNode report = document(output);
+        assertThat(components(report)).hasSize(5);
+        assertThat(report.required("dependencies").size()).isEqualTo(3);
+        String keyRef = first.getSubjectPublicKey().orElseThrow().getUuid().toString();
+        assertThat(report.findValuesAsText("subjectPublicKeyRef")).containsExactly(keyRef, keyRef);
+        assertCertificateLinks(report, first);
+        assertCertificateLinks(report, second);
+
+        // Key metadata and links survive independent of the certificate's issuer signature.
+        JsonNode key = resolve(report, keyRef);
+        assertThat(key.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactly("original.crt", "renewed.crt", "bundle.pem", "public.pem");
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(material.required("type").asText()).isEqualTo("public-key");
+        assertThat(material.required("format").asText()).isEqualTo("DER");
+        assertThat(Base64.getDecoder().decode(material.required("value").asText()))
+                .containsExactly(spki);
+        JsonNode algorithm = resolve(report, material.required("algorithmRef").asText());
+        assertThat(algorithm.required("name").asText()).isEqualTo("ECDSA");
+        assertDependencies(report, key, algorithm);
+        if (version == Version.VERSION_17) {
+            assertThat(material.required("fingerprint")).isEqualTo(fingerprint(SUBJECT_KEY_SHA256));
+            assertThat(material.required("relatedCryptographicAssets").elements())
+                    .toIterable()
+                    .containsExactly(
+                            json.createObjectNode()
+                                    .put("type", "algorithm")
+                                    .put("ref", algorithm.required("bom-ref").asText()));
+        } else {
+            assertThat(material.has("fingerprint")).isFalse();
         }
     }
 
@@ -561,6 +627,57 @@ class CertificateTest {
         // A later matching observation cannot settle an earlier disagreement.
         output.add(List.of(a.deepCopy()));
         assertThat(certificateProperties(document(output))).isEqualTo(properties);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void laterSubjectKeyIdentityResolvesRegardlessOfStandaloneKeyOrder(boolean standaloneFirst)
+            throws Exception {
+        // The certificate may initially lack the key identity already known from another file.
+        DetectionLocation original =
+                new DetectionLocation("partial.pem")
+                        .withLibraryRange(new LibraryRange("bcprov", VersionRange.of("1.84", "")));
+        Certificate partial = certificate(original, "same");
+        PublicKey subject = partial.getSubjectPublicKey().orElseThrow();
+        TLS tls = new TLS(original);
+        tls.put(subject.deepCopy());
+        PublicKey standalone =
+                new PublicKey(new DetectionLocation("key.der"), "DER", null, null, "shared");
+        CBOMOutputFile output = new CBOMOutputFile();
+        if (standaloneFirst) {
+            output.add(List.of(standalone));
+        }
+        output.add(List.of(partial, tls));
+        output.getBom();
+
+        // Only the partial detection supplied the key algorithm.
+        DetectionLocation location = new DetectionLocation("full.pem");
+        Certificate full = certificate(location, "same");
+        full.put(new PublicKey(location, "DER", null, null, "shared"));
+        output.add(List.of(full, standalone));
+
+        // The retained component has every occurrence and both sides of the dependency graph.
+        JsonNode report = document(output);
+        assertThat(report.findValues("relatedCryptoMaterialProperties")).hasSize(1);
+        assertThat(report.required("dependencies").size()).isEqualTo(3);
+        assertCertificateLinks(report, partial);
+        PublicKey first = standaloneFirst ? standalone : subject;
+        JsonNode key = resolve(report, first.getUuid().toString());
+        assertThat(key.required("name").asText()).isEqualTo("public-key@id:shared");
+        assertThat(key.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactlyInAnyOrder("partial.pem", "full.pem", "key.der");
+        assertThat(key.required("properties").findValuesAsText("value"))
+                .containsExactlyInAnyOrder("bcprov@[1.84,)", "*");
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertDependencies(
+                report, key, resolve(report, material.required("algorithmRef").asText()));
+
+        // The protocol also referenced the original key before the identity was known.
+        JsonNode protocol = report.findValue("protocolProperties");
+        assertThat(protocol.required("cryptoRefArray"))
+                .isEqualTo(json.createArrayNode().add(key.required("bom-ref")));
+        assertThat(protocol.at("/relatedCryptographicAssets/0/ref"))
+                .isEqualTo(key.required("bom-ref"));
     }
 
     @Test
