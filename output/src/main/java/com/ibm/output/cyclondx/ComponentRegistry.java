@@ -23,6 +23,7 @@ import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.PublicKey;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -38,7 +39,9 @@ import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
+import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
+import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
 
 /** The components and dependency edges retained for one report. */
 final class ComponentRegistry {
@@ -49,6 +52,8 @@ final class ComponentRegistry {
     @Nonnull private final Map<Id, Component> components = new LinkedHashMap<>();
     @Nonnull private final ComponentMerger merger = new ComponentMerger();
     @Nonnull private final Map<String, Dependency> dependencies = new LinkedHashMap<>();
+    @Nonnull private final Map<String, String> publicKeyRefsByName = new HashMap<>();
+    @Nonnull private final Map<String, String> keyAliases = new HashMap<>();
     @Nonnull private final Map<String, Set<Id>> issuers = new LinkedHashMap<>();
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
     @Nonnull private final Map<String, Set<String>> namedGroups = new HashMap<>();
@@ -61,15 +66,69 @@ final class ComponentRegistry {
         return register(id, parentRef, source, incoming);
     }
 
-    /** A key is identified by its reference, which can be shared across detections. */
+    /** A supplied identity groups public keys across certificates and standalone detections. */
     @Nonnull
     Component registerKey(
             @Nullable String parentRef,
             @Nonnull Key source,
             @Nonnull Component incoming,
-            @Nonnull String keyRef) {
+            @Nullable String previousRef) {
+        // A repeated certificate can group fresh subject key nodes even without a key identity.
+        String keyRef = resolveKeyRef(previousRef == null ? incoming.getBomRef() : previousRef);
+        if (source instanceof PublicKey key && key.getIdentity().isPresent()) {
+            if (previousRef != null) {
+                identifySubjectKey(keyRef, incoming.getName());
+            }
+            keyRef =
+                    publicKeyRefsByName.computeIfAbsent(
+                            incoming.getName(), name -> incoming.getBomRef());
+        }
+
+        // Register under the retained UUID so a later partial certificate can reuse its reference.
         return register(
                 new Id(AssetType.RELATED_CRYPTO_MATERIAL, keyRef), parentRef, source, incoming);
+    }
+
+    /** A partial certificate may have established the subject's UUID before its identity. */
+    private void identifySubjectKey(@Nonnull String previousRef, @Nonnull String name) {
+        // Never join two different supplied identities through a certificate.
+        final Id id = new Id(AssetType.RELATED_CRYPTO_MATERIAL, previousRef);
+        final Component previous = components.get(id);
+        if (publicKeyRefsByName.containsKey(previous.getName())) {
+            return;
+        }
+
+        // Retain the original reference unless another file already identified this key.
+        final String known = publicKeyRefsByName.putIfAbsent(name, previousRef);
+        if (known == null) {
+            previous.setName(name);
+            return;
+        }
+
+        // A later certificate occurrence connects two previously separate components.
+        final Component kept = components.get(new Id(AssetType.RELATED_CRYPTO_MATERIAL, known));
+        merger.merge(kept, previous);
+        components.remove(id);
+        libraryRanges.merge(known, previousRef);
+        keyAliases.put(previousRef, known);
+    }
+
+    @Nonnull
+    private String resolveKeyRef(@Nonnull String ref) {
+        return keyAliases.getOrDefault(ref, ref);
+    }
+
+    /** The algorithm reference is known only after the key's children have been registered. */
+    void observeKeyAlgorithm(@Nonnull Component key, @Nonnull String ref) {
+        final RelatedCryptoMaterialProperties material =
+                key.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        if (material.getType() == RelatedCryptoMaterialType.PUBLIC_KEY) {
+            material.setAlgorithmRef(
+                    merger.mergeFact(
+                            key.getBomRef(), "algorithmRef", material.getAlgorithmRef(), ref));
+        } else {
+            material.setAlgorithmRef(ref);
+        }
     }
 
     /** Every occurrence and edge belongs to the first component registered under this identity. */
@@ -142,6 +201,12 @@ final class ComponentRegistry {
     }
 
     void writeTo(@Nonnull Bom bom) {
+        // Resolve late key identities before writing the graph and the version-specific links.
+        if (!keyAliases.isEmpty()) {
+            resolveKeyAliases();
+        }
+
+        // Issuers can arrive after the certificates that reference them.
         for (String certificateRef : issuers.keySet()) {
             issuerRefs(certificateRef).forEach(issuer -> addDependency(certificateRef, issuer));
         }
@@ -150,5 +215,45 @@ final class ComponentRegistry {
                 .forEach(component -> libraryRanges.writeTo(component.getBomRef(), component));
         bom.setComponents(new ArrayList<>(components.values()));
         bom.setDependencies(new ArrayList<>(dependencies.values()));
+    }
+
+    private void resolveKeyAliases() {
+        // Move outgoing edges of retired keys to the retained keys.
+        keyAliases.forEach((previous, kept) -> {
+            final Dependency parent = dependencies.remove(previous);
+            if (parent != null) {
+                parent.getDependencies().forEach(child -> addDependency(kept, child.getRef()));
+            }
+        });
+
+        // Redirect incoming edges, deduplicating parents that already reference the retained key.
+        for (Dependency parent : dependencies.values()) {
+            final List<Dependency> children = parent.getDependencies();
+            if (children.stream().anyMatch(child -> keyAliases.containsKey(child.getRef()))) {
+                parent.setDependencies(new ArrayList<>());
+                children.forEach(child ->
+                        parent.addDependency(new Dependency(resolveKeyRef(child.getRef()))));
+            }
+        }
+
+        // These are the two component fields that can refer to a public key.
+        for (Component component : components.values()) {
+            final CryptoProperties crypto = component.getCryptoProperties();
+            if (crypto == null) {
+                continue;
+            }
+            if (crypto.getCertificateProperties() != null) {
+                final var certificate = crypto.getCertificateProperties();
+                final String ref = certificate.getSubjectPublicKeyRef();
+                if (ref != null) {
+                    certificate.setSubjectPublicKeyRef(resolveKeyRef(ref));
+                }
+            } else if (crypto.getProtocolProperties() != null) {
+                final var protocol = crypto.getProtocolProperties();
+                if (protocol.getCryptoRefArray() != null) {
+                    protocol.setCryptoRefArray(dependencyRefs(component));
+                }
+            }
+        }
     }
 }
