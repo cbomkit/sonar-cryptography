@@ -107,7 +107,8 @@ public final class MethodMatcher<T> {
 
     private boolean acceptsCall(
             IType owner, String name, List<IType> arguments, boolean subsetConstructors) {
-        if (!acceptsOwner(owner) || !(anyName || methodNamesSerializable.contains(name))) {
+        // The name is cheap to compare; an owner type may have to resolve the receiver.
+        if (!(anyName || methodNamesSerializable.contains(name)) || !acceptsOwner(owner)) {
             return false;
         }
         if (subsetConstructors && "<init>".equals(name) && !parameterTypesSerializable.isEmpty()) {

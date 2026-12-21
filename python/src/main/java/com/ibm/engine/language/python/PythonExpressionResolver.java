@@ -21,10 +21,12 @@ package com.ibm.engine.language.python;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.python.api.symbols.Symbol;
 import org.sonar.plugins.python.api.symbols.Usage;
+import org.sonar.plugins.python.api.tree.AliasedName;
 import org.sonar.plugins.python.api.tree.AnnotatedAssignment;
 import org.sonar.plugins.python.api.tree.ArgList;
 import org.sonar.plugins.python.api.tree.AssignmentStatement;
@@ -33,13 +35,17 @@ import org.sonar.plugins.python.api.tree.DelStatement;
 import org.sonar.plugins.python.api.tree.Expression;
 import org.sonar.plugins.python.api.tree.ExpressionList;
 import org.sonar.plugins.python.api.tree.FunctionDef;
+import org.sonar.plugins.python.api.tree.ImportFrom;
+import org.sonar.plugins.python.api.tree.ImportName;
 import org.sonar.plugins.python.api.tree.ListLiteral;
 import org.sonar.plugins.python.api.tree.Name;
+import org.sonar.plugins.python.api.tree.NoneExpression;
 import org.sonar.plugins.python.api.tree.Parameter;
 import org.sonar.plugins.python.api.tree.ParameterList;
 import org.sonar.plugins.python.api.tree.ParenthesizedExpression;
 import org.sonar.plugins.python.api.tree.QualifiedExpression;
 import org.sonar.plugins.python.api.tree.RegularArgument;
+import org.sonar.plugins.python.api.tree.Statement;
 import org.sonar.plugins.python.api.tree.Token;
 import org.sonar.plugins.python.api.tree.Tree;
 
@@ -196,24 +202,28 @@ final class PythonExpressionResolver {
     @Nonnull
     private static Optional<Expression> getAssignedValue(
             @Nonnull Usage definition, @Nonnull Name use) {
-        // In `a, b = derive()`, the full result cannot be attributed to either name.
-        Expression value;
-        Tree parent = definition.tree().parent();
-        if (parent instanceof AnnotatedAssignment annotated) {
-            value = annotated.assignedValue();
-        } else if (parent instanceof ExpressionList targets
-                && targets.expressions().size() == 1
-                && targets.commas().isEmpty()
-                && targets.parent() instanceof AssignmentStatement assignment) {
-            value = assignment.assignedValue();
-        } else {
-            return Optional.empty();
-        }
+        Expression value =
+                definition.tree() instanceof Name target ? singleAssignedValue(target) : null;
 
         // A later assignment cannot explain an earlier read, including the `x` in `x = f(x)`.
         return value != null && precedes(value, use) && inEnclosingBlock(value.parent(), use)
                 ? Optional.of(value)
                 : Optional.empty();
+    }
+
+    /** In {@code a, b = derive()}, the full result cannot be attributed to either target. */
+    @Nullable static Expression singleAssignedValue(@Nonnull Expression target) {
+        Tree parent = target.parent();
+        if (parent instanceof AnnotatedAssignment annotated && annotated.variable() == target) {
+            return annotated.assignedValue();
+        }
+        if (parent instanceof ExpressionList targets
+                && targets.expressions().size() == 1
+                && targets.commas().isEmpty()
+                && targets.parent() instanceof AssignmentStatement assignment) {
+            return assignment.assignedValue();
+        }
+        return null;
     }
 
     /** A definition inside a branch does not establish a value after the branch. */
@@ -353,6 +363,152 @@ final class PythonExpressionResolver {
     }
 
     /**
+     * The qualified name of the called function, also when Sonar cannot name it because it is
+     * reached through an attribute or a parameter. For {@code cls.binding.generate_parameters()}
+     * with {@code binding = dh} in the class body, this is {@code ...asymmetric.dh
+     * .generate_parameters}.
+     */
+    @Nonnull
+    static Optional<String> getCalleeName(@Nonnull CallExpression call) {
+        // Sonar names `Key.binding.f` after the class even when `binding` holds a module.
+        if (call.callee() instanceof QualifiedExpression member) {
+            Optional<String> name = resolveReference(member);
+            if (name.isPresent()) {
+                return name;
+            }
+        }
+        return getQualifiedName(call).or(() -> resolveReference(call.callee()));
+    }
+
+    /**
+     * Like {@link #traceVariable}, and also follows a class attribute to its value. For {@code
+     * self.params} with {@code self.params = dh.generate_parameters()} in {@code __init__}, this is
+     * the call.
+     */
+    @Nonnull
+    static Optional<Expression> traceValue(@Nonnull Expression expression) {
+        Expression current = expression;
+        for (int depth = 0; depth < MAX_TRACE_DEPTH; depth++) {
+            Optional<Expression> source = traceVariable(current);
+            if (source.orElse(null) instanceof QualifiedExpression member) {
+                Optional<Expression> value = PythonClassAttributes.valueOf(member);
+                if (value.isPresent()) {
+                    current = value.get();
+                    continue;
+                }
+            }
+            return source;
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Names the module, class or function that an expression refers to, through aliases, class
+     * attributes and the argument of a single caller. A value that can vary at run time, such as an
+     * attribute written twice or a parameter with two callers, has no name.
+     */
+    @Nonnull
+    static Optional<String> resolveReference(@Nonnull Expression expression) {
+        return resolveReference(expression, 0);
+    }
+
+    @Nonnull
+    private static Optional<String> resolveReference(@Nonnull Expression expression, int depth) {
+        if (depth >= MAX_TRACE_DEPTH) {
+            return Optional.empty();
+        }
+        Expression source = traceValue(expression).orElse(null);
+        if (source == null) {
+            return expression instanceof Name name ? importIgnoringNone(name) : Optional.empty();
+        }
+        if (source instanceof Name name) {
+            // Tracing stops at an import, whose symbol carries the qualified name.
+            return getQualifiedName(name).or(() -> fromWildcardImport(name));
+        }
+        if (!(source instanceof QualifiedExpression member)) {
+            return Optional.empty();
+        }
+        String attribute = "." + member.name().name();
+        if (member.qualifier() instanceof QualifiedExpression owner) {
+            Optional<Expression> value = PythonClassAttributes.valueOf(owner);
+            if (value.isPresent()) {
+                return resolveReference(value.get(), depth + 1).map(name -> name + attribute);
+            }
+        }
+        return getQualifiedName(member)
+                .or(() ->
+                        resolveReference(member.qualifier(), depth + 1)
+                                .map(name -> name + attribute));
+    }
+
+    /**
+     * For {@code try: from m import ec} with {@code except ImportError: ec = None}, a call on
+     * {@code ec} only succeeds when it holds the import, so the fallback cannot reach another
+     * module.
+     */
+    @Nonnull
+    private static Optional<String> importIgnoringNone(@Nonnull Name name) {
+        Symbol symbol = name.symbol();
+        if (symbol == null) {
+            return Optional.empty();
+        }
+        Usage imported = null;
+        for (Usage usage : symbol.usages()) {
+            if (!usage.isBindingUsage()) {
+                continue;
+            }
+            if (usage.kind() == Usage.Kind.IMPORT && imported == null) {
+                imported = usage;
+            } else if (usage.kind() != Usage.Kind.ASSIGNMENT_LHS
+                    || !(usage.tree() instanceof Name target)
+                    || !(singleAssignedValue(target) instanceof NoneExpression)) {
+                return Optional.empty();
+            }
+        }
+        return imported == null ? Optional.empty() : importedName(imported.tree());
+    }
+
+    /** The qualified name that an import binds, as {@code a.b.c} for {@code from a.b import c}. */
+    @Nonnull
+    private static Optional<String> importedName(@Nonnull Tree binding) {
+        Tree tree = binding.parent();
+        while (tree != null && !(tree instanceof AliasedName)) {
+            tree = tree instanceof Statement ? null : tree.parent();
+        }
+        if (!(tree instanceof AliasedName aliased)) {
+            return Optional.empty();
+        }
+        List<Name> names = aliased.dottedName().names();
+        if (aliased.parent() instanceof ImportName) {
+            // `import a.b.c` binds `a`, while `import a.b.c as d` binds `a.b.c`.
+            return Optional.of(aliased.alias() == null ? names.getFirst().name() : dotted(names));
+        }
+        if (aliased.parent() instanceof ImportFrom statement
+                && statement.module() != null
+                && statement.dottedPrefixForModule().isEmpty()) {
+            return Optional.of(dotted(statement.module().names()) + "." + dotted(names));
+        }
+        return Optional.empty();
+    }
+
+    @Nonnull
+    static String dotted(@Nonnull List<Name> names) {
+        return names.stream().map(Name::name).collect(Collectors.joining("."));
+    }
+
+    /**
+     * Sonar gives no symbol to a name that an unresolved {@code from module import *} supplies.
+     * With a single such import in the file, the name can only come from it or nowhere.
+     */
+    @Nonnull
+    private static Optional<String> fromWildcardImport(@Nonnull Name name) {
+        if (name.symbol() != null) {
+            return Optional.empty();
+        }
+        return PythonFileFacts.of(name).wildcardModule().map(module -> module + "." + name.name());
+    }
+
+    /**
      * For {@code AES.new(...)}, use the module of the call itself. For an instance method such as
      * {@code cipher.encrypt(...)}, Sonar may only know the module of the call that created {@code
      * cipher}.
@@ -372,7 +528,7 @@ final class PythonExpressionResolver {
 
     @Nonnull
     static Optional<String> getCalleeModule(@Nonnull CallExpression call) {
-        return getQualifiedName(call)
+        return getCalleeName(call)
                 .filter(name -> name.contains("."))
                 .map(name -> name.substring(0, name.lastIndexOf('.')));
     }
