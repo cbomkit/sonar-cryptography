@@ -19,7 +19,6 @@
  */
 package com.ibm.engine.language.python;
 
-import java.lang.ref.WeakReference;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -27,7 +26,6 @@ import java.util.IdentityHashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
 import javax.annotation.Nonnull;
@@ -53,14 +51,12 @@ import org.sonar.plugins.python.api.tree.Tree;
 
 /**
  * Facts about a whole file that decide whether an attribute or a wildcard import can be trusted.
- * They hold names and weak references only, so caching them by file keeps no syntax tree alive.
+ * The detection rule builds them once per file, and each call carries them through detection as
+ * part of its {@link PythonCallTree}.
  */
-final class PythonFileFacts {
-    private static final Map<FileInput, PythonFileFacts> CACHE =
-            Collections.synchronizedMap(new WeakHashMap<>());
-
-    // A tree outside a file, such as a detached fragment, offers no facts to rely on.
-    private static final PythonFileFacts UNKNOWN = new PythonFileFacts(new Scanner(), true);
+public final class PythonFileFacts {
+    // A call without a file, such as one a test builds by hand, offers no facts to rely on.
+    @Nonnull static final PythonFileFacts UNKNOWN = new PythonFileFacts(new Scanner(), true);
 
     // Every write to an attribute, through any object: `obj.name = value`, `del obj.name`,
     // `obj.name += 1`, `for obj.name in ...`, and every binding in a class body.
@@ -77,8 +73,7 @@ final class PythonFileFacts {
 
     // An attribute's value depends only on this file, and calls repeat it once per rule.
     @Nonnull
-    private final Map<String, Optional<WeakReference<Expression>>> attributeValues =
-            new ConcurrentHashMap<>();
+    private final Map<String, Optional<Expression>> attributeValues = new ConcurrentHashMap<>();
 
     private PythonFileFacts(@Nonnull Scanner scanner, boolean dynamic) {
         this.attributeWrites = Map.copyOf(scanner.attributeWrites);
@@ -88,25 +83,12 @@ final class PythonFileFacts {
         this.wildcardModule = scanner.wildcardCount == 1 ? scanner.wildcardModule : null;
     }
 
+    /** Scans the file once. */
     @Nonnull
-    static PythonFileFacts of(@Nonnull Tree tree) {
-        Tree root = tree;
-        while (root.parent() != null) {
-            root = root.parent();
-        }
-        if (!(root instanceof FileInput file)) {
-            return UNKNOWN;
-        }
-        PythonFileFacts facts = CACHE.get(file);
-        if (facts == null) {
-            // Scan outside the lock; a concurrent scan of the same file yields the same facts.
-            Scanner scanner = new Scanner();
-            file.accept(scanner);
-            facts = new PythonFileFacts(scanner, false);
-            PythonFileFacts existing = CACHE.putIfAbsent(file, facts);
-            facts = existing == null ? facts : existing;
-        }
-        return facts;
+    public static PythonFileFacts of(@Nonnull FileInput file) {
+        Scanner scanner = new Scanner();
+        file.accept(scanner);
+        return new PythonFileFacts(scanner, false);
     }
 
     /** How often the file writes an attribute of this name, through any object. */
@@ -141,14 +123,14 @@ final class PythonFileFacts {
         if (this == UNKNOWN) {
             return Optional.empty();
         }
-        // The value is in the same tree as the read that asks for it, so it is still reachable.
-        Optional<WeakReference<Expression>> cached = attributeValues.get(key);
+        // A concurrent duplicate resolves the same value, so the first one stored wins.
+        Optional<Expression> cached = attributeValues.get(key);
         if (cached != null) {
-            return cached.map(WeakReference::get);
+            return cached;
         }
         Optional<Expression> value = resolve.get();
-        attributeValues.putIfAbsent(key, value.map(WeakReference::new));
-        return value;
+        Optional<Expression> existing = attributeValues.putIfAbsent(key, value);
+        return existing == null ? value : existing;
     }
 
     private static final class Scanner extends BaseTreeVisitor {

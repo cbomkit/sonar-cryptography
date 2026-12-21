@@ -369,15 +369,16 @@ final class PythonExpressionResolver {
      * .generate_parameters}.
      */
     @Nonnull
-    static Optional<String> getCalleeName(@Nonnull CallExpression call) {
+    static Optional<String> getCalleeName(
+            @Nonnull CallExpression call, @Nonnull PythonFileFacts facts) {
         // Sonar names `Key.binding.f` after the class even when `binding` holds a module.
         if (call.callee() instanceof QualifiedExpression member) {
-            Optional<String> name = resolveReference(member);
+            Optional<String> name = resolveReference(member, facts, 0);
             if (name.isPresent()) {
                 return name;
             }
         }
-        return getQualifiedName(call).or(() -> resolveReference(call.callee()));
+        return getQualifiedName(call).or(() -> resolveReference(call.callee(), facts, 0));
     }
 
     /**
@@ -386,12 +387,13 @@ final class PythonExpressionResolver {
      * the call.
      */
     @Nonnull
-    static Optional<Expression> traceValue(@Nonnull Expression expression) {
+    static Optional<Expression> traceValue(
+            @Nonnull Expression expression, @Nonnull PythonFileFacts facts) {
         Expression current = expression;
         for (int depth = 0; depth < MAX_TRACE_DEPTH; depth++) {
             Optional<Expression> source = traceVariable(current);
             if (source.orElse(null) instanceof QualifiedExpression member) {
-                Optional<Expression> value = PythonClassAttributes.valueOf(member);
+                Optional<Expression> value = PythonClassAttributes.valueOf(member, facts);
                 if (value.isPresent()) {
                     current = value.get();
                     continue;
@@ -408,36 +410,33 @@ final class PythonExpressionResolver {
      * attribute written twice or a parameter with two callers, has no name.
      */
     @Nonnull
-    static Optional<String> resolveReference(@Nonnull Expression expression) {
-        return resolveReference(expression, 0);
-    }
-
-    @Nonnull
-    private static Optional<String> resolveReference(@Nonnull Expression expression, int depth) {
+    private static Optional<String> resolveReference(
+            @Nonnull Expression expression, @Nonnull PythonFileFacts facts, int depth) {
         if (depth >= MAX_TRACE_DEPTH) {
             return Optional.empty();
         }
-        Expression source = traceValue(expression).orElse(null);
+        Expression source = traceValue(expression, facts).orElse(null);
         if (source == null) {
             return expression instanceof Name name ? importIgnoringNone(name) : Optional.empty();
         }
         if (source instanceof Name name) {
             // Tracing stops at an import, whose symbol carries the qualified name.
-            return getQualifiedName(name).or(() -> fromWildcardImport(name));
+            return getQualifiedName(name).or(() -> fromWildcardImport(name, facts));
         }
         if (!(source instanceof QualifiedExpression member)) {
             return Optional.empty();
         }
         String attribute = "." + member.name().name();
         if (member.qualifier() instanceof QualifiedExpression owner) {
-            Optional<Expression> value = PythonClassAttributes.valueOf(owner);
+            Optional<Expression> value = PythonClassAttributes.valueOf(owner, facts);
             if (value.isPresent()) {
-                return resolveReference(value.get(), depth + 1).map(name -> name + attribute);
+                return resolveReference(value.get(), facts, depth + 1)
+                        .map(name -> name + attribute);
             }
         }
         return getQualifiedName(member)
                 .or(() ->
-                        resolveReference(member.qualifier(), depth + 1)
+                        resolveReference(member.qualifier(), facts, depth + 1)
                                 .map(name -> name + attribute));
     }
 
@@ -501,11 +500,12 @@ final class PythonExpressionResolver {
      * With a single such import in the file, the name can only come from it or nowhere.
      */
     @Nonnull
-    private static Optional<String> fromWildcardImport(@Nonnull Name name) {
+    private static Optional<String> fromWildcardImport(
+            @Nonnull Name name, @Nonnull PythonFileFacts facts) {
         if (name.symbol() != null) {
             return Optional.empty();
         }
-        return PythonFileFacts.of(name).wildcardModule().map(module -> module + "." + name.name());
+        return facts.wildcardModule().map(module -> module + "." + name.name());
     }
 
     /**
@@ -514,21 +514,23 @@ final class PythonExpressionResolver {
      * cipher}.
      */
     @Nonnull
-    static Optional<String> getReceiverModule(@Nonnull CallExpression call) {
-        Optional<String> module = getCalleeModule(call);
+    static Optional<String> getReceiverModule(
+            @Nonnull CallExpression call, @Nonnull PythonFileFacts facts) {
+        Optional<String> module = getCalleeModule(call, facts);
         if (module.isPresent() || !(call.callee() instanceof QualifiedExpression member)) {
             return module;
         }
 
         Expression receiver = traceVariable(member.qualifier()).orElse(null);
         return receiver instanceof CallExpression constructor
-                ? getCalleeModule(constructor)
+                ? getCalleeModule(constructor, facts)
                 : Optional.empty();
     }
 
     @Nonnull
-    static Optional<String> getCalleeModule(@Nonnull CallExpression call) {
-        return getCalleeName(call)
+    static Optional<String> getCalleeModule(
+            @Nonnull CallExpression call, @Nonnull PythonFileFacts facts) {
+        return getCalleeName(call, facts)
                 .filter(name -> name.contains("."))
                 .map(name -> name.substring(0, name.lastIndexOf('.')));
     }

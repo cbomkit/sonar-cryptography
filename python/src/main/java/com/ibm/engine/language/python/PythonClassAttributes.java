@@ -113,7 +113,8 @@ final class PythonClassAttributes {
     private record Receiver(@Nonnull ClassDef owner, @Nonnull Access access) {}
 
     @Nonnull
-    static Optional<Expression> valueOf(@Nonnull QualifiedExpression member) {
+    static Optional<Expression> valueOf(
+            @Nonnull QualifiedExpression member, @Nonnull PythonFileFacts facts) {
         if (!(member.qualifier() instanceof Name qualifier)) {
             return Optional.empty();
         }
@@ -123,7 +124,6 @@ final class PythonClassAttributes {
             return Optional.empty();
         }
         // The value depends on the class and how it is reached, not on the particular read.
-        PythonFileFacts facts = PythonFileFacts.of(member);
         String key = owner + "#" + receiver.access() + "#" + member.name().name();
         return facts.attributeValue(key, () -> resolve(member.name().name(), receiver, facts));
     }
@@ -261,7 +261,7 @@ final class PythonClassAttributes {
                 ClassDef subclass = listingAsBase(use);
                 if (subclass != null) {
                     pending.push(subclass);
-                } else if (!inert(use, type)) {
+                } else if (!inert(use, type, facts)) {
                     return null;
                 }
             }
@@ -393,11 +393,12 @@ final class PythonClassAttributes {
      * code: a call that creates an instance, a type annotation, an {@code isinstance} check, or a
      * read of an attribute that no class in the file defines as a method.
      */
-    private static boolean inert(@Nonnull Expression use, @Nonnull ClassDef type) {
+    private static boolean inert(
+            @Nonnull Expression use, @Nonnull ClassDef type, @Nonnull PythonFileFacts facts) {
         Tree parent = use.parent();
         if (parent instanceof QualifiedExpression member && member.qualifier() == use) {
             // Through the class, a method is a plain function that can run on any object.
-            return !PythonFileFacts.of(type).methodNames().contains(member.name().name())
+            return !facts.methodNames().contains(member.name().name())
                     || calledWithOwnReceiver(member, type);
         }
         if (parent instanceof CallExpression call && call.callee() == use) {
