@@ -20,19 +20,31 @@
 package com.ibm.mapper.model.material;
 
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Objects;
 import javax.annotation.Nonnull;
 
 /**
  * A time-stamp token. It has no algorithm of its own: link it to its message imprint and to the
- * signature over it, whose digest is distinct from the imprint.
+ * signature over it, whose digest is distinct from the imprint. Targets are not traversed or
+ * verified.
  */
 public final class TokenMaterial extends AbstractCryptographyMaterial {
+    @Nonnull private final List<DigestMaterial> messageImprints;
+    @Nonnull private final List<SignatureMaterial> signatures;
+
     private TokenMaterial(@Nonnull Builder builder) {
         super(builder);
+        this.messageImprints = new ArrayList<>();
+        this.signatures = new ArrayList<>();
     }
 
     private TokenMaterial(@Nonnull TokenMaterial source) {
         super(source);
+        this.messageImprints = new ArrayList<>(source.messageImprints);
+        this.signatures = new ArrayList<>(source.signatures);
     }
 
     @Nonnull
@@ -40,12 +52,24 @@ public final class TokenMaterial extends AbstractCryptographyMaterial {
         return new Builder(location);
     }
 
+    /** Records the digest of the time-stamped data. */
     public void addMessageImprint(@Nonnull DigestMaterial digest) {
-        reference(Role.DIGEST, digest);
+        messageImprints.add(Objects.requireNonNull(digest, "digest"));
     }
 
+    /** Records the signature of the time-stamp authority over this token. */
     public void addSignature(@Nonnull SignatureMaterial signature) {
-        reference(Role.SIGNATURE, signature);
+        signatures.add(Objects.requireNonNull(signature, "signature"));
+    }
+
+    @Nonnull
+    public List<DigestMaterial> getMessageImprints() {
+        return Collections.unmodifiableList(messageImprints);
+    }
+
+    @Nonnull
+    public List<SignatureMaterial> getSignatures() {
+        return Collections.unmodifiableList(signatures);
     }
 
     @Nonnull

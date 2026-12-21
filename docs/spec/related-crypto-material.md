@@ -59,9 +59,10 @@ resolution. Adding a kind requires a class in `mapper` and a mapping in `output`
 list the class and its builder in the `permits` clauses of
 `AbstractCryptographyMaterial` and `AbstractCryptographyMaterialBuilder`, and the
 switches without a `default` branch fail to compile until the kind has a name in
-`asString()` and a type in `RelatedCryptoMaterialComponentBuilder`. A new
-reference target type also needs a case in `ComponentRegistry.ComponentId.of`,
-and a new role needs a `ReferenceType` in `output`.
+`asString()`, a type in `RelatedCryptoMaterialComponentBuilder` and its
+references in `CBOMOutputFile.addMaterialReferences`. A new reference target type
+also needs a case in `ComponentRegistry.ComponentId.of`, and a new role needs a
+`ReferenceType` in `output`.
 
 ### Example: a CMS signer
 
@@ -108,29 +109,33 @@ or the signed content alone. Omit it when no safe identifier is available.
 
 ### References
 
-The concrete classes express which targets are valid for each role. The model
-records each role as an `AbstractCryptographyMaterial.Role`, and the writer maps
-it to the 1.7 type:
+The concrete classes express which targets are valid for each role. Like
+`Certificate.addIssuer` and `getIssuers()`, each role has its own add method and
+read-only getter, and the writer chooses the 1.7 type:
 
-| Source | Method | Role | 1.7 type |
+| Source | Method | Getter | 1.7 type |
 | --- | --- | --- | --- |
-| `SignatureMaterial` | `addSigner(Certificate)` or `addSigner(Key)` | `SIGNER` | `signer` |
-| `SignatureMaterial` | `addDigest(DigestMaterial)` | `DIGEST` | `digest` |
-| `SignatureMaterial` | `addTimestamp(TokenMaterial)` | `TIMESTAMP` | `timestamp` |
-| `TokenMaterial` | `addMessageImprint(DigestMaterial)` | `DIGEST` | `digest` |
-| `TokenMaterial` | `addSignature(SignatureMaterial)` | `SIGNATURE` | `signature` |
+| `SignatureMaterial` | `addSigner(Certificate)` or `addSigner(Key)` | `getSigners()` | `signer` |
+| `SignatureMaterial` | `addDigest(DigestMaterial)` | `getDigests()` | `digest` |
+| `SignatureMaterial` | `addTimestamp(TokenMaterial)` | `getTimestamps()` | `timestamp` |
+| `TokenMaterial` | `addMessageImprint(DigestMaterial)` | `getMessageImprints()` | `digest` |
+| `TokenMaterial` | `addSignature(SignatureMaterial)` | `getSignatures()` | `signature` |
 
-These methods record a role and target in the shared base. As with
+As with
 [certificate issuers](https://github.com/cbomkit/sonar-cryptography/issues/762),
 references live outside the child map:
 
 - A node can refer to several assets of the same kind, such as two time-stamp tokens.
+  Each getter lists them in the order the caller added them.
 - The writer and `deepCopy()` never traverse reference targets, so cycles are safe.
 - `deepCopy()` preserves the concrete kind, UUID and identity, copies the
-  algorithm and properties, and gives the copy its own collection of references
+  algorithm and properties, and gives the copy its own collections of references
   to the same targets.
 - The caller adds every asset to the report. A reference never adds its target.
   The writer drops a reference to an asset that was never added.
+
+In 1.7, `relatedCryptographicAssets` lists the algorithm first, then the
+references grouped in the order of the table above.
 
 A reference resolves to the component its target was merged into. That holds
 when the target is added before or after the material, and in another file.

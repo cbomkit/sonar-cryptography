@@ -22,9 +22,7 @@ package com.ibm.output.cyclondx;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import com.ibm.mapper.model.material.AbstractCryptographyMaterial.Role;
 import com.ibm.output.cyclondx.ComponentRegistry.ResolvedReference;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import org.cyclonedx.model.component.crypto.RelatedCryptographicAsset;
@@ -67,10 +65,5 @@ class RelatedAssets17Test {
         assertThat(ReferenceType.values())
                 .extracting(ReferenceType::name17)
                 .containsExactly("issuer", "signer", "digest", "timestamp", "signature");
-
-        // Every model role has its own reference type of the same name.
-        assertThat(Arrays.stream(Role.values()).map(ReferenceType::of))
-                .extracting(Enum::name)
-                .containsExactlyElementsOf(Arrays.stream(Role.values()).map(Enum::name).toList());
     }
 }

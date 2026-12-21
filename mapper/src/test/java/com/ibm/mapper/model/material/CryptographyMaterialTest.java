@@ -22,18 +22,18 @@ package com.ibm.mapper.model.material;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
+import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA2;
-import com.ibm.mapper.model.material.AbstractCryptographyMaterial.Reference;
-import com.ibm.mapper.model.material.AbstractCryptographyMaterial.Role;
 import com.ibm.mapper.utils.DetectionLocation;
 import org.junit.jupiter.api.Test;
 
@@ -103,23 +103,16 @@ class CryptographyMaterialTest {
                 .isNotSameAs(signature.getAlgorithm().orElseThrow());
         assertThat(copy.getProperties()).isEqualTo(signature.getProperties());
         assertThat(copy.hasChildOfType(TokenMaterial.class)).isEmpty();
-        assertThat(copy.getReferences())
-                .containsExactly(new Reference(Role.TIMESTAMP, token))
-                .first()
-                .extracting(Reference::target)
-                .isSameAs(token);
-        assertThat(token.deepCopy().getReferences())
-                .singleElement()
-                .satisfies(reference -> {
-                    assertThat(reference.role()).isEqualTo(Role.SIGNATURE);
-                    assertThat(reference.target()).isSameAs(signature);
-                });
+        assertThat(copy.getTimestamps()).singleElement().isSameAs(token);
+        assertThat(copy.getSigners()).isEmpty();
+        assertThat(copy.getDigests()).isEmpty();
+        assertThat(token.deepCopy().getSignatures()).singleElement().isSameAs(signature);
 
         // Changing the copy leaves the original alone.
         copy.addTimestamp(TokenMaterial.builder(LOCATION).build());
         copy.addProperty("example:serial", "01");
         copy.removeChildOfType(Signature.class);
-        assertThat(signature.getReferences()).hasSize(1);
+        assertThat(signature.getTimestamps()).hasSize(1);
         assertThat(signature.getProperties()).hasSize(1);
         assertThat(signature.getAlgorithm()).isPresent();
 
@@ -127,14 +120,40 @@ class CryptographyMaterialTest {
         var snapshot = signature.deepCopy();
         signature.addDigest(DigestMaterial.builder(LOCATION).build());
         signature.addProperty("example:serial", "02");
-        assertThat(snapshot.getReferences()).hasSize(1);
+        assertThat(snapshot.getDigests()).isEmpty();
         assertThat(snapshot.getProperties()).hasSize(1);
-        assertThatThrownBy(() -> snapshot.getReferences().clear())
+        assertThatThrownBy(() -> snapshot.getTimestamps().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> snapshot.getProperties().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
         assertThatThrownBy(() -> snapshot.getChildren().clear())
                 .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    @Test
+    void keepsEachKindOfReferenceInTheOrderAdded() {
+        var signature = SignatureMaterial.builder(LOCATION).build();
+        var certificate = Certificate.builder(LOCATION).build();
+        var key = new PublicKey(LOCATION, "DER");
+        var first = TokenMaterial.builder(LOCATION).build();
+        var second = TokenMaterial.builder(LOCATION).build();
+        signature.addSigner(certificate);
+        signature.addSigner(key);
+        signature.addTimestamp(first);
+        signature.addTimestamp(second);
+        signature.addTimestamp(first);
+
+        // Several targets of one kind coexist, and repeats are kept for the writer to merge.
+        assertThat(signature.getSigners()).containsExactly(certificate, key);
+        assertThat(signature.getTimestamps()).containsExactly(first, second, first);
+        assertThat(signature.getDigests()).isEmpty();
+
+        var token = TokenMaterial.builder(LOCATION).build();
+        var imprint = DigestMaterial.builder(LOCATION).build();
+        token.addMessageImprint(imprint);
+        token.addSignature(signature);
+        assertThat(token.getMessageImprints()).containsExactly(imprint);
+        assertThat(token.getSignatures()).containsExactly(signature);
     }
 
     @Test

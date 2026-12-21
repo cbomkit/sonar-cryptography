@@ -27,13 +27,10 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -42,8 +39,9 @@ import javax.annotation.Nullable;
 
 /**
  * One occurrence of material decoded by a scanner. Its algorithm is the only child. Properties and
- * references are kept outside the child map, and references can form cycles. Add each target
- * separately to the report; a reference to an unreported target is omitted.
+ * the references added through each kind's typed methods are kept outside the child map, and
+ * references can form cycles. Add each target separately to the report; a reference to an
+ * unreported target is omitted.
  *
  * <p>All metadata is public in the report. Keep material bytes, digest values, signed content and
  * secrets out of the identity, format, properties and evidence.
@@ -54,17 +52,6 @@ import javax.annotation.Nullable;
  */
 public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICryptographyMaterial
         permits SignatureMaterial, DigestMaterial, TokenMaterial {
-    /** What a reference states about its target. The writer maps each role to a CycloneDX type. */
-    public enum Role {
-        SIGNER,
-        DIGEST,
-        TIMESTAMP,
-        SIGNATURE
-    }
-
-    /** A relationship reported by the caller, without any assertion of verification. */
-    public record Reference(@Nonnull Role role, @Nonnull IAsset target) {}
-
     @Nonnull private final UUID uuid;
     @Nonnull private final DetectionLocation location;
     @Nullable private final String identity;
@@ -73,7 +60,6 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
     @Nullable private final Class<? extends IPrimitive> algorithmKind;
     @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
     @Nonnull private final Set<AssetProperty> properties = new LinkedHashSet<>();
-    @Nonnull private final List<Reference> references = new ArrayList<>();
 
     AbstractCryptographyMaterial(@Nonnull AbstractCryptographyMaterialBuilder<?, ?> builder) {
         this.uuid = UUID.randomUUID();
@@ -87,6 +73,7 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
         }
     }
 
+    /** Copies the shared state. Each kind copies its own references to the same targets. */
     AbstractCryptographyMaterial(@Nonnull AbstractCryptographyMaterial source) {
         this.uuid = source.uuid;
         this.location = source.location;
@@ -94,11 +81,8 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
         this.size = source.size;
         this.format = source.format;
         this.algorithmKind = source.algorithmKind;
-
-        // Copy the algorithm and properties, but keep referring to the same targets.
         source.children.values().forEach(child -> put(child.deepCopy()));
         properties.addAll(source.properties);
-        references.addAll(source.references);
     }
 
     /** Rejects an algorithm that cannot produce this material, such as RSA as encryption. */
@@ -146,16 +130,6 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
                 .filter(Algorithm.class::isInstance)
                 .map(Algorithm.class::cast)
                 .findFirst();
-    }
-
-    final void reference(@Nonnull Role role, @Nonnull IAsset target) {
-        // Two keys can compare equal yet have different UUIDs. Deduplicate after resolution.
-        references.add(new Reference(role, Objects.requireNonNull(target, "target")));
-    }
-
-    @Nonnull
-    public List<Reference> getReferences() {
-        return Collections.unmodifiableList(references);
     }
 
     @Override

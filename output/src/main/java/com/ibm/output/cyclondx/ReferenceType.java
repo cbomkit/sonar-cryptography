@@ -19,7 +19,6 @@
  */
 package com.ibm.output.cyclondx;
 
-import com.ibm.mapper.model.material.AbstractCryptographyMaterial.Role;
 import javax.annotation.Nonnull;
 
 /**
@@ -48,15 +47,5 @@ enum ReferenceType {
     @Nonnull
     String name17() {
         return name17;
-    }
-
-    @Nonnull
-    static ReferenceType of(@Nonnull Role role) {
-        return switch (role) {
-            case SIGNER -> SIGNER;
-            case DIGEST -> DIGEST;
-            case TIMESTAMP -> TIMESTAMP;
-            case SIGNATURE -> SIGNATURE;
-        };
     }
 }

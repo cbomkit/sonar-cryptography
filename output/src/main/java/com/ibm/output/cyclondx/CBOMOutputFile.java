@@ -29,6 +29,7 @@ import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.Configuration;
 import com.ibm.mapper.model.ContextualEvidence;
 import com.ibm.mapper.model.Credential;
+import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
@@ -47,6 +48,9 @@ import com.ibm.mapper.model.collections.CertificateChain;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.functionality.Functionality;
 import com.ibm.mapper.model.material.AbstractCryptographyMaterial;
+import com.ibm.mapper.model.material.DigestMaterial;
+import com.ibm.mapper.model.material.SignatureMaterial;
+import com.ibm.mapper.model.material.TokenMaterial;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.behavior.CryptoBehavior;
@@ -271,9 +275,33 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                     .setAlgorithmRef(createAlgorithmComponent(ref, algorithm));
         }
         final Component kept = registry.register(parentRef, node, material);
-        for (AbstractCryptographyMaterial.Reference reference : node.getReferences()) {
-            registry.addReference(kept, ReferenceType.of(reference.role()), reference.target());
+        addMaterialReferences(kept, node);
+    }
+
+    /** Records each typed reference of the material. A new kind must map its own references. */
+    private void addMaterialReferences(
+            @Nonnull Component kept, @Nonnull AbstractCryptographyMaterial node) {
+        switch (node) {
+            case SignatureMaterial signature -> {
+                addReferences(kept, ReferenceType.SIGNER, signature.getSigners());
+                addReferences(kept, ReferenceType.DIGEST, signature.getDigests());
+                addReferences(kept, ReferenceType.TIMESTAMP, signature.getTimestamps());
+            }
+            case TokenMaterial token -> {
+                addReferences(kept, ReferenceType.DIGEST, token.getMessageImprints());
+                addReferences(kept, ReferenceType.SIGNATURE, token.getSignatures());
+            }
+            case DigestMaterial digest -> {
+                // A digest refers to nothing.
+            }
         }
+    }
+
+    private void addReferences(
+            @Nonnull Component kept,
+            @Nonnull ReferenceType type,
+            @Nonnull List<? extends IAsset> targets) {
+        targets.forEach(target -> registry.addReference(kept, type, target));
     }
 
     private static boolean isReportedMaterialProperty(@Nonnull IProperty node) {
