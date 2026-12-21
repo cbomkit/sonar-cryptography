@@ -155,7 +155,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
                         .build();
         final Component kept = registry.register(parentRef, node, certificate);
         for (Certificate issuer : node.getIssuers()) {
-            registry.observeReference(kept, "issuer", issuer);
+            registry.addReference(kept, ReferenceType.ISSUER, issuer);
         }
         addCertificateChildren(kept, node);
     }
@@ -262,7 +262,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         final Algorithm algorithm = node.getAlgorithm().orElse(null);
         if (algorithm != null) {
             final String ref =
-                    registry.refFor(
+                    registry.bomRefFor(
                             AssetType.RELATED_CRYPTO_MATERIAL,
                             material.getName(),
                             material.getBomRef());
@@ -272,7 +272,7 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         }
         final Component kept = registry.register(parentRef, node, material);
         for (AbstractCryptographyMaterial.Reference reference : node.getReferences()) {
-            registry.observeReference(kept, reference.role(), reference.target());
+            registry.addReference(kept, ReferenceType.of(reference.role()), reference.target());
         }
     }
 
@@ -303,15 +303,16 @@ public class CBOMOutputFile extends AbstractCBOMOutputFile {
         final Component protocol =
                 builders.protocol((ref, algorithm) ->
                                 createAlgorithmComponent(
-                                        registry.refFor(AssetType.PROTOCOL, name, ref), algorithm))
+                                        registry.bomRefFor(AssetType.PROTOCOL, name, ref),
+                                        algorithm))
                         .from(node)
                         .occurrences(createProtocolOccurrence(node))
                         .build();
         final Component kept = registry.register(parentRef, node, protocol);
         node.hasChildOfType(NamedGroup.class)
-                .ifPresent(group -> registry.observeNamedGroup(kept, group.asString()));
+                .ifPresent(group -> registry.addNamedGroup(kept, group.asString()));
         addChildren(kept.getBomRef(), node);
-        final List<String> refs = registry.dependencyRefs(kept);
+        final List<String> refs = registry.dependenciesOf(kept);
         if (!refs.isEmpty()) {
             kept.getCryptoProperties().getProtocolProperties().setCryptoRefArray(refs);
         }

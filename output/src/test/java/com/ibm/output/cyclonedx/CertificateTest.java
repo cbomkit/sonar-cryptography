@@ -857,9 +857,10 @@ class CertificateTest {
         if (report.required("specVersion").asText().equals("1.6")) {
             assertThat(report.findValues("relatedCryptographicAssets")).isEmpty();
         } else {
+            // The subject key and signature algorithm come first, then issuers in added order.
             assertThat(properties.required("relatedCryptographicAssets").elements())
                     .toIterable()
-                    .containsExactlyInAnyOrderElementsOf(links);
+                    .containsExactlyElementsOf(links);
         }
     }
 

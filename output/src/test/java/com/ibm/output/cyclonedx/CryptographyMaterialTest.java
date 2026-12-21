@@ -23,17 +23,20 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.InitializationVectorLength;
-import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.NonceLength;
 import com.ibm.mapper.model.PasswordLength;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SaltLength;
+import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.Seed;
 import com.ibm.mapper.model.TagLength;
+import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.PBKDF2;
 import com.ibm.mapper.model.algorithms.SHA2;
@@ -87,7 +90,7 @@ class CryptographyMaterialTest {
                         .format("CMS")
                         .algorithm(ecdsa(512))
                         .build();
-        var token = TokenMaterial.builder(DOC).identity("timestamp").build();
+        var token = TokenMaterial.builder(DOC).identity("doc").build();
         var imprint =
                 DigestMaterial.builder(DOC)
                         .identity("imprint")
@@ -97,8 +100,6 @@ class CryptographyMaterialTest {
                 SignatureMaterial.builder(DOC).identity("tsa").algorithm(ecdsa(384)).build();
         var tokenDigest =
                 DigestMaterial.builder(DOC).identity("tsa").algorithm(new SHA2(384, DOC)).build();
-        // The size of the signing key does not determine the encoded signature size.
-        signature.put(new KeyLength(256, DOC));
         signature.addDigest(content);
         signature.addSigner(signer);
         signature.addTimestamp(token);
@@ -140,17 +141,18 @@ class CryptographyMaterialTest {
         assertThat(component(report, "digest@id:doc").at(MATERIAL).required("size").asInt())
                 .isEqualTo(512);
 
+        // A signature, a digest and a token sharing one identity stay separate components.
         assertMaterial(
                 report,
                 "signature@id:doc",
                 "ECDSA-SHA-512",
                 link("digest", "digest@id:doc"),
                 link("signer", "certificate@id:signer"),
-                link("timestamp", "token@id:timestamp"));
+                link("timestamp", "token@id:doc"));
         assertMaterial(report, "digest@id:doc", "SHA-512");
         assertMaterial(
                 report,
-                "token@id:timestamp",
+                "token@id:doc",
                 null,
                 link("digest", "digest@id:imprint"),
                 link("signature", "signature@id:tsa"));
@@ -178,7 +180,9 @@ class CryptographyMaterialTest {
                         .format("CMS")
                         .build();
         first.addProperty("example:signer", "one");
+        first.addProperty("example:source", "cms");
         second.addProperty("example:signer", "two");
+        second.addProperty("example:source", "cms");
         first.addSigner(Certificate.builder(DOC).identity("signer").build());
         var firstToken = TokenMaterial.builder(DOC).identity("first").build();
         var tokenCopy = TokenMaterial.builder(COPY).identity("first").build();
@@ -206,8 +210,14 @@ class CryptographyMaterialTest {
         assertThat(kept.required("bom-ref").asText()).isEqualTo(first.getUuid().toString());
         assertThat(kept.at("/evidence/occurrences").findValuesAsText("location"))
                 .containsExactlyInAnyOrder("signed/doc.p7s", "copy/doc.p7s");
-        assertThat(kept.required("properties").findValuesAsText("value"))
-                .containsExactlyInAnyOrder("one", "two");
+
+        // Each distinct pair appears once, in first-seen order, and only on the material.
+        assertThat(kept.required("properties"))
+                .extracting(p -> p.required("name").asText() + "=" + p.required("value").asText())
+                .containsExactly("example:signer=one", "example:source=cms", "example:signer=two");
+        assertThat(component(report, "certificate@id:signer").has("properties")).isFalse();
+        assertThat(component(report, "token@id:first").has("properties")).isFalse();
+        assertThat(component(report, "ECDSA-SHA-512").has("properties")).isFalse();
         assertThat(kept.at(MATERIAL).required("format").asText()).isEqualTo("CMS");
         assertThat(ref(report, "token@id:first").asText())
                 .isEqualTo(tokenCopy.getUuid().toString());
@@ -298,12 +308,28 @@ class CryptographyMaterialTest {
                 link("signer", standaloneName));
         // Adding the merged key again on its own must not redirect an existing signer link.
         output.add(List.of(duplicate.deepCopy()));
+        JsonNode readded = document(output);
         assertMaterial(
-                document(output),
+                readded,
                 "signature@id:doc",
                 null,
                 link("signer", originalName),
                 link("signer", standaloneName));
+
+        // The standalone copy gets its own component, which no link points to.
+        String duplicateName = "public-key@" + duplicate.getUuid();
+        assertThat(readded.required("components"))
+                .extracting(component -> component.required("name").asText())
+                .containsExactlyInAnyOrder(
+                        "signature@id:doc",
+                        "certificate@id:signer",
+                        originalName,
+                        standaloneName,
+                        duplicateName);
+        List<String> targets = new ArrayList<>();
+        readded.findValues("dependsOn")
+                .forEach(dependsOn -> dependsOn.forEach(ref -> targets.add(ref.asText())));
+        assertThat(targets).doesNotContain(duplicate.getUuid().toString());
 
         // Both model UUIDs now designate the same signer.
         signature.addSigner(original);
@@ -355,10 +381,51 @@ class CryptographyMaterialTest {
     @EnumSource(
             value = Version.class,
             names = {"VERSION_16", "VERSION_17"})
-    void preservesExistingLengthAndCredentialOutput(Version version) throws Exception {
+    void dropsOnlyTheFieldThatConflicts(Version version) throws Exception {
+        // Each identity gets a second occurrence that disagrees on exactly one field.
+        var output =
+                output(
+                        version,
+                        signature(DOC, "size", 512, "CMS", 512),
+                        signature(COPY, "size", 256, "CMS", 512),
+                        signature(DOC, "format", 512, "CMS", 512),
+                        signature(COPY, "format", 512, "PKCS7", 512),
+                        signature(DOC, "algorithm", 512, "CMS", 512),
+                        signature(COPY, "algorithm", 512, "CMS", 384));
+        JsonNode report = document(output);
+        JsonNode sha512 = ref(report, "ECDSA-SHA-512");
+
+        // The other two fields survive on every component.
+        JsonNode sizeConflict = component(report, "signature@id:size").at(MATERIAL);
+        assertThat(sizeConflict.has("size")).isFalse();
+        assertThat(sizeConflict.required("format").asText()).isEqualTo("CMS");
+        assertThat(sizeConflict.required("algorithmRef")).isEqualTo(sha512);
+        JsonNode formatConflict = component(report, "signature@id:format").at(MATERIAL);
+        assertThat(formatConflict.has("format")).isFalse();
+        assertThat(formatConflict.required("size").asInt()).isEqualTo(512);
+        assertThat(formatConflict.required("algorithmRef")).isEqualTo(sha512);
+        JsonNode algorithmConflict = component(report, "signature@id:algorithm").at(MATERIAL);
+        assertThat(algorithmConflict.has("algorithmRef")).isFalse();
+        assertThat(algorithmConflict.required("size").asInt()).isEqualTo(512);
+        assertThat(algorithmConflict.required("format").asText()).isEqualTo("CMS");
+
+        // Each component still depends on every algorithm its occurrences named.
+        assertMaterial(report, "signature@id:size", "ECDSA-SHA-512");
+        assertMaterial(report, "signature@id:format", "ECDSA-SHA-512");
+        assertDependencies(
+                report, "signature@id:algorithm", List.of(sha512, ref(report, "ECDSA-SHA-384")));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void preservesExistingLengthCredentialAndKeyOutput(Version version) throws Exception {
         var kdf = new PBKDF2(DOC);
         kdf.put(new SaltLength(128, DOC));
         kdf.put(new PasswordLength(32, DOC));
+        var key = new Key(new AES(128, DOC));
+        var secretKey = new SecretKey(new AES(256, DOC));
         JsonNode report =
                 document(
                         output(
@@ -368,8 +435,12 @@ class CryptographyMaterialTest {
                                 new NonceLength(96, DOC),
                                 new TagLength(128, DOC),
                                 new Seed(128, DOC),
-                                new Credential("Password", "config", 1)));
+                                new Credential("Password", "config", 1),
+                                key,
+                                secretKey));
         assertThat(report.findValues("relatedCryptoMaterialProperties"))
+                .map(properties ->
+                        ((ObjectNode) properties.deepCopy()).without("relatedCryptographicAssets"))
                 .containsExactlyInAnyOrder(
                         json.createObjectNode().put("type", "salt").put("size", 128),
                         json.createObjectNode().put("type", "password").put("size", 32),
@@ -377,11 +448,27 @@ class CryptographyMaterialTest {
                                 .put("type", "initialization-vector")
                                 .put("size", 96),
                         json.createObjectNode().put("type", "nonce").put("size", 96),
-                        json.createObjectNode().put("type", "credential"));
+                        json.createObjectNode().put("type", "credential"),
+                        json.createObjectNode()
+                                .put("type", "key")
+                                .set("algorithmRef", ref(report, "AES-128")),
+                        json.createObjectNode()
+                                .put("type", "secret-key")
+                                .set("algorithmRef", ref(report, "AES-256")));
+
+        // Keys keep their UUID as name suffix and reference, and link only to their algorithm.
+        String keyName = "key@" + key.getUuid();
+        String secretKeyName = "secret-key@" + secretKey.getUuid();
+        assertThat(ref(report, keyName).asText()).isEqualTo(key.getUuid().toString());
+        assertThat(ref(report, secretKeyName).asText()).isEqualTo(secretKey.getUuid().toString());
+        assertMaterial(report, keyName, "AES-128");
+        assertMaterial(report, secretKeyName, "AES-256");
+
+        // Lengths keep their prefixes, evidence and the dependency from the consuming algorithm.
         List<JsonNode> inputs = new ArrayList<>();
         for (JsonNode component : report.required("components")) {
             String type = component.at(MATERIAL).path("type").asText();
-            if (type.isEmpty() || type.equals("credential")) {
+            if (!List.of("salt", "password", "initialization-vector", "nonce").contains(type)) {
                 continue;
             }
             String prefix = type.equals("initialization-vector") ? "iv" : type;
@@ -400,6 +487,16 @@ class CryptographyMaterialTest {
         ECDSA signature = new ECDSA(DOC);
         signature.put(new SHA2(bits, DOC));
         return signature;
+    }
+
+    private SignatureMaterial signature(
+            DetectionLocation location, String identity, int size, String format, int bits) {
+        return SignatureMaterial.builder(location)
+                .identity(identity)
+                .size(size)
+                .format(format)
+                .algorithm(ecdsa(bits))
+                .build();
     }
 
     private CBOMOutputFile output(Version version, INode... nodes) {
@@ -432,14 +529,14 @@ class CryptographyMaterialTest {
         return component(report, name).required("bom-ref");
     }
 
-    private record Link(String role, String name) {}
+    private record ExpectedReference(String type, String name) {}
 
-    private Link link(String role, String name) {
-        return new Link(role, name);
+    private ExpectedReference link(String type, String name) {
+        return new ExpectedReference(type, name);
     }
 
     private void assertMaterial(
-            JsonNode report, String name, String algorithm, Link... references) {
+            JsonNode report, String name, String algorithm, ExpectedReference... references) {
         JsonNode component = component(report, name);
         assertThat(component.at("/cryptoProperties/assetType").asText())
                 .isEqualTo("related-crypto-material");
@@ -447,7 +544,7 @@ class CryptographyMaterialTest {
         assertThat(properties.required("type").asText())
                 .isEqualTo(name.substring(0, name.indexOf('@')));
         assertThat(properties.has("value")).isFalse();
-        List<Link> expected = new ArrayList<>(Arrays.asList(references));
+        List<ExpectedReference> expected = new ArrayList<>(Arrays.asList(references));
         if (algorithm == null) {
             assertThat(properties.has("algorithmRef")).isFalse();
         } else {
@@ -465,7 +562,7 @@ class CryptographyMaterialTest {
                             expected.stream()
                                     .map(link ->
                                             json.createObjectNode()
-                                                    .put("type", link.role())
+                                                    .put("type", link.type())
                                                     .put("ref", ref(report, link.name()).asText()))
                                     .toList());
         }

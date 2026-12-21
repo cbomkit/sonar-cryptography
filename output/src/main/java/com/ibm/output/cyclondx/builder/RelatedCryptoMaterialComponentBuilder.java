@@ -100,14 +100,10 @@ public class RelatedCryptoMaterialComponentBuilder
         };
     }
 
-    /** A signature and its digest may share a caller-supplied identity. */
+    /** The model names a material as its component, so references resolve by that name. */
     @Nonnull
     public static String nameOf(@Nonnull AbstractCryptographyMaterial material) {
-        return typeOf(material).getName()
-                + "@"
-                + material.getIdentity()
-                        .map(id -> "id:" + id)
-                        .orElseGet(() -> material.getUuid().toString());
+        return material.asString();
     }
 
     @Nonnull

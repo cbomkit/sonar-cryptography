@@ -55,7 +55,13 @@ from the `SaltLength` parameter.
 existing registration and merging rules.
 The related-material builder maps each class to its CycloneDX type.
 All new kinds share component naming, registration, evidence, merging and link
-resolution. Adding a kind requires a class in `mapper` and a mapping in `output`.
+resolution. Adding a kind requires a class in `mapper` and a mapping in `output`:
+list the class and its builder in the `permits` clauses of
+`AbstractCryptographyMaterial` and `AbstractCryptographyMaterialBuilder`, and the
+switches without a `default` branch fail to compile until the kind has a name in
+`asString()` and a type in `RelatedCryptoMaterialComponentBuilder`. A new
+reference target type also needs a case in `ComponentRegistry.ComponentId.of`,
+and a new role needs a `ReferenceType` in `output`.
 
 ### Example: a CMS signer
 
@@ -80,8 +86,8 @@ output.add(List.of(certificate, digest, signature));
 | --- | --- |
 | kind | The concrete class determines `relatedCryptoMaterialProperties.type`, e.g. `SignatureMaterial` maps to `signature`. |
 | location | Required. Where this occurrence was found, written as its evidence. |
-| identity | Optional, supplied by the caller. Equal identities of the same type group occurrences into one component named `<type>@id:<identity>`. Without one, the component is named `<type>@<uuid>`. |
-| algorithm | Optional. The one algorithm that produced the material, written as a child like a key's algorithm. A token has none. |
+| identity | Optional, supplied by the caller. Equal identities of the same type group occurrences into one component named `<type>@id:<identity>`. Without one, the component is named `<type>@<uuid>`. `asString()` returns the same name. |
+| algorithm | Optional. The one algorithm that produced the material, and its only child. A signature needs a `Signature` kind or a subtype such as RSA-PSS's `ProbabilisticSignatureScheme`, so create RSA as `new RSA(Signature.class, location)`. A digest needs a `MessageDigest` kind. A token has none, and its builder has no `algorithm` method. `getAlgorithm()` finds the algorithm whatever its kind. |
 | size | Optional, in bits. Supply it only when the encoding fixes it, as for a digest. |
 | format | Optional label chosen by the scanner, such as `CMS`. Never read from the scanned file. |
 
@@ -89,25 +95,30 @@ Material nodes have no `value` field. The report exposes the identity, format,
 occurrence context and custom properties. Keep signature bytes, digest values,
 signed content and secrets out of all these fields. Use `IAsset.addProperty`
 only for approved facts such as a signer's issuer and serial number when no
-scanned certificate matches.
+scanned certificate matches. `put` accepts only the algorithm, so other nodes
+can't be attached and then silently dropped by the writer.
 
 The example groups identical DER encodings of `SignerInfo`. Adding a time stamp
 changes its unsigned attributes and therefore the identifier in this example.
 Callers that need to group copies across that change must select a stable
-identifier. Never derive it from a secret or the signed content alone. Omit
-it when no safe identifier is available.
+identifier. Compute it over a whole encoding: occurrences with equal identities
+merge and the component lists all of their references, so a weak identifier
+would let unrelated material add its own signer. Never derive it from a secret
+or the signed content alone. Omit it when no safe identifier is available.
 
 ### References
 
-The concrete classes express which targets are valid for each role:
+The concrete classes express which targets are valid for each role. The model
+records each role as an `AbstractCryptographyMaterial.Role`, and the writer maps
+it to the 1.7 type:
 
-| Source | Method | 1.7 role |
-| --- | --- | --- |
-| `SignatureMaterial` | `addSigner(Certificate)` or `addSigner(Key)` | `signer` |
-| `SignatureMaterial` | `addDigest(DigestMaterial)` | `digest` |
-| `SignatureMaterial` | `addTimestamp(TokenMaterial)` | `timestamp` |
-| `TokenMaterial` | `addMessageImprint(DigestMaterial)` | `digest` |
-| `TokenMaterial` | `addSignature(SignatureMaterial)` | `signature` |
+| Source | Method | Role | 1.7 type |
+| --- | --- | --- | --- |
+| `SignatureMaterial` | `addSigner(Certificate)` or `addSigner(Key)` | `SIGNER` | `signer` |
+| `SignatureMaterial` | `addDigest(DigestMaterial)` | `DIGEST` | `digest` |
+| `SignatureMaterial` | `addTimestamp(TokenMaterial)` | `TIMESTAMP` | `timestamp` |
+| `TokenMaterial` | `addMessageImprint(DigestMaterial)` | `DIGEST` | `digest` |
+| `TokenMaterial` | `addSignature(SignatureMaterial)` | `SIGNATURE` | `signature` |
 
 These methods record a role and target in the shared base. As with
 [certificate issuers](https://github.com/cbomkit/sonar-cryptography/issues/762),

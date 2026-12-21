@@ -19,14 +19,16 @@
  */
 package com.ibm.mapper.model.material;
 
+import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /** A digest, such as a signed content digest or a time-stamp message imprint. */
 public final class DigestMaterial extends AbstractCryptographyMaterial {
-    private DigestMaterial(@Nonnull Builder<DigestMaterial> builder) {
-        super(builder, MessageDigest.class);
+    private DigestMaterial(@Nonnull Builder builder) {
+        super(builder);
     }
 
     private DigestMaterial(@Nonnull DigestMaterial source) {
@@ -34,13 +36,42 @@ public final class DigestMaterial extends AbstractCryptographyMaterial {
     }
 
     @Nonnull
-    public static Builder<DigestMaterial> builder(@Nonnull DetectionLocation location) {
-        return new Builder<>(location, DigestMaterial::new);
+    public static Builder builder(@Nonnull DetectionLocation location) {
+        return new Builder(location);
     }
 
     @Nonnull
     @Override
     public DigestMaterial deepCopy() {
         return new DigestMaterial(this);
+    }
+
+    public static final class Builder
+            extends AbstractCryptographyMaterialBuilder<DigestMaterial, Builder> {
+        private Builder(@Nonnull DetectionLocation location) {
+            super(location, MessageDigest.class);
+        }
+
+        /**
+         * The digest algorithm. Its kind must be {@link MessageDigest} or a subtype.
+         *
+         * @throws IllegalArgumentException if the algorithm is not a message digest
+         */
+        @Nonnull
+        public Builder algorithm(@Nullable Algorithm algorithm) {
+            return withAlgorithm(algorithm);
+        }
+
+        @Nonnull
+        @Override
+        DigestMaterial create() {
+            return new DigestMaterial(this);
+        }
+
+        @Nonnull
+        @Override
+        Builder self() {
+            return this;
+        }
     }
 }

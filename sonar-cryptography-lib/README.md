@@ -115,12 +115,28 @@ signature.addSigner(certificate);
 output.add(List.of(signature, digest, certificate));
 ```
 
+A signature's algorithm needs a `Signature` kind, and a digest's algorithm a
+`MessageDigest` kind; the builder rejects anything else. RSA defaults to
+public-key encryption, so create an RSA signer as `new RSA(Signature.class, location)`.
+RSA-PSS is a `ProbabilisticSignatureScheme`, so look the algorithm up with
+`getAlgorithm()` rather than `hasChildOfType(Signature.class)`. A material
+accepts no other children: add facts with `addProperty` and links with the
+typed methods below.
+
 For an RFC 3161 time stamp, attach a `TokenMaterial` with `signature.addTimestamp(token)`.
 Use `token.addMessageImprint(imprint)` and `token.addSignature(tokenSignature)`
-to link the token to its own digest and signature. Add each target to the report
-separately. The writer omits unresolved links and performs no verification.
+to link the token to its own digest and signature. A token has no algorithm.
+Add each target to the report separately. The writer omits unresolved links and
+performs no verification.
 
 Use `.identity(id)` to group occurrences of the same kind across files. The
-identifier, format, properties and evidence appear in the report. Keep signature
-bytes, digest values, signed content and secrets out of these fields.
+identifier appears verbatim in the component name, `<type>@id:<identity>`, and
+`asString()` returns that name. Occurrences with the same identity merge and
+the component lists all of their links, so compute the identifier over a whole
+encoding, such as the SHA-256 of the DER `SignerInfo`. Never derive it from a
+secret or the signed content alone, and leave it out when there is no safe
+identifier. Pass `format` a constant chosen by the scanner, never a value read
+from the file. The identifier, format, properties and evidence all appear in
+the report, so keep signature bytes, digest values, signed content and secrets
+out of these fields.
 See the [material model and CycloneDX examples](../docs/spec/related-crypto-material.md).

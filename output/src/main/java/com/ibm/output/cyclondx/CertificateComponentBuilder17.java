@@ -89,10 +89,11 @@ final class CertificateComponentBuilder17 implements ICertificateComponentBuilde
         return delegate.build();
     }
 
-    static void finish(@Nonnull CertificateProperties certificate, @Nonnull RelatedAssets17 links) {
-        links.add(certificate.getSubjectPublicKeyRef());
-        links.add(certificate.getSignatureAlgorithmRef());
-        certificate.setRelatedCryptographicAssets(links.build());
+    static void finish(
+            @Nonnull CertificateProperties certificate, @Nonnull RelatedAssets17 assets) {
+        assets.add(certificate.getSubjectPublicKeyRef());
+        assets.add(certificate.getSignatureAlgorithmRef());
+        certificate.setRelatedCryptographicAssets(assets.build());
     }
 
     /** OpenSSL prints two digits per octet, without the DER INTEGER's sign padding. */

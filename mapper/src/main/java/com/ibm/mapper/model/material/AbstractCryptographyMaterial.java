@@ -20,37 +20,50 @@
 package com.ibm.mapper.model.material;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ICryptographyMaterial;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
-import com.ibm.mapper.model.IProperty;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * One occurrence of material decoded by a scanner. The algorithm and asset properties are children.
- * References can form cycles. Add each target separately to the report; a reference to an
- * unreported target is omitted.
+ * One occurrence of material decoded by a scanner. Its algorithm is the only child. Properties and
+ * references are kept outside the child map, and references can form cycles. Add each target
+ * separately to the report; a reference to an unreported target is omitted.
  *
  * <p>All metadata is public in the report. Keep material bytes, digest values, signed content and
  * secrets out of the identity, format, properties and evidence.
+ *
+ * <p>The permitted kinds will grow as scanners need them, for example ciphertext or shared secrets.
+ * Select a kind with {@link #is(Class)} or {@code instanceof}, and give any switch over the kinds a
+ * default branch.
  */
 public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICryptographyMaterial
         permits SignatureMaterial, DigestMaterial, TokenMaterial {
+    /** What a reference states about its target. The writer maps each role to a CycloneDX type. */
+    public enum Role {
+        SIGNER,
+        DIGEST,
+        TIMESTAMP,
+        SIGNATURE
+    }
+
     /** A relationship reported by the caller, without any assertion of verification. */
-    public record Reference(@Nonnull String role, @Nonnull IAsset target) {}
+    public record Reference(@Nonnull Role role, @Nonnull IAsset target) {}
 
     @Nonnull private final UUID uuid;
     @Nonnull private final DetectionLocation location;
@@ -59,16 +72,16 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
     @Nullable private final String format;
     @Nullable private final Class<? extends IPrimitive> algorithmKind;
     @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
+    @Nonnull private final Set<AssetProperty> properties = new LinkedHashSet<>();
     @Nonnull private final List<Reference> references = new ArrayList<>();
 
-    AbstractCryptographyMaterial(
-            @Nonnull Builder<?> builder, @Nullable Class<? extends IPrimitive> algorithmKind) {
+    AbstractCryptographyMaterial(@Nonnull AbstractCryptographyMaterialBuilder<?, ?> builder) {
         this.uuid = UUID.randomUUID();
         this.location = builder.location;
         this.identity = builder.identity;
         this.size = builder.size;
         this.format = builder.format;
-        this.algorithmKind = algorithmKind;
+        this.algorithmKind = builder.algorithmKind;
         if (builder.algorithm != null) {
             put(builder.algorithm);
         }
@@ -81,8 +94,25 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
         this.size = source.size;
         this.format = source.format;
         this.algorithmKind = source.algorithmKind;
+
+        // Copy the algorithm and properties, but keep referring to the same targets.
         source.children.values().forEach(child -> put(child.deepCopy()));
+        properties.addAll(source.properties);
         references.addAll(source.references);
+    }
+
+    /** Rejects an algorithm that cannot produce this material, such as RSA as encryption. */
+    static void requireKind(
+            @Nonnull Class<? extends IPrimitive> kind, @Nonnull Algorithm algorithm) {
+        if (!kind.isAssignableFrom(algorithm.getKind())) {
+            throw new IllegalArgumentException(
+                    "Expected a "
+                            + kind.getSimpleName()
+                            + " algorithm, but "
+                            + algorithm.getName()
+                            + " has kind "
+                            + algorithm.getKind().getSimpleName());
+        }
     }
 
     @Nonnull
@@ -106,6 +136,10 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
         return Optional.ofNullable(format);
     }
 
+    /**
+     * The algorithm of any kind. A lookup by {@code Signature.class} misses RSA-PSS, which is a
+     * {@code ProbabilisticSignatureScheme}.
+     */
     @Nonnull
     public Optional<Algorithm> getAlgorithm() {
         return children.values().stream()
@@ -114,7 +148,7 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
                 .findFirst();
     }
 
-    final void reference(@Nonnull String role, @Nonnull IAsset target) {
+    final void reference(@Nonnull Role role, @Nonnull IAsset target) {
         // Two keys can compare equal yet have different UUIDs. Deduplicate after resolution.
         references.add(new Reference(role, Objects.requireNonNull(target, "target")));
     }
@@ -124,25 +158,43 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
         return Collections.unmodifiableList(references);
     }
 
-    /** Copies the occurrence and its children, retaining references to the original targets. */
+    @Override
+    public void addProperty(@Nonnull String name, @Nonnull String value) {
+        properties.add(new AssetProperty(name, value));
+    }
+
+    @Nonnull
+    @Override
+    public Set<AssetProperty> getProperties() {
+        return Collections.unmodifiableSet(properties);
+    }
+
+    /** Copies the occurrence and its algorithm, retaining references to the original targets. */
     @Nonnull
     @Override
     public abstract AbstractCryptographyMaterial deepCopy();
 
+    /**
+     * Sets the algorithm, replacing any previous one. Use {@link #addProperty} for facts and the
+     * typed methods of each kind for references.
+     *
+     * @throws IllegalArgumentException if the node is not an algorithm this material can have
+     */
     @Override
     public final void put(@Nonnull INode child) {
-        if (child instanceof Algorithm) {
-            if (algorithmKind == null || !algorithmKind.isAssignableFrom(child.getKind())) {
-                throw new IllegalArgumentException(
-                        "Invalid algorithm for " + getKind().getSimpleName());
-            }
-            // A replacement may have a different primitive kind, e.g. RSA-PSS after ECDSA.
-            children.values().removeIf(Algorithm.class::isInstance);
-        } else if (!(child instanceof IProperty)) {
-            throw new IllegalArgumentException(
-                    "Material accepts only an algorithm and properties as children");
+        // Only the kinds produced by an algorithm have a child, and only that algorithm.
+        if (algorithmKind == null) {
+            throw new IllegalArgumentException(getKind().getSimpleName() + " has no children");
         }
-        children.put(child.getKind(), child);
+        if (!(child instanceof Algorithm algorithm)) {
+            throw new IllegalArgumentException(
+                    getKind().getSimpleName() + " accepts only its algorithm as a child");
+        }
+        requireKind(algorithmKind, algorithm);
+
+        // A replacement may have a different primitive kind, e.g. RSA-PSS after ECDSA.
+        children.clear();
+        children.put(algorithm.getKind(), algorithm);
     }
 
     @Override
@@ -178,10 +230,20 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
         return getKind().equals(type);
     }
 
+    /** The component name: {@code <type>@id:<identity>}, or {@code <type>@<uuid>} without one. */
     @Nonnull
     @Override
     public String asString() {
-        return getKind().getSimpleName() + "@" + uuid;
+        return typeName() + "@" + getIdentity().map(id -> "id:" + id).orElseGet(uuid::toString);
+    }
+
+    @Nonnull
+    private String typeName() {
+        return switch (this) {
+            case SignatureMaterial signature -> "signature";
+            case DigestMaterial digest -> "digest";
+            case TokenMaterial token -> "token";
+        };
     }
 
     @Nonnull
@@ -204,56 +266,5 @@ public abstract sealed class AbstractCryptographyMaterial implements IAsset, ICr
     @Override
     public int hashCode() {
         return uuid.hashCode();
-    }
-
-    /** Supply only facts known for this occurrence. */
-    public static final class Builder<T extends AbstractCryptographyMaterial> {
-        @Nonnull private final DetectionLocation location;
-        @Nonnull private final Function<Builder<T>, T> factory;
-        @Nullable private String identity;
-        @Nullable private Integer size;
-        @Nullable private String format;
-        @Nullable private Algorithm algorithm;
-
-        Builder(@Nonnull DetectionLocation location, @Nonnull Function<Builder<T>, T> factory) {
-            this.location = Objects.requireNonNull(location, "location");
-            this.factory = factory;
-        }
-
-        /** Public identifier shared by copies of the same kind. Blank means occurrence-only. */
-        @Nonnull
-        public Builder<T> identity(@Nullable String identity) {
-            this.identity = identity == null || identity.isBlank() ? null : identity;
-            return this;
-        }
-
-        /** Size in bits. */
-        @Nonnull
-        public Builder<T> size(@Nullable Integer size) {
-            if (size != null && size <= 0) {
-                throw new IllegalArgumentException("Material size must be positive");
-            }
-            this.size = size;
-            return this;
-        }
-
-        /** A scanner-defined label such as CMS. */
-        @Nonnull
-        public Builder<T> format(@Nullable String format) {
-            this.format = format == null || format.isBlank() ? null : format;
-            return this;
-        }
-
-        /** The producing algorithm for a digest or signature. A token links to its signature. */
-        @Nonnull
-        public Builder<T> algorithm(@Nullable Algorithm algorithm) {
-            this.algorithm = algorithm;
-            return this;
-        }
-
-        @Nonnull
-        public T build() {
-            return factory.apply(this);
-        }
     }
 }

@@ -19,6 +19,7 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.ibm.output.cyclondx.ComponentRegistry.ResolvedReference;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,29 +32,39 @@ import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptographicAsset;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 
-/** Resolve typed 1.7 links only after merging has established the retained BOM references. */
+/**
+ * Builds the 1.7 {@code relatedCryptographicAssets} of one component after merging has fixed the
+ * retained bom-refs. An entry comes from one of two sources:
+ *
+ * <ul>
+ *   <li>A field that already holds a bom-ref, such as {@code algorithmRef}. Its entry is typed by
+ *       the target component, e.g. {@code algorithm} or {@code publicKey}.
+ *   <li>A {@link ResolvedReference} from the registry, typed by its {@link ReferenceType}.
+ * </ul>
+ */
 final class RelatedAssets17 {
-    @Nonnull private final Map<String, String> types;
-    @Nonnull private final List<ComponentRegistry.Link> references;
-    @Nonnull private final List<RelatedCryptographicAsset> links = new ArrayList<>();
+    @Nonnull private final Map<String, String> targetTypes;
+    @Nonnull private final List<ResolvedReference> references;
+    @Nonnull private final List<RelatedCryptographicAsset> fieldEntries = new ArrayList<>();
 
-    private RelatedAssets17(
-            @Nonnull Map<String, String> types, @Nonnull List<ComponentRegistry.Link> references) {
-        this.types = types;
+    RelatedAssets17(
+            @Nonnull Map<String, String> targetTypes, @Nonnull List<ResolvedReference> references) {
+        this.targetTypes = targetTypes;
         this.references = references;
     }
 
-    /**
-     * Rebuild links on every read: later occurrences can add targets or change their references.
-     */
+    /** Rebuild the entries on every read: later occurrences can add targets or references. */
     static void resolve(@Nonnull List<Component> components, @Nonnull ComponentRegistry registry) {
-        final Map<String, String> types = new HashMap<>();
+        // Type each component once, so a field's entry can name the kind of its target.
+        final Map<String, String> targetTypes = new HashMap<>();
         for (Component component : components) {
             final CryptoProperties crypto = component.getCryptoProperties();
             if (crypto != null && crypto.getAssetType() != null) {
-                types.put(component.getBomRef(), linkType(crypto));
+                targetTypes.put(component.getBomRef(), targetType(crypto));
             }
         }
+
+        // Let each asset type add its fields, followed by the component's references.
         for (Component component : components) {
             final CryptoProperties crypto = component.getCryptoProperties();
             if (crypto == null
@@ -61,19 +72,20 @@ final class RelatedAssets17 {
                     || crypto.getAssetType() == AssetType.ALGORITHM) {
                 continue;
             }
-            final RelatedAssets17 links =
-                    new RelatedAssets17(types, registry.links(component.getBomRef()));
+            final RelatedAssets17 assets =
+                    new RelatedAssets17(
+                            targetTypes, registry.resolvedReferences(component.getBomRef()));
             switch (crypto.getAssetType()) {
                 case CERTIFICATE ->
                         CertificateComponentBuilder17.finish(
-                                crypto.getCertificateProperties(), links);
+                                crypto.getCertificateProperties(), assets);
                 case RELATED_CRYPTO_MATERIAL ->
                         RelatedCryptoMaterialComponentBuilder17.finish(
-                                crypto.getRelatedCryptoMaterialProperties(), links);
+                                crypto.getRelatedCryptoMaterialProperties(), assets);
                 case PROTOCOL ->
                         ProtocolComponentBuilder17.finish(
                                 crypto.getProtocolProperties(),
-                                links,
+                                assets,
                                 registry.namedGroups(component));
             }
         }
@@ -81,7 +93,7 @@ final class RelatedAssets17 {
 
     /** Use the asset type, or the key type for keys, in camel case as in the 1.7 examples. */
     @Nonnull
-    private static String linkType(@Nonnull CryptoProperties crypto) {
+    private static String targetType(@Nonnull CryptoProperties crypto) {
         final RelatedCryptoMaterialProperties material =
                 crypto.getRelatedCryptoMaterialProperties();
         final String name =
@@ -103,22 +115,30 @@ final class RelatedAssets17 {
         return camel.toString();
     }
 
-    void add(@Nullable String ref) {
-        final String type = ref == null ? null : types.get(ref);
+    /** Adds the entry for a field holding a bom-ref, skipping one that is unset or unreported. */
+    void add(@Nullable String targetRef) {
+        final String type = targetRef == null ? null : targetTypes.get(targetRef);
         if (type != null) {
-            add(type, ref);
+            fieldEntries.add(entry(type, targetRef));
         }
     }
 
-    private void add(@Nonnull String type, @Nonnull String ref) {
-        final RelatedCryptographicAsset asset = new RelatedCryptographicAsset();
-        asset.setType(type);
-        asset.setRef(ref);
-        links.add(asset);
+    /**
+     * The field entries in the order added, then the references. Building does not change the
+     * state, so a second call returns the same list.
+     */
+    @Nullable List<RelatedCryptographicAsset> build() {
+        final List<RelatedCryptographicAsset> entries = new ArrayList<>(fieldEntries);
+        references.forEach(
+                reference -> entries.add(entry(reference.type().name17(), reference.targetRef())));
+        return entries.isEmpty() ? null : entries;
     }
 
-    @Nullable List<RelatedCryptographicAsset> build() {
-        references.forEach(link -> add(link.role(), link.ref()));
-        return links.isEmpty() ? null : links;
+    @Nonnull
+    private static RelatedCryptographicAsset entry(@Nonnull String type, @Nonnull String ref) {
+        final RelatedCryptographicAsset entry = new RelatedCryptographicAsset();
+        entry.setType(type);
+        entry.setRef(ref);
+        return entry;
     }
 }

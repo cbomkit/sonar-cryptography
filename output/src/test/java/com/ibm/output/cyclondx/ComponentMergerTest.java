@@ -26,12 +26,14 @@ import java.util.List;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.cyclonedx.model.Component;
+import org.cyclonedx.model.Evidence;
 import org.cyclonedx.model.component.crypto.AlgorithmProperties;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
 import org.cyclonedx.model.component.crypto.enums.Padding;
 import org.cyclonedx.model.component.crypto.enums.Primitive;
+import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 
 /** Merging partially populated components, including cases no builder produces today. */
@@ -97,6 +99,51 @@ class ComponentMergerTest {
 
         assertThat(kept.getCryptoProperties()).isSameAs(protocol);
         assertThat(protocol.getAlgorithmProperties()).isNull();
+    }
+
+    @Test
+    void keepsEachOccurrenceOnceInFirstSeenOrder() {
+        final Component kept = withOccurrences(occurrence("a.pem"), occurrence("a.pem"));
+        final List<Occurrence> original = kept.getEvidence().getOccurrences();
+
+        merger.merge(kept, withOccurrences(occurrence("b.pem"), occurrence("a.pem")));
+        merger.merge(kept, withOccurrences(occurrence("c.pem"), occurrence("b.pem")));
+        merger.merge(kept, new Component());
+
+        assertThat(kept.getEvidence().getOccurrences())
+                .extracting(Occurrence::getLocation)
+                .containsExactly("a.pem", "b.pem", "c.pem");
+        assertThat(original).hasSize(2);
+    }
+
+    @Test
+    void reindexesOccurrencesReplacedBetweenMerges() {
+        final Component kept = withOccurrences(occurrence("a.pem"));
+        merger.merge(kept, withOccurrences(occurrence("b.pem")));
+
+        // A caller may replace the list. Later merges must start from the replacement.
+        kept.getEvidence().setOccurrences(new ArrayList<>(List.of(occurrence("c.pem"))));
+        merger.merge(kept, withOccurrences(occurrence("b.pem"), occurrence("c.pem")));
+
+        assertThat(kept.getEvidence().getOccurrences())
+                .extracting(Occurrence::getLocation)
+                .containsExactly("c.pem", "b.pem");
+    }
+
+    @Nonnull
+    private static Component withOccurrences(@Nonnull Occurrence... occurrences) {
+        final Evidence evidence = new Evidence();
+        evidence.setOccurrences(new ArrayList<>(List.of(occurrences)));
+        final Component component = new Component();
+        component.setEvidence(evidence);
+        return component;
+    }
+
+    @Nonnull
+    private static Occurrence occurrence(@Nonnull String location) {
+        final Occurrence occurrence = new Occurrence();
+        occurrence.setLocation(location);
+        return occurrence;
     }
 
     @Nonnull

@@ -87,9 +87,9 @@ final class RelatedCryptoMaterialComponentBuilder17
     }
 
     static void finish(
-            @Nonnull RelatedCryptoMaterialProperties material, @Nonnull RelatedAssets17 links) {
+            @Nonnull RelatedCryptoMaterialProperties material, @Nonnull RelatedAssets17 assets) {
         // securedBy.algorithmRef describes the protecting algorithm and remains a separate field.
-        links.add(material.getAlgorithmRef());
-        material.setRelatedCryptographicAssets(links.build());
+        assets.add(material.getAlgorithmRef());
+        material.setRelatedCryptographicAssets(assets.build());
     }
 }
