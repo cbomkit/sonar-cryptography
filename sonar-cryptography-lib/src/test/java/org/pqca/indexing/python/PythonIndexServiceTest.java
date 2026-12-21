@@ -28,8 +28,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
-import org.sonar.api.batch.fs.InputFile;
+import org.pqca.scanning.SourceModule;
 
 class PythonIndexServiceTest {
     @Test
@@ -42,11 +41,11 @@ class PythonIndexServiceTest {
         assertThat(indexer.index(null)).isEmpty();
 
         indexer.setExcludePatterns(List.of());
-        List<ProjectModule> modules = indexer.index(null);
+        List<SourceModule> modules = indexer.index(null);
         assertThat(indexer.getMainBuildType()).isEmpty();
-        assertThat(modules).extracting(ProjectModule::identifier).containsExactly("");
-        assertThat(modules.getFirst().inputFileList())
-                .extracting(InputFile::toString)
-                .containsExactlyInAnyOrder("src/test/example.py", "src/test/tools/helper.py");
+        assertThat(modules).extracting(SourceModule::directory).containsExactly(root);
+        assertThat(modules.getFirst().files())
+                .containsExactlyInAnyOrder(
+                        tests.resolve("example.py"), tests.resolve("tools/helper.py"));
     }
 }

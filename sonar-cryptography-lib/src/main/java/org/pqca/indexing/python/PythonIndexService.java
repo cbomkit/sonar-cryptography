@@ -26,7 +26,14 @@ import javax.annotation.Nullable;
 import org.pqca.indexing.IBuildType;
 import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
 
+/**
+ * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#PYTHON} to scan selected
+ *     files.
+ */
+@Deprecated
 public final class PythonIndexService extends IndexingService {
 
     public PythonIndexService(@Nonnull File baseDirectory) {
@@ -35,7 +42,7 @@ public final class PythonIndexService extends IndexingService {
 
     public PythonIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, "python", ".py");
+        super(progressDispatcher, baseDirectory, new PythonFiles());
         this.setExcludePatterns(null);
     }
 
@@ -48,36 +55,8 @@ public final class PythonIndexService extends IndexingService {
         }
     }
 
-    @Override
-    public boolean isModule(@Nonnull File directory) {
-        for (String buildFileName : List.of("pyproject.toml", "setup.cfg", "setup.py")) {
-            File buildFile = new File(directory, buildFileName);
-            if (buildFile.exists() && buildFile.isFile()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     @Nullable @Override
     public IBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
-        if (!directory.isDirectory()) {
-            return null;
-        }
-
-        // Prefer the modern project metadata when both forms are present.
-        final File tomlFile = new File(directory, "pyproject.toml");
-        if (tomlFile.exists() && tomlFile.isFile()) {
-            return PythonBuildType.TOML;
-        }
-
-        // Check the legacy setuptools project files.
-        for (String setupFileName : List.of("setup.cfg", "setup.py")) {
-            final File setupFile = new File(directory, setupFileName);
-            if (setupFile.exists() && setupFile.isFile()) {
-                return PythonBuildType.SETUP;
-            }
-        }
-        return null;
+        return PythonFiles.buildType(directory);
     }
 }

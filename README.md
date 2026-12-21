@@ -585,28 +585,40 @@ rules as the plugin.
 mvn clean verify -Psonar-cryptography-lib,assemble,cpp -pl sonar-cryptography-lib -am
 ```
 
-With the library and its runtime dependencies on the classpath:
+With the library and its runtime dependencies on the classpath, scan a
+single module, including its tests:
 
 ```java
-import java.io.File;
-import org.pqca.indexing.cpp.CppIndexService;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.SourceModule;
 import org.pqca.scanning.cpp.CppScannerService;
 
 class ScanCpp {
     public static void main(String[] args) throws Exception {
-        var root = new File(args[0]);
-        var modules = new CppIndexService(root).index(null);
-        var scanner = new CppScannerService(root);
-        scanner.scan(modules).cbom().write("cbom.json");
+        // Select C/C++ sources and headers in one walk.
+        var root = Path.of(args[0]).toAbsolutePath().normalize();
+        var cpp = LanguageAdapter.bundled().get(Language.CPP);
+        SourceModule module;
+        try (var files = Files.find(root, Integer.MAX_VALUE, (path, attrs) -> attrs.isRegularFile())) {
+            module = new SourceModule(root, files.filter(cpp::accepts).toList());
+        }
+
+        // Scan only the selected files and write their inventory.
+        var scanner = new CppScannerService(root.toFile());
+        scanner.scan(List.of(module)).cbom().write("cbom.json");
     }
 }
 ```
 
-The indexer groups sources and headers by `CMakeLists.txt` and Makefiles. It
-also scans files outside build modules. No compilation is required. To limit
-the rules to a particular OpenSSL release, call `scanner.setLibraries("openssl@3.0")`
-before scanning. See [library assembly](docs/spec/language-module-assembly.md#build-and-package-the-library)
-for multi-language builds.
+No compilation is required. To limit the rules to a particular OpenSSL release,
+call `scanner.setLibraries("openssl@3.0")` before scanning. For a checkout with
+multiple modules, `cpp.isModule(directory)` checks for `CMakeLists.txt` and
+Makefiles. See the [library example](sonar-cryptography-lib/README.md#scan-files-from-one-checkout-walk)
+for grouping files by language and module.
 
 ## Help and troubleshooting
 

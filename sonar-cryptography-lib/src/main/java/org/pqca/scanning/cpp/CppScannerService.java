@@ -22,14 +22,13 @@ package org.pqca.scanning.cpp;
 import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CxxAggregator;
-import com.ibm.plugin.CxxScannerRuleDefinition;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
 import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
+import org.pqca.indexing.cpp.CppFiles;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -48,20 +47,20 @@ public final class CppScannerService extends ScannerService {
 
     public CppScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory);
+        super(progressDispatcher, projectDirectory, new CppFiles());
     }
 
     @Override
     @Nonnull
     protected ScanResultDTO analyze(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // Both the sonar-cxx preprocessor and the detection engine share state between scans.
         synchronized (ANALYZER_LOCK) {
             Class<?> language = CxxAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index, findings);
+                return scanProjects(inputs.modules(), findings);
             } finally {
                 CxxAggregator.reset();
                 LibrarySelections.reset(language);
@@ -71,23 +70,14 @@ public final class CppScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull List<ModuleInputs> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         long started = System.currentTimeMillis();
         int lines = 0;
         int files = 0;
         for (int i = 0; i < index.size(); i++) {
-            ProjectModule module = index.get(i);
-            List<InputFile> sources =
-                    module.inputFileList().stream()
-                            .filter(file ->
-                                    file.type() == InputFile.Type.MAIN
-                                            && CxxScannerRuleDefinition.LANGUAGE_KEY.equals(
-                                                    file.language()))
-                            .toList();
-            if (sources.isEmpty()) {
-                continue;
-            }
+            ModuleInputs module = index.get(i);
+            List<InputFile> sources = module.files();
             String name = module.identifier().isEmpty() ? "." : module.identifier();
             String message =
                     "Scanning C/C++ project %s (%d/%d)".formatted(name, i + 1, index.size());
@@ -96,8 +86,7 @@ public final class CppScannerService extends ScannerService {
                 progressDispatcher.send(new ProgressMessage(ProgressMessageType.LABEL, message));
             }
 
-            var config =
-                    new CxxSquidConfiguration(module.packagePath().toAbsolutePath().toString());
+            var config = new CxxSquidConfiguration(module.directory().toString());
             var check = new CppDetectionCollectionRule(findings, projectDirectory.toPath());
             CxxAstScanner.create(config, check).scanInputFiles(sources);
             lines += sources.stream().mapToInt(InputFile::lines).sum();

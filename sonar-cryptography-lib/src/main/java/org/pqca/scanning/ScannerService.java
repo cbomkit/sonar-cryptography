@@ -32,8 +32,12 @@ import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -44,12 +48,12 @@ import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Evidence;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.sonar.api.batch.fs.InputFile;
 
 public abstract class ScannerService implements IScannerService {
     protected static final Logger LOGGER = LoggerFactory.getLogger(ScannerService.class);
@@ -66,6 +70,7 @@ public abstract class ScannerService implements IScannerService {
 
     @Nullable protected final IProgressDispatcher progressDispatcher;
     @Nonnull protected final File projectDirectory;
+    @Nonnull private final LanguageFiles languageFiles;
     @Nonnull private CBOMOutputFileFactory outputFactory;
     @Nonnull protected CBOMOutputFile cbomOutputFile;
     @Nonnull Set<Integer> findings;
@@ -73,9 +78,12 @@ public abstract class ScannerService implements IScannerService {
     private boolean collected;
 
     protected ScannerService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
+            @Nullable IProgressDispatcher progressDispatcher,
+            @Nonnull File projectDirectory,
+            @Nonnull LanguageFiles languageFiles) {
         this.progressDispatcher = progressDispatcher;
         this.projectDirectory = projectDirectory.toPath().toAbsolutePath().normalize().toFile();
+        this.languageFiles = languageFiles;
         this.findings = new HashSet<>();
         this.outputFactory = new CBOMOutputFileFactory(withProjectDirectory(CBOMOptions.DEFAULT));
         this.cbomOutputFile = outputFactory.createOutputFormat(List.of());
@@ -130,9 +138,10 @@ public abstract class ScannerService implements IScannerService {
 
     @Nonnull
     @Override
-    public ScanResultDTO scan(@Nonnull List<ProjectModule> index) throws ClientDisconnected {
+    public ScanResultDTO scan(@Nonnull List<SourceModule> modules)
+            throws IOException, ClientDisconnected {
         // Collect the findings in this scanner's CBOM, which holds those of its earlier scans too.
-        final ScanResultDTO result = analyze(index, this);
+        final ScanResultDTO result = runScan(modules, this);
         return new ScanResultDTO(
                 result.startTime(),
                 result.endTime(),
@@ -144,17 +153,131 @@ public abstract class ScannerService implements IScannerService {
     @Nonnull
     @Override
     public ScanResultDTO scan(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> collector)
-            throws ClientDisconnected {
+            @Nonnull List<SourceModule> modules, @Nonnull Consumer<List<INode>> collector)
+            throws IOException, ClientDisconnected {
         Objects.requireNonNull(collector, "collector");
-        return analyze(
-                index,
+        return runScan(
+                modules,
                 nodes -> {
                     synchronized (this) {
                         collector.accept(nodes);
                         reportProgress(nodes);
                     }
                 });
+    }
+
+    /** Analyzer inputs exist only for the duration of one scan. */
+    protected record ModuleInputs(String identifier, Path directory, List<InputFile> files) {}
+
+    protected record ScanInputs(List<ModuleInputs> modules, Set<File> archives) {}
+
+    private ScanResultDTO runScan(List<SourceModule> modules, Consumer<List<INode>> collector)
+            throws IOException, ClientDisconnected {
+        // Read the complete selection before any analyzer can publish a finding.
+        ScanInputs inputs = prepare(modules);
+        if (inputs.modules().isEmpty()) {
+            long now = System.currentTimeMillis();
+            return new ScanResultDTO(now, now, 0, 0, null);
+        }
+
+        // Some analyzers catch rule exceptions. Surface a failed collector after analyzer cleanup.
+        var forwarding = new ForwardingCollector(collector);
+        ScanResultDTO result;
+        try {
+            result = analyze(inputs, forwarding);
+        } catch (ClientDisconnected | RuntimeException laterFailure) {
+            if (forwarding.failure == null || forwarding.failure == laterFailure) {
+                throw laterFailure;
+            }
+            forwarding.failure.addSuppressed(laterFailure);
+            throw forwarding.failure;
+        }
+        if (forwarding.failure != null) {
+            throw forwarding.failure;
+        }
+        return result;
+    }
+
+    private ScanInputs prepare(List<SourceModule> modules) throws IOException {
+        // Check duplicates across the whole scan and share the selected archives across modules.
+        Path root = projectDirectory.toPath();
+        Set<Path> seen = new HashSet<>();
+        Set<File> archives = new LinkedHashSet<>();
+        List<ModuleInputs> projects = new ArrayList<>();
+
+        // Preserve the supplied grouping and never infer modules from the files on disk.
+        for (SourceModule module : modules) {
+            Path directory = absolute(module.directory());
+            if (!directory.startsWith(root)) {
+                throw new IllegalArgumentException("Module outside checkout: " + directory);
+            }
+
+            // Text files stay in their module. Archives belong to the scan's classpath.
+            List<InputFile> inputs = new ArrayList<>();
+            for (Path path : module.files()) {
+                File file = selectedFile(directory, path, seen);
+                if (languageFiles.isArchive(file)) {
+                    archives.add(file);
+                } else {
+                    inputs.add(
+                            InputFileFactory.create(
+                                    projectDirectory, file, languageFiles.languageKey(file)));
+                }
+            }
+            if (!inputs.isEmpty()) {
+                projects.add(
+                        new ModuleInputs(root.relativize(directory).toString(), directory, inputs));
+            }
+        }
+        return new ScanInputs(projects, archives);
+    }
+
+    private File selectedFile(Path directory, Path path, Set<Path> seen) throws IOException {
+        // Compare normalized path segments, including for files repeated in another module.
+        Path file = absolute(path);
+        if (!file.startsWith(directory) || file.equals(directory)) {
+            throw new IllegalArgumentException("File outside module: " + file);
+        }
+        if (!seen.add(file)) {
+            throw new IllegalArgumentException("Duplicate file: " + file);
+        }
+
+        // Reject unsupported names or inputs that disappeared after the caller's walk.
+        File input = file.toFile();
+        if (!languageFiles.accepts(input)) {
+            throw new IllegalArgumentException("Unsupported file: " + file);
+        }
+        if (!Files.isRegularFile(file) || !Files.isReadable(file)) {
+            throw new IOException("Expected a readable regular file: " + file);
+        }
+        return input;
+    }
+
+    private static Path absolute(Path path) {
+        if (!path.isAbsolute()) {
+            throw new IllegalArgumentException("Expected an absolute path: " + path);
+        }
+        return path.normalize();
+    }
+
+    private static final class ForwardingCollector implements Consumer<List<INode>> {
+        private final Consumer<List<INode>> collector;
+        @Nullable private RuntimeException failure;
+
+        private ForwardingCollector(Consumer<List<INode>> collector) {
+            this.collector = collector;
+        }
+
+        @Override
+        public void accept(List<INode> nodes) {
+            if (failure == null) {
+                try {
+                    collector.accept(nodes);
+                } catch (RuntimeException e) {
+                    failure = e;
+                }
+            }
+        }
     }
 
     /**
@@ -165,7 +288,7 @@ public abstract class ScannerService implements IScannerService {
      */
     @Nonnull
     protected abstract ScanResultDTO analyze(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected;
 
     @Override

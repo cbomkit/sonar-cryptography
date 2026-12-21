@@ -2,7 +2,7 @@
 
 The published `sonar-cryptography-lib` includes Java, Python, and C#. To build
 a custom library, select the languages with the `assemble` profile. Run this
-command from the repository root to build all four languages.
+command from the repository root to add Go to the default languages.
 
 ```bash
 mvn clean package -Psonar-cryptography-lib,assemble,java,python,csharp,go \
@@ -11,9 +11,90 @@ mvn clean package -Psonar-cryptography-lib,assemble,java,python,csharp,go \
 
 Find `sonar-cryptography-lib-<version>-csharp-go-java-python.jar` under
 `sonar-cryptography-lib/target/`. Select `assemble,go` for a Go-only library.
-The `go` profile includes both `GoIndexService` and `GoScannerService` and
-bundles the SSAL-licensed SonarGo analyzer. Custom library builds are for local
-use and skip Maven deployment.
+The `go` profile includes the Go adapter and bundles the SSAL-licensed
+SonarGo analyzer. Custom library builds are for local use and skip Maven
+deployment. Add `cpp` to include C/C++.
+
+## Scan files from one checkout walk
+
+`LanguageAdapter.bundled()` returns the languages in this build. You can group
+paths for all of them during one walk and send every finding to the same
+collector. In this example `root` is the absolute checkout path and `files`
+provides the absolute paths of regular files selected by your walk.
+
+```java
+import com.ibm.output.cyclondx.CBOMOutputFile;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.SourceModule;
+
+var adapters = LanguageAdapter.bundled();
+var groups = new EnumMap<Language, Map<Path, List<Path>>>(Language.class);
+for (Path file : files) {
+    for (var entry : adapters.entrySet()) {
+        var adapter = entry.getValue();
+        if (!adapter.accepts(file)) {
+            continue;
+        }
+
+        // The nearest module owns this file. Loose files belong to the checkout.
+        Path owner = file.getParent();
+        while (!owner.equals(root) && !adapter.isModule(owner)) {
+            owner = owner.getParent();
+        }
+        groups.computeIfAbsent(entry.getKey(), key -> new LinkedHashMap<>())
+                .computeIfAbsent(owner, key -> new ArrayList<>()).add(file);
+        break;
+    }
+}
+
+// Build one CBOM after all languages have contributed their occurrences.
+var output = new CBOMOutputFile();
+for (var group : groups.entrySet()) {
+    var modules = group.getValue().entrySet().stream()
+            .map(entry -> new SourceModule(entry.getKey(), entry.getValue()))
+            .toList();
+    adapters.get(group.getKey()).scan(root, modules, output::add);
+}
+var bom = output.getBom();
+```
+
+Apply your exclusions and symlink policy during the walk. Supply each file
+once, including any tests you want scanned. `scan` uses the supplied grouping
+and reports paths relative to `root`. Its result contains timing and source
+counts; `cbom()` is `null`. A missing input raises `IOException`.
+
+Include `go.mod` for Go module metadata. Java works without a build and can
+use selected `.jar` and `.zip` files for type resolution. These supporting
+files do not count as sources.
+
+### Migrating from `ProjectModule`
+
+Both `ScannerService.scan` methods now take `List<SourceModule>`. Recompile
+callers and handle `IOException` at scan time. A configured scanner can use
+the same selection as the adapter:
+
+```java
+import org.pqca.scanning.java.JavaScannerService;
+
+var scanner = new JavaScannerService(root.toFile());
+var modules = List.of(new SourceModule(root, List.of(root.resolve("src/Hash.java"))));
+var report = scanner.scan(modules).cbom();
+```
+
+Use `scanner.scan(modules, collector)` to share findings. Java scans unbuilt
+sources by default. Call `scanner.setRequireBuild(true)` to require artifacts.
+
+`IndexingService`, `index()` and the five language-specific indexers are
+deprecated. The built-in walk keeps its default exclusions and returns
+`SourceModule` with absolute `directory()` and `files()` paths. When migrating
+to `LanguageAdapter`, apply any exclusions you want to keep during your walk.
 
 ## CBOM metadata
 

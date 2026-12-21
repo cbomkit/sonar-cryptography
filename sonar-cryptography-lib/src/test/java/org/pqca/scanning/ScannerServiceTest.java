@@ -48,7 +48,6 @@ import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 
@@ -179,10 +178,10 @@ public class ScannerServiceTest {
     }
 
     private static ScannerService scanner(IProgressDispatcher progress, File directory) {
-        return new ScannerService(progress, directory) {
+        var files = new LanguageFiles("test", name -> name.endsWith(".test")) {};
+        return new ScannerService(progress, directory, files) {
             @Override
-            protected ScanResultDTO analyze(
-                    List<ProjectModule> index, Consumer<List<INode>> findings) {
+            protected ScanResultDTO analyze(ScanInputs inputs, Consumer<List<INode>> findings) {
                 return new ScanResultDTO(0, 0, 0, 0, null);
             }
         };

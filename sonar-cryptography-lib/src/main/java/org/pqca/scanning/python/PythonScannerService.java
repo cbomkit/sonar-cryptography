@@ -28,7 +28,7 @@ import java.io.File;
 import java.util.List;
 import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
+import org.pqca.indexing.python.PythonFiles;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -49,19 +49,19 @@ public final class PythonScannerService extends ScannerService {
 
     public PythonScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory);
+        super(progressDispatcher, projectDirectory, new PythonFiles());
     }
 
     @Override
     protected @Nonnull ScanResultDTO analyze(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = PythonAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index, findings);
+                return scanProjects(inputs.modules(), findings);
             } finally {
                 PythonAggregator.reset();
                 LibrarySelections.reset(language);
@@ -71,7 +71,7 @@ public final class PythonScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull List<ModuleInputs> index, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         final PythonCheck visitor =
                 new PythonDetectionCollectionRule(findings, projectDirectory.toPath());
@@ -82,10 +82,9 @@ public final class PythonScannerService extends ScannerService {
         int counter = 1;
         int numberOfScannedLines = 0;
         int numberOfScannedFiles = 0;
-        for (ProjectModule project : index) {
-            numberOfScannedFiles += project.inputFileList().size();
-            numberOfScannedLines +=
-                    project.inputFileList().stream().mapToInt(InputFile::lines).sum();
+        for (ModuleInputs project : index) {
+            numberOfScannedFiles += project.files().size();
+            numberOfScannedLines += project.files().stream().mapToInt(InputFile::lines).sum();
 
             final String projectStr =
                     project.identifier() + " (" + counter + "/" + index.size() + ")";
@@ -96,7 +95,7 @@ public final class PythonScannerService extends ScannerService {
                                 "Scanning python project " + projectStr));
             }
             LOGGER.info("Scanning python project {}", projectStr);
-            for (InputFile inputFile : project.inputFileList()) {
+            for (InputFile inputFile : project.files()) {
                 final PythonScannableFile pythonScannableFile = new PythonScannableFile(inputFile);
                 final FileInput parsedFile = pythonScannableFile.parse();
                 final PythonVisitorContext context =

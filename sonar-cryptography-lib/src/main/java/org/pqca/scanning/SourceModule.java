@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2024 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -17,14 +17,17 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing;
+package org.pqca.scanning;
 
 import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
 import java.util.List;
-import org.sonar.api.batch.fs.InputFile;
+import java.util.Objects;
 
-public record ProjectModule(
-        @Nonnull String identifier,
-        @Nonnull Path packagePath,
-        @Nonnull List<InputFile> inputFileList) {}
+/** A module and its selected files, all absolute local paths. Use the checkout for loose files. */
+public record SourceModule(@Nonnull Path directory, @Nonnull List<Path> files) {
+    public SourceModule {
+        Objects.requireNonNull(directory, "directory");
+        files = List.copyOf(files);
+    }
+}

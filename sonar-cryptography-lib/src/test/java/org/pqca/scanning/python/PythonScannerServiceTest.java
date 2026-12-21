@@ -28,10 +28,9 @@ import java.util.List;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
 import org.pqca.indexing.python.PythonIndexService;
 import org.pqca.scanning.ScanResultDTO;
+import org.pqca.scanning.SourceModule;
 import org.pqca.utils.AssertableCBOM;
 
 class PythonScannerServiceTest {
@@ -39,14 +38,13 @@ class PythonScannerServiceTest {
     private static final String PY_TEST_BASE_DIR = "src/test/files/python/pyca";
 
     @Test
-    void scansFernetAndItsAlgorithms() throws ClientDisconnected {
+    void scansFernetAndItsAlgorithms() throws Exception {
         // Index the Python fixture containing a Fernet call.
         final File projectDirectory = new File(PY_TEST_BASE_DIR);
         final PythonIndexService pythonIndexService = new PythonIndexService(projectDirectory);
-        final List<ProjectModule> projectModules = pythonIndexService.index(null);
+        final List<SourceModule> projectModules = pythonIndexService.index(null);
         assertThat(projectModules).hasSize(1);
-        final ProjectModule projectModule = projectModules.getFirst();
-        assertThat(projectModule.inputFileList()).hasSize(1);
+        assertThat(projectModules.getFirst().files()).hasSize(1);
 
         // Run the standalone Python scanner against the indexed module.
         final PythonScannerService pythonScannerService =
@@ -74,9 +72,9 @@ class PythonScannerServiceTest {
     }
 
     @Test
-    void runsThePycaRulesForASelectionThatListsCryptography() throws ClientDisconnected {
+    void runsThePycaRulesForASelectionThatListsCryptography() throws Exception {
         final File projectDirectory = new File(PY_TEST_BASE_DIR);
-        final List<ProjectModule> projectModules =
+        final List<SourceModule> projectModules =
                 new PythonIndexService(projectDirectory).index(null);
 
         // A selection with another language's library is tested in
@@ -87,10 +85,10 @@ class PythonScannerServiceTest {
     }
 
     @Test
-    void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws ClientDisconnected {
+    void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws Exception {
         // Scan the three Cipher calls from the issue fixture.
         final File directory = new File("src/test/files/python/pyca-aes-key-size");
-        final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
+        final List<SourceModule> modules = new PythonIndexService(directory).index(null);
         final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
 
         // Check that each key size has a distinct CBOM component at its Cipher call.
@@ -114,10 +112,10 @@ class PythonScannerServiceTest {
     }
 
     @Test
-    void followsOnlyTheInlineAesConstructorPassedToEachCipher() throws ClientDisconnected {
+    void followsOnlyTheInlineAesConstructorPassedToEachCipher() throws Exception {
         // Scan several inline constructors in the same function.
         final File directory = new File("src/test/files/python/pyca-inline-aes");
-        final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
+        final List<SourceModule> modules = new PythonIndexService(directory).index(null);
         final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
 
         // Verify that each constructor supplies a size only to the Cipher that received it.

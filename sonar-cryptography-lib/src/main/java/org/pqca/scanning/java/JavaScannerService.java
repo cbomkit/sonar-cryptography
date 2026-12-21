@@ -29,11 +29,12 @@ import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
+import org.pqca.indexing.java.JavaFiles;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -51,6 +52,7 @@ import org.sonar.java.Measurer;
 import org.sonar.java.SonarComponents;
 import org.sonar.java.classpath.ClasspathForMain;
 import org.sonar.java.classpath.ClasspathForTest;
+import org.sonar.java.classpath.ClasspathProperties;
 import org.sonar.java.model.JavaVersionImpl;
 import org.sonar.plugins.java.api.JavaResourceLocator;
 import org.sonar.plugins.java.api.JavaVersion;
@@ -64,7 +66,7 @@ public final class JavaScannerService extends ScannerService {
 
     private final List<String> javaDependencyJars = new ArrayList<>();
     private final List<String> javaClassDirectories = new ArrayList<>();
-    private boolean requireBuild = true;
+    private boolean requireBuild;
 
     public JavaScannerService(@Nonnull File projectDirectory) {
         this(null, projectDirectory);
@@ -72,7 +74,7 @@ public final class JavaScannerService extends ScannerService {
 
     public JavaScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory);
+        super(progressDispatcher, projectDirectory, new JavaFiles());
     }
 
     public List<String> getJavaDependencyJars() {
@@ -123,14 +125,14 @@ public final class JavaScannerService extends ScannerService {
     @Override
     @Nonnull
     protected synchronized ScanResultDTO analyze(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = JavaAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index, findings);
+                return scanProjects(inputs, findings);
             } finally {
                 JavaAggregator.reset();
                 LibrarySelections.reset(language);
@@ -140,17 +142,16 @@ public final class JavaScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
             throws ClientDisconnected {
-        // Check the build requirement before setting up the analyzer.
-        if (!index.isEmpty() && (javaDependencyJars.isEmpty() && javaClassDirectories.isEmpty())) {
-            if (this.requireBuild) {
-                throw new IllegalStateException(
-                        "No Java build artifacts found. Project must be built prior to scanning");
-            } else {
-                LOGGER.warn(
-                        "No Java build artifacts found. Scanning Java code without prior build may produce less accurate CBOMs.");
-            }
+        // A caller can require build artifacts even though source scans work without a build.
+        List<ModuleInputs> index = inputs.modules();
+        if (requireBuild
+                && inputs.archives().isEmpty()
+                && javaDependencyJars.isEmpty()
+                && javaClassDirectories.isEmpty()) {
+            throw new IllegalStateException(
+                    "No Java build artifacts found. Project must be built prior to scanning");
         }
 
         // Configure the analyzer with the caller's binary and library paths.
@@ -163,8 +164,7 @@ public final class JavaScannerService extends ScannerService {
                         .setProperty(SonarComponents.SONAR_AUTOSCAN, false)
                         .setProperty(SonarComponents.SONAR_BATCH_SIZE_KEY, 8 * 1024 * 1024));
         final FileSystem fileSystem = sensorContext.fileSystem();
-        final ClasspathForMain classpathForMain =
-                new ClasspathForMain(sensorContext.config(), fileSystem);
+        final ClasspathForMain classpathForMain = mainClasspath(sensorContext, inputs.archives());
         final ClasspathForTest classpathForTest =
                 new ClasspathForTest(sensorContext.config(), fileSystem);
         final SonarComponents sonarComponents =
@@ -188,10 +188,9 @@ public final class JavaScannerService extends ScannerService {
         int counter = 1;
         int numberOfScannedLines = 0;
         int numberOfScannedFiles = 0;
-        for (ProjectModule project : index) {
-            numberOfScannedFiles += project.inputFileList().size();
-            numberOfScannedLines +=
-                    project.inputFileList().stream().mapToInt(InputFile::lines).sum();
+        for (ModuleInputs project : index) {
+            numberOfScannedFiles += project.files().size();
+            numberOfScannedLines += project.files().stream().mapToInt(InputFile::lines).sum();
 
             final String projectStr =
                     project.identifier() + " (" + counter + "/" + index.size() + ")";
@@ -201,7 +200,7 @@ public final class JavaScannerService extends ScannerService {
                                 ProgressMessageType.LABEL, "Scanning java project " + projectStr));
             }
             LOGGER.info("Scanning java project {}", projectStr);
-            javaFrontend.scan(project.inputFileList(), List.of(), List.of());
+            javaFrontend.scan(project.files(), List.of(), List.of());
             counter++;
         }
         LOGGER.info("Scanned {} java projects", index.size());
@@ -213,6 +212,28 @@ public final class JavaScannerService extends ScannerService {
                 numberOfScannedLines,
                 numberOfScannedFiles,
                 null);
+    }
+
+    @Nonnull
+    private ClasspathForMain mainClasspath(SensorContext context, Set<File> selectedArchives) {
+        return new ClasspathForMain(context.config(), context.fileSystem()) {
+            @Override
+            protected Set<File> getFilesFromProperty(String property) {
+                // Use the checkout as a binary directory without searching it for libraries.
+                if (ClasspathProperties.SONAR_JAVA_BINARIES.equals(property)
+                        && javaClassDirectories.isEmpty()) {
+                    return Set.of(projectDirectory);
+                }
+
+                // Only user-configured patterns go through SonarJava's glob and comma parsing.
+                if (ClasspathProperties.SONAR_JAVA_LIBRARIES.equals(property)) {
+                    Set<File> archives = new LinkedHashSet<>(super.getFilesFromProperty(property));
+                    archives.addAll(selectedArchives);
+                    return archives;
+                }
+                return super.getFilesFromProperty(property);
+            }
+        };
     }
 
     @Nonnull

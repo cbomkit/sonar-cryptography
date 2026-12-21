@@ -22,24 +22,25 @@ package org.pqca.indexing.csharp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
-import org.sonar.api.batch.fs.InputFile;
+import org.pqca.scanning.SourceModule;
 
 class CSharpIndexServiceTest {
     @Test
     void indexesBothFilesByDefault() throws ClientDisconnected {
         final CSharpIndexService csharpIndexService =
                 new CSharpIndexService(new File("src/test/files/csharp/dotnet"));
-        final List<ProjectModule> projectModules = csharpIndexService.index(null);
+        final List<SourceModule> projectModules = csharpIndexService.index(null);
+        Path root = Path.of("src/test/files/csharp/dotnet").toAbsolutePath();
 
         assertThat(projectModules).hasSize(1);
-        assertThat(projectModules.getFirst().identifier()).isEqualTo("");
-        assertThat(projectModules.getFirst().inputFileList())
-                .extracting(InputFile::filename)
-                .containsExactlyInAnyOrder("DotNetAESTestFile.cs", "DotNetSHATestFile.cs");
+        assertThat(projectModules.getFirst().directory()).isEqualTo(root);
+        assertThat(projectModules.getFirst().files())
+                .containsExactlyInAnyOrder(
+                        root.resolve("DotNetAESTestFile.cs"), root.resolve("DotNetSHATestFile.cs"));
     }
 
     @Test
@@ -48,13 +49,13 @@ class CSharpIndexServiceTest {
         final CSharpIndexService csharpIndexService =
                 new CSharpIndexService(new File("src/test/files/csharp/dotnet"));
         csharpIndexService.setExcludePatterns(List.of("AES"));
-        final List<ProjectModule> projectModules = csharpIndexService.index(null);
+        final List<SourceModule> projectModules = csharpIndexService.index(null);
 
         // The SHA fixture belongs to the same module and should still be indexed.
         assertThat(projectModules).hasSize(1);
-        assertThat(projectModules.getFirst().identifier()).isEqualTo("");
-        assertThat(projectModules.getFirst().inputFileList())
-                .extracting(InputFile::filename)
-                .containsExactly("DotNetSHATestFile.cs");
+        Path root = Path.of("src/test/files/csharp/dotnet").toAbsolutePath();
+        assertThat(projectModules.getFirst().directory()).isEqualTo(root);
+        assertThat(projectModules.getFirst().files())
+                .containsExactly(root.resolve("DotNetSHATestFile.cs"));
     }
 }

@@ -19,30 +19,30 @@
  */
 package org.pqca.indexing.cpp;
 
-import com.ibm.plugin.CxxScannerRuleDefinition;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
 import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
 
-/** Indexes C and C++ sources and headers, including those outside a build module. */
+/**
+ * Indexes C and C++ sources and headers, including those outside a build module.
+ *
+ * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#CPP} to scan selected
+ *     files.
+ */
+@Deprecated
 public final class CppIndexService extends IndexingService {
-    private static final Set<String> EXTENSIONS =
-            Set.of(
-                    "c", "cc", "cpp", "cxx", "c++", "h", "hh", "hpp", "hxx", "h++", "ipp", "inl",
-                    "tpp", "cppm", "ixx");
-
     public CppIndexService(@Nonnull File baseDirectory) {
         this(null, baseDirectory);
     }
 
     public CppIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, CxxScannerRuleDefinition.LANGUAGE_KEY, "C/C++");
+        super(progressDispatcher, baseDirectory, new CppFiles());
         setExcludePatterns(null);
     }
 
@@ -53,27 +53,7 @@ public final class CppIndexService extends IndexingService {
     }
 
     @Override
-    protected boolean isLanguageFile(@Nonnull File file) {
-        String name = file.getName();
-        int dot = name.lastIndexOf('.');
-        return dot >= 0 && EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
-    }
-
-    @Override
-    public boolean isModule(@Nonnull File directory) {
-        return getMainBuildTypeFromModuleDirectory(directory) != null;
-    }
-
-    @Override
     @Nullable public CppBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
-        if (new File(directory, "CMakeLists.txt").isFile()) {
-            return CppBuildType.CMAKE;
-        }
-        for (String name : List.of("GNUmakefile", "makefile", "Makefile")) {
-            if (new File(directory, name).isFile()) {
-                return CppBuildType.MAKE;
-            }
-        }
-        return null;
+        return CppFiles.buildType(directory);
     }
 }
