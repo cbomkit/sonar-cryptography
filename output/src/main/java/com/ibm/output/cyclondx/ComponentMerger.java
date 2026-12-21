@@ -41,8 +41,10 @@ import org.cyclonedx.model.component.crypto.CertificateProperties;
 import org.cyclonedx.model.component.crypto.CipherSuite;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.ProtocolProperties;
+import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
+import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
 import org.cyclonedx.model.component.data.ComponentData;
 import org.cyclonedx.model.component.data.Content;
 
@@ -98,18 +100,56 @@ final class ComponentMerger {
             mergeAlgorithmProperties(into, from);
         } else if (into.getAssetType() == AssetType.CERTIFICATE) {
             mergeCertificateProperties(kept.getBomRef(), into, from);
-        } else if (into.getRelatedCryptoMaterialProperties()
-                        instanceof RelatedCryptoMaterialProperties17 target
-                && from != null
-                && from.getRelatedCryptoMaterialProperties()
-                        instanceof RelatedCryptoMaterialProperties17 source) {
-            target.fingerprint =
-                    mergeFact(
-                            kept.getBomRef(),
-                            "fingerprint",
-                            target.fingerprint,
-                            source.fingerprint);
+        } else if (into.getAssetType() == AssetType.RELATED_CRYPTO_MATERIAL && from != null) {
+            mergePublicKeyProperties(kept, incoming);
         }
+    }
+
+    private void mergePublicKeyProperties(@Nonnull Component kept, @Nonnull Component incoming) {
+        // Other material types keep their own metadata.
+        final RelatedCryptoMaterialProperties target =
+                kept.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        final RelatedCryptoMaterialProperties source =
+                incoming.getCryptoProperties().getRelatedCryptoMaterialProperties();
+        if (target == null
+                || source == null
+                || target.getType() != RelatedCryptoMaterialType.PUBLIC_KEY
+                || source.getType() != RelatedCryptoMaterialType.PUBLIC_KEY) {
+            return;
+        }
+
+        // Partial detections can supply any of these facts independently.
+        target.setFormat(
+                mergeKeyFact(kept, incoming, "format", target.getFormat(), source.getFormat()));
+        target.setValue(
+                mergeKeyFact(kept, incoming, "value", target.getValue(), source.getValue()));
+        target.setSize(mergeKeyFact(kept, incoming, "size", target.getSize(), source.getSize()));
+        target.setAlgorithmRef(
+                mergeKeyFact(
+                        kept,
+                        incoming,
+                        "algorithmRef",
+                        target.getAlgorithmRef(),
+                        source.getAlgorithmRef()));
+        if (target instanceof RelatedCryptoMaterialProperties17 into
+                && source instanceof RelatedCryptoMaterialProperties17 from) {
+            into.fingerprint =
+                    mergeKeyFact(kept, incoming, "fingerprint", into.fingerprint, from.fingerprint);
+        }
+    }
+
+    @Nullable private <T> T mergeKeyFact(
+            @Nonnull Component kept,
+            @Nonnull Component incoming,
+            @Nonnull String field,
+            @Nullable T first,
+            @Nullable T second) {
+        // A previously anonymous subject key can already have conflicting observations.
+        if (conflicts.contains(new Conflict(incoming.getBomRef(), field))) {
+            conflicts.add(new Conflict(kept.getBomRef(), field));
+            return null;
+        }
+        return mergeFact(kept.getBomRef(), field, first, second);
     }
 
     /** The file encoding and suffix can vary for the same certificate. */
@@ -139,7 +179,7 @@ final class ComponentMerger {
     }
 
     /** Intrinsic facts need only agree among occurrences that actually supply them. */
-    @Nullable private <T> T mergeFact(
+    @Nullable <T> T mergeFact(
             @Nonnull String bomRef, @Nonnull String field, @Nullable T kept, @Nullable T incoming) {
         if (incoming == null || incoming.equals(kept)) {
             return kept;

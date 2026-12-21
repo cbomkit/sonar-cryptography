@@ -46,6 +46,7 @@ and a private extension:
 ```java
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CertificateExtensions;
+import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.Sha256Fingerprint;
 import java.util.Set;
 
@@ -54,7 +55,11 @@ var extensions = CertificateExtensions.builder()
         .addExtension("1.2.3.4", "internal")
         .build();
 
+byte[] spki = cert.getPublicKey().getEncoded();
+var key = new PublicKey(location, "DER", null, spki, Sha256Fingerprint.of(spki).hex());
 var certificate = Certificate.builder(location)
+        .identity(Sha256Fingerprint.of(cert.getEncoded()).hex())
+        .subjectPublicKey(key)
         .subjectName(cert.getSubjectX500Principal().getName())
         .issuerName(cert.getIssuerX500Principal().getName())
         .serialNumber(cert.getSerialNumber())
@@ -86,5 +91,13 @@ For a comparable public-key fingerprint, pass the complete DER-encoded
 representations first. The writer preserves other supplied formats and bytes
 but omits their fingerprints.
 
-These fields are omitted from 1.6 output. Use `CBOM.formJSON` to read 1.7
-reports: Core 13.5.0's default Java types discard these fields on input.
+The fifth argument to `PublicKey` is an optional identity. Pass the same
+identity for standalone copies and certificate subject keys to collect their
+occurrences on one `public-key@id:<identity>` component. Each certificate
+keeps its own identity and links to the shared key. The first key's UUID
+remains its `bom-ref`. Omit the argument or pass `null` or a blank string to
+keep UUID-based grouping, even when the public bytes match.
+
+CycloneDX 1.6 omits fingerprints, serial numbers, file extensions and
+certificate extensions. Use `CBOM.formJSON` to read 1.7 reports: Core 13.5.0's
+default Java types discard these fields on input.

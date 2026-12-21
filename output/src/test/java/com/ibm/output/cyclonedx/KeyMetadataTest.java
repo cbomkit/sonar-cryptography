@@ -31,12 +31,16 @@ import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.Sha256Fingerprint;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.utils.DetectionLocation;
+import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.output.cyclondx.CBOMOutputFileFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -49,6 +53,7 @@ import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -124,6 +129,109 @@ class KeyMetadataTest {
             assertOccurrence(component, KEY_LOCATION);
             assertThat(component.required("name").asText())
                     .isEqualTo("public-key@" + component.required("bom-ref").asText());
+        }
+    }
+
+    @Test
+    void onlySuppliedPublicKeyIdentitiesGroupIndependentDetections() throws Exception {
+        // Even a UUID-shaped identity belongs to a different namespace from an occurrence UUID.
+        PublicKey anonymous = new PublicKey(KEY_LOCATION, "DER", null, PUBLIC_KEY_DER);
+        PublicKey blank = new PublicKey(KEY_LOCATION, "DER", null, PUBLIC_KEY_DER, " ");
+        PublicKey identified =
+                new PublicKey(
+                        KEY_LOCATION, "DER", null, PUBLIC_KEY_DER, anonymous.getUuid().toString());
+        PublicKey other = new PublicKey(KEY_LOCATION, "DER", null, PUBLIC_KEY_DER, "other");
+        PrivateKey first = new PrivateKey(identified);
+        PrivateKey second = new PrivateKey(identified);
+
+        // Identical evidence and public bytes do not establish an identity.
+        JsonNode report = document(anonymous, blank, identified, other, first, second);
+        assertThat(components(report).map(component -> component.required("bom-ref").asText()))
+                .containsExactlyInAnyOrder(
+                        anonymous.getUuid().toString(), blank.getUuid().toString(),
+                        identified.getUuid().toString(), other.getUuid().toString(),
+                        first.getUuid().toString(), second.getUuid().toString());
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void mergesIdentifiedKeysAcrossFilesAndFillsMissingFacts(Version version) throws Exception {
+        // The second detection decodes the key. An exact copy contributes no extra occurrence.
+        String identity = Sha256Fingerprint.of(PUBLIC_KEY_DER).hex();
+        PublicKey first = new PublicKey(KEY_LOCATION, null, null, null, identity);
+        DetectionLocation location = new DetectionLocation("keys/decoded.der");
+        PublicKey decoded =
+                new PublicKey(location, "DER", new Ed25519(location), PUBLIC_KEY_DER, identity);
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(first));
+        output.add(List.of(decoded, decoded.deepCopy()));
+
+        // Both files contribute evidence, but only the first UUID is a reference in the report.
+        JsonNode report = document(output);
+        assertThat(report.findValues("relatedCryptoMaterialProperties")).hasSize(1);
+        JsonNode key = key(report, "public-key");
+        assertThat(key.required("bom-ref").asText()).isEqualTo(first.getUuid().toString());
+        assertThat(key.required("name").asText()).isEqualTo("public-key@id:" + identity);
+        assertThat(key.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactly(KEY_LOCATION.filePath(), location.filePath());
+
+        // The fingerprint is available only in the 1.7 schema.
+        JsonNode properties = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(properties.required("format").asText()).isEqualTo("DER");
+        assertThat(Base64.getDecoder().decode(properties.required("value").asText()))
+                .containsExactly(PUBLIC_KEY_DER);
+        if (version == Version.VERSION_17) {
+            assertThat(properties.at("/fingerprint/content").asText()).isEqualTo(identity);
+        } else {
+            assertThat(properties.has("fingerprint")).isFalse();
+        }
+
+        // The direct dependency and algorithmRef must identify the same algorithm.
+        JsonNode algorithm =
+                components(report)
+                        .filter(component -> "Ed25519".equals(component.required("name").asText()))
+                        .findFirst()
+                        .orElseThrow();
+        assertAlgorithmReference(report, key, algorithm);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void conflictingKeyFactsStayAbsentOnLaterObservations(Version version) throws Exception {
+        // A later matching observation cannot settle a disagreement between two decoders.
+        PublicKey der =
+                new PublicKey(
+                        KEY_LOCATION, "DER", new Ed25519(KEY_LOCATION), PUBLIC_KEY_DER, "shared");
+        DetectionLocation location = new DetectionLocation("keys/other.pem");
+        PublicKey other =
+                new PublicKey(
+                        location,
+                        "PEM",
+                        new RSA(location),
+                        PUBLIC_KEY_PEM.getBytes(StandardCharsets.UTF_8),
+                        "shared");
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(der, other, der.deepCopy()));
+
+        // Keep both algorithm dependencies, without claiming either one as the key algorithm.
+        JsonNode report = document(output);
+        assertThat(report.findValues("relatedCryptoMaterialProperties")).hasSize(1);
+        JsonNode key = key(report, "public-key");
+        JsonNode properties = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(properties.has("format")).isFalse();
+        assertThat(properties.has("value")).isFalse();
+        assertThat(properties.has("algorithmRef")).isFalse();
+        assertThat(properties.has("relatedCryptographicAssets")).isFalse();
+        assertThat(dependencies(report, key).getFirst().required("dependsOn").size()).isEqualTo(2);
+        if (version == Version.VERSION_17) {
+            assertThat(properties.at("/fingerprint/content").asText())
+                    .isEqualTo(Sha256Fingerprint.of(PUBLIC_KEY_DER).hex());
         }
     }
 
@@ -345,9 +453,13 @@ class KeyMetadataTest {
     }
 
     private JsonNode document(INode... nodes) throws Exception {
-        // Validate the actual serialized report rather than only its Java model.
         CBOMOutputFile output = new CBOMOutputFile();
         output.add(List.of(nodes));
+        return document(output);
+    }
+
+    private JsonNode document(CBOMOutputFile output) throws Exception {
+        // Validate the serialized report against the requested schema.
         Version version = output.getOptions().specVersion();
         String serialized = BomGeneratorFactory.createJson(version, output.getBom()).toJsonString();
         assertThat(new JsonParser().validate(serialized, version)).isEmpty();

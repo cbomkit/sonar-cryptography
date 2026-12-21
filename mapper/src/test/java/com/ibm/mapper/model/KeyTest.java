@@ -127,6 +127,26 @@ class KeyTest {
     }
 
     @Test
+    void publicKeyIdentitySurvivesOnlyCopiesOfTheSameKind() {
+        // The output identity and the occurrence UUID both belong to the public key.
+        DetectionLocation location = new DetectionLocation("keys/public.der");
+        RSA algorithm = new RSA(location);
+        PublicKey key = new PublicKey(location, "DER", algorithm, null, "shared");
+        for (PublicKey copy : List.of(new PublicKey(key), (PublicKey) key.deepCopy())) {
+            assertThat(copy.getIdentity()).contains("shared");
+            assertThat(copy.getUuid()).isEqualTo(key.getUuid());
+            assertThat(copy).isEqualTo(key).hasSameHashCodeAs(key);
+        }
+
+        // Supplying an identity neither invents a fingerprint nor identifies a recast private key.
+        assertThat(key.getFingerprint()).isEmpty();
+        assertThat(new PublicKey(location, "DER", algorithm, null, "other")).isNotEqualTo(key);
+        assertThat(new PublicKey(new PrivateKey(key)).getIdentity()).isEmpty();
+        assertThat(new PublicKey(location, "DER", algorithm, null, " \t").getIdentity()).isEmpty();
+        assertThat(new PublicKey(location, "DER", algorithm).getIdentity()).isEmpty();
+    }
+
+    @Test
     void copiesTheAlgorithmTreeAndKeepsAnIndependentKeyOccurrence() {
         // The key can occur in a different file from its algorithm evidence.
         DetectionLocation algorithmLocation = new DetectionLocation("algorithm.txt");
