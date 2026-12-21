@@ -201,6 +201,16 @@ class MethodMatcherBehaviorTest {
         assertThat(matcher.match(this, translation, MatchContext.createForHookContext())).isFalse();
     }
 
+    @Test
+    void doesNotAskTheOwnerTypeWhenTheMethodNameDiffers() {
+        var matcher = new MethodMatcher<Object>("Cipher", "create", List.of());
+        IType owner =
+                type -> {
+                    throw new AssertionError("owner of " + type + " resolved for another method");
+                };
+        assertThat(matcher.matchKeys(owner, "other", List.of())).isFalse();
+    }
+
     @SuppressWarnings("unchecked")
     private ILanguageTranslation<Object> translation(
             String name, List<IType> parameters, boolean subset) {

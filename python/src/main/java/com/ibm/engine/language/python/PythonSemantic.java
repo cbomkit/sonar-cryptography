@@ -312,7 +312,7 @@ public final class PythonSemantic {
      * @return A boolean, {@code true} if {@code fullyQualifiedNameStringType} is of type {@code
      *     wantedStringType}
      */
-    private static boolean resolveFullyQualifiedNameStringType(
+    static boolean resolveFullyQualifiedNameStringType(
             @Nonnull String fullyQualifiedNameStringType, @Nonnull String wantedStringType) {
         // When defining a "type" in `forObjectTypes`, we never include the end (method or class
         // name). To detect `cryptography.hazmat.primitives.asymmetric.dsa.DSAPublicNumbers`, we use

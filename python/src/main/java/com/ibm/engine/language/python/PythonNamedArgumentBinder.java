@@ -49,7 +49,8 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
     @Override
     public Optional<Map<Integer, Tree>> bind(
             @Nonnull DetectionRule<Tree> rule, @Nonnull Tree call) {
-        if (!(call instanceof CallExpression expression)) {
+        PythonFileFacts facts = PythonCallTree.facts(call);
+        if (!(PythonCallTree.call(call) instanceof CallExpression expression)) {
             return Optional.empty();
         }
         List<Argument> arguments = expression.arguments();
@@ -84,7 +85,7 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
             }
 
             Expression argument = ((RegularArgument) arguments.get(argumentIndex)).expression();
-            if (!matchesType(rule, parameter, argument)) {
+            if (!matchesType(rule, parameter, argument, facts)) {
                 if (parameter.isKeywordOptional()) {
                     continue;
                 }
@@ -98,7 +99,8 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
     private static boolean matchesType(
             @Nonnull DetectionRule<Tree> rule,
             @Nonnull Parameter<Tree> parameter,
-            @Nonnull Expression argument) {
+            @Nonnull Expression argument,
+            @Nonnull PythonFileFacts facts) {
         String type = parameter.getParameterType();
         if (type.equals(MethodMatcher.ANY)) {
             return true;
@@ -109,7 +111,7 @@ public final class PythonNamedArgumentBinder implements IArgumentBinder<Tree> {
                 return PythonExpressionResolver.traceVariable(argument)
                         .filter(CallExpression.class::isInstance)
                         .map(CallExpression.class::cast)
-                        .flatMap(PythonExpressionResolver::getReceiverModule)
+                        .flatMap(call -> PythonExpressionResolver.getReceiverModule(call, facts))
                         .filter(type::equals)
                         .isPresent();
             }
