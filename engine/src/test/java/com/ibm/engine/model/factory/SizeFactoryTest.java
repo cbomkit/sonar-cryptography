@@ -49,6 +49,21 @@ class SizeFactoryTest {
                 .contains(new KeySize<>(24, UnitType.BIT, "argument"));
     }
 
+    @Test
+    void measuresPrimeDigitsAsBitLength() {
+        var factory = new KeySizeFactory<String>(UnitType.PRIME_P);
+        assertThat(factory.apply(new ResolvedValue<>("23", "argument")))
+                .contains(new KeySize<>(5, UnitType.BIT, "argument"));
+    }
+
+    @Test
+    void ignoresPrimeThatIsNotDigits() {
+        var factory = new KeySizeFactory<String>(UnitType.PRIME_P);
+        // BigInteger.TWO resolves to the field name, not to its value.
+        assertThat(factory.apply(new ResolvedValue<>("TWO", "argument"))).isEmpty();
+        assertThat(factory.apply(new ResolvedValue<>("", "argument"))).isEmpty();
+    }
+
     @ParameterizedTest
     @EnumSource(
             value = UnitType.class,
