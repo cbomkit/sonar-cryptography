@@ -20,18 +20,24 @@
 package org.pqca.scanning.python;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.plugin.PythonAggregator;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
+import org.junit.jupiter.api.io.TempDir;
 import org.pqca.indexing.python.PythonIndexService;
+import org.pqca.progress.ProgressMessage;
+import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
+import org.pqca.scanning.SourceModule;
 import org.pqca.utils.AssertableCBOM;
 
 class PythonScannerServiceTest {
@@ -39,14 +45,13 @@ class PythonScannerServiceTest {
     private static final String PY_TEST_BASE_DIR = "src/test/files/python/pyca";
 
     @Test
-    void scansFernetAndItsAlgorithms() throws ClientDisconnected {
+    void scansFernetAndItsAlgorithms() throws Exception {
         // Index the Python fixture containing a Fernet call.
         final File projectDirectory = new File(PY_TEST_BASE_DIR);
         final PythonIndexService pythonIndexService = new PythonIndexService(projectDirectory);
-        final List<ProjectModule> projectModules = pythonIndexService.index(null);
+        final List<SourceModule> projectModules = pythonIndexService.index(null);
         assertThat(projectModules).hasSize(1);
-        final ProjectModule projectModule = projectModules.getFirst();
-        assertThat(projectModule.inputFileList()).hasSize(1);
+        assertThat(projectModules.getFirst().files()).hasSize(1);
 
         // Run the standalone Python scanner against the indexed module.
         final PythonScannerService pythonScannerService =
@@ -74,9 +79,9 @@ class PythonScannerServiceTest {
     }
 
     @Test
-    void runsThePycaRulesForASelectionThatListsCryptography() throws ClientDisconnected {
+    void runsThePycaRulesForASelectionThatListsCryptography() throws Exception {
         final File projectDirectory = new File(PY_TEST_BASE_DIR);
-        final List<ProjectModule> projectModules =
+        final List<SourceModule> projectModules =
                 new PythonIndexService(projectDirectory).index(null);
 
         // A selection with another language's library is tested in
@@ -87,10 +92,40 @@ class PythonScannerServiceTest {
     }
 
     @Test
-    void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws ClientDisconnected {
+    void stopsAtTheNextModuleWhenTheCollectorFails(@TempDir Path root) throws Exception {
+        // Two modules each contain a Fernet call. A failing collector stops after the first.
+        Path fixture = Path.of(PY_TEST_BASE_DIR, "generate_key.py");
+        List<SourceModule> modules = new ArrayList<>();
+        for (String name : List.of("first", "second")) {
+            Path directory = Files.createDirectory(root.resolve(name));
+            Path source = Files.copy(fixture, directory.resolve("generate_key.py"));
+            modules.add(new SourceModule(directory, List.of(source)));
+        }
+        var failure = new IllegalStateException("collector closed");
+        List<ProgressMessage> progress = new ArrayList<>();
+        assertThatThrownBy(() ->
+                        new PythonScannerService(progress::add, root.toFile())
+                                .scan(
+                                        modules,
+                                        nodes -> {
+                                            throw failure;
+                                        }))
+                .isSameAs(failure);
+
+        // The second module never starts, and the analyzer has released its state.
+        assertThat(progress)
+                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
+                .extracting(ProgressMessage::message)
+                .anyMatch(message -> message.contains("first"))
+                .noneMatch(message -> message.contains("second"));
+        assertThat(PythonAggregator.getDetectedNodes()).isEmpty();
+    }
+
+    @Test
+    void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws Exception {
         // Scan the three Cipher calls from the issue fixture.
         final File directory = new File("src/test/files/python/pyca-aes-key-size");
-        final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
+        final List<SourceModule> modules = new PythonIndexService(directory).index(null);
         final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
 
         // Check that each key size has a distinct CBOM component at its Cipher call.
@@ -114,10 +149,10 @@ class PythonScannerServiceTest {
     }
 
     @Test
-    void followsOnlyTheInlineAesConstructorPassedToEachCipher() throws ClientDisconnected {
+    void followsOnlyTheInlineAesConstructorPassedToEachCipher() throws Exception {
         // Scan several inline constructors in the same function.
         final File directory = new File("src/test/files/python/pyca-inline-aes");
-        final List<ProjectModule> modules = new PythonIndexService(directory).index(null);
+        final List<SourceModule> modules = new PythonIndexService(directory).index(null);
         final ScanResultDTO result = new PythonScannerService(directory).scan(modules);
 
         // Verify that each constructor supplies a size only to the Cipher that received it.

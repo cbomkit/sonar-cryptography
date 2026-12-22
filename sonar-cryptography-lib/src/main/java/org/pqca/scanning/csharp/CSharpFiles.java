@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2024 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -17,14 +17,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing;
+package org.pqca.scanning.csharp;
 
 import jakarta.annotation.Nonnull;
 import java.nio.file.Path;
-import java.util.List;
-import org.sonar.api.batch.fs.InputFile;
+import org.pqca.scanning.LanguageFiles;
 
-public record ProjectModule(
-        @Nonnull String identifier,
-        @Nonnull Path packagePath,
-        @Nonnull List<InputFile> inputFileList) {}
+/** C# sources. */
+public final class CSharpFiles extends LanguageFiles {
+    public CSharpFiles() {
+        super("cs", name -> name.endsWith(".cs"));
+    }
+
+    /** A project directory holds a project file named after the directory. */
+    @Override
+    public boolean isModule(@Nonnull Path directory) {
+        Path name = directory.getFileName();
+        return name != null && hasFile(directory, name + ".csproj");
+    }
+}

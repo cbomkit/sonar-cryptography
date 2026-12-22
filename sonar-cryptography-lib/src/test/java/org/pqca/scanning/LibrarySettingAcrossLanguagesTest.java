@@ -22,8 +22,6 @@ package org.pqca.scanning;
 import java.io.File;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
 import org.pqca.indexing.python.PythonIndexService;
 import org.pqca.scanning.python.PythonScannerService;
 import org.pqca.utils.AssertableCBOM;
@@ -35,8 +33,8 @@ class LibrarySettingAcrossLanguagesTest {
     private static final File PYCA = new File("src/test/files/python/pyca");
 
     @Test
-    void appliesTheLibrariesOfAnotherLanguageToPythonRules() throws ClientDisconnected {
-        final List<ProjectModule> modules = new PythonIndexService(PYCA).index(null);
+    void appliesTheLibrariesOfAnotherLanguageToPythonRules() throws Exception {
+        final List<SourceModule> modules = new PythonIndexService(PYCA).index(null);
 
         // bcprov is declared by Java rule sets only, so pyca's rules do not run for it alone.
         final PythonScannerService javaOnly = new PythonScannerService(PYCA);

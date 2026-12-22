@@ -20,13 +20,21 @@
 package org.pqca.indexing.java;
 
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import javax.annotation.Nullable;
 import org.pqca.indexing.IBuildType;
 import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.java.JavaFiles;
 
+/**
+ * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#JAVA} to scan selected
+ *     files.
+ */
+@Deprecated(since = "2.1.0")
 public final class JavaIndexService extends IndexingService {
 
     public JavaIndexService(@Nonnull File baseDirectory) {
@@ -35,7 +43,7 @@ public final class JavaIndexService extends IndexingService {
 
     public JavaIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, "java", ".java");
+        super(progressDispatcher, baseDirectory, new JavaFiles(), ".java");
         this.setExcludePatterns(null);
     }
 
@@ -54,40 +62,16 @@ public final class JavaIndexService extends IndexingService {
     }
 
     @Override
-    public boolean isModule(@Nonnull File directory) {
-        if (!directory.isDirectory()) {
-            return false;
-        }
-
-        // A Maven or Gradle project needs a source directory to qualify as a module.
-        final File srcFolder = new File(directory, "src");
-        for (String buildFileName : List.of("pom.xml", "build.gradle", "build.gradle.kts")) {
-            final File file = new File(directory, buildFileName);
-            if (file.exists() && file.isFile() && srcFolder.exists()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    @Override
     @Nullable public IBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
-        if (!directory.isDirectory()) {
-            return null;
-        }
-
-        // Prefer Maven if both build files are present.
-        final File pomFile = new File(directory, "pom.xml");
-        if (pomFile.exists() && pomFile.isFile()) {
+        // Prefer Maven if both build systems are present.
+        if (new File(directory, "pom.xml").isFile()) {
             return JavaBuildType.MAVEN;
         }
 
-        // Check the Groovy and Kotlin Gradle build files.
-        for (String gradleFileName : List.of("build.gradle", "build.gradle.kts")) {
-            final File gradleFile = new File(directory, gradleFileName);
-            if (gradleFile.exists() && gradleFile.isFile()) {
-                return JavaBuildType.GRADLE;
-            }
+        // Gradle supports Groovy and Kotlin build scripts.
+        if (new File(directory, "build.gradle").isFile()
+                || new File(directory, "build.gradle.kts").isFile()) {
+            return JavaBuildType.GRADLE;
         }
         return null;
     }

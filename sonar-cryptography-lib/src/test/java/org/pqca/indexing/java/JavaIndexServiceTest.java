@@ -21,26 +21,30 @@ package org.pqca.indexing.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
-import org.sonar.api.batch.fs.InputFile;
+import org.pqca.progress.ProgressMessage;
+import org.pqca.scanning.SourceModule;
 
 class JavaIndexServiceTest {
     @Test
-    void testExclusion() throws ClientDisconnected {
-        final JavaIndexService javaIndexService = new JavaIndexService(new File("."));
+    void testExclusion(@TempDir Path root) throws ClientDisconnected, IOException {
+        // Keep generated sources in the Maven build directory out of this fixture.
+        Files.createFile(
+                Files.createDirectories(root.resolve("src/main/java")).resolve("App.java"));
+        final JavaIndexService javaIndexService = new JavaIndexService(root.toFile());
         javaIndexService.setExcludePatterns(List.of("src/.*"));
-        final List<ProjectModule> projectModules = javaIndexService.index(null);
-        assertThat(projectModules).hasSize(0);
+        assertThat(javaIndexService.index(null)).isEmpty();
     }
 
     @Test
@@ -58,18 +62,18 @@ class JavaIndexServiceTest {
 
         // Index both modules from the project root.
         final JavaIndexService javaIndexService = new JavaIndexService(projectRoot.toFile());
-        final List<ProjectModule> projectModules = javaIndexService.index(null);
+        final List<SourceModule> projectModules = javaIndexService.index(null);
 
         // Verify that each source belongs to its own Maven module.
         assertThat(javaIndexService.getMainBuildType()).contains(JavaBuildType.MAVEN);
         assertThat(projectModules)
-                .extracting(ProjectModule::identifier)
-                .containsExactlyInAnyOrder(services.toString(), crypto.toString());
+                .extracting(SourceModule::directory)
+                .containsExactlyInAnyOrder(
+                        projectRoot.resolve(services), projectRoot.resolve(crypto));
         assertThat(projectModules)
                 .allSatisfy(module ->
-                        assertThat(module.inputFileList())
-                                .extracting(InputFile::filename)
-                                .containsExactly("Source.java"));
+                        assertThat(module.files())
+                                .containsExactly(module.directory().resolve("src/Source.java")));
     }
 
     @Test
@@ -100,53 +104,75 @@ class JavaIndexServiceTest {
                     }
                 };
         JavaIndexService indexer = new JavaIndexService(checkout);
-        List<ProjectModule> modules = indexer.index(null);
+        List<SourceModule> modules = indexer.index(null);
 
         assertThat(indexer.getMainBuildType()).contains(JavaBuildType.MAVEN);
-        assertThat(modules).extracting(ProjectModule::identifier).containsExactly("app", "");
-        assertThat(modules.getFirst().inputFileList())
-                .extracting(InputFile::toString)
-                .containsExactly("app/src/Hash.java");
-        assertThat(modules.getLast().inputFileList())
-                .extracting(InputFile::toString)
-                .containsExactly("Root.java", "tools/Tool.java", "zz-tools/Tool.java");
+        assertThat(modules)
+                .extracting(SourceModule::directory)
+                .containsExactly(root.resolve("app"), root);
+        assertThat(modules.getFirst().files()).containsExactly(root.resolve("app/src/Hash.java"));
+        assertThat(modules.getLast().files())
+                .containsExactly(
+                        root.resolve("Root.java"),
+                        root.resolve("tools/Tool.java"),
+                        root.resolve("zz-tools/Tool.java"));
     }
 
     @Test
-    void keysFilesBelowTheScanRootSoModulesWithTheSamePathStayApart() throws ClientDisconnected {
+    void keepsFilesWithTheSameNameInSeparateModules() throws ClientDisconnected {
         // Both modules of the checkout contain src/Hash.java.
-        final List<ProjectModule> projectModules =
-                new JavaIndexService(new File("src/test/files/checkout")).index(null);
-        assertThat(projectModules)
-                .flatExtracting(ProjectModule::inputFileList)
-                .extracting(InputFile::toString)
-                .containsExactlyInAnyOrder("first/src/Hash.java", "second/src/Hash.java");
+        Path root = Path.of("src/test/files/checkout").toAbsolutePath();
+        assertThat(new JavaIndexService(root.toFile()).index(null))
+                .flatExtracting(SourceModule::files)
+                .containsExactlyInAnyOrder(
+                        root.resolve("first/src/Hash.java"), root.resolve("second/src/Hash.java"));
+    }
+
+    @Test
+    void skipsUnreadableFilesAndNamesTheLanguageInProgress(@TempDir Path root)
+            throws IOException, ClientDisconnected {
+        // A permission change would not stop the owner from reading on every platform.
+        Path readable = Files.createFile(root.resolve("Readable.java"));
+        Path unreadable = Files.createFile(root.resolve("Unreadable.java"));
+        assumeTrue(unreadable.toFile().setReadable(false) && !Files.isReadable(unreadable));
+        try {
+            List<ProgressMessage> progress = new ArrayList<>();
+            List<SourceModule> modules =
+                    new JavaIndexService(progress::add, root.toFile()).index(null);
+
+            // The scan that follows the walk would otherwise fail on the unreadable file.
+            assertThat(modules)
+                    .singleElement()
+                    .extracting(SourceModule::files)
+                    .isEqualTo(List.of(readable));
+            assertThat(progress)
+                    .extracting(ProgressMessage::message)
+                    .contains("Found project module '' [1 .java files]");
+        } finally {
+            unreadable.toFile().setReadable(true);
+        }
     }
 
     @Test
     void plain() throws ClientDisconnected {
         final JavaIndexService javaIndexService =
                 new JavaIndexService(new File("src/test/files/java/plain"));
-        final List<ProjectModule> projectModules = javaIndexService.index(null);
-        assertThat(projectModules).hasSize(1);
-        final ProjectModule projectModule = projectModules.getFirst();
-        assertThat(projectModule.inputFileList()).hasSize(1);
+        assertThat(javaIndexService.index(null))
+                .singleElement()
+                .satisfies(module -> assertThat(module.files()).hasSize(1));
     }
 
     @Test
     void nested() throws ClientDisconnected {
         final JavaIndexService javaIndexService =
                 new JavaIndexService(new File("src/test/files/java/nested"));
-        final List<ProjectModule> projectModules = javaIndexService.index(null);
+        final List<SourceModule> projectModules = javaIndexService.index(null);
         assertThat(projectModules).hasSize(2);
-        final ProjectModule projectModule1 = projectModules.getFirst();
-        List<InputFile> inputFiles1 = projectModule1.inputFileList();
-        assertThat(inputFiles1).hasSize(1);
-        assertThat(inputFiles1.getFirst().filename()).isEqualTo("JavaCryptoInModule.java");
-
-        final ProjectModule projectModule2 = projectModules.getLast();
-        List<InputFile> inputFiles2 = projectModule2.inputFileList();
-        assertThat(inputFiles2).hasSize(1);
-        assertThat(inputFiles2.getFirst().filename()).isEqualTo("JavaCrypto.java");
+        assertThat(projectModules.getFirst().files())
+                .extracting(Path::getFileName)
+                .containsExactly(Path.of("JavaCryptoInModule.java"));
+        assertThat(projectModules.getLast().files())
+                .extracting(Path::getFileName)
+                .containsExactly(Path.of("JavaCrypto.java"));
     }
 }

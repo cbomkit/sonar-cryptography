@@ -22,12 +22,18 @@ package org.pqca.indexing.go;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.go.GoFiles;
 
+/**
+ * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#GO} to scan selected
+ *     files.
+ */
+@Deprecated(since = "2.1.0")
 public final class GoIndexService extends IndexingService {
     public GoIndexService(@Nonnull File baseDirectory) {
         this(null, baseDirectory);
@@ -35,7 +41,7 @@ public final class GoIndexService extends IndexingService {
 
     public GoIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, "go", ".go");
+        super(progressDispatcher, baseDirectory, new GoFiles(), ".go");
         setExcludePatterns(null);
     }
 
@@ -46,40 +52,20 @@ public final class GoIndexService extends IndexingService {
     }
 
     @Override
-    public boolean isModule(@Nonnull File directory) {
-        return getMainBuildTypeFromModuleDirectory(directory) != null;
-    }
-
-    @Override
-    public boolean isLanguageFile(@Nonnull File file) {
-        return super.isLanguageFile(file) || isGoModuleFile(file);
-    }
-
-    @Override
-    public String getLanguage(File file) {
-        return isGoModuleFile(file) ? "gomod" : super.getLanguage(file);
-    }
-
-    @Override
     @Nullable public GoBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
         // Prefer the Go module marker in repositories with more than one build system.
-        Path path = directory.toPath();
-        if (Files.isRegularFile(path.resolve("go.mod"))) {
+        if (new File(directory, "go.mod").isFile()) {
             return GoBuildType.GO;
         }
 
         // Retain support for Go sources inside Maven and Gradle project roots.
-        if (Files.isRegularFile(path.resolve("pom.xml"))) {
+        if (new File(directory, "pom.xml").isFile()) {
             return GoBuildType.MAVEN;
         }
-        if (Files.isRegularFile(path.resolve("build.gradle"))
-                || Files.isRegularFile(path.resolve("build.gradle.kts"))) {
+        if (new File(directory, "build.gradle").isFile()
+                || new File(directory, "build.gradle.kts").isFile()) {
             return GoBuildType.GRADLE;
         }
         return null;
-    }
-
-    private static boolean isGoModuleFile(File file) {
-        return file.getName().equals("go.mod");
     }
 }

@@ -22,11 +22,11 @@ package org.pqca.indexing.cpp;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.File;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
-import org.sonar.api.batch.fs.InputFile;
+import org.pqca.scanning.SourceModule;
 
 class CppIndexServiceTest {
     private static final File PROJECT = new File("src/test/files/cpp");
@@ -34,22 +34,19 @@ class CppIndexServiceTest {
     @Test
     void separatesNestedBuildModulesAndOmitsTests() throws ClientDisconnected {
         var indexer = new CppIndexService(PROJECT);
-        List<ProjectModule> modules = indexer.index(null);
+        List<SourceModule> modules = indexer.index(null);
 
         assertThat(indexer.getMainBuildType()).contains(CppBuildType.CMAKE);
         assertThat(indexer.getMainBuildTypeFromModuleDirectory(new File(PROJECT, "crypto")))
                 .isEqualTo(CppBuildType.MAKE);
-        assertThat(modules).extracting(ProjectModule::identifier).containsExactly("crypto", "");
-        assertThat(modules.getFirst().inputFileList())
-                .extracting(InputFile::filename)
-                .containsExactly("cipher.cpp", "digest.hpp");
-        assertThat(modules.getLast().inputFileList())
-                .extracting(InputFile::filename)
-                .containsExactly("digest.c");
+        Path root = PROJECT.toPath().toAbsolutePath();
         assertThat(modules)
-                .flatExtracting(ProjectModule::inputFileList)
-                .extracting(InputFile::language)
-                .containsOnly("cxx");
+                .extracting(SourceModule::directory)
+                .containsExactly(root.resolve("crypto"), root);
+        assertThat(modules.getFirst().files())
+                .containsExactly(
+                        root.resolve("crypto/cipher.cpp"), root.resolve("crypto/digest.hpp"));
+        assertThat(modules.getLast().files()).containsExactly(root.resolve("digest.c"));
     }
 
     @Test
@@ -57,8 +54,7 @@ class CppIndexServiceTest {
         var indexer = new CppIndexService(PROJECT);
         indexer.setExcludePatterns(List.of("^crypto", "digest\\.c$"));
         assertThat(indexer.index(null))
-                .flatExtracting(ProjectModule::inputFileList)
-                .extracting(InputFile::filename)
-                .containsExactly("ignored.cc");
+                .flatExtracting(SourceModule::files)
+                .containsExactly(PROJECT.toPath().toAbsolutePath().resolve("tests/ignored.cc"));
     }
 }

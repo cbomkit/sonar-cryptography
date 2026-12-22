@@ -20,7 +20,6 @@
 package org.pqca.scanning.go;
 
 import com.ibm.engine.rule.version.LibrarySelections;
-import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CryptoGoSensor;
 import com.ibm.plugin.GoAggregator;
 import com.ibm.plugin.GoScannerRuleDefinition;
@@ -32,10 +31,8 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.List;
-import java.util.function.Consumer;
 import org.apache.commons.io.FileUtils;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.ProjectModule;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -57,20 +54,19 @@ public final class GoScannerService extends ScannerService {
 
     public GoScannerService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory);
+        super(progressDispatcher, projectDirectory, new GoFiles());
     }
 
     @Override
     @Nonnull
-    protected ScanResultDTO analyze(
-            @Nonnull List<ProjectModule> index, @Nonnull Consumer<List<INode>> findings)
+    protected ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
             throws ClientDisconnected {
         // Reset the shared Go analysis state after every scan, including an interrupted scan.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = GoAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(index, findings);
+                return scanProjects(inputs.modules(), findings);
             } finally {
                 GoAggregator.reset();
                 LibrarySelections.reset(language);
@@ -79,16 +75,16 @@ public final class GoScannerService extends ScannerService {
     }
 
     @Nonnull
-    private ScanResultDTO scanProjects(List<ProjectModule> index, Consumer<List<INode>> findings)
+    private ScanResultDTO scanProjects(
+            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
             throws ClientDisconnected {
         // Count Go sources separately from module metadata and skip native startup for an empty
         // scan.
         long started = System.currentTimeMillis();
         List<InputFile> sources =
                 index.stream()
-                        .flatMap(module -> module.inputFileList().stream())
-                        .filter(file ->
-                                file.type() == InputFile.Type.MAIN && "go".equals(file.language()))
+                        .flatMap(module -> module.files().stream())
+                        .filter(file -> "go".equals(file.language()))
                         .toList();
         if (!sources.isEmpty()) {
             analyzeModules(index, findings);
@@ -103,7 +99,7 @@ public final class GoScannerService extends ScannerService {
                 null);
     }
 
-    private void analyzeModules(List<ProjectModule> index, Consumer<List<INode>> findings)
+    private void analyzeModules(@Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
             throws ClientDisconnected {
         // Reuse the Go sensor's package analysis with just the inventory check.
         GoChecks checks =
@@ -121,14 +117,15 @@ public final class GoScannerService extends ScannerService {
 
         try (var process = new GoServerProcess(workDirectory)) {
             process.start();
-            for (int i = 0; i < index.size(); i++) {
-                ProjectModule module = index.get(i);
+            for (int i = 0; i < index.size() && !findings.collectorFailed(); i++) {
+                ModuleInputs module = index.get(i);
                 reportProgress(module, i + 1, index.size());
 
-                var context = SensorContextTester.create(module.packagePath());
-                module.inputFileList().forEach(context.fileSystem()::add);
+                // Each module gets its own file system so go.mod applies to its own package.
+                var context = SensorContextTester.create(module.directory());
+                module.files().forEach(context.fileSystem()::add);
                 var converter = new GoConverter(workDirectory, process);
-                converter.setModuleBaseDir(module.packagePath().toAbsolutePath().toString());
+                converter.setModuleBaseDir(module.directory().toString());
                 CryptoGoSensor.execute(context, converter, checks);
             }
         } finally {
@@ -142,7 +139,7 @@ public final class GoScannerService extends ScannerService {
         }
     }
 
-    private void reportProgress(ProjectModule module, int number, int total)
+    private void reportProgress(@Nonnull ModuleInputs module, int number, int total)
             throws ClientDisconnected {
         String message =
                 "Scanning Go project " + module.identifier() + " (" + number + "/" + total + ")";

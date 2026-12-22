@@ -31,7 +31,6 @@ class JavaProfileCheckCbomTest {
     void writesTheLibraryCbom() throws Exception {
         File directory = ProfileCheckCbom.FIXTURES.resolve("java").toFile();
         JavaScannerService scanner = new JavaScannerService(directory);
-        scanner.setRequireBuild(false);
         scanner.setOptions(ProfileCheckCbom.options("java"));
         ProfileCheckCbom.write(
                 "java",

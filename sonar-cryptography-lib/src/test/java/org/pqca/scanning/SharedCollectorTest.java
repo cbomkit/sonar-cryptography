@@ -36,7 +36,6 @@ import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Dependency;
 import org.cyclonedx.parsers.JsonParser;
 import org.junit.jupiter.api.Test;
-import org.pqca.indexing.ProjectModule;
 import org.pqca.indexing.csharp.CSharpIndexService;
 import org.pqca.indexing.java.JavaIndexService;
 import org.pqca.indexing.python.PythonIndexService;
@@ -55,25 +54,60 @@ class SharedCollectorTest {
     }
 
     @Test
+    void scansSelectedPathsWithoutSonarInputs() throws Exception {
+        // Keep the two Java modules separate even though they have identical source names.
+        Path root = checkout().toPath();
+        var adapters = LanguageAdapter.bundled();
+        var java = adapters.get(Language.JAVA);
+        Path first = root.resolve("first");
+        Path second = root.resolve("second");
+        assertThat(java.isModule(first)).isTrue();
+        assertThat(java.isModule(second)).isTrue();
+        assertThat(java.isModule(first.resolve("src"))).isFalse();
+        var modules =
+                List.of(
+                        new SourceModule(first, List.of(first.resolve("src/Hash.java"))),
+                        new SourceModule(second, List.of(second.resolve("src/Hash.java"))));
+
+        // Loose Python and C# files belong to the checkout. All scans share one collector.
+        var collected = new CBOMOutputFile();
+        ScanResultDTO result = java.scan(root, modules, collected::add);
+        adapters.get(Language.PYTHON)
+                .scan(
+                        root,
+                        List.of(new SourceModule(root, List.of(root.resolve("python/keys.py")))),
+                        collected::add);
+        adapters.get(Language.CSHARP)
+                .scan(
+                        root,
+                        List.of(new SourceModule(root, List.of(root.resolve("dotnet/Hash.cs")))),
+                        collected::add);
+
+        // The adapter and the existing indexer must produce the same multilingual report.
+        assertThat(result.numberOfScannedFiles()).isEqualTo(2);
+        assertThat(result.cbom()).isNull();
+        assertSharedReport(collected);
+    }
+
+    @Test
     void scansEveryLanguageOfACheckoutIntoOneReport() throws Exception {
         // Index the Java modules together, but the loose Python and C# files from their own
         // folders.
         File checkout = checkout();
-        List<ProjectModule> java = new JavaIndexService(checkout).index(null);
-        List<ProjectModule> python = new PythonIndexService(checkout).index(Path.of("python"));
-        List<ProjectModule> csharp = new CSharpIndexService(checkout).index(Path.of("dotnet"));
+        List<SourceModule> java = new JavaIndexService(checkout).index(null);
+        List<SourceModule> python = new PythonIndexService(checkout).index(Path.of("python"));
+        List<SourceModule> csharp = new CSharpIndexService(checkout).index(Path.of("dotnet"));
         assertThat(java)
-                .extracting(ProjectModule::identifier)
-                .containsExactlyInAnyOrder("first", "second");
+                .extracting(SourceModule::directory)
+                .containsExactlyInAnyOrder(
+                        checkout.toPath().resolve("first"), checkout.toPath().resolve("second"));
 
         // Send the findings of all three scans to one collector and build one report at the end.
         CBOMOutputFile collected = new CBOMOutputFile();
         JavaScannerService javaScanner = new JavaScannerService(checkout);
-        javaScanner.setRequireBuild(false);
         ScanResultDTO javaResult = javaScanner.scan(java, collected::add);
         new PythonScannerService(checkout).scan(python, collected::add);
         new CSharpScannerService(checkout).scan(csharp, collected::add);
-        Bom bom = collected.getBom();
 
         // A collected scan reports its counts but leaves the report to the caller.
         assertThat(javaResult.numberOfScannedFiles()).isEqualTo(2);
@@ -85,8 +119,12 @@ class SharedCollectorTest {
                 .containsExactly(tuple("first/src/Hash.java", 5));
         assertThat(occurrencesOf(standalone, "SHA-384"))
                 .containsExactly(tuple("second/src/Hash.java", 5));
+        assertSharedReport(collected);
+    }
 
+    private static void assertSharedReport(CBOMOutputFile collected) throws Exception {
         // Each asset is reported at its file and line.
+        Bom bom = collected.getBom();
         AssertableCBOM report = new AssertableCBOM(new CBOM(bom));
         assertThat(report.hasDetectionWithNameAt("SHA-256", "first/src/Hash.java", 5)).isTrue();
         assertThat(report.hasDetectionWithNameAt("SHA-384", "second/src/Hash.java", 5)).isTrue();
@@ -121,7 +159,7 @@ class SharedCollectorTest {
     @Test
     void keepsThePerScanReportForCallersWithoutACollector() throws Exception {
         File checkout = checkout();
-        List<ProjectModule> python = new PythonIndexService(checkout).index(null);
+        List<SourceModule> python = new PythonIndexService(checkout).index(null);
 
         // A collected scan leaves the scanner's own report empty.
         PythonScannerService scanner = new PythonScannerService(checkout);

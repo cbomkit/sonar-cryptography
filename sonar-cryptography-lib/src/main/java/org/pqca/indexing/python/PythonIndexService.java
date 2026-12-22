@@ -20,13 +20,21 @@
 package org.pqca.indexing.python;
 
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import javax.annotation.Nullable;
 import org.pqca.indexing.IBuildType;
 import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.python.PythonFiles;
 
+/**
+ * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#PYTHON} to scan selected
+ *     files.
+ */
+@Deprecated(since = "2.1.0")
 public final class PythonIndexService extends IndexingService {
 
     public PythonIndexService(@Nonnull File baseDirectory) {
@@ -35,7 +43,7 @@ public final class PythonIndexService extends IndexingService {
 
     public PythonIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, "python", ".py");
+        super(progressDispatcher, baseDirectory, new PythonFiles(), ".py");
         this.setExcludePatterns(null);
     }
 
@@ -48,35 +56,16 @@ public final class PythonIndexService extends IndexingService {
         }
     }
 
-    @Override
-    public boolean isModule(@Nonnull File directory) {
-        for (String buildFileName : List.of("pyproject.toml", "setup.cfg", "setup.py")) {
-            File buildFile = new File(directory, buildFileName);
-            if (buildFile.exists() && buildFile.isFile()) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     @Nullable @Override
     public IBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
-        if (!directory.isDirectory()) {
-            return null;
-        }
-
-        // Prefer the modern project metadata when both forms are present.
-        final File tomlFile = new File(directory, "pyproject.toml");
-        if (tomlFile.exists() && tomlFile.isFile()) {
+        // Prefer modern project metadata when both forms are present.
+        if (new File(directory, "pyproject.toml").isFile()) {
             return PythonBuildType.TOML;
         }
 
-        // Check the legacy setuptools project files.
-        for (String setupFileName : List.of("setup.cfg", "setup.py")) {
-            final File setupFile = new File(directory, setupFileName);
-            if (setupFile.exists() && setupFile.isFile()) {
-                return PythonBuildType.SETUP;
-            }
+        // Older setuptools projects can use either setup file.
+        if (new File(directory, "setup.cfg").isFile() || new File(directory, "setup.py").isFile()) {
+            return PythonBuildType.SETUP;
         }
         return null;
     }

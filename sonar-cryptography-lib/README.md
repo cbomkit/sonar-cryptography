@@ -2,7 +2,7 @@
 
 The published `sonar-cryptography-lib` includes Java, Python, and C#. To build
 a custom library, select the languages with the `assemble` profile. Run this
-command from the repository root to build all four languages.
+command from the repository root to add Go to the default languages.
 
 ```bash
 mvn clean package -Psonar-cryptography-lib,assemble,java,python,csharp,go \
@@ -11,9 +11,165 @@ mvn clean package -Psonar-cryptography-lib,assemble,java,python,csharp,go \
 
 Find `sonar-cryptography-lib-<version>-csharp-go-java-python.jar` under
 `sonar-cryptography-lib/target/`. Select `assemble,go` for a Go-only library.
-The `go` profile includes both `GoIndexService` and `GoScannerService` and
-bundles the SSAL-licensed SonarGo analyzer. Custom library builds are for local
-use and skip Maven deployment.
+The `go` profile includes the Go adapter and bundles the SSAL-licensed
+SonarGo analyzer. Custom library builds are for local use and skip Maven
+deployment. Add `cpp` to include C/C++.
+
+`LanguageAdapter.bundled()` reads a registry that the build generates for the
+selected languages. Each selection writes its own
+`target/generated-sources/languages-<ids>` folder. Before an IDE can compile the
+library, run `mvn -Psonar-cryptography-lib -pl sonar-cryptography-lib -am clean initialize`
+for the selection you want, so the IDE sees only that selection's registry.
+
+## Scan files from one checkout walk
+
+`LanguageAdapter.bundled()` returns the languages in this build. You can group
+paths for all of them during one walk and send every finding to the same
+collector. In this example `root` is the absolute, normalized checkout path and
+`files` provides the absolute paths of regular files your walk selected under
+`root`.
+
+```java
+import com.ibm.output.cyclondx.CBOMOutputFile;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.SourceModule;
+
+var adapters = LanguageAdapter.bundled();
+var groups = new EnumMap<Language, Map<Path, List<Path>>>(Language.class);
+var owners = new EnumMap<Language, Map<Path, Path>>(Language.class);
+for (Path file : files) {
+    for (var entry : adapters.entrySet()) {
+        var adapter = entry.getValue();
+        if (!adapter.accepts(file)) {
+            continue;
+        }
+
+        // The nearest module owns this file. Loose files belong to the checkout.
+        // isModule reads the disk, so remember each directory's owner.
+        var known = owners.computeIfAbsent(entry.getKey(), key -> new HashMap<>());
+        Path owner = known.computeIfAbsent(file.getParent(), directory -> {
+            Path candidate = directory;
+            while (candidate.startsWith(root) && !candidate.equals(root)
+                    && !adapter.isModule(candidate)) {
+                candidate = candidate.getParent();
+            }
+            return candidate.startsWith(root) ? candidate : root;
+        });
+        groups.computeIfAbsent(entry.getKey(), key -> new LinkedHashMap<>())
+                .computeIfAbsent(owner, key -> new ArrayList<>()).add(file);
+        break;
+    }
+}
+
+// Build one CBOM after all languages have contributed their occurrences.
+var output = new CBOMOutputFile();
+for (var group : groups.entrySet()) {
+    var modules = group.getValue().entrySet().stream()
+            .map(entry -> new SourceModule(entry.getKey(), entry.getValue()))
+            .toList();
+    adapters.get(group.getKey()).scan(root, modules, output::add);
+}
+var bom = output.getBom();
+```
+
+Apply your exclusions and symlink policy during the walk. Supply each module
+and each file once, including any tests you want scanned. `scan` uses the
+supplied grouping and reports paths relative to `root`. Its result contains
+timing and source counts; `cbom()` is `null`. It reads every selected file
+before the analyzer starts: an unreadable or missing file raises `IOException`,
+and an invalid selection raises `IllegalArgumentException`, before any finding
+is delivered. If the collector throws, the scan stops before the next module and
+rethrows that exception.
+
+To run only the rules for the library releases a project uses, pass them as the
+last argument, e.g. `scan(root, modules, output::add, "bcprov@1.81")`.
+
+Include `go.mod` for Go module metadata. Java resolves types from the JDK, the
+sources selected for the same module and any `.jar` and `.zip` files selected in
+the scan. It never reads other files in the checkout, so group sources that
+refer to each other into one module. It skips, with a warning, an archive it
+cannot use safely:
+
+- a path containing the classpath separator, `\`, `[` or `]`, which the
+  compiler would reinterpret;
+- `rt.jar`, `android.jar` or a name ending in `jrt-fs.jar`, which would replace
+  the running JDK;
+- an archive that cannot be read, has a class larger than 64 MiB, or whose
+  classes inflate to more than 1 GiB in total.
+
+Supporting files do not count as sources.
+
+### Migrating from `ProjectModule`
+
+This change ships in 2.1.0. `org.pqca.indexing.ProjectModule` is gone, and
+`org.pqca.scanning.SourceModule` takes its place in both `IScannerService.scan`
+methods and in `IndexingService.index()`. Recompile callers and handle
+`IOException` at scan time. A configured scanner can use the same selection as
+the adapter:
+
+```java
+import org.pqca.scanning.java.JavaScannerService;
+
+var scanner = new JavaScannerService(root.toFile());
+var modules = List.of(new SourceModule(root, List.of(root.resolve("src/Hash.java"))));
+var report = scanner.scan(modules).cbom();
+```
+
+Use `scanner.scan(modules, collector)` to share findings. A `ProjectModule`
+maps to a `SourceModule` like this:
+
+| `ProjectModule` | `SourceModule` |
+| --- | --- |
+| `identifier()` | `root.relativize(directory())` |
+| `packagePath()` | `directory()`, now absolute |
+| `inputFileList()` | `files()`, the absolute path of each input (`Path.of(inputFile.uri())`) |
+
+The scanner now reads the files itself, so callers can no longer hand it
+prebuilt `InputFile`s with in-memory contents, `Type.TEST` or another language
+key. Every input is a main source of the language its name implies.
+
+The scanner also checks the selection. A scan throws `IllegalArgumentException`
+for a relative path, a module outside the scanner's project directory or listed
+twice, a file outside its module or listed twice, and a name the language does
+not accept. Files outside the project directory used to keep absolute paths in
+the evidence; now the scan rejects them. A file that is missing or no longer a
+regular file raises `IOException`. When the collector throws, the scan used to
+continue in some languages; now every language stops before its next module
+and rethrows the collector's exception.
+
+Java now scans unbuilt sources by default. In 2.0.x, `requireBuild` defaulted
+to `true` and an unbuilt project failed the scan. The scanner now logs a warning
+when no build artifacts are configured or selected. Call
+`scanner.setRequireBuild(true)` to fail such scans again. A selected `.jar` or
+`.zip` the scanner can use counts as an artifact, including build tool archives
+such as `gradle-wrapper.jar`.
+
+`IndexingService`, `index()` and the five language-specific indexers are
+deprecated since 2.1.0. The built-in walk keeps its default exclusions, skips
+unreadable files with a warning and returns `SourceModule` with absolute
+`directory()` and `files()` paths. `getMainBuildType()` and the `IBuildType`
+enums remain on the indexers only. When migrating to `LanguageAdapter`, apply
+any exclusions you want to keep during your walk.
+
+Subclasses of `IndexingService` or `ScannerService` need changes:
+
+- `IndexingService` takes a `LanguageFiles` and a display name in place of the
+  language key and extension. Its `languageIdentifier` and
+  `languageFileExtension` fields and its `createTestFileBuilder`,
+  `isLanguageFile` and `getLanguage` methods are gone; use
+  `LanguageFiles.isInput` instead. `GoIndexService` no longer has public
+  `isLanguageFile` and `getLanguage` methods.
+- `ScannerService` takes a `LanguageFiles`, and `analyze` receives the decoded
+  `ScanInputs` and a `Findings` collector. Only this library's scanners are
+  supported subclasses.
 
 ## CBOM metadata
 

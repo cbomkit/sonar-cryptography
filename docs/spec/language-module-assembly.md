@@ -395,7 +395,10 @@ Add a `sonar-cryptography-lib/` Maven JAR module and publish it as
 `com.ibm:sonar-cryptography-lib:${project.version}`. Move the standalone indexing
 and scanning code for Java, Python, and C# from `org.pqca:cbomkit-lib`, along with
 its shared models, progress types, errors, tests, and fixtures. Keep the public
-`org.pqca` packages and signatures for the migrated API. The `go` profile selects
+`org.pqca` packages and signatures for the migrated API. The
+[standalone language adapters ADR](standalone-language-adapters.md) replaces this
+decision for `ProjectModule`, `IScannerService.scan` and `IndexingService.index()`
+from 2.1.0. The `go` profile selects
 the standalone Go indexer, scanner, tests, and analyzer dependencies together.
 [CBOMkit library sources](https://github.com/cbomkit/cbomkit-lib/tree/8fbc617afa7fcf90838c68e56a9710f76b1c839d/src)
 
@@ -421,9 +424,13 @@ The default `library` profile selects Java, Python and C#. To choose languages
 explicitly, use `assemble` with any of `java`, `python`, `csharp`, `go`, `cpp`.
 For example, `-Psonar-cryptography-lib,assemble,java,python,csharp,cpp` adds C/C++
 to the default selection. Each language contributes its
-indexer, scanner, tests, and analyzer dependencies. The assembly script filters
-the standard Java source directories and appends the selected language IDs to
-the custom JAR filename. Custom library profiles skip Maven deployment.
+file rules, scanner, deprecated indexer, tests, and analyzer dependencies. The
+assembly script filters the standard Java source directories and appends the
+selected language IDs to the custom JAR filename. It also generates the
+`GeneratedLanguageAdapters` registry behind `LanguageAdapter.bundled()`, which
+needs `org.pqca.scanning.<id>.<Prefix>Files` and
+`org.pqca.scanning.<id>.<Prefix>ScannerService(File)` for each language. Custom
+library profiles skip Maven deployment.
 
 In `sonar-cryptography-lib/pom.xml`, include the pinned analyzer frontends in
 the dependencies that Shade bundles. Disable minimization so the parsers and
@@ -433,8 +440,9 @@ distribution notices. Publish the shaded library JAR with Shade's reduced POM
 so consumers can resolve the external runtime dependencies.
 [Maven Shade configuration](https://maven.apache.org/plugins/maven-shade-plugin/shade-mojo.html)
 
-For C/C++, `CppIndexService` indexes sources and headers under the `cxx` language
-key, skipping `test`, `tests` and `CMakeFiles` directories by default.
+For C/C++, `CppFiles` accepts sources and headers under the `cxx` language key,
+and the deprecated `CppIndexService` walk skips `test`, `tests` and `CMakeFiles`
+directories by default.
 `CppScannerService` runs the inventory rule with sonar-cxx's AST scanner per
 module. The library shades `cxx-squid`, `cxx-squid-bridge`, `sslr-core` and
 `sslr-xpath` from JitPack. The SonarQube plugin instead gets these classes from

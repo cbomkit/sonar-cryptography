@@ -20,13 +20,21 @@
 package org.pqca.indexing.csharp;
 
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import javax.annotation.Nullable;
 import org.pqca.indexing.IBuildType;
 import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
+import org.pqca.scanning.Language;
+import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.csharp.CSharpFiles;
 
+/**
+ * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#CSHARP} to scan selected
+ *     files.
+ */
+@Deprecated(since = "2.1.0")
 public final class CSharpIndexService extends IndexingService {
 
     public CSharpIndexService(@Nonnull File baseDirectory) {
@@ -35,7 +43,7 @@ public final class CSharpIndexService extends IndexingService {
 
     public CSharpIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, "cs", ".cs");
+        super(progressDispatcher, baseDirectory, new CSharpFiles(), ".cs");
         this.setExcludePatterns(null);
     }
 
@@ -46,16 +54,6 @@ public final class CSharpIndexService extends IndexingService {
         } else {
             super.setExcludePatterns(patterns);
         }
-    }
-
-    @Override
-    public boolean isModule(@Nonnull File directory) {
-        if (!directory.isDirectory()) {
-            return false;
-        }
-
-        final File file = new File(directory, directory.getName() + ".csproj");
-        return file.exists() && file.isFile();
     }
 
     @Override
