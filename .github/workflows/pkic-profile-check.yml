@@ -6,7 +6,7 @@
 # src/test/files/pkic/ of each module, to target/profile-check/:
 #   output-shared       CBOMOutputFile.saveTo with a subject, the document both paths serialize
 #   plugin-<language>   the language analyzer, then the plugin's OutputFileJob
-#   lib-<language>      the library's ScannerService, then CBOM.addMetadata and CBOM.write
+#   lib-<language>      the library's ScannerService, then CBOM.write
 # Run on demand. Require schema-checked interface-enumeration after enrichment. Report
 # scanner-only results and interface-disclosure gaps, including missing SBOM references.
 

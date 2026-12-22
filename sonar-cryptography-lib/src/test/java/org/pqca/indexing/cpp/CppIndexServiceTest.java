@@ -25,14 +25,13 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.pqca.errors.ClientDisconnected;
 import org.pqca.scanning.SourceModule;
 
 class CppIndexServiceTest {
     private static final File PROJECT = new File("src/test/files/cpp");
 
     @Test
-    void separatesNestedBuildModulesAndOmitsTests() throws ClientDisconnected {
+    void separatesNestedBuildModulesAndOmitsTests() {
         var indexer = new CppIndexService(PROJECT);
         List<SourceModule> modules = indexer.index(null);
 
@@ -50,7 +49,7 @@ class CppIndexServiceTest {
     }
 
     @Test
-    void acceptsCustomExclusionsInPlaceOfTheDefaults() throws ClientDisconnected {
+    void acceptsCustomExclusionsInPlaceOfTheDefaults() {
         var indexer = new CppIndexService(PROJECT);
         indexer.setExcludePatterns(List.of("^crypto", "digest\\.c$"));
         assertThat(indexer.index(null))

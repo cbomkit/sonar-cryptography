@@ -171,6 +171,24 @@ Subclasses of `IndexingService` or `ScannerService` need changes:
   `ScanInputs` and a `Findings` collector. Only this library's scanners are
   supported subclasses.
 
+### Migrating progress and repository metadata
+
+The library no longer sends progress events to a client. Use the `File`
+constructor for each scanner or indexer. Remove imports of `org.pqca.progress`
+and catches for `ClientDisconnected`. Scans still throw `IOException` for
+unreadable inputs.
+
+Use `scan(modules, collector)` to receive findings as the analyzer produces
+them. The scanner logs module starts and returns timing and source counts in
+`ScanResultDTO`. `ScannerService.deduplicateFindings()` only filtered progress
+events and has been removed. `CBOMOutputFile` still combines occurrences in
+the report.
+
+`CBOM.addMetadata()` has also been removed. Set the tool with
+[`CBOMOptions`](#cbom-metadata) and add any Git properties to
+`cbom.cycloneDXbom().getMetadata()` before serialization. The CBOMkit CLI
+already supplies its own tool and repository information.
+
 ## CBOM metadata
 
 Source scans report the `build` phase and name the Sonar Cryptography Plugin

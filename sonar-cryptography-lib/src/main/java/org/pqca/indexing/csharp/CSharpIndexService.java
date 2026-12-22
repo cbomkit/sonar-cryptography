@@ -25,7 +25,6 @@ import java.io.File;
 import java.util.List;
 import org.pqca.indexing.IBuildType;
 import org.pqca.indexing.IndexingService;
-import org.pqca.progress.IProgressDispatcher;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
 import org.pqca.scanning.csharp.CSharpFiles;
@@ -38,12 +37,7 @@ import org.pqca.scanning.csharp.CSharpFiles;
 public final class CSharpIndexService extends IndexingService {
 
     public CSharpIndexService(@Nonnull File baseDirectory) {
-        this(null, baseDirectory);
-    }
-
-    public CSharpIndexService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, new CSharpFiles(), ".cs");
+        super(baseDirectory, new CSharpFiles(), ".cs");
         this.setExcludePatterns(null);
     }
 

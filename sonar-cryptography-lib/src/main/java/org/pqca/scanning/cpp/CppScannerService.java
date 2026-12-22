@@ -22,13 +22,8 @@ package org.pqca.scanning.cpp;
 import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.CxxAggregator;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.IProgressDispatcher;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
@@ -39,18 +34,12 @@ public final class CppScannerService extends ScannerService {
     private static final Object ANALYZER_LOCK = new Object();
 
     public CppScannerService(@Nonnull File projectDirectory) {
-        this(null, projectDirectory);
-    }
-
-    public CppScannerService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory, new CppFiles());
+        super(projectDirectory, new CppFiles());
     }
 
     @Override
     @Nonnull
-    protected ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
-            throws ClientDisconnected {
+    protected ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings) {
         // Both the sonar-cxx preprocessor and the detection engine share state between scans.
         synchronized (ANALYZER_LOCK) {
             Class<?> language = CxxAggregator.getLanguageSupport().getClass();
@@ -66,8 +55,7 @@ public final class CppScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
-            throws ClientDisconnected {
+            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings) {
         long started = System.currentTimeMillis();
         int lines = 0;
         int files = 0;
@@ -76,12 +64,7 @@ public final class CppScannerService extends ScannerService {
             ModuleInputs module = index.get(i);
             List<InputFile> sources = module.files();
             String name = module.identifier().isEmpty() ? "." : module.identifier();
-            String message =
-                    "Scanning C/C++ project %s (%d/%d)".formatted(name, i + 1, index.size());
-            LOGGER.info(message);
-            if (progressDispatcher != null) {
-                progressDispatcher.send(new ProgressMessage(ProgressMessageType.LABEL, message));
-            }
+            LOGGER.info("Scanning C/C++ project {} ({}/{})", name, i + 1, index.size());
 
             // Resolve includes relative to the module and report evidence relative to the root.
             var config = new CxxSquidConfiguration(module.directory().toString());

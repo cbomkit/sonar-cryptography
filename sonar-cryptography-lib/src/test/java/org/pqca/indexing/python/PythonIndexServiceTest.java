@@ -27,13 +27,11 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.pqca.errors.ClientDisconnected;
 import org.pqca.scanning.SourceModule;
 
 class PythonIndexServiceTest {
     @Test
-    void indexesAllLooseSourcesWhenExclusionsAreDisabled(@TempDir Path root)
-            throws IOException, ClientDisconnected {
+    void indexesAllLooseSourcesWhenExclusionsAreDisabled(@TempDir Path root) throws IOException {
         Path tests = Files.createDirectories(root.resolve("src/test"));
         Files.createFile(tests.resolve("example.py"));
         Files.createFile(Files.createDirectory(tests.resolve("tools")).resolve("helper.py"));

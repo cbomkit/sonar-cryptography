@@ -20,7 +20,7 @@
 package org.pqca.scanning.csharp;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.pqca.utils.ScannerAssertions.assertStopsAfterCollectorFailure;
 
 import com.ibm.plugin.CSharpAggregator;
 import java.nio.file.Files;
@@ -29,8 +29,6 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.SourceModule;
 import org.pqca.utils.AssertableCBOM;
@@ -39,7 +37,7 @@ class CSharpScannerServiceTest {
 
     @Test
     void scansAesAndShaSources(@TempDir Path root) throws Exception {
-        // Place each fixture in its own module so progress labels identify the source group.
+        // Place each fixture in its own module to check the evidence paths.
         Path fixtures = Path.of("src/test/files/csharp/dotnet");
         Path first = Files.createDirectory(root.resolve("first"));
         Path second = Files.createDirectory(root.resolve("second"));
@@ -52,15 +50,12 @@ class CSharpScannerServiceTest {
                         fixtures.resolve("DotNetSHATestFile.cs"),
                         second.resolve("DotNetSHATestFile.cs"));
 
-        // Scan the two files as separate modules and record progress as each starts.
+        // Scan both modules in one checkout.
         final List<SourceModule> modules =
                 List.of(
                         new SourceModule(first, List.of(aes)),
                         new SourceModule(second, List.of(sha)));
-        final List<ProgressMessage> progress = new ArrayList<>();
-        final CSharpScannerService cSharpScannerService =
-                new CSharpScannerService(progress::add, root.toFile());
-        ScanResultDTO scanResult = cSharpScannerService.scan(modules);
+        ScanResultDTO scanResult = new CSharpScannerService(root.toFile()).scan(modules);
 
         // Check the scan counts and the source locations of both algorithms.
         assertThat(scanResult.numberOfScannedFiles()).isEqualTo(2);
@@ -73,18 +68,6 @@ class CSharpScannerServiceTest {
         assertThat(assertableCBOM.hasDetectionWithNameAt("AES", "first/DotNetAESTestFile.cs", 7))
                 .isTrue();
         assertThat(CSharpAggregator.getDetectedNodes()).isEmpty();
-
-        // The second module must emit its findings after its own progress label.
-        final ProgressMessage shaLabel =
-                new ProgressMessage(ProgressMessageType.LABEL, "Scanning C# project second (2/2)");
-        assertThat(progress).contains(shaLabel);
-        int shaStart = progress.indexOf(shaLabel);
-        assertThat(progress.subList(0, shaStart))
-                .noneMatch(message -> message.message().contains("DotNetSHATestFile.cs"));
-        assertThat(progress.subList(shaStart + 1, progress.size()))
-                .anyMatch(message ->
-                        message.type() == ProgressMessageType.DETECTION
-                                && message.message().contains("DotNetSHATestFile.cs"));
     }
 
     @Test
@@ -97,23 +80,9 @@ class CSharpScannerServiceTest {
             Path source = Files.copy(fixture, directory.resolve("DotNetSHATestFile.cs"));
             modules.add(new SourceModule(directory, List.of(source)));
         }
-        var failure = new IllegalStateException("collector closed");
-        List<ProgressMessage> progress = new ArrayList<>();
-        assertThatThrownBy(() ->
-                        new CSharpScannerService(progress::add, root.toFile())
-                                .scan(
-                                        modules,
-                                        nodes -> {
-                                            throw failure;
-                                        }))
-                .isSameAs(failure);
 
-        // The second module never starts, and the analyzer has released its state.
-        assertThat(progress)
-                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
-                .extracting(ProgressMessage::message)
-                .anyMatch(message -> message.contains("first"))
-                .noneMatch(message -> message.contains("second"));
+        // Check that the analyzer stops and releases its state.
+        assertStopsAfterCollectorFailure(new CSharpScannerService(root.toFile()), modules);
         assertThat(CSharpAggregator.getDetectedNodes()).isEmpty();
     }
 }

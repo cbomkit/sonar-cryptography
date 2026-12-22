@@ -22,13 +22,8 @@ package org.pqca.scanning.python;
 import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.PythonAggregator;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.IProgressDispatcher;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
@@ -41,17 +36,12 @@ public final class PythonScannerService extends ScannerService {
     private static final Object ANALYZER_LOCK = new Object();
 
     public PythonScannerService(@Nonnull File projectDirectory) {
-        this(null, projectDirectory);
-    }
-
-    public PythonScannerService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory, new PythonFiles());
+        super(projectDirectory, new PythonFiles());
     }
 
     @Override
-    protected @Nonnull ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
-            throws ClientDisconnected {
+    protected @Nonnull ScanResultDTO analyze(
+            @Nonnull ScanInputs inputs, @Nonnull Findings findings) {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = PythonAggregator.getLanguageSupport().getClass();
@@ -67,13 +57,12 @@ public final class PythonScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
-            throws ClientDisconnected {
+            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings) {
         final PythonCheck visitor =
                 new PythonDetectionCollectionRule(findings, projectDirectory.toPath());
         LOGGER.info("Start scanning {} python projects", index.size());
 
-        // Scan each module and report progress as its files are parsed.
+        // Parse each source in its selected module.
         long scanTimeStart = System.currentTimeMillis();
         int counter = 1;
         int numberOfScannedLines = 0;
@@ -85,15 +74,11 @@ public final class PythonScannerService extends ScannerService {
             numberOfScannedFiles += project.files().size();
             numberOfScannedLines += project.files().stream().mapToInt(InputFile::lines).sum();
 
-            final String projectStr =
-                    project.identifier() + " (" + counter + "/" + index.size() + ")";
-            if (this.progressDispatcher != null) {
-                this.progressDispatcher.send(
-                        new ProgressMessage(
-                                ProgressMessageType.LABEL,
-                                "Scanning python project " + projectStr));
-            }
-            LOGGER.info("Scanning python project {}", projectStr);
+            LOGGER.info(
+                    "Scanning python project {} ({}/{})",
+                    project.identifier(),
+                    counter,
+                    index.size());
             for (InputFile inputFile : project.files()) {
                 final PythonScannableFile pythonScannableFile = new PythonScannableFile(inputFile);
                 final FileInput parsedFile = pythonScannableFile.parse();

@@ -20,8 +20,8 @@
 package org.pqca.scanning.python;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.pqca.utils.ScannerAssertions.assertStopsAfterCollectorFailure;
 
 import com.ibm.plugin.PythonAggregator;
 import java.io.File;
@@ -34,8 +34,6 @@ import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pqca.indexing.python.PythonIndexService;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.SourceModule;
 import org.pqca.utils.AssertableCBOM;
@@ -101,23 +99,9 @@ class PythonScannerServiceTest {
             Path source = Files.copy(fixture, directory.resolve("generate_key.py"));
             modules.add(new SourceModule(directory, List.of(source)));
         }
-        var failure = new IllegalStateException("collector closed");
-        List<ProgressMessage> progress = new ArrayList<>();
-        assertThatThrownBy(() ->
-                        new PythonScannerService(progress::add, root.toFile())
-                                .scan(
-                                        modules,
-                                        nodes -> {
-                                            throw failure;
-                                        }))
-                .isSameAs(failure);
 
-        // The second module never starts, and the analyzer has released its state.
-        assertThat(progress)
-                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
-                .extracting(ProgressMessage::message)
-                .anyMatch(message -> message.contains("first"))
-                .noneMatch(message -> message.contains("second"));
+        // Check that the analyzer stops and releases its state.
+        assertStopsAfterCollectorFailure(new PythonScannerService(root.toFile()), modules);
         assertThat(PythonAggregator.getDetectedNodes()).isEmpty();
     }
 

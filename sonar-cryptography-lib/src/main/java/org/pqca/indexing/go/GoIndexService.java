@@ -24,7 +24,6 @@ import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
 import org.pqca.indexing.IndexingService;
-import org.pqca.progress.IProgressDispatcher;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
 import org.pqca.scanning.go.GoFiles;
@@ -36,12 +35,7 @@ import org.pqca.scanning.go.GoFiles;
 @Deprecated(since = "2.1.0")
 public final class GoIndexService extends IndexingService {
     public GoIndexService(@Nonnull File baseDirectory) {
-        this(null, baseDirectory);
-    }
-
-    public GoIndexService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, new GoFiles(), ".go");
+        super(baseDirectory, new GoFiles(), ".go");
         setExcludePatterns(null);
     }
 

@@ -25,17 +25,12 @@ import com.ibm.plugin.GoAggregator;
 import com.ibm.plugin.GoScannerRuleDefinition;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.List;
 import org.apache.commons.io.FileUtils;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.IProgressDispatcher;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
@@ -49,18 +44,12 @@ public final class GoScannerService extends ScannerService {
     private static final Object ANALYZER_LOCK = new Object();
 
     public GoScannerService(@Nonnull File projectDirectory) {
-        this(null, projectDirectory);
-    }
-
-    public GoScannerService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory, new GoFiles());
+        super(projectDirectory, new GoFiles());
     }
 
     @Override
     @Nonnull
-    protected ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
-            throws ClientDisconnected {
+    protected ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings) {
         // Reset the shared Go analysis state after every scan, including an interrupted scan.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = GoAggregator.getLanguageSupport().getClass();
@@ -76,8 +65,7 @@ public final class GoScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
-            throws ClientDisconnected {
+            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings) {
         // Count Go sources separately from module metadata and skip native startup for an empty
         // scan.
         long started = System.currentTimeMillis();
@@ -99,8 +87,7 @@ public final class GoScannerService extends ScannerService {
                 null);
     }
 
-    private void analyzeModules(@Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
-            throws ClientDisconnected {
+    private void analyzeModules(@Nonnull List<ModuleInputs> index, @Nonnull Findings findings) {
         // Reuse the Go sensor's package analysis with just the inventory check.
         GoChecks checks =
                 new InventoryChecks(
@@ -119,7 +106,8 @@ public final class GoScannerService extends ScannerService {
             process.start();
             for (int i = 0; i < index.size() && !findings.collectorFailed(); i++) {
                 ModuleInputs module = index.get(i);
-                reportProgress(module, i + 1, index.size());
+                LOGGER.info(
+                        "Scanning Go project {} ({}/{})", module.identifier(), i + 1, index.size());
 
                 // Each module gets its own file system so go.mod applies to its own package.
                 var context = SensorContextTester.create(module.directory());
@@ -136,16 +124,6 @@ public final class GoScannerService extends ScannerService {
                 LOGGER.warn(
                         "Could not remove Go scanner working directory {}", workDirectory, failure);
             }
-        }
-    }
-
-    private void reportProgress(@Nonnull ModuleInputs module, int number, int total)
-            throws ClientDisconnected {
-        String message =
-                "Scanning Go project " + module.identifier() + " (" + number + "/" + total + ")";
-        LOGGER.info(message);
-        if (progressDispatcher != null) {
-            progressDispatcher.send(new ProgressMessage(ProgressMessageType.LABEL, message));
         }
     }
 

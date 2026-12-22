@@ -35,100 +35,41 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.cyclonedx.model.Bom;
-import org.cyclonedx.model.Component;
-import org.cyclonedx.model.Component.Type;
-import org.cyclonedx.model.Evidence;
 import org.cyclonedx.model.LifecycleChoice;
 import org.cyclonedx.model.Metadata;
 import org.cyclonedx.model.Service;
-import org.cyclonedx.model.component.crypto.AlgorithmProperties;
-import org.cyclonedx.model.component.crypto.CryptoProperties;
-import org.cyclonedx.model.component.crypto.enums.AssetType;
-import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.IProgressDispatcher;
-import org.pqca.progress.ProgressMessage;
 
 public class ScannerServiceTest {
     @Test
     void mergesAbsoluteAndRelativeLocationsBeforeReporting(@TempDir Path project) {
-        List<ProgressMessage> progress = new ArrayList<>();
-        ScannerService scanner = scanner(progress::add, project.toFile());
+        // Supply the same occurrence twice using two spellings of its path.
+        ScannerService scanner = scanner(project.toFile());
         String absolute = project.resolve("src/Keys.java").toString();
         scanner.accept(List.of(new RSA(new DetectionLocation(absolute, 1, 0, List.of(), null))));
         scanner.accept(List.of(new RSA(new DetectionLocation("src/Keys.java", 1, 0))));
 
-        // Both spellings must count as one occurrence even before the first read of the report.
+        // The report keeps only the checkout-relative location.
         var component = scanner.getBOM().orElseThrow().getComponents().getFirst();
         assertThat(component.getEvidence().getOccurrences())
                 .extracting(Occurrence::getLocation)
                 .containsExactly("src/Keys.java");
-
-        assertThat(progress)
-                .extracting(ProgressMessage::message)
-                .singleElement()
-                .asString()
-                .contains("\"location\":\"src/Keys.java\"");
-    }
-
-    @Test
-    void testDeduplication() {
-        // Create a component with two identical findings
-        Component c = new Component();
-        c.setName("test");
-        c.setBomRef("test-ref");
-        c.setType(Type.CRYPTOGRAPHIC_ASSET);
-
-        CryptoProperties cp = new CryptoProperties();
-        cp.setAssetType(AssetType.ALGORITHM);
-        AlgorithmProperties ap = new AlgorithmProperties();
-        ap.setPrimitive(Primitive.UNKNOWN);
-        cp.setAlgorithmProperties(ap);
-        c.setCryptoProperties(cp);
-
-        Evidence e = new Evidence();
-        Occurrence o1 = new Occurrence();
-        o1.setLocation("/tmp/x");
-        o1.setLine(1);
-        o1.setOffset(0);
-        e.setOccurrences(List.of(o1, o1));
-        c.setEvidence(e);
-
-        // Exercise the shared scanner state in every language selection.
-        ScannerService scannerService = scanner(null, new File("."));
-        Optional<Component> deduplicated = scannerService.deduplicateFindings(c);
-        // Deduplicating this component should produce a component with only one
-        // finding.
-        assertThat(deduplicated)
-                .hasValueSatisfying(dc -> {
-                    assertThat(dc.getName()).isEqualTo(c.getName());
-                    assertThat(dc.getBomRef()).isEqualTo(c.getBomRef());
-                    assertThat(dc.getType()).isEqualTo(c.getType());
-                    assertThat(dc.getCryptoProperties()).isEqualTo(cp); // same instance
-                    assertThat(dc.getEvidence().getOccurrences()).hasSize(1);
-                });
-
-        // The ScannerService keeps state. Deduplicating tne same component again
-        // would create an invilid component with no findings. The method should
-        // return Optional.empty().
-        deduplicated = scannerService.deduplicateFindings(c);
-        assertThat(deduplicated).isEmpty();
     }
 
     @Test
     void scanReturnsTheConfiguredPhaseAndTool(@TempDir Path project) throws Exception {
-        ScannerService scanner = scanner(null, project.toFile());
+        // Use the caller's tool identity even for a scan with no findings.
+        ScannerService scanner = scanner(project.toFile());
         scanner.setOptions(
                 CBOMOptions.builder()
                         .phase(LifecycleChoice.Phase.OPERATIONS)
                         .tool(new CBOMOptions.Tool("Config Scanner", "Example", "1.2.3"))
                         .build());
 
+        // Only the configured tool should appear in the report.
         CBOM cbom = scanner.scan(List.of()).cbom();
         Metadata metadata = cbom.cycloneDXbom().getMetadata();
         assertThat(metadata.getLifecycles().getLifecycleChoice())
@@ -140,20 +81,13 @@ public class ScannerServiceTest {
                         service -> service.getProvider().getName(),
                         Service::getVersion)
                 .containsExactly(tuple("Config Scanner", "Example", "1.2.3"));
-
-        cbom.addMetadata(null, null, null, null);
-        assertThat(metadata.getToolChoice().getServices())
-                .extracting(Service::getName)
-                .containsExactly("Config Scanner", "CBOMkit");
     }
 
     @Test
     void optionsNameTheSubjectAndKeepEvidenceRelativeToTheScanner(@TempDir Path project)
             throws Exception {
-        List<ProgressMessage> progress = new ArrayList<>();
-        ScannerService scanner = scanner(progress::add, project.toFile());
-
         // The options name the subject; their root is ignored in favor of the scanner's.
+        ScannerService scanner = scanner(project.toFile());
         scanner.setOptions(
                 CBOMOptions.builder()
                         .projectDirectory(project.resolve("elsewhere"))
@@ -162,18 +96,13 @@ public class ScannerServiceTest {
         String absolute = project.resolve("src/Keys.java").toString();
         scanner.accept(List.of(new RSA(new DetectionLocation(absolute, 1, 0, List.of(), null))));
 
-        // The CBOM and the progress events report the same project-relative location.
+        // The CBOM keeps the subject and the scanner-relative location.
         Bom bom = scanner.getBOM().orElseThrow();
         assertThat(bom.getMetadata().getComponent().getPurl())
                 .isEqualTo("pkg:maven/com.example/checkout@1.4.0");
         assertThat(bom.getComponents().getFirst().getEvidence().getOccurrences())
                 .extracting(Occurrence::getLocation)
                 .containsExactly("src/Keys.java");
-        assertThat(progress)
-                .extracting(ProgressMessage::message)
-                .singleElement()
-                .asString()
-                .contains("\"location\":\"src/Keys.java\"");
 
         // Replacing the options would drop the findings collected so far.
         assertThatThrownBy(() -> scanner.setOptions(CBOMOptions.DEFAULT))
@@ -207,25 +136,21 @@ public class ScannerServiceTest {
 
     @Test
     void keepsALaterAnalyzerFailureWithTheCollectorFailure(@TempDir Path root) throws Exception {
-        // The analyzer itself fails after the collector has, e.g. when progress disconnects.
-        for (Throwable later :
-                List.of(
-                        new IllegalArgumentException("analyzer failed"),
-                        new ClientDisconnected("progress closed"))) {
-            ScannerService scanner = analyzer(root, new ArrayList<>(), new boolean[1], later);
-            var failure = new IllegalStateException("collector closed");
-            assertThatThrownBy(() ->
-                            scanner.scan(
-                                    twoModules(root),
-                                    nodes -> {
-                                        throw failure;
-                                    }))
-                    .isSameAs(failure)
-                    .hasSuppressedException(later);
+        // The collector's failure takes precedence over a later analyzer exception.
+        var later = new IllegalArgumentException("analyzer failed");
+        ScannerService scanner = analyzer(root, new ArrayList<>(), new boolean[1], later);
+        var failure = new IllegalStateException("collector closed");
+        assertThatThrownBy(() ->
+                        scanner.scan(
+                                twoModules(root),
+                                nodes -> {
+                                    throw failure;
+                                }))
+                .isSameAs(failure)
+                .hasSuppressedException(later);
 
-            // Without a collector failure, the analyzer's own exception reaches the caller as is.
-            assertThatThrownBy(() -> scanner.scan(twoModules(root), nodes -> {})).isSameAs(later);
-        }
+        // Without a collector failure, the analyzer's own exception reaches the caller as is.
+        assertThatThrownBy(() -> scanner.scan(twoModules(root), nodes -> {})).isSameAs(later);
     }
 
     @Test
@@ -268,7 +193,7 @@ public class ScannerServiceTest {
         Path file = Files.createFile(root.resolve("a.test"));
         List<ScannerService.ScanInputs> received = new ArrayList<>();
         var files = new LanguageFiles("test", name -> name.endsWith(".test")) {};
-        new ScannerService(null, root.toFile(), files) {
+        new ScannerService(root.toFile(), files) {
             @Override
             protected ScanResultDTO analyze(ScanInputs inputs, Findings findings) {
                 received.add(inputs);
@@ -302,10 +227,9 @@ public class ScannerServiceTest {
     private static ScannerService analyzer(
             Path root, List<String> analyzed, boolean[] cleanedUp, Throwable failAtEnd) {
         var files = new LanguageFiles("test", name -> name.endsWith(".test")) {};
-        return new ScannerService(null, root.toFile(), files) {
+        return new ScannerService(root.toFile(), files) {
             @Override
-            protected ScanResultDTO analyze(ScanInputs inputs, Findings findings)
-                    throws ClientDisconnected {
+            protected ScanResultDTO analyze(ScanInputs inputs, Findings findings) {
                 try {
                     for (ModuleInputs module : inputs.modules()) {
                         if (findings.collectorFailed()) {
@@ -315,9 +239,8 @@ public class ScannerServiceTest {
                         findings.accept(List.of(new RSA(new DetectionLocation("a", 1, 0))));
                         findings.accept(List.of(new RSA(new DetectionLocation("b", 1, 0))));
                     }
-                    if (failAtEnd instanceof ClientDisconnected disconnected) {
-                        throw disconnected;
-                    }
+
+                    // Simulate a failure after the analyzer has delivered its findings.
                     if (failAtEnd instanceof RuntimeException runtime) {
                         throw runtime;
                     }
@@ -332,9 +255,9 @@ public class ScannerServiceTest {
         };
     }
 
-    private static ScannerService scanner(IProgressDispatcher progress, File directory) {
+    private static ScannerService scanner(File directory) {
         var files = new LanguageFiles("test", name -> name.endsWith(".test")) {};
-        return new ScannerService(progress, directory, files) {
+        return new ScannerService(directory, files) {
             @Override
             protected ScanResultDTO analyze(ScanInputs inputs, Findings findings) {
                 return new ScanResultDTO(0, 0, 0, 0, null);

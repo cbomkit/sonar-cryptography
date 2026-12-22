@@ -28,26 +28,15 @@ import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.FileWriter;
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
 import org.cyclonedx.Version;
 import org.cyclonedx.exception.GeneratorException;
 import org.cyclonedx.generators.BomGeneratorFactory;
 import org.cyclonedx.generators.json.BomJsonGenerator;
 import org.cyclonedx.model.Bom;
-import org.cyclonedx.model.Metadata;
-import org.cyclonedx.model.OrganizationalEntity;
-import org.cyclonedx.model.Property;
-import org.cyclonedx.model.Service;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
-import org.cyclonedx.model.metadata.ToolInformation;
 import org.pqca.errors.CBOMSerializationFailed;
 
 public record CBOM(@Nonnull Bom cycloneDXbom) {
-    private static final String ACTION_NAME = "CBOMkit";
-    private static final String ACTION_ORG = "PQCA";
-
     public void merge(@Nullable CBOM cbom) {
         // Merge the components and dependencies from an available scan.
         if (cycloneDXbom != null && cbom != null && cbom.cycloneDXbom() != null) {
@@ -105,76 +94,6 @@ public record CBOM(@Nonnull Bom cycloneDXbom) {
         } catch (JsonProcessingException | GeneratorException e) {
             throw new CBOMSerializationFailed(e);
         }
-    }
-
-    /**
-     * Adds the repository a scan read to the metadata the scanner wrote, which is kept: its tool,
-     * lifecycle phase and subject.
-     */
-    public void addMetadata(
-            @Nullable String gitUrl,
-            @Nullable String revision,
-            @Nullable String commit,
-            @Nullable String subFolder) {
-        if (cycloneDXbom == null) {
-            return;
-        }
-
-        // Keep what the scanner stated about the document.
-        Metadata metadata = cycloneDXbom.getMetadata();
-        if (metadata == null) {
-            metadata = new Metadata();
-            cycloneDXbom.setMetadata(metadata);
-        }
-        if (metadata.getTimestamp() == null) {
-            metadata.setTimestamp(new Date());
-        }
-
-        // Name CBOMkit beside the scanner that produced this CBOM.
-        ToolInformation scannerInfo = metadata.getToolChoice();
-        if (scannerInfo == null) {
-            scannerInfo = new ToolInformation();
-            metadata.setToolChoice(scannerInfo);
-        }
-        final List<Service> services = new ArrayList<>();
-        if (scannerInfo.getServices() != null) {
-            services.addAll(scannerInfo.getServices());
-        }
-        if (services.stream().noneMatch(CBOM::isAction)) {
-            final Service actionService = new Service();
-            actionService.setName(ACTION_NAME);
-            final OrganizationalEntity organization = new OrganizationalEntity();
-            organization.setName(ACTION_ORG);
-            actionService.setProvider(organization);
-            services.add(actionService);
-        }
-        scannerInfo.setServices(services);
-
-        // Record the repository information supplied by the caller, once per name.
-        setProperty(metadata, "gitUrl", gitUrl);
-        setProperty(metadata, "revision", revision);
-        setProperty(metadata, "commit", commit);
-        setProperty(metadata, "subfolder", subFolder);
-    }
-
-    private static boolean isAction(@Nonnull Service service) {
-        return ACTION_NAME.equals(service.getName())
-                && service.getProvider() != null
-                && ACTION_ORG.equals(service.getProvider().getName());
-    }
-
-    private static void setProperty(
-            @Nonnull Metadata metadata, @Nonnull String name, @Nullable String value) {
-        if (value == null) {
-            return;
-        }
-        final List<Property> properties = new ArrayList<>();
-        if (metadata.getProperties() != null) {
-            properties.addAll(metadata.getProperties());
-        }
-        properties.removeIf(property -> name.equals(property.getName()));
-        properties.add(new Property(name, value));
-        metadata.setProperties(properties);
     }
 
     public void write(@Nonnull String fileName) throws CBOMSerializationFailed {
