@@ -25,12 +25,11 @@ import java.io.File;
 import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.pqca.errors.ClientDisconnected;
 import org.pqca.scanning.SourceModule;
 
 class CSharpIndexServiceTest {
     @Test
-    void indexesBothFilesByDefault() throws ClientDisconnected {
+    void indexesBothFilesByDefault() {
         final CSharpIndexService csharpIndexService =
                 new CSharpIndexService(new File("src/test/files/csharp/dotnet"));
         final List<SourceModule> projectModules = csharpIndexService.index(null);
@@ -44,7 +43,7 @@ class CSharpIndexServiceTest {
     }
 
     @Test
-    void excludesOnlyTheMatchingFile() throws ClientDisconnected {
+    void excludesOnlyTheMatchingFile() {
         // Exclude the AES fixture by filename before indexing.
         final CSharpIndexService csharpIndexService =
                 new CSharpIndexService(new File("src/test/files/csharp/dotnet"));

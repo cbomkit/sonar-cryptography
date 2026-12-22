@@ -27,18 +27,15 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.ProgressMessage;
 import org.pqca.scanning.SourceModule;
 
 class JavaIndexServiceTest {
     @Test
-    void testExclusion(@TempDir Path root) throws ClientDisconnected, IOException {
+    void testExclusion(@TempDir Path root) throws IOException {
         // Keep generated sources in the Maven build directory out of this fixture.
         Files.createFile(
                 Files.createDirectories(root.resolve("src/main/java")).resolve("App.java"));
@@ -48,8 +45,7 @@ class JavaIndexServiceTest {
     }
 
     @Test
-    void indexesMavenModulesBelowAnUnmarkedRoot(@TempDir Path projectRoot)
-            throws ClientDisconnected, IOException {
+    void indexesMavenModulesBelowAnUnmarkedRoot(@TempDir Path projectRoot) throws IOException {
         // Create Maven modules at different depths below a directory with no build marker.
         Path services = Path.of("services");
         Path crypto = Path.of("crypto", "default");
@@ -77,8 +73,7 @@ class JavaIndexServiceTest {
     }
 
     @Test
-    void indexesLooseFilesWhetherTheyPrecedeOrFollowAModule(@TempDir Path root)
-            throws IOException, ClientDisconnected {
+    void indexesLooseFilesWhetherTheyPrecedeOrFollowAModule(@TempDir Path root) throws IOException {
         Path app = Files.createDirectory(root.resolve("app"));
         Files.createFile(app.resolve("pom.xml"));
         Files.createFile(Files.createDirectory(app.resolve("src")).resolve("Hash.java"));
@@ -94,7 +89,7 @@ class JavaIndexServiceTest {
                 () -> assertMixedCheckout(root, rootFile, app, otherTools, tools));
     }
 
-    private static void assertMixedCheckout(Path root, Path... entries) throws ClientDisconnected {
+    private static void assertMixedCheckout(Path root, Path... entries) {
         // File.listFiles() does not guarantee creation order.
         File checkout =
                 new File(root.toString()) {
@@ -119,7 +114,7 @@ class JavaIndexServiceTest {
     }
 
     @Test
-    void keepsFilesWithTheSameNameInSeparateModules() throws ClientDisconnected {
+    void keepsFilesWithTheSameNameInSeparateModules() {
         // Both modules of the checkout contain src/Hash.java.
         Path root = Path.of("src/test/files/checkout").toAbsolutePath();
         assertThat(new JavaIndexService(root.toFile()).index(null))
@@ -129,32 +124,26 @@ class JavaIndexServiceTest {
     }
 
     @Test
-    void skipsUnreadableFilesAndNamesTheLanguageInProgress(@TempDir Path root)
-            throws IOException, ClientDisconnected {
+    void skipsUnreadableFiles(@TempDir Path root) throws IOException {
         // A permission change would not stop the owner from reading on every platform.
         Path readable = Files.createFile(root.resolve("Readable.java"));
         Path unreadable = Files.createFile(root.resolve("Unreadable.java"));
         assumeTrue(unreadable.toFile().setReadable(false) && !Files.isReadable(unreadable));
         try {
-            List<ProgressMessage> progress = new ArrayList<>();
-            List<SourceModule> modules =
-                    new JavaIndexService(progress::add, root.toFile()).index(null);
+            List<SourceModule> modules = new JavaIndexService(root.toFile()).index(null);
 
             // The scan that follows the walk would otherwise fail on the unreadable file.
             assertThat(modules)
                     .singleElement()
                     .extracting(SourceModule::files)
                     .isEqualTo(List.of(readable));
-            assertThat(progress)
-                    .extracting(ProgressMessage::message)
-                    .contains("Found project module '' [1 .java files]");
         } finally {
             unreadable.toFile().setReadable(true);
         }
     }
 
     @Test
-    void plain() throws ClientDisconnected {
+    void plain() {
         final JavaIndexService javaIndexService =
                 new JavaIndexService(new File("src/test/files/java/plain"));
         assertThat(javaIndexService.index(null))
@@ -163,7 +152,7 @@ class JavaIndexServiceTest {
     }
 
     @Test
-    void nested() throws ClientDisconnected {
+    void nested() {
         final JavaIndexService javaIndexService =
                 new JavaIndexService(new File("src/test/files/java/nested"));
         final List<SourceModule> projectModules = javaIndexService.index(null);

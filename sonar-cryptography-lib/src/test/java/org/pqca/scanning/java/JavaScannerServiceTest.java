@@ -23,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalStateException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.pqca.utils.ScannerAssertions.assertStopsAfterCollectorFailure;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.JavaAggregator;
@@ -32,7 +32,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.jar.JarOutputStream;
 import org.cyclonedx.model.Component;
@@ -40,10 +39,7 @@ import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.java.JavaIndexService;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.CBOM;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.SourceModule;
@@ -52,34 +48,24 @@ import org.pqca.utils.AssertableCBOM;
 class JavaScannerServiceTest {
 
     @Test
-    void usesTheScannerRootForBothReportsAndProgress() throws Exception {
+    void usesTheScannerRootForBothReports() throws Exception {
+        // Index both Java modules under one checkout root.
         Path checkout = Path.of("src/test/files/checkout").toAbsolutePath();
         var modules = new JavaIndexService(checkout.toFile()).index(null);
-        List<ProgressMessage> progress = new ArrayList<>();
-        var scanner = new JavaScannerService(progress::add, checkout.toFile());
+        var scanner = new JavaScannerService(checkout.toFile());
 
         // Both overloads prepare the same checkout-relative inputs.
         CBOMOutputFile collected = new CBOMOutputFile();
         scanner.scan(modules, collected::add);
         CBOM standalone = scanner.scan(modules).cbom();
 
+        // The identical file names stay distinct in both reports.
         for (CBOM cbom : List.of(new CBOM(collected.getBom()), standalone)) {
             var report = new AssertableCBOM(cbom);
             assertThat(report.hasDetectionWithNameAt("SHA-256", "first/src/Hash.java", 5)).isTrue();
             assertThat(report.hasDetectionWithNameAt("SHA-384", "second/src/Hash.java", 5))
                     .isTrue();
         }
-
-        // Progress reports the same two locations, once each across the two scans.
-        ObjectMapper mapper = new ObjectMapper();
-        List<String> locations = new ArrayList<>();
-        for (ProgressMessage event : progress) {
-            if (event.type() == ProgressMessageType.DETECTION) {
-                locations.addAll(mapper.readTree(event.message()).findValuesAsText("location"));
-            }
-        }
-        assertThat(locations)
-                .containsExactlyInAnyOrder("first/src/Hash.java", "second/src/Hash.java");
     }
 
     @Test
@@ -124,32 +110,18 @@ class JavaScannerServiceTest {
     }
 
     @Test
-    void stopsBeforeTheNextModuleWhenTheCollectorFails() throws Exception {
+    void stopsBeforeTheNextModuleWhenTheCollectorFails() {
         // The checkout has two Java modules, each with one finding.
         Path root = Path.of("src/test/files/checkout").toAbsolutePath();
         var modules = new JavaIndexService(root.toFile()).index(null);
-        assertThat(modules).hasSize(2);
-        List<ProgressMessage> progress = new ArrayList<>();
-        var scanner = new JavaScannerService(progress::add, root.toFile());
 
-        // The second module never starts, and the analyzer has released its state.
-        var failure = new IllegalStateException("collector closed");
-        assertThatThrownBy(() ->
-                        scanner.scan(
-                                modules,
-                                nodes -> {
-                                    throw failure;
-                                }))
-                .isSameAs(failure);
-        assertThat(progress)
-                .extracting(ProgressMessage::message)
-                .anyMatch(message -> message.contains("first"))
-                .noneMatch(message -> message.contains("second"));
+        // Check that the analyzer stops and releases its state.
+        assertStopsAfterCollectorFailure(new JavaScannerService(root.toFile()), modules);
         assertThat(JavaAggregator.getDetectedNodes()).isEmpty();
     }
 
     @Test
-    void testRequireBuildException() throws ClientDisconnected {
+    void testRequireBuildException() {
         final File projectDirectory = new File("src/test/files/java/plain");
         final JavaIndexService javaIndexService = new JavaIndexService(projectDirectory);
 

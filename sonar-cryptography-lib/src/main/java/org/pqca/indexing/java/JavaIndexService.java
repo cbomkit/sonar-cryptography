@@ -25,7 +25,6 @@ import java.io.File;
 import java.util.List;
 import org.pqca.indexing.IBuildType;
 import org.pqca.indexing.IndexingService;
-import org.pqca.progress.IProgressDispatcher;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
 import org.pqca.scanning.java.JavaFiles;
@@ -38,12 +37,7 @@ import org.pqca.scanning.java.JavaFiles;
 public final class JavaIndexService extends IndexingService {
 
     public JavaIndexService(@Nonnull File baseDirectory) {
-        this(null, baseDirectory);
-    }
-
-    public JavaIndexService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, new JavaFiles(), ".java");
+        super(baseDirectory, new JavaFiles(), ".java");
         this.setExcludePatterns(null);
     }
 

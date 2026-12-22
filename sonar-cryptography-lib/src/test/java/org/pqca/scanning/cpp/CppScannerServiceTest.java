@@ -20,22 +20,18 @@
 package org.pqca.scanning.cpp;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.pqca.utils.ScannerAssertions.assertStopsAfterCollectorFailure;
 
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.CxxAggregator;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import org.cyclonedx.model.Component;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
-import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.cpp.CppIndexService;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.CBOM;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
@@ -76,8 +72,7 @@ class CppScannerServiceTest {
     @Test
     void reportsSourcesAndHeadersRelativeToTheScannerRoot() throws Exception {
         List<SourceModule> modules = new CppIndexService(ROOT).index(Path.of("cpp"));
-        List<ProgressMessage> progress = new ArrayList<>();
-        var scanner = new CppScannerService(progress::add, ROOT);
+        var scanner = new CppScannerService(ROOT);
         scanner.setLibraries("openssl@3.0");
         ScanResultDTO result = scanner.scan(modules);
 
@@ -90,35 +85,15 @@ class CppScannerServiceTest {
         assertThat(report.hasDetectionWithNameAt("SHA-384", "cpp/crypto/digest.hpp", 4)).isTrue();
         assertThat(report.hasDetectionWithNameAt("AES-256-GCM", "cpp/crypto/cipher.cpp", 5))
                 .isTrue();
-        assertThat(progress)
-                .filteredOn(message -> message.type() == ProgressMessageType.DETECTION)
-                .extracting(ProgressMessage::message)
-                .anySatisfy(message ->
-                        assertThat(message).contains("\"location\":\"cpp/crypto/cipher.cpp\""));
     }
 
     @Test
-    void stopsAtTheNextModuleWhenTheCollectorFails() throws ClientDisconnected {
-        // The indexer finds two modules. A failing collector stops the scan after the first.
-        List<ProgressMessage> progress = new ArrayList<>();
-        var scanner = new CppScannerService(progress::add, ROOT);
+    void stopsAtTheNextModuleWhenTheCollectorFails() {
+        // Index both the nested module and its parent.
         var modules = new CppIndexService(ROOT).index(Path.of("cpp"));
-        assertThat(modules).hasSize(2);
-        var failure = new IllegalStateException("collector closed");
-        assertThatThrownBy(() ->
-                        scanner.scan(
-                                modules,
-                                nodes -> {
-                                    throw failure;
-                                }))
-                .isSameAs(failure);
 
-        // The second module never starts, and the analyzer has released its state.
-        assertThat(progress)
-                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
-                .extracting(ProgressMessage::message)
-                .anyMatch(message -> message.contains("(1/2)"))
-                .noneMatch(message -> message.contains("(2/2)"));
+        // Check that the analyzer stops and releases its state.
+        assertStopsAfterCollectorFailure(new CppScannerService(ROOT), modules);
         assertThat(CxxAggregator.getDetectedNodes()).isEmpty();
     }
 

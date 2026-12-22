@@ -20,8 +20,8 @@
 package org.pqca.scanning.go;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.pqca.utils.ScannerAssertions.assertStopsAfterCollectorFailure;
 
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.GoAggregator;
@@ -36,8 +36,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pqca.indexing.go.GoBuildType;
 import org.pqca.indexing.go.GoIndexService;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.CBOM;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
@@ -96,23 +94,9 @@ class GoScannerServiceTest {
             Path digest = Files.copy(fixture.resolve("digest.go"), directory.resolve("digest.go"));
             modules.add(new SourceModule(directory, List.of(manifest, source, digest)));
         }
-        var failure = new IllegalStateException("collector closed");
-        List<ProgressMessage> progress = new ArrayList<>();
-        assertThatThrownBy(() ->
-                        new GoScannerService(progress::add, root.toFile())
-                                .scan(
-                                        modules,
-                                        nodes -> {
-                                            throw failure;
-                                        }))
-                .isSameAs(failure);
 
-        // The second module never starts, and the analyzer has released its state.
-        assertThat(progress)
-                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
-                .extracting(ProgressMessage::message)
-                .anyMatch(message -> message.contains("first"))
-                .noneMatch(message -> message.contains("second"));
+        // Check that the analyzer stops and releases its state.
+        assertStopsAfterCollectorFailure(new GoScannerService(root.toFile()), modules);
         assertThat(GoAggregator.getDetectedNodes()).isEmpty();
     }
 

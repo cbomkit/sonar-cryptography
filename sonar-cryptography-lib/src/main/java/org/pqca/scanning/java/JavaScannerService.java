@@ -23,7 +23,6 @@ import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.JavaAggregator;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import java.io.File;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -31,10 +30,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.IProgressDispatcher;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.FileSystem;
@@ -66,12 +61,7 @@ public final class JavaScannerService extends ScannerService {
     private boolean requireBuild;
 
     public JavaScannerService(@Nonnull File projectDirectory) {
-        this(null, projectDirectory);
-    }
-
-    public JavaScannerService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory, new JavaFiles());
+        super(projectDirectory, new JavaFiles());
     }
 
     public List<String> getJavaDependencyJars() {
@@ -129,7 +119,7 @@ public final class JavaScannerService extends ScannerService {
     @Override
     @Nonnull
     protected synchronized ScanResultDTO analyze(
-            @Nonnull ScanInputs inputs, @Nonnull Findings findings) throws ClientDisconnected {
+            @Nonnull ScanInputs inputs, @Nonnull Findings findings) {
         // Check the selected archives before blocking other Java scans.
         Set<File> archives = SelectedArchives.usable(inputs.archives());
 
@@ -150,8 +140,7 @@ public final class JavaScannerService extends ScannerService {
     private ScanResultDTO scanProjects(
             @Nonnull List<ModuleInputs> index,
             @Nonnull Set<File> archives,
-            @Nonnull Findings findings)
-            throws ClientDisconnected {
+            @Nonnull Findings findings) {
         // Build artifacts improve type resolution. A caller can make them mandatory.
         if (archives.isEmpty() && javaDependencyJars.isEmpty() && javaClassDirectories.isEmpty()) {
             if (requireBuild) {
@@ -195,7 +184,7 @@ public final class JavaScannerService extends ScannerService {
                         null,
                         new JavaDetectionCollectionRule(findings, projectDirectory.toPath()));
 
-        // Scan each indexed module and report its progress.
+        // Scan the selected sources one module at a time.
         long scanTimeStart = System.currentTimeMillis();
         int counter = 1;
         int numberOfScannedLines = 0;
@@ -207,14 +196,11 @@ public final class JavaScannerService extends ScannerService {
             numberOfScannedFiles += project.files().size();
             numberOfScannedLines += project.files().stream().mapToInt(InputFile::lines).sum();
 
-            final String projectStr =
-                    project.identifier() + " (" + counter + "/" + index.size() + ")";
-            if (this.progressDispatcher != null) {
-                this.progressDispatcher.send(
-                        new ProgressMessage(
-                                ProgressMessageType.LABEL, "Scanning java project " + projectStr));
-            }
-            LOGGER.info("Scanning java project {}", projectStr);
+            LOGGER.info(
+                    "Scanning java project {} ({}/{})",
+                    project.identifier(),
+                    counter,
+                    index.size());
             javaFrontend.scan(project.files(), List.of(), List.of());
             counter++;
         }

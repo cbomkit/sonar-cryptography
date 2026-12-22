@@ -28,7 +28,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
-import org.pqca.errors.ClientDisconnected;
 
 /** Recognizes paths without starting a scanner and creates one scanner per scan. */
 record PathLanguageAdapter(
@@ -56,14 +55,10 @@ record PathLanguageAdapter(
         if (!checkoutRoot.isAbsolute()) {
             throw new IllegalArgumentException("Expected an absolute path: " + checkoutRoot);
         }
+
+        // Keep the rule selection local to this scan.
         ScannerService scanner = scannerFactory.apply(checkoutRoot.toFile());
         scanner.setLibraries(libraries);
-
-        // Without a progress dispatcher, nothing in the scan can disconnect.
-        try {
-            return scanner.scan(modules, collector);
-        } catch (ClientDisconnected impossible) {
-            throw new IllegalStateException(impossible);
-        }
+        return scanner.scan(modules, collector);
     }
 }

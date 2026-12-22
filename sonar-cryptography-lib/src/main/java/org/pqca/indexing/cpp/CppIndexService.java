@@ -24,7 +24,6 @@ import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
 import org.pqca.indexing.IndexingService;
-import org.pqca.progress.IProgressDispatcher;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
 import org.pqca.scanning.cpp.CppFiles;
@@ -38,12 +37,7 @@ import org.pqca.scanning.cpp.CppFiles;
 @Deprecated(since = "2.1.0")
 public final class CppIndexService extends IndexingService {
     public CppIndexService(@Nonnull File baseDirectory) {
-        this(null, baseDirectory);
-    }
-
-    public CppIndexService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, new CppFiles(), "C/C++");
+        super(baseDirectory, new CppFiles(), "C/C++");
         setExcludePatterns(null);
     }
 

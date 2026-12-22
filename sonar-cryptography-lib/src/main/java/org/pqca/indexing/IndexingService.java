@@ -29,10 +29,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Pattern;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.IProgressDispatcher;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.LanguageAdapter;
 import org.pqca.scanning.LanguageFiles;
 import org.pqca.scanning.SourceModule;
@@ -51,7 +47,6 @@ import org.slf4j.LoggerFactory;
 public abstract class IndexingService {
     private static final Logger LOGGER = LoggerFactory.getLogger(IndexingService.class);
 
-    @Nullable private final IProgressDispatcher progressDispatcher;
     @Nonnull private final LanguageFiles languageFiles;
     @Nonnull private final String languageName;
     @Nonnull protected File baseDirectory;
@@ -60,14 +55,12 @@ public abstract class IndexingService {
     private List<Pattern> excludePatterns = List.of();
 
     /**
-     * @param languageName names the files in progress messages, e.g. {@code .java} or {@code C/C++}
+     * @param languageName identifies files in the log, e.g. {@code .java} or {@code C/C++}
      */
     protected IndexingService(
-            @Nullable IProgressDispatcher progressDispatcher,
             @Nonnull File baseDirectory,
             @Nonnull LanguageFiles languageFiles,
             @Nonnull String languageName) {
-        this.progressDispatcher = progressDispatcher;
         this.baseDirectory = baseDirectory;
         this.languageFiles = languageFiles;
         this.languageName = languageName;
@@ -82,20 +75,14 @@ public abstract class IndexingService {
      */
     @Deprecated(since = "2.1.0")
     @Nonnull
-    public List<SourceModule> index(@Nullable Path packageFolder) throws ClientDisconnected {
+    public List<SourceModule> index(@Nullable Path packageFolder) {
         // Start indexing from the requested package directory.
         if (packageFolder != null) {
             baseDirectory = baseDirectory.toPath().resolve(packageFolder).toFile();
         }
 
-        // Report the start of indexing before traversing the project.
-        if (this.progressDispatcher != null) {
-            this.progressDispatcher.send(
-                    new ProgressMessage(ProgressMessageType.LABEL, "Indexing projects ..."));
-        }
-        LOGGER.info("Indexing projects ...");
-
         // The scan root owns every source that is not inside a build module.
+        LOGGER.info("Indexing projects ...");
         final List<SourceModule> projectModules = new ArrayList<>();
         if (baseDirectory.isDirectory() && !excludeFromIndexing(baseDirectory)) {
             addProjectModuleFromDirectory(projectModules, baseDirectory);
@@ -104,8 +91,7 @@ public abstract class IndexingService {
     }
 
     private void addProjectModuleFromDirectory(
-            @Nonnull List<SourceModule> projectModules, @Nonnull File projectDirectory)
-            throws ClientDisconnected {
+            @Nonnull List<SourceModule> projectModules, @Nonnull File projectDirectory) {
         // Only a real build module can supply the build type, even at the scan root.
         if (mainBuildType == null && isModule(projectDirectory)) {
             mainBuildType = getMainBuildTypeFromModuleDirectory(projectDirectory);
@@ -117,19 +103,11 @@ public abstract class IndexingService {
         }
 
         // Publish the indexed module and its file count.
-        final String projectIdentifier = getProjectIdentifier(projectDirectory);
-        final String message =
-                "Found project module '"
-                        + projectIdentifier
-                        + "' ["
-                        + files.size()
-                        + " "
-                        + languageName
-                        + " files]";
-        if (this.progressDispatcher != null) {
-            this.progressDispatcher.send(new ProgressMessage(ProgressMessageType.LABEL, message));
-        }
-        LOGGER.info(message);
+        LOGGER.info(
+                "Found project module '{}' [{} {} files]",
+                getProjectIdentifier(projectDirectory),
+                files.size(),
+                languageName);
         projectModules.add(
                 new SourceModule(projectDirectory.toPath().toAbsolutePath().normalize(), files));
     }
@@ -137,8 +115,7 @@ public abstract class IndexingService {
     private void collectFiles(
             @Nullable File[] fileList,
             @Nonnull List<SourceModule> projectModules,
-            @Nonnull List<Path> files)
-            throws ClientDisconnected {
+            @Nonnull List<Path> files) {
         // A directory may be unreadable or disappear during indexing.
         if (fileList == null) {
             return;

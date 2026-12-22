@@ -35,10 +35,8 @@ import org.pqca.scanning.ScanResultDTO;
 
 /**
  * Writes the library's CBOMs for the PKIC profile check ({@code
- * .github/workflows/pkic-profile-check.yml}). A language test runs its scanner service on its
- * fixture in {@code src/test/files/pkic/}, with the {@link #options} CBOMkit sets before a scan;
- * this finishes the CBOM as CBOMkit does: {@link CBOM#addMetadata} adds the repository, and {@link
- * CBOM#write} serializes it.
+ * .github/workflows/pkic-profile-check.yml}). Each language scans its fixture in {@code
+ * src/test/files/pkic/} with the fixture's package URL as the subject.
  */
 public final class ProfileCheckCbom {
 
@@ -46,7 +44,6 @@ public final class ProfileCheckCbom {
     public static final Path FIXTURES = Path.of("src", "test", "files", "pkic");
 
     private static final Path OUTPUT = Path.of("target", "profile-check");
-    private static final String GIT_URL = "https://github.com/cbomkit/sonar-cryptography";
     private static final String COMMIT = "0000000000000000000000000000000000000000";
     private static final String PURL = "pkg:github/cbomkit/sonar-cryptography@" + COMMIT;
 
@@ -54,7 +51,7 @@ public final class ProfileCheckCbom {
         // utility
     }
 
-    /** The options CBOMkit sets on a scanner: the package URL of the code it scans. */
+    /** Identify the fixture by its directory within the repository. */
     @Nonnull
     public static CBOMOptions options(@Nonnull String language) throws Exception {
         return CBOMOptions.builder().subject(new PackageURL(PURL + "#" + language)).build();
@@ -66,14 +63,14 @@ public final class ProfileCheckCbom {
             @Nonnull ScanResultDTO result,
             @Nonnull String... expectedAssets)
             throws Exception {
-        // Finish the CBOM with the repository metadata CBOMkit supplies.
+        // Write the report exactly as the scanner produced it.
         CBOM cbom = result.cbom();
         assertThat(cbom).isNotNull();
-        cbom.addMetadata(GIT_URL, "main", COMMIT, language);
         Files.createDirectories(OUTPUT);
         Path file = OUTPUT.resolve("lib-" + language + ".cdx.json");
         cbom.write(file.toString());
 
+        // Check the serialized findings and the scanner's own metadata.
         Version version = CBOMOptions.DEFAULT.specVersion();
         String serialized = Files.readString(file);
         assertThat(new JsonParser().validate(serialized, version)).isEmpty();
@@ -83,5 +80,8 @@ public final class ProfileCheckCbom {
         assertThat(document.at("/metadata/component/purl").asText())
                 .isEqualTo(PURL + "#" + language);
         assertThat(document.at("/metadata/lifecycles/0/phase").asText()).isEqualTo("build");
+        assertThat(document.at("/metadata/tools/services").size()).isOne();
+        assertThat(document.at("/metadata/tools/services/0/name").asText())
+                .isEqualTo(CBOMOptions.DEFAULT.tool().name());
     }
 }

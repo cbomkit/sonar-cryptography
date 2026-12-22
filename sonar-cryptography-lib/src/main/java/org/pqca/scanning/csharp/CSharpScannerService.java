@@ -25,14 +25,9 @@ import com.ibm.plugin.CSharpAggregator;
 import com.ibm.plugin.CryptoCSharpSensor;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.Collection;
 import java.util.List;
-import org.pqca.errors.ClientDisconnected;
-import org.pqca.progress.IProgressDispatcher;
-import org.pqca.progress.ProgressMessage;
-import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.ScanResultDTO;
 import org.pqca.scanning.ScannerService;
 import org.sonar.api.batch.fs.InputFile;
@@ -42,17 +37,12 @@ public final class CSharpScannerService extends ScannerService {
     private static final Object ANALYZER_LOCK = new Object();
 
     public CSharpScannerService(@Nonnull File projectDirectory) {
-        this(null, projectDirectory);
-    }
-
-    public CSharpScannerService(
-            @Nullable IProgressDispatcher progressDispatcher, @Nonnull File projectDirectory) {
-        super(progressDispatcher, projectDirectory, new CSharpFiles());
+        super(projectDirectory, new CSharpFiles());
     }
 
     @Override
-    protected @Nonnull ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
-            throws ClientDisconnected {
+    protected @Nonnull ScanResultDTO analyze(
+            @Nonnull ScanInputs inputs, @Nonnull Findings findings) {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = CSharpAggregator.getLanguageSupport().getClass();
@@ -68,8 +58,7 @@ public final class CSharpScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
-            throws ClientDisconnected {
+            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings) {
         LOGGER.info("Start scanning {} C# projects", index.size());
 
         // Set up the check and track the indexed files and lines.
@@ -89,15 +78,8 @@ public final class CSharpScannerService extends ScannerService {
             numberOfScannedFiles += project.files().size();
             numberOfScannedLines += project.files().stream().mapToInt(InputFile::lines).sum();
 
-            final String projectStr =
-                    project.identifier() + " (" + counter + "/" + index.size() + ")";
-            if (this.progressDispatcher != null) {
-                this.progressDispatcher.send(
-                        new ProgressMessage(
-                                ProgressMessageType.LABEL, "Scanning C# project " + projectStr));
-            }
-            LOGGER.info("Scanning C# project {}", projectStr);
-
+            LOGGER.info(
+                    "Scanning C# project {} ({}/{})", project.identifier(), counter, index.size());
             final SensorContextTester sensorContext = SensorContextTester.create(projectDirectory);
             project.files().forEach(sensorContext.fileSystem()::add);
             CryptoCSharpSensor.execute(sensorContext, checks, projectDirectory.toPath());

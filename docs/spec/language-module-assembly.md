@@ -394,8 +394,10 @@ statistics, and reset work with either or both analyzers absent.
 Add a `sonar-cryptography-lib/` Maven JAR module and publish it as
 `com.ibm:sonar-cryptography-lib:${project.version}`. Move the standalone indexing
 and scanning code for Java, Python, and C# from `org.pqca:cbomkit-lib`, along with
-its shared models, progress types, errors, tests, and fixtures. Keep the public
-`org.pqca` packages and signatures for the migrated API. The
+its shared models, errors, tests, and fixtures. Keep the public `org.pqca`
+packages and signatures for the migrated API, with the following exceptions.
+The [CLI migration notes](../../sonar-cryptography-lib/README.md#migrating-progress-and-repository-metadata)
+cover the removal of client progress events and the Action's metadata helper. The
 [standalone language adapters ADR](standalone-language-adapters.md) replaces this
 decision for `ProjectModule`, `IScannerService.scan` and `IndexingService.index()`
 from 2.1.0. The `go` profile selects

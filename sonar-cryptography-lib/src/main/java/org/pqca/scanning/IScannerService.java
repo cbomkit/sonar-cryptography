@@ -24,7 +24,6 @@ import jakarta.annotation.Nonnull;
 import java.io.IOException;
 import java.util.List;
 import java.util.function.Consumer;
-import org.pqca.errors.ClientDisconnected;
 
 /**
  * Scans selected paths under the scanner's project directory. Each path must be absolute. Each
@@ -44,10 +43,9 @@ public interface IScannerService extends Consumer<List<INode>> {
      * @throws IllegalArgumentException for a relative path, a module outside the project directory
      *     or listed twice, a file outside its module or listed twice, or an unsupported name
      * @throws IOException if a selected file is not a regular file, or a source cannot be read
-     * @throws ClientDisconnected if the progress dispatcher's client has disconnected
      */
     @Nonnull
-    ScanResultDTO scan(@Nonnull List<SourceModule> modules) throws IOException, ClientDisconnected;
+    ScanResultDTO scan(@Nonnull List<SourceModule> modules) throws IOException;
 
     /**
      * Scans the modules and passes the nodes of each finding to {@code collector}, not to this
@@ -64,10 +62,9 @@ public interface IScannerService extends Consumer<List<INode>> {
      * @throws IllegalArgumentException for a relative path, a module outside the project directory
      *     or listed twice, a file outside its module or listed twice, or an unsupported name
      * @throws IOException if a selected file is not a regular file, or a source cannot be read
-     * @throws ClientDisconnected if the progress dispatcher's client has disconnected
      */
     @Nonnull
     ScanResultDTO scan(
             @Nonnull List<SourceModule> modules, @Nonnull Consumer<List<INode>> collector)
-            throws IOException, ClientDisconnected;
+            throws IOException;
 }
