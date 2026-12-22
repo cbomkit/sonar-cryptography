@@ -24,7 +24,12 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Objects;
 
-/** A module and its selected files, all absolute local paths. Use the checkout for loose files. */
+/**
+ * A module and its selected files, all absolute local paths. Use the checkout for loose files.
+ *
+ * <p>Each file must lie in {@code directory} and appear once across a scan. The scan checks this,
+ * not the constructor, so the record can be built during the caller's walk.
+ */
 public record SourceModule(@Nonnull Path directory, @Nonnull List<Path> files) {
     public SourceModule {
         Objects.requireNonNull(directory, "directory");

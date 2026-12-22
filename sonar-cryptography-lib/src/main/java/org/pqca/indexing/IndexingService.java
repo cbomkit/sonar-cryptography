@@ -22,6 +22,7 @@ package org.pqca.indexing;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -39,27 +40,37 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
+ * Walks a project, applies the language's default exclusions and groups its files by the nearest
+ * build module. The walk skips {@code .git} and unreadable files. It follows symbolic links, which
+ * can lead outside the project; walk the checkout yourself to choose which links to follow.
+ *
  * @deprecated Use {@link LanguageAdapter#bundled()} to discover scanners and supply files from a
  *     single checkout walk. The caller applies exclusions and groups files by module.
  */
-@Deprecated
+@Deprecated(since = "2.1.0")
 public abstract class IndexingService {
     private static final Logger LOGGER = LoggerFactory.getLogger(IndexingService.class);
 
     @Nullable private final IProgressDispatcher progressDispatcher;
     @Nonnull private final LanguageFiles languageFiles;
+    @Nonnull private final String languageName;
     @Nonnull protected File baseDirectory;
     @Nullable private IBuildType mainBuildType;
 
     private List<Pattern> excludePatterns = List.of();
 
+    /**
+     * @param languageName names the files in progress messages, e.g. {@code .java} or {@code C/C++}
+     */
     protected IndexingService(
             @Nullable IProgressDispatcher progressDispatcher,
             @Nonnull File baseDirectory,
-            @Nonnull LanguageFiles languageFiles) {
+            @Nonnull LanguageFiles languageFiles,
+            @Nonnull String languageName) {
         this.progressDispatcher = progressDispatcher;
         this.baseDirectory = baseDirectory;
         this.languageFiles = languageFiles;
+        this.languageName = languageName;
     }
 
     public void setExcludePatterns(@Nonnull List<String> excludePatterns) {
@@ -69,7 +80,7 @@ public abstract class IndexingService {
     /**
      * @deprecated Pass the selected modules and files to {@link LanguageAdapter#scan} instead.
      */
-    @Deprecated
+    @Deprecated(since = "2.1.0")
     @Nonnull
     public List<SourceModule> index(@Nullable Path packageFolder) throws ClientDisconnected {
         // Start indexing from the requested package directory.
@@ -108,7 +119,13 @@ public abstract class IndexingService {
         // Publish the indexed module and its file count.
         final String projectIdentifier = getProjectIdentifier(projectDirectory);
         final String message =
-                "Found project module '" + projectIdentifier + "' [" + files.size() + " files]";
+                "Found project module '"
+                        + projectIdentifier
+                        + "' ["
+                        + files.size()
+                        + " "
+                        + languageName
+                        + " files]";
         if (this.progressDispatcher != null) {
             this.progressDispatcher.send(new ProgressMessage(ProgressMessageType.LABEL, message));
         }
@@ -142,9 +159,16 @@ public abstract class IndexingService {
                 continue;
             }
 
-            // Leave all file reads and analyzer input construction to the scanner.
-            if (languageFiles.isInputFile(file) && !excludeFromIndexing(file) && file.isFile()) {
+            // Leave file reads to the scanner, but skip files it could not read.
+            if (!languageFiles.isInput(file.getName())
+                    || excludeFromIndexing(file)
+                    || !file.isFile()) {
+                continue;
+            }
+            if (Files.isReadable(file.toPath())) {
                 files.add(file.toPath().toAbsolutePath().normalize());
+            } else {
+                LOGGER.warn("Skipping unreadable file {}", file);
             }
         }
     }
@@ -165,7 +189,7 @@ public abstract class IndexingService {
     }
 
     public boolean isModule(@Nonnull File directory) {
-        return languageFiles.isModule(directory);
+        return languageFiles.isModule(directory.toPath());
     }
 
     @Nullable public abstract IBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory);

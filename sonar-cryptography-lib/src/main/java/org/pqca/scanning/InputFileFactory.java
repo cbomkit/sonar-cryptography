@@ -32,6 +32,9 @@ import java.nio.file.Files;
 import org.sonar.api.batch.fs.InputFile;
 
 final class InputFileFactory {
+    /** U+FEFF, written as a code point because the style rules forbid unicode escapes. */
+    private static final char BYTE_ORDER_MARK = 0xFEFF;
+
     private InputFileFactory() {}
 
     @Nonnull
@@ -45,6 +48,11 @@ final class InputFileFactory {
         } catch (MalformedInputException malformed) {
             encoding = ISO_8859_1;
             contents = Files.readString(file.toPath(), encoding);
+        }
+
+        // Drop a UTF-8 byte order mark like SonarQube's own file reading, so offsets match.
+        if (encoding == UTF_8 && !contents.isEmpty() && contents.charAt(0) == BYTE_ORDER_MARK) {
+            contents = contents.substring(1);
         }
 
         // Key inputs relative to the checkout so two modules' src/Hash.java stay distinct.

@@ -27,12 +27,13 @@ import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.go.GoFiles;
 
 /**
  * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#GO} to scan selected
  *     files.
  */
-@Deprecated
+@Deprecated(since = "2.1.0")
 public final class GoIndexService extends IndexingService {
     public GoIndexService(@Nonnull File baseDirectory) {
         this(null, baseDirectory);
@@ -40,7 +41,7 @@ public final class GoIndexService extends IndexingService {
 
     public GoIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, new GoFiles());
+        super(progressDispatcher, baseDirectory, new GoFiles(), ".go");
         setExcludePatterns(null);
     }
 
@@ -52,6 +53,19 @@ public final class GoIndexService extends IndexingService {
 
     @Override
     @Nullable public GoBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
-        return GoFiles.buildType(directory);
+        // Prefer the Go module marker in repositories with more than one build system.
+        if (new File(directory, "go.mod").isFile()) {
+            return GoBuildType.GO;
+        }
+
+        // Retain support for Go sources inside Maven and Gradle project roots.
+        if (new File(directory, "pom.xml").isFile()) {
+            return GoBuildType.MAVEN;
+        }
+        if (new File(directory, "build.gradle").isFile()
+                || new File(directory, "build.gradle.kts").isFile()) {
+            return GoBuildType.GRADLE;
+        }
+        return null;
     }
 }

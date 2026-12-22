@@ -20,6 +20,7 @@
 package org.pqca.scanning;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -29,11 +30,12 @@ import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.function.Consumer;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Component.Type;
@@ -48,6 +50,7 @@ import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.pqca.errors.ClientDisconnected;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 
@@ -177,11 +180,163 @@ public class ScannerServiceTest {
                 .isInstanceOf(IllegalStateException.class);
     }
 
+    @Test
+    void stopsAtTheNextModuleAndRethrowsTheCollectorFailureAfterCleanup(@TempDir Path root)
+            throws Exception {
+        // Each module delivers two findings, so a single delivery shows the scan stopped early.
+        List<String> analyzed = new ArrayList<>();
+        boolean[] cleanedUp = {false};
+        ScannerService scanner = analyzer(root, analyzed, cleanedUp, null);
+        var failure = new IllegalStateException("collector closed");
+        List<List<INode>> delivered = new ArrayList<>();
+
+        // The first failure is the caller's own exception, not a wrapper.
+        assertThatThrownBy(() ->
+                        scanner.scan(
+                                twoModules(root),
+                                nodes -> {
+                                    delivered.add(nodes);
+                                    throw failure;
+                                }))
+                .isSameAs(failure)
+                .hasNoSuppressedExceptions();
+        assertThat(delivered).hasSize(1);
+        assertThat(analyzed).containsExactly("first");
+        assertThat(cleanedUp[0]).isTrue();
+    }
+
+    @Test
+    void keepsALaterAnalyzerFailureWithTheCollectorFailure(@TempDir Path root) throws Exception {
+        // The analyzer itself fails after the collector has, e.g. when progress disconnects.
+        for (Throwable later :
+                List.of(
+                        new IllegalArgumentException("analyzer failed"),
+                        new ClientDisconnected("progress closed"))) {
+            ScannerService scanner = analyzer(root, new ArrayList<>(), new boolean[1], later);
+            var failure = new IllegalStateException("collector closed");
+            assertThatThrownBy(() ->
+                            scanner.scan(
+                                    twoModules(root),
+                                    nodes -> {
+                                        throw failure;
+                                    }))
+                    .isSameAs(failure)
+                    .hasSuppressedException(later);
+
+            // Without a collector failure, the analyzer's own exception reaches the caller as is.
+            assertThatThrownBy(() -> scanner.scan(twoModules(root), nodes -> {})).isSameAs(later);
+        }
+    }
+
+    @Test
+    void keepsTheCollectorFailureWhenTheAnalyzerRunsOutOfMemory(@TempDir Path root)
+            throws Exception {
+        var error = new OutOfMemoryError("analyzer");
+        ScannerService scanner = analyzer(root, new ArrayList<>(), new boolean[1], error);
+        var failure = new IllegalStateException("collector closed");
+        assertThatThrownBy(() ->
+                        scanner.scan(
+                                twoModules(root),
+                                nodes -> {
+                                    throw failure;
+                                }))
+                .isSameAs(error)
+                .hasSuppressedException(failure);
+    }
+
+    @Test
+    void rejectsAModuleListedTwice(@TempDir Path root) throws Exception {
+        // Two entries for one directory would give the analyzer two contexts for one package.
+        Path a = Files.createFile(root.resolve("a.test"));
+        Path b = Files.createFile(root.resolve("b.test"));
+        List<String> analyzed = new ArrayList<>();
+        ScannerService scanner = analyzer(root, analyzed, new boolean[1], null);
+        assertThatIllegalArgumentException()
+                .isThrownBy(() ->
+                        scanner.scan(
+                                List.of(
+                                        new SourceModule(root, List.of(a)),
+                                        new SourceModule(root.resolve("."), List.of(b))),
+                                nodes -> {}))
+                .withMessageContaining("Duplicate module");
+        assertThat(analyzed).isEmpty();
+    }
+
+    @Test
+    void handsAnalyzersReadOnlyInputs(@TempDir Path root) throws Exception {
+        // Subclasses receive the prepared selection but cannot change it.
+        Path file = Files.createFile(root.resolve("a.test"));
+        List<ScannerService.ScanInputs> received = new ArrayList<>();
+        var files = new LanguageFiles("test", name -> name.endsWith(".test")) {};
+        new ScannerService(null, root.toFile(), files) {
+            @Override
+            protected ScanResultDTO analyze(ScanInputs inputs, Findings findings) {
+                received.add(inputs);
+                return new ScanResultDTO(0, 0, 0, 0, null);
+            }
+        }.scan(List.of(new SourceModule(root, List.of(file))), nodes -> {});
+
+        ScannerService.ScanInputs inputs = received.getFirst();
+        assertThatThrownBy(() -> inputs.modules().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> inputs.archives().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+        assertThatThrownBy(() -> inputs.modules().getFirst().files().clear())
+                .isInstanceOf(UnsupportedOperationException.class);
+    }
+
+    private static List<SourceModule> twoModules(Path root) throws IOException {
+        List<SourceModule> modules = new ArrayList<>();
+        for (String name : List.of("first", "second")) {
+            Path directory = Files.createDirectories(root.resolve(name));
+            Path file = directory.resolve("a.test");
+            if (!Files.exists(file)) {
+                Files.createFile(file);
+            }
+            modules.add(new SourceModule(directory, List.of(file)));
+        }
+        return modules;
+    }
+
+    /** Delivers two findings per module and records each module it starts. */
+    private static ScannerService analyzer(
+            Path root, List<String> analyzed, boolean[] cleanedUp, Throwable failAtEnd) {
+        var files = new LanguageFiles("test", name -> name.endsWith(".test")) {};
+        return new ScannerService(null, root.toFile(), files) {
+            @Override
+            protected ScanResultDTO analyze(ScanInputs inputs, Findings findings)
+                    throws ClientDisconnected {
+                try {
+                    for (ModuleInputs module : inputs.modules()) {
+                        if (findings.collectorFailed()) {
+                            break;
+                        }
+                        analyzed.add(module.identifier());
+                        findings.accept(List.of(new RSA(new DetectionLocation("a", 1, 0))));
+                        findings.accept(List.of(new RSA(new DetectionLocation("b", 1, 0))));
+                    }
+                    if (failAtEnd instanceof ClientDisconnected disconnected) {
+                        throw disconnected;
+                    }
+                    if (failAtEnd instanceof RuntimeException runtime) {
+                        throw runtime;
+                    }
+                    if (failAtEnd instanceof Error error) {
+                        throw error;
+                    }
+                    return new ScanResultDTO(0, 0, 0, 0, null);
+                } finally {
+                    cleanedUp[0] = true;
+                }
+            }
+        };
+    }
+
     private static ScannerService scanner(IProgressDispatcher progress, File directory) {
         var files = new LanguageFiles("test", name -> name.endsWith(".test")) {};
         return new ScannerService(progress, directory, files) {
             @Override
-            protected ScanResultDTO analyze(ScanInputs inputs, Consumer<List<INode>> findings) {
+            protected ScanResultDTO analyze(ScanInputs inputs, Findings findings) {
                 return new ScanResultDTO(0, 0, 0, 0, null);
             }
         };

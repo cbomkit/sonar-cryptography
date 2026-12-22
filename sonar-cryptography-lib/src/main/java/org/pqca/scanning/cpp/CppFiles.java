@@ -17,17 +17,16 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing.cpp;
+package org.pqca.scanning.cpp;
 
 import com.ibm.plugin.CxxScannerRuleDefinition;
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
-import java.io.File;
-import java.util.List;
+import java.nio.file.Path;
 import java.util.Locale;
 import java.util.Set;
 import org.pqca.scanning.LanguageFiles;
 
+/** C and C++ sources and headers, matched by extension in any letter case. */
 public final class CppFiles extends LanguageFiles {
     private static final Set<String> EXTENSIONS =
             Set.of(
@@ -38,28 +37,14 @@ public final class CppFiles extends LanguageFiles {
         super(CxxScannerRuleDefinition.LANGUAGE_KEY, CppFiles::hasCppExtension);
     }
 
-    private static boolean hasCppExtension(String name) {
+    private static boolean hasCppExtension(@Nonnull String name) {
         int dot = name.lastIndexOf('.');
         return dot >= 0 && EXTENSIONS.contains(name.substring(dot + 1).toLowerCase(Locale.ROOT));
     }
 
+    /** CMake and Make projects, checked by their standard file names. */
     @Override
-    public boolean isModule(@Nonnull File directory) {
-        return buildType(directory) != null;
-    }
-
-    @Nullable static CppBuildType buildType(@Nonnull File directory) {
-        // CMake projects can also contain generated Makefiles.
-        if (new File(directory, "CMakeLists.txt").isFile()) {
-            return CppBuildType.CMAKE;
-        }
-
-        // Check the standard Makefile names without listing the directory.
-        for (String name : List.of("GNUmakefile", "makefile", "Makefile")) {
-            if (new File(directory, name).isFile()) {
-                return CppBuildType.MAKE;
-            }
-        }
-        return null;
+    public boolean isModule(@Nonnull Path directory) {
+        return hasFile(directory, "CMakeLists.txt", "GNUmakefile", "makefile", "Makefile");
     }
 }

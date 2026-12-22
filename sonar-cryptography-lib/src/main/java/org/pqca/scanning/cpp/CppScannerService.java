@@ -20,15 +20,12 @@
 package org.pqca.scanning.cpp;
 
 import com.ibm.engine.rule.version.LibrarySelections;
-import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CxxAggregator;
 import jakarta.annotation.Nonnull;
 import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.cpp.CppFiles;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -52,8 +49,7 @@ public final class CppScannerService extends ScannerService {
 
     @Override
     @Nonnull
-    protected ScanResultDTO analyze(
-            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
+    protected ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
             throws ClientDisconnected {
         // Both the sonar-cxx preprocessor and the detection engine share state between scans.
         synchronized (ANALYZER_LOCK) {
@@ -70,12 +66,13 @@ public final class CppScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ModuleInputs> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
             throws ClientDisconnected {
         long started = System.currentTimeMillis();
         int lines = 0;
         int files = 0;
-        for (int i = 0; i < index.size(); i++) {
+        for (int i = 0; i < index.size() && !findings.collectorFailed(); i++) {
+            // Report the module before its first finding.
             ModuleInputs module = index.get(i);
             List<InputFile> sources = module.files();
             String name = module.identifier().isEmpty() ? "." : module.identifier();
@@ -86,6 +83,7 @@ public final class CppScannerService extends ScannerService {
                 progressDispatcher.send(new ProgressMessage(ProgressMessageType.LABEL, message));
             }
 
+            // Resolve includes relative to the module and report evidence relative to the root.
             var config = new CxxSquidConfiguration(module.directory().toString());
             var check = new CppDetectionCollectionRule(findings, projectDirectory.toPath());
             CxxAstScanner.create(config, check).scanInputFiles(sources);

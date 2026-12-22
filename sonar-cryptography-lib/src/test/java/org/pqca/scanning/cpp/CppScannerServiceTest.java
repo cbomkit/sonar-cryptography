@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.plugin.CxxAggregator;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -97,9 +98,12 @@ class CppScannerServiceTest {
     }
 
     @Test
-    void propagatesCollectorFailures() throws ClientDisconnected {
-        var scanner = new CppScannerService(ROOT);
+    void stopsAtTheNextModuleWhenTheCollectorFails() throws ClientDisconnected {
+        // The indexer finds two modules. A failing collector stops the scan after the first.
+        List<ProgressMessage> progress = new ArrayList<>();
+        var scanner = new CppScannerService(progress::add, ROOT);
         var modules = new CppIndexService(ROOT).index(Path.of("cpp"));
+        assertThat(modules).hasSize(2);
         var failure = new IllegalStateException("collector closed");
         assertThatThrownBy(() ->
                         scanner.scan(
@@ -108,6 +112,14 @@ class CppScannerServiceTest {
                                     throw failure;
                                 }))
                 .isSameAs(failure);
+
+        // The second module never starts, and the analyzer has released its state.
+        assertThat(progress)
+                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
+                .extracting(ProgressMessage::message)
+                .anyMatch(message -> message.contains("(1/2)"))
+                .noneMatch(message -> message.contains("(2/2)"));
+        assertThat(CxxAggregator.getDetectedNodes()).isEmpty();
     }
 
     @Test

@@ -17,33 +17,22 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing.python;
+package org.pqca.scanning.csharp;
 
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
-import java.io.File;
+import java.nio.file.Path;
 import org.pqca.scanning.LanguageFiles;
 
-public final class PythonFiles extends LanguageFiles {
-    public PythonFiles() {
-        super("python", name -> name.endsWith(".py"));
+/** C# sources. */
+public final class CSharpFiles extends LanguageFiles {
+    public CSharpFiles() {
+        super("cs", name -> name.endsWith(".cs"));
     }
 
+    /** A project directory holds a project file named after the directory. */
     @Override
-    public boolean isModule(@Nonnull File directory) {
-        return buildType(directory) != null;
-    }
-
-    @Nullable static PythonBuildType buildType(@Nonnull File directory) {
-        // Prefer modern project metadata when both forms are present.
-        if (new File(directory, "pyproject.toml").isFile()) {
-            return PythonBuildType.TOML;
-        }
-
-        // Older setuptools projects can use either setup file.
-        if (new File(directory, "setup.cfg").isFile() || new File(directory, "setup.py").isFile()) {
-            return PythonBuildType.SETUP;
-        }
-        return null;
+    public boolean isModule(@Nonnull Path directory) {
+        Path name = directory.getFileName();
+        return name != null && hasFile(directory, name + ".csproj");
     }
 }

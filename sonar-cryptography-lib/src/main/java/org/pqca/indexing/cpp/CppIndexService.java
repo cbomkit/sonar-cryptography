@@ -27,6 +27,7 @@ import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.cpp.CppFiles;
 
 /**
  * Indexes C and C++ sources and headers, including those outside a build module.
@@ -34,7 +35,7 @@ import org.pqca.scanning.LanguageAdapter;
  * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#CPP} to scan selected
  *     files.
  */
-@Deprecated
+@Deprecated(since = "2.1.0")
 public final class CppIndexService extends IndexingService {
     public CppIndexService(@Nonnull File baseDirectory) {
         this(null, baseDirectory);
@@ -42,7 +43,7 @@ public final class CppIndexService extends IndexingService {
 
     public CppIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, new CppFiles());
+        super(progressDispatcher, baseDirectory, new CppFiles(), "C/C++");
         setExcludePatterns(null);
     }
 
@@ -54,6 +55,17 @@ public final class CppIndexService extends IndexingService {
 
     @Override
     @Nullable public CppBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
-        return CppFiles.buildType(directory);
+        // CMake projects can also contain generated Makefiles.
+        if (new File(directory, "CMakeLists.txt").isFile()) {
+            return CppBuildType.CMAKE;
+        }
+
+        // Check the standard Makefile names without listing the directory.
+        for (String name : List.of("GNUmakefile", "makefile", "Makefile")) {
+            if (new File(directory, name).isFile()) {
+                return CppBuildType.MAKE;
+            }
+        }
+        return null;
     }
 }

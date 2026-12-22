@@ -36,12 +36,14 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import org.cyclonedx.model.Bom;
 import org.cyclonedx.model.Component;
@@ -55,6 +57,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.sonar.api.batch.fs.InputFile;
 
+/**
+ * Validates and decodes the selected files, then runs one language's analyzer over them. The
+ * protected members serve this library's language scanners; other subclasses are not supported and
+ * may break between releases.
+ */
 public abstract class ScannerService implements IScannerService {
     protected static final Logger LOGGER = LoggerFactory.getLogger(ScannerService.class);
     private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -166,12 +173,54 @@ public abstract class ScannerService implements IScannerService {
                 });
     }
 
-    /** Analyzer inputs exist only for the duration of one scan. */
-    protected record ModuleInputs(String identifier, Path directory, List<InputFile> files) {}
+    /** One module's decoded inputs, which exist only for the duration of one scan. */
+    protected record ModuleInputs(
+            @Nonnull String identifier, @Nonnull Path directory, @Nonnull List<InputFile> files) {
+        public ModuleInputs {
+            files = List.copyOf(files);
+        }
+    }
 
-    protected record ScanInputs(List<ModuleInputs> modules, Set<File> archives) {}
+    /** A scan's decoded text inputs by module, and the archives selected across all modules. */
+    protected record ScanInputs(@Nonnull List<ModuleInputs> modules, @Nonnull Set<File> archives) {
+        public ScanInputs {
+            modules = List.copyOf(modules);
+            archives = Collections.unmodifiableSet(new LinkedHashSet<>(archives));
+        }
+    }
 
-    private ScanResultDTO runScan(List<SourceModule> modules, Consumer<List<INode>> collector)
+    /**
+     * Passes an analyzer's findings to the scan's collector. Some analyzers catch exceptions from
+     * their rules, so this keeps the collector's first failure for the scanner to rethrow.
+     */
+    protected static final class Findings implements Consumer<List<INode>> {
+        @Nonnull private final Consumer<List<INode>> collector;
+        @Nonnull private final AtomicReference<RuntimeException> failure = new AtomicReference<>();
+
+        private Findings(@Nonnull Consumer<List<INode>> collector) {
+            this.collector = collector;
+        }
+
+        @Override
+        public void accept(@Nonnull List<INode> nodes) {
+            if (failure.get() == null) {
+                try {
+                    collector.accept(nodes);
+                } catch (RuntimeException e) {
+                    failure.compareAndSet(null, e);
+                }
+            }
+        }
+
+        /** Analyzers check this before each module and stop once the collector has failed. */
+        public boolean collectorFailed() {
+            return failure.get() != null;
+        }
+    }
+
+    @Nonnull
+    private ScanResultDTO runScan(
+            @Nonnull List<SourceModule> modules, @Nonnull Consumer<List<INode>> collector)
             throws IOException, ClientDisconnected {
         // Read the complete selection before any analyzer can publish a finding.
         ScanInputs inputs = prepare(modules);
@@ -180,27 +229,40 @@ public abstract class ScannerService implements IScannerService {
             return new ScanResultDTO(now, now, 0, 0, null);
         }
 
-        // Some analyzers catch rule exceptions. Surface a failed collector after analyzer cleanup.
-        var forwarding = new ForwardingCollector(collector);
+        // A failed collector comes first, since a later analyzer failure may follow from it.
+        Findings findings = new Findings(collector);
         ScanResultDTO result;
         try {
-            result = analyze(inputs, forwarding);
+            result = analyze(inputs, findings);
         } catch (ClientDisconnected | RuntimeException laterFailure) {
-            if (forwarding.failure == null || forwarding.failure == laterFailure) {
+            RuntimeException failure = findings.failure.get();
+            if (failure == null || failure == laterFailure) {
                 throw laterFailure;
             }
-            forwarding.failure.addSuppressed(laterFailure);
-            throw forwarding.failure;
+            failure.addSuppressed(laterFailure);
+            throw failure;
+        } catch (Error error) {
+            // Keep the collector's failure visible when the analyzer cannot continue at all.
+            RuntimeException failure = findings.failure.get();
+            if (failure != null) {
+                error.addSuppressed(failure);
+            }
+            throw error;
         }
-        if (forwarding.failure != null) {
-            throw forwarding.failure;
+
+        // Surface the collector's failure only after the analyzer has cleaned up.
+        RuntimeException failure = findings.failure.get();
+        if (failure != null) {
+            throw failure;
         }
         return result;
     }
 
-    private ScanInputs prepare(List<SourceModule> modules) throws IOException {
+    @Nonnull
+    private ScanInputs prepare(@Nonnull List<SourceModule> modules) throws IOException {
         // Check duplicates across the whole scan and share the selected archives across modules.
         Path root = projectDirectory.toPath();
+        Set<Path> directories = new HashSet<>();
         Set<Path> seen = new HashSet<>();
         Set<File> archives = new LinkedHashSet<>();
         List<ModuleInputs> projects = new ArrayList<>();
@@ -211,17 +273,23 @@ public abstract class ScannerService implements IScannerService {
             if (!directory.startsWith(root)) {
                 throw new IllegalArgumentException("Module outside checkout: " + directory);
             }
+            if (!directories.add(directory)) {
+                throw new IllegalArgumentException("Duplicate module: " + directory);
+            }
 
             // Text files stay in their module. Archives belong to the scan's classpath.
             List<InputFile> inputs = new ArrayList<>();
             for (Path path : module.files()) {
-                File file = selectedFile(directory, path, seen);
-                if (languageFiles.isArchive(file)) {
-                    archives.add(file);
+                Path file = selectedFile(directory, path, seen);
+                String name = file.getFileName().toString();
+                if (languageFiles.isArchive(name)) {
+                    archives.add(file.toFile());
                 } else {
                     inputs.add(
                             InputFileFactory.create(
-                                    projectDirectory, file, languageFiles.languageKey(file)));
+                                    projectDirectory,
+                                    file.toFile(),
+                                    languageFiles.languageKey(name)));
                 }
             }
             if (!inputs.isEmpty()) {
@@ -232,7 +300,9 @@ public abstract class ScannerService implements IScannerService {
         return new ScanInputs(projects, archives);
     }
 
-    private File selectedFile(Path directory, Path path, Set<Path> seen) throws IOException {
+    @Nonnull
+    private Path selectedFile(@Nonnull Path directory, @Nonnull Path path, @Nonnull Set<Path> seen)
+            throws IOException {
         // Compare normalized path segments, including for files repeated in another module.
         Path file = absolute(path);
         if (!file.startsWith(directory) || file.equals(directory)) {
@@ -242,53 +312,33 @@ public abstract class ScannerService implements IScannerService {
             throw new IllegalArgumentException("Duplicate file: " + file);
         }
 
-        // Reject unsupported names or inputs that disappeared after the caller's walk.
-        File input = file.toFile();
-        if (!languageFiles.accepts(input)) {
+        // Reject unsupported names, and inputs that are no longer regular files after the walk.
+        if (!languageFiles.accepts(file)) {
             throw new IllegalArgumentException("Unsupported file: " + file);
         }
-        if (!Files.isRegularFile(file) || !Files.isReadable(file)) {
-            throw new IOException("Expected a readable regular file: " + file);
+        if (!Files.isRegularFile(file)) {
+            throw new IOException("Expected a regular file: " + file);
         }
-        return input;
+        return file;
     }
 
-    private static Path absolute(Path path) {
+    @Nonnull
+    private static Path absolute(@Nonnull Path path) {
         if (!path.isAbsolute()) {
             throw new IllegalArgumentException("Expected an absolute path: " + path);
         }
         return path.normalize();
     }
 
-    private static final class ForwardingCollector implements Consumer<List<INode>> {
-        private final Consumer<List<INode>> collector;
-        @Nullable private RuntimeException failure;
-
-        private ForwardingCollector(Consumer<List<INode>> collector) {
-            this.collector = collector;
-        }
-
-        @Override
-        public void accept(List<INode> nodes) {
-            if (failure == null) {
-                try {
-                    collector.accept(nodes);
-                } catch (RuntimeException e) {
-                    failure = e;
-                }
-            }
-        }
-    }
-
     /**
      * Runs the language's analyzer over the modules and passes the nodes of each finding to {@code
-     * findings}.
+     * findings}. Implementations stop before the next module once {@link
+     * Findings#collectorFailed()} is true.
      *
      * @return the scan's timing and source counts, without a CBOM
      */
     @Nonnull
-    protected abstract ScanResultDTO analyze(
-            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
+    protected abstract ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
             throws ClientDisconnected;
 
     @Override

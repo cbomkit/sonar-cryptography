@@ -592,6 +592,7 @@ single module, including its tests:
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Set;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
 import org.pqca.scanning.SourceModule;
@@ -599,12 +600,24 @@ import org.pqca.scanning.cpp.CppScannerService;
 
 class ScanCpp {
     public static void main(String[] args) throws Exception {
-        // Select C/C++ sources and headers in one walk.
+        // Select C/C++ sources and headers in one walk. Skip Git metadata and build output,
+        // such as CMake's compiler checks and downloaded dependencies.
         var root = Path.of(args[0]).toAbsolutePath().normalize();
         var cpp = LanguageAdapter.bundled().get(Language.CPP);
+        var skipped = Set.of(".git", "build", "CMakeFiles");
         SourceModule module;
         try (var files = Files.find(root, Integer.MAX_VALUE, (path, attrs) -> attrs.isRegularFile())) {
-            module = new SourceModule(root, files.filter(cpp::accepts).toList());
+            var selected = files
+                    .filter(path -> {
+                        for (Path part : root.relativize(path)) {
+                            if (skipped.contains(part.toString())) {
+                                return false;
+                            }
+                        }
+                        return cpp.accepts(path);
+                    })
+                    .toList();
+            module = new SourceModule(root, selected);
         }
 
         // Scan only the selected files and write their inventory.
@@ -614,10 +627,11 @@ class ScanCpp {
 }
 ```
 
-No compilation is required. To limit the rules to a particular OpenSSL release,
-call `scanner.setLibraries("openssl@3.0")` before scanning. For a checkout with
-multiple modules, `cpp.isModule(directory)` checks for `CMakeLists.txt` and
-Makefiles. See the [library example](sonar-cryptography-lib/README.md#scan-files-from-one-checkout-walk)
+No compilation is required. The walk includes tests; drop them from `selected`
+if you want them out of the inventory. To limit the rules to a particular
+OpenSSL release, call `scanner.setLibraries("openssl@3.0")` before scanning.
+For a checkout with multiple modules, `cpp.isModule(directory)` checks for
+`CMakeLists.txt` and Makefiles. See the [library example](sonar-cryptography-lib/README.md#scan-files-from-one-checkout-walk)
 for grouping files by language and module.
 
 ## Help and troubleshooting

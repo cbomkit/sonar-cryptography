@@ -67,3 +67,44 @@ jobs:
     #     name: "CBOM"
     #     path: ${{ steps.cbom.outputs.pattern }}
     #     if-no-files-found: warn
+
+  # The default reactor leaves out the standalone library. Build each library selection the
+  # assembly script supports, so the generated adapter registry and the @RequiresLanguages
+  # exclusions compile and pass for every combination.
+  library:
+    name: library (${{ matrix.languages }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - languages: default
+            profiles: sonar-cryptography-lib
+          - languages: go
+            profiles: sonar-cryptography-lib,assemble,go
+          - languages: cpp
+            profiles: sonar-cryptography-lib,assemble,cpp
+          - languages: all
+            profiles: sonar-cryptography-lib,assemble,java,python,csharp,go,cpp
+    steps:
+    - uses: actions/checkout@v7
+    - name: Set up JDK 21
+      uses: actions/setup-java@v6
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+        cache: maven
+    # The library profile pins the analyzer versions its language modules compile against, so
+    # build them in the same reactor. A Go selection also builds the go module's redistribution
+    # JAR. Only the library's own tests run here; the build job runs the others.
+    - name: Build and test the library
+      run: >
+        mvn -B -ntp verify -P${{ matrix.profiles }} -pl sonar-cryptography-lib -am
+        -Dtest='org/pqca/**/*Test' -Dsurefire.failIfNoSpecifiedTests=false
+    - name: Check the build left the working tree clean
+      run: |
+        if ! git diff --quiet; then
+          echo "The build modified tracked files:"
+          git diff --stat
+          exit 1
+        fi

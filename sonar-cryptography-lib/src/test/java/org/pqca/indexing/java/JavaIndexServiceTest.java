@@ -21,16 +21,19 @@ package org.pqca.indexing.java;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertAll;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.pqca.errors.ClientDisconnected;
+import org.pqca.progress.ProgressMessage;
 import org.pqca.scanning.SourceModule;
 
 class JavaIndexServiceTest {
@@ -123,6 +126,31 @@ class JavaIndexServiceTest {
                 .flatExtracting(SourceModule::files)
                 .containsExactlyInAnyOrder(
                         root.resolve("first/src/Hash.java"), root.resolve("second/src/Hash.java"));
+    }
+
+    @Test
+    void skipsUnreadableFilesAndNamesTheLanguageInProgress(@TempDir Path root)
+            throws IOException, ClientDisconnected {
+        // A permission change would not stop the owner from reading on every platform.
+        Path readable = Files.createFile(root.resolve("Readable.java"));
+        Path unreadable = Files.createFile(root.resolve("Unreadable.java"));
+        assumeTrue(unreadable.toFile().setReadable(false) && !Files.isReadable(unreadable));
+        try {
+            List<ProgressMessage> progress = new ArrayList<>();
+            List<SourceModule> modules =
+                    new JavaIndexService(progress::add, root.toFile()).index(null);
+
+            // The scan that follows the walk would otherwise fail on the unreadable file.
+            assertThat(modules)
+                    .singleElement()
+                    .extracting(SourceModule::files)
+                    .isEqualTo(List.of(readable));
+            assertThat(progress)
+                    .extracting(ProgressMessage::message)
+                    .contains("Found project module '' [1 .java files]");
+        } finally {
+            unreadable.toFile().setReadable(true);
+        }
     }
 
     @Test

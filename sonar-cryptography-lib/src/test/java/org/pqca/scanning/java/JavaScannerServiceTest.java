@@ -30,13 +30,16 @@ import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.JavaAggregator;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.jar.JarOutputStream;
 import org.cyclonedx.model.Component;
 import org.cyclonedx.model.Property;
 import org.cyclonedx.model.Service;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pqca.errors.ClientDisconnected;
 import org.pqca.indexing.java.JavaIndexService;
 import org.pqca.progress.ProgressMessage;
@@ -121,22 +124,15 @@ class JavaScannerServiceTest {
     }
 
     @Test
-    void preservesTheCollectorFailureIfProgressReportingAlsoFails() throws Exception {
-        // The second module's progress event fails after the first module delivered a finding.
+    void stopsBeforeTheNextModuleWhenTheCollectorFails() throws Exception {
+        // The checkout has two Java modules, each with one finding.
         Path root = Path.of("src/test/files/checkout").toAbsolutePath();
         var modules = new JavaIndexService(root.toFile()).index(null);
-        var disconnected = new ClientDisconnected("progress closed");
-        var scanner =
-                new JavaScannerService(
-                        message -> {
-                            if (message.type() == ProgressMessageType.LABEL
-                                    && message.message().contains("second")) {
-                                throw disconnected;
-                            }
-                        },
-                        root.toFile());
+        assertThat(modules).hasSize(2);
+        List<ProgressMessage> progress = new ArrayList<>();
+        var scanner = new JavaScannerService(progress::add, root.toFile());
 
-        // The caller can inspect both failures after the analyzer has released its state.
+        // The second module never starts, and the analyzer has released its state.
         var failure = new IllegalStateException("collector closed");
         assertThatThrownBy(() ->
                         scanner.scan(
@@ -144,8 +140,11 @@ class JavaScannerServiceTest {
                                 nodes -> {
                                     throw failure;
                                 }))
-                .isSameAs(failure)
-                .hasSuppressedException(disconnected);
+                .isSameAs(failure);
+        assertThat(progress)
+                .extracting(ProgressMessage::message)
+                .anyMatch(message -> message.contains("first"))
+                .noneMatch(message -> message.contains("second"));
         assertThat(JavaAggregator.getDetectedNodes()).isEmpty();
     }
 
@@ -178,6 +177,33 @@ class JavaScannerServiceTest {
         ScanResultDTO scanResult = javaScannerService.scan(projectModules);
         AssertableCBOM assertableCBOM = new AssertableCBOM(scanResult.cbom());
         assertableCBOM.hasNumberOfDetections(1);
+    }
+
+    @Test
+    void aSelectedArchiveSatisfiesRequireBuild(@TempDir Path root) throws Exception {
+        // An archive that is the only artifact counts, one SonarJava cannot use does not.
+        Path source =
+                Files.copy(
+                        Path.of("src/test/files/java/plain/JavaCrypto.java"),
+                        root.resolve("JavaCrypto.java"));
+        Path lib = Files.createDirectory(root.resolve("lib"));
+        Path archive = lib.resolve("deps.jar");
+        Path android = lib.resolve("android.jar");
+        for (Path jar : List.of(archive, android)) {
+            new JarOutputStream(Files.newOutputStream(jar)).close();
+        }
+        var scanner = new JavaScannerService(root.toFile());
+        scanner.setRequireBuild(true);
+
+        // A source without artifacts fails, with a usable archive it scans.
+        var sources = new SourceModule(root, List.of(source));
+        assertThatIllegalStateException().isThrownBy(() -> scanner.scan(List.of(sources)));
+        assertThatIllegalStateException()
+                .isThrownBy(() ->
+                        scanner.scan(List.of(sources, new SourceModule(lib, List.of(android)))));
+        var result = scanner.scan(List.of(sources, new SourceModule(lib, List.of(archive))));
+        assertThat(result.numberOfScannedFiles()).isOne();
+        new AssertableCBOM(result.cbom()).hasNumberOfDetections(1);
     }
 
     @Test

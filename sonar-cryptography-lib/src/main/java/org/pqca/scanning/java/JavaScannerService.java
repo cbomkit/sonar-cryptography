@@ -20,7 +20,6 @@
 package org.pqca.scanning.java;
 
 import com.ibm.engine.rule.version.LibrarySelections;
-import com.ibm.mapper.model.INode;
 import com.ibm.plugin.JavaAggregator;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
 import jakarta.annotation.Nonnull;
@@ -32,9 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
-import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.java.JavaFiles;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -118,6 +115,13 @@ public final class JavaScannerService extends ScannerService {
         return this.requireBuild;
     }
 
+    /**
+     * Fails a scan that has no build artifacts, instead of resolving types from the module's
+     * selected sources and the JDK alone. Configured class directories and JARs, or selected {@code
+     * .jar} and {@code .zip} files the scanner can use, count as artifacts, including build tool
+     * archives such as {@code gradle-wrapper.jar}. Off by default: without artifacts the scanner
+     * logs a warning, since unresolved types can hide findings.
+     */
     public void setRequireBuild(boolean requireBuild) {
         this.requireBuild = requireBuild;
     }
@@ -125,14 +129,16 @@ public final class JavaScannerService extends ScannerService {
     @Override
     @Nonnull
     protected synchronized ScanResultDTO analyze(
-            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
-            throws ClientDisconnected {
+            @Nonnull ScanInputs inputs, @Nonnull Findings findings) throws ClientDisconnected {
+        // Check the selected archives before blocking other Java scans.
+        Set<File> archives = SelectedArchives.usable(inputs.archives());
+
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
             final Class<?> language = JavaAggregator.getLanguageSupport().getClass();
             LibrarySelections.set(language, librarySelection);
             try {
-                return scanProjects(inputs, findings);
+                return scanProjects(inputs.modules(), archives, findings);
             } finally {
                 JavaAggregator.reset();
                 LibrarySelections.reset(language);
@@ -142,19 +148,22 @@ public final class JavaScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull List<ModuleInputs> index,
+            @Nonnull Set<File> archives,
+            @Nonnull Findings findings)
             throws ClientDisconnected {
-        // A caller can require build artifacts even though source scans work without a build.
-        List<ModuleInputs> index = inputs.modules();
-        if (requireBuild
-                && inputs.archives().isEmpty()
-                && javaDependencyJars.isEmpty()
-                && javaClassDirectories.isEmpty()) {
-            throw new IllegalStateException(
-                    "No Java build artifacts found. Project must be built prior to scanning");
+        // Build artifacts improve type resolution. A caller can make them mandatory.
+        if (archives.isEmpty() && javaDependencyJars.isEmpty() && javaClassDirectories.isEmpty()) {
+            if (requireBuild) {
+                throw new IllegalStateException(
+                        "No Java build artifacts found. Project must be built prior to scanning");
+            }
+            LOGGER.warn(
+                    "No Java build artifacts found. Scanning Java code without prior build may produce less accurate CBOMs.");
         }
 
-        // Configure the analyzer with the caller's binary and library paths.
+        // Configure the analyzer with the caller's binary and library paths. A selected class in
+        // a JDK package must not hide that package's JDK types.
         final SensorContextTester sensorContext = SensorContextTester.create(projectDirectory);
         sensorContext.setSettings(
                 new MapSettings()
@@ -162,9 +171,12 @@ public final class JavaScannerService extends ScannerService {
                         .setProperty("sonar.java.libraries", String.join(",", javaDependencyJars))
                         .setProperty("sonar.java.binaries", String.join(",", javaClassDirectories))
                         .setProperty(SonarComponents.SONAR_AUTOSCAN, false)
-                        .setProperty(SonarComponents.SONAR_BATCH_SIZE_KEY, 8 * 1024 * 1024));
+                        .setProperty(SonarComponents.SONAR_BATCH_SIZE_KEY, 8 * 1024 * 1024)
+                        .setProperty(
+                                SonarComponents.SONAR_IGNORE_UNNAMED_MODULE_FOR_SPLIT_PACKAGE,
+                                true));
         final FileSystem fileSystem = sensorContext.fileSystem();
-        final ClasspathForMain classpathForMain = mainClasspath(sensorContext, inputs.archives());
+        final ClasspathForMain classpathForMain = mainClasspath(sensorContext, archives);
         final ClasspathForTest classpathForTest =
                 new ClasspathForTest(sensorContext.config(), fileSystem);
         final SonarComponents sonarComponents =
@@ -189,6 +201,9 @@ public final class JavaScannerService extends ScannerService {
         int numberOfScannedLines = 0;
         int numberOfScannedFiles = 0;
         for (ModuleInputs project : index) {
+            if (findings.collectorFailed()) {
+                break;
+            }
             numberOfScannedFiles += project.files().size();
             numberOfScannedLines += project.files().stream().mapToInt(InputFile::lines).sum();
 
@@ -215,23 +230,17 @@ public final class JavaScannerService extends ScannerService {
     }
 
     @Nonnull
-    private ClasspathForMain mainClasspath(SensorContext context, Set<File> selectedArchives) {
+    private ClasspathForMain mainClasspath(
+            @Nonnull SensorContext context, @Nonnull Set<File> selectedArchives) {
         return new ClasspathForMain(context.config(), context.fileSystem()) {
             @Override
             protected Set<File> getFilesFromProperty(String property) {
-                // Use the checkout as a binary directory without searching it for libraries.
-                if (ClasspathProperties.SONAR_JAVA_BINARIES.equals(property)
-                        && javaClassDirectories.isEmpty()) {
-                    return Set.of(projectDirectory);
-                }
-
                 // Only user-configured patterns go through SonarJava's glob and comma parsing.
+                Set<File> files = new LinkedHashSet<>(super.getFilesFromProperty(property));
                 if (ClasspathProperties.SONAR_JAVA_LIBRARIES.equals(property)) {
-                    Set<File> archives = new LinkedHashSet<>(super.getFilesFromProperty(property));
-                    archives.addAll(selectedArchives);
-                    return archives;
+                    files.addAll(selectedArchives);
                 }
-                return super.getFilesFromProperty(property);
+                return files;
             }
         };
     }

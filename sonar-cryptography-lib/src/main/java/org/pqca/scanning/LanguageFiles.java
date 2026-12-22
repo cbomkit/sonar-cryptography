@@ -20,39 +20,53 @@
 package org.pqca.scanning;
 
 import jakarta.annotation.Nonnull;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.function.Predicate;
 
-/** Stateless rules for recognizing a language's inputs and module boundaries. */
+/**
+ * Stateless rules that recognize a language's inputs by file name and its modules by build markers.
+ */
 public abstract class LanguageFiles {
-    private final String languageKey;
-    private final Predicate<String> inputName;
+    @Nonnull private final String languageKey;
+    @Nonnull private final Predicate<String> inputName;
 
     protected LanguageFiles(@Nonnull String languageKey, @Nonnull Predicate<String> inputName) {
         this.languageKey = languageKey;
         this.inputName = inputName;
     }
 
-    final boolean accepts(@Nonnull File file) {
-        return isInputFile(file) || isArchive(file);
+    final boolean accepts(@Nonnull Path file) {
+        Path name = file.getFileName();
+        return name != null && (isInput(name.toString()) || isArchive(name.toString()));
     }
 
     /** Text inputs include sources and any metadata consumed by the analyzer. */
-    public final boolean isInputFile(@Nonnull File file) {
-        return inputName.test(file.getName());
+    public final boolean isInput(@Nonnull String fileName) {
+        return inputName.test(fileName);
     }
 
     @Nonnull
-    protected String languageKey(@Nonnull File file) {
+    protected String languageKey(@Nonnull String fileName) {
         return languageKey;
     }
 
     /** Archives are supplied separately from the analyzer's text inputs. */
-    protected boolean isArchive(@Nonnull File file) {
+    protected boolean isArchive(@Nonnull String fileName) {
         return false;
     }
 
-    public boolean isModule(@Nonnull File directory) {
+    /** Checks the directory for the language's build markers. */
+    public boolean isModule(@Nonnull Path directory) {
+        return false;
+    }
+
+    protected static boolean hasFile(@Nonnull Path directory, @Nonnull String... names) {
+        for (String name : names) {
+            if (Files.isRegularFile(directory.resolve(name))) {
+                return true;
+            }
+        }
         return false;
     }
 }

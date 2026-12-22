@@ -20,16 +20,24 @@
 package org.pqca.scanning.go;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.output.cyclondx.CBOMOutputFile;
+import com.ibm.plugin.GoAggregator;
 import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
+import org.cyclonedx.model.Component;
 import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.pqca.indexing.go.GoBuildType;
 import org.pqca.indexing.go.GoIndexService;
+import org.pqca.progress.ProgressMessage;
+import org.pqca.progress.ProgressMessageType;
 import org.pqca.scanning.CBOM;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
@@ -69,6 +77,43 @@ class GoScannerServiceTest {
         assertThat(result.numberOfScannedFiles()).isEqualTo(2);
         var report = new AssertableCBOM(new CBOM(collected.getBom()));
         assertThat(report.hasDetectionWithNameAt("SHA-1", "go/digest_test.go", 9)).isTrue();
+
+        // Go analyzes whole packages, but the omitted digest.go with SHA-256 stays out.
+        assertThat(collected.getBom().getComponents())
+                .extracting(Component::getName)
+                .containsExactly("SHA-1");
+    }
+
+    @Test
+    void stopsAtTheNextModuleWhenTheCollectorFails(@TempDir Path root) throws Exception {
+        // Two Go modules each have a finding. A failing collector stops after the first.
+        Path fixture = Path.of("src/test/files/go");
+        List<SourceModule> modules = new ArrayList<>();
+        for (String name : List.of("first", "second")) {
+            Path directory = Files.createDirectory(root.resolve(name));
+            Path manifest = Files.copy(fixture.resolve("go.mod"), directory.resolve("go.mod"));
+            Path source = Files.copy(fixture.resolve("source.go"), directory.resolve("source.go"));
+            Path digest = Files.copy(fixture.resolve("digest.go"), directory.resolve("digest.go"));
+            modules.add(new SourceModule(directory, List.of(manifest, source, digest)));
+        }
+        var failure = new IllegalStateException("collector closed");
+        List<ProgressMessage> progress = new ArrayList<>();
+        assertThatThrownBy(() ->
+                        new GoScannerService(progress::add, root.toFile())
+                                .scan(
+                                        modules,
+                                        nodes -> {
+                                            throw failure;
+                                        }))
+                .isSameAs(failure);
+
+        // The second module never starts, and the analyzer has released its state.
+        assertThat(progress)
+                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
+                .extracting(ProgressMessage::message)
+                .anyMatch(message -> message.contains("first"))
+                .noneMatch(message -> message.contains("second"));
+        assertThat(GoAggregator.getDetectedNodes()).isEmpty();
     }
 
     @Test

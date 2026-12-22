@@ -21,6 +21,7 @@ package org.pqca.scanning;
 
 import com.ibm.mapper.model.INode;
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
@@ -30,16 +31,17 @@ import java.util.function.Function;
 import org.pqca.errors.ClientDisconnected;
 
 /** Recognizes paths without starting a scanner and creates one scanner per scan. */
-record PathLanguageAdapter(LanguageFiles files, Function<File, IScannerService> scannerFactory)
+record PathLanguageAdapter(
+        @Nonnull LanguageFiles files, @Nonnull Function<File, ScannerService> scannerFactory)
         implements LanguageAdapter {
     @Override
     public boolean accepts(@Nonnull Path file) {
-        return files.accepts(file.toFile());
+        return files.accepts(file);
     }
 
     @Override
     public boolean isModule(@Nonnull Path directory) {
-        return files.isModule(directory.toFile());
+        return files.isModule(directory);
     }
 
     @Override
@@ -47,11 +49,21 @@ record PathLanguageAdapter(LanguageFiles files, Function<File, IScannerService> 
     public ScanResultDTO scan(
             @Nonnull Path checkoutRoot,
             @Nonnull List<SourceModule> modules,
-            @Nonnull Consumer<List<INode>> collector)
-            throws IOException, ClientDisconnected {
+            @Nonnull Consumer<List<INode>> collector,
+            @Nullable String libraries)
+            throws IOException {
+        // A relative root would silently resolve against the working directory.
         if (!checkoutRoot.isAbsolute()) {
             throw new IllegalArgumentException("Expected an absolute path: " + checkoutRoot);
         }
-        return scannerFactory.apply(checkoutRoot.toFile()).scan(modules, collector);
+        ScannerService scanner = scannerFactory.apply(checkoutRoot.toFile());
+        scanner.setLibraries(libraries);
+
+        // Without a progress dispatcher, nothing in the scan can disconnect.
+        try {
+            return scanner.scan(modules, collector);
+        } catch (ClientDisconnected impossible) {
+            throw new IllegalStateException(impossible);
+        }
     }
 }

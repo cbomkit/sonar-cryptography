@@ -20,6 +20,7 @@
 package org.pqca.scanning.csharp;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.ibm.plugin.CSharpAggregator;
 import java.nio.file.Files;
@@ -84,5 +85,35 @@ class CSharpScannerServiceTest {
                 .anyMatch(message ->
                         message.type() == ProgressMessageType.DETECTION
                                 && message.message().contains("DotNetSHATestFile.cs"));
+    }
+
+    @Test
+    void stopsAtTheNextModuleWhenTheCollectorFails(@TempDir Path root) throws Exception {
+        // Two modules each contain a SHA-256 call. A failing collector stops after the first.
+        Path fixture = Path.of("src/test/files/csharp/dotnet/DotNetSHATestFile.cs");
+        List<SourceModule> modules = new ArrayList<>();
+        for (String name : List.of("first", "second")) {
+            Path directory = Files.createDirectory(root.resolve(name));
+            Path source = Files.copy(fixture, directory.resolve("DotNetSHATestFile.cs"));
+            modules.add(new SourceModule(directory, List.of(source)));
+        }
+        var failure = new IllegalStateException("collector closed");
+        List<ProgressMessage> progress = new ArrayList<>();
+        assertThatThrownBy(() ->
+                        new CSharpScannerService(progress::add, root.toFile())
+                                .scan(
+                                        modules,
+                                        nodes -> {
+                                            throw failure;
+                                        }))
+                .isSameAs(failure);
+
+        // The second module never starts, and the analyzer has released its state.
+        assertThat(progress)
+                .filteredOn(message -> message.type() == ProgressMessageType.LABEL)
+                .extracting(ProgressMessage::message)
+                .anyMatch(message -> message.contains("first"))
+                .noneMatch(message -> message.contains("second"));
+        assertThat(CSharpAggregator.getDetectedNodes()).isEmpty();
     }
 }

@@ -17,41 +17,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing.java;
+package org.pqca.scanning.java;
 
 import jakarta.annotation.Nonnull;
-import jakarta.annotation.Nullable;
-import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import org.pqca.scanning.LanguageFiles;
 
+/** Java sources, plus JARs and ZIPs that contribute classes for type resolution. */
 public final class JavaFiles extends LanguageFiles {
     public JavaFiles() {
         super("java", name -> name.endsWith(".java"));
     }
 
     @Override
-    protected boolean isArchive(@Nonnull File file) {
-        String name = file.getName();
-        return name.endsWith(".jar") || name.endsWith(".zip");
+    protected boolean isArchive(@Nonnull String fileName) {
+        return fileName.endsWith(".jar") || fileName.endsWith(".zip");
     }
 
+    /** A Maven or Gradle project with sources. A build file alone may only aggregate modules. */
     @Override
-    public boolean isModule(@Nonnull File directory) {
-        // A build file alone can belong to a parent that only aggregates modules.
-        return new File(directory, "src").exists() && buildType(directory) != null;
-    }
-
-    @Nullable static JavaBuildType buildType(@Nonnull File directory) {
-        // Prefer Maven if both build systems are present.
-        if (new File(directory, "pom.xml").isFile()) {
-            return JavaBuildType.MAVEN;
-        }
-
-        // Gradle supports Groovy and Kotlin build scripts.
-        if (new File(directory, "build.gradle").isFile()
-                || new File(directory, "build.gradle.kts").isFile()) {
-            return JavaBuildType.GRADLE;
-        }
-        return null;
+    public boolean isModule(@Nonnull Path directory) {
+        return Files.exists(directory.resolve("src"))
+                && hasFile(directory, "pom.xml", "build.gradle", "build.gradle.kts");
     }
 }

@@ -63,8 +63,8 @@ final class CppDetectionCollectionRule extends CxxInventoryRule {
     @Override
     public void leaveFile(@Nullable AstNode tree) {
         super.leaveFile(tree);
-        // Detection catches per-call exceptions. Deliver outside that catch so a failing
-        // collector stops the scan instead of silently losing findings.
+        // Detection catches per-call exceptions. Deliver once the file is done, outside that
+        // catch, so the scanner sees a failing collector instead of silently losing findings.
         fileFindings.forEach(findings);
         fileFindings.clear();
     }

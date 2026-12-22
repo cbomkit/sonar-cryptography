@@ -17,19 +17,21 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.pqca.indexing.csharp;
+package org.pqca.scanning.python;
 
 import jakarta.annotation.Nonnull;
-import java.io.File;
+import java.nio.file.Path;
 import org.pqca.scanning.LanguageFiles;
 
-public final class CSharpFiles extends LanguageFiles {
-    public CSharpFiles() {
-        super("cs", name -> name.endsWith(".cs"));
+/** Python sources. */
+public final class PythonFiles extends LanguageFiles {
+    public PythonFiles() {
+        super("python", name -> name.endsWith(".py"));
     }
 
+    /** Projects described by {@code pyproject.toml} or a setuptools setup file. */
     @Override
-    public boolean isModule(@Nonnull File directory) {
-        return new File(directory, directory.getName() + ".csproj").isFile();
+    public boolean isModule(@Nonnull Path directory) {
+        return hasFile(directory, "pyproject.toml", "setup.cfg", "setup.py");
     }
 }

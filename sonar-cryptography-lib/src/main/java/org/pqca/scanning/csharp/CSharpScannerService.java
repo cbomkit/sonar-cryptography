@@ -21,7 +21,6 @@ package org.pqca.scanning.csharp;
 
 import com.ibm.engine.language.csharp.CSharpCheck;
 import com.ibm.engine.rule.version.LibrarySelections;
-import com.ibm.mapper.model.INode;
 import com.ibm.plugin.CSharpAggregator;
 import com.ibm.plugin.CryptoCSharpSensor;
 import com.sonarsource.scanner.engine.sensor.test.fixtures.SensorContextTester;
@@ -30,9 +29,7 @@ import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.Collection;
 import java.util.List;
-import java.util.function.Consumer;
 import org.pqca.errors.ClientDisconnected;
-import org.pqca.indexing.csharp.CSharpFiles;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.progress.ProgressMessage;
 import org.pqca.progress.ProgressMessageType;
@@ -54,8 +51,7 @@ public final class CSharpScannerService extends ScannerService {
     }
 
     @Override
-    protected @Nonnull ScanResultDTO analyze(
-            @Nonnull ScanInputs inputs, @Nonnull Consumer<List<INode>> findings)
+    protected @Nonnull ScanResultDTO analyze(@Nonnull ScanInputs inputs, @Nonnull Findings findings)
             throws ClientDisconnected {
         // The language module shares its analyzer state across scanner instances.
         synchronized (ANALYZER_LOCK) {
@@ -72,7 +68,7 @@ public final class CSharpScannerService extends ScannerService {
 
     @Nonnull
     private ScanResultDTO scanProjects(
-            @Nonnull List<ModuleInputs> index, @Nonnull Consumer<List<INode>> findings)
+            @Nonnull List<ModuleInputs> index, @Nonnull Findings findings)
             throws ClientDisconnected {
         LOGGER.info("Start scanning {} C# projects", index.size());
 
@@ -87,6 +83,9 @@ public final class CSharpScannerService extends ScannerService {
 
         // Give each module its own context so its files are scanned once.
         for (ModuleInputs project : index) {
+            if (findings.collectorFailed()) {
+                break;
+            }
             numberOfScannedFiles += project.files().size();
             numberOfScannedLines += project.files().stream().mapToInt(InputFile::lines).sum();
 

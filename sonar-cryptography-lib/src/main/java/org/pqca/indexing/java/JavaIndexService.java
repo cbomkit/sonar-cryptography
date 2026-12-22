@@ -20,20 +20,21 @@
 package org.pqca.indexing.java;
 
 import jakarta.annotation.Nonnull;
+import jakarta.annotation.Nullable;
 import java.io.File;
 import java.util.List;
-import javax.annotation.Nullable;
 import org.pqca.indexing.IBuildType;
 import org.pqca.indexing.IndexingService;
 import org.pqca.progress.IProgressDispatcher;
 import org.pqca.scanning.Language;
 import org.pqca.scanning.LanguageAdapter;
+import org.pqca.scanning.java.JavaFiles;
 
 /**
  * @deprecated Use {@link LanguageAdapter#bundled()} with {@link Language#JAVA} to scan selected
  *     files.
  */
-@Deprecated
+@Deprecated(since = "2.1.0")
 public final class JavaIndexService extends IndexingService {
 
     public JavaIndexService(@Nonnull File baseDirectory) {
@@ -42,7 +43,7 @@ public final class JavaIndexService extends IndexingService {
 
     public JavaIndexService(
             @Nullable IProgressDispatcher progressDispatcher, @Nonnull File baseDirectory) {
-        super(progressDispatcher, baseDirectory, new JavaFiles());
+        super(progressDispatcher, baseDirectory, new JavaFiles(), ".java");
         this.setExcludePatterns(null);
     }
 
@@ -62,6 +63,16 @@ public final class JavaIndexService extends IndexingService {
 
     @Override
     @Nullable public IBuildType getMainBuildTypeFromModuleDirectory(@Nonnull File directory) {
-        return JavaFiles.buildType(directory);
+        // Prefer Maven if both build systems are present.
+        if (new File(directory, "pom.xml").isFile()) {
+            return JavaBuildType.MAVEN;
+        }
+
+        // Gradle supports Groovy and Kotlin build scripts.
+        if (new File(directory, "build.gradle").isFile()
+                || new File(directory, "build.gradle.kts").isFile()) {
+            return JavaBuildType.GRADLE;
+        }
+        return null;
     }
 }
