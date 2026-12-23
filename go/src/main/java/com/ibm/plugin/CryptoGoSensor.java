@@ -236,6 +236,10 @@ public class CryptoGoSensor implements Sensor {
                             "Cryptography analysis failed for package '{}'.",
                             folder.name(),
                             failure);
+                    final String message =
+                            "Cryptographic analysis failed for package'%s': %s"
+                                    .formatted(folder.name(), failure);
+                    folder.files().forEach(file -> file.reportAnalysisError(message, null));
                     if (GoSensor.isFailFast(context)) {
                         throw new RuntimeException(failure);
                     }

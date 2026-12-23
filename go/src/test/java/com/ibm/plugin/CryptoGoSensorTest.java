@@ -224,6 +224,12 @@ class CryptoGoSensorTest {
                 .isTrue();
         verify(converter).parse(Map.of(good.toString(), good.contents()), "example.org/project");
         verify(progress, org.mockito.Mockito.times(2)).nextFolder();
+        assertThat(context.allAnalysisErrors())
+                .singleElement()
+                .satisfies(error -> {
+                    assertThat(error.inputFile()).isSameAs(bad);
+                    assertThat(error.message()).contains("unreadable");
+                });
     }
 
     @Test
