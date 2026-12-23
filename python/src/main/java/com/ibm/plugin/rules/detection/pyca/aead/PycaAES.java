@@ -25,6 +25,7 @@ import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.factory.CipherActionFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
+import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
@@ -39,7 +40,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 @SuppressWarnings("java:S1192")
 @LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaAES extends DetectionRuleSet<Tree> {
-
     private static final List<String> aesAlgorithms =
             Arrays.asList("AESGCM", "AESGCMIV", "AESOCB3", "AESSIV", "AESCCM");
 
@@ -88,9 +88,30 @@ public final class PycaAES extends DetectionRuleSet<Tree> {
         return rules;
     }
 
+    private static @Nonnull List<IDetectionRule<Tree>> constructorRulesAES() {
+        LinkedList<IDetectionRule<Tree>> rules = new LinkedList<>();
+        for (String aesAlgorithm : aesAlgorithms) {
+            rules.add(
+                    new DetectionRuleBuilder<Tree>()
+                            .createDetectionRule()
+                            .forObjectTypes(AEAD_TYPE_PREFIX + aesAlgorithm)
+                            .forConstructor()
+                            .shouldBeDetectedAs(new ValueActionFactory<>(aesAlgorithm))
+                            .withAnyParameters()
+                            .buildForContext(
+                                    new CipherContext(
+                                            Map.of("algorithm", aesAlgorithm, "kind", "AEAD")))
+                            .withDependingDetectionRules(
+                                    List.of(decryptAES(aesAlgorithm), encryptAES(aesAlgorithm))));
+        }
+        return rules;
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return generationRulesAES();
+        List<IDetectionRule<Tree>> rules = new LinkedList<>(generationRulesAES());
+        rules.addAll(constructorRulesAES());
+        return rules;
     }
 }
