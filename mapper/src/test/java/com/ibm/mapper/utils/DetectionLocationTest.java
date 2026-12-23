@@ -26,6 +26,7 @@ import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.engine.rule.version.VersionRange;
 import com.ibm.mapper.model.algorithms.RSA;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -64,6 +65,37 @@ class DetectionLocationTest {
         assertThat(bcprov.withLibraryRange(new LibraryRange("bcprov", VersionRange.of("1.84", ""))))
                 .isEqualTo(bcprov)
                 .hasSameHashCodeAs(bcprov);
+    }
+
+    @Test
+    void replacesOnlyTheKeywordsAndCopiesTheCallersList() {
+        // A scanner can reuse its keyword list for the next finding.
+        LibraryRange range = new LibraryRange("bcprov", VersionRange.of("1.84", ""));
+        DetectionLocation original =
+                new DetectionLocation("Keys.java", 3, 9, List.of("RSA"), "bcprov", range);
+        List<String> keywords = new ArrayList<>(List.of("getInstance", "RSA"));
+        DetectionLocation copy = original.withKeywords(keywords);
+        keywords.clear();
+
+        // Check the range explicitly because location equality ignores it.
+        assertThat(original.keywords()).containsExactly("RSA");
+        assertThat(copy.keywords()).containsExactly("getInstance", "RSA");
+        assertThat(copy.filePath()).isEqualTo(original.filePath());
+        assertThat(copy.lineNumber()).isEqualTo(original.lineNumber());
+        assertThat(copy.offSet()).isEqualTo(original.offSet());
+        assertThat(copy.library()).isEqualTo(original.library());
+        assertThat(copy.libraryRange()).isEqualTo(range);
+    }
+
+    @Test
+    void replacesAllKeywordsWithOneContextOrClearsThem() {
+        DetectionLocation file = new DetectionLocation("keys.json");
+        DetectionLocation key = file.withKeywords(List.of("JWK", "RSA"));
+
+        // The certificate and its key share a file but have different occurrence labels.
+        assertThat(key.withAdditionalContext("JWK x5c"))
+                .isEqualTo(key.withKeywords(List.of("JWK x5c")));
+        assertThat(key.withKeywords(List.of())).isEqualTo(file);
     }
 
     @ParameterizedTest

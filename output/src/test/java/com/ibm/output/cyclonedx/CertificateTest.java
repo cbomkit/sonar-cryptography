@@ -290,6 +290,39 @@ class CertificateTest {
     @EnumSource(
             value = Version.class,
             names = {"VERSION_16", "VERSION_17"})
+    void labelsKeyStoreEntriesWithoutLosingTheLibraryRange(Version version) throws Exception {
+        // Label an entry after the scanner has recorded its position and library range.
+        LibraryRange range = new LibraryRange("bcprov", VersionRange.of("1.84", ""));
+        DetectionLocation location =
+                new DetectionLocation("lib/security/cacerts", 3, 9)
+                        .withLibraryRange(range)
+                        .withAdditionalContext("JKS trustedCertEntry: root");
+        Certificate stored = certificate(location, "ca");
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(stored));
+
+        // The label belongs to the occurrence and the range belongs to the component.
+        JsonNode emitted = resolve(document(output), stored.getUuid().toString());
+        assertThat(emitted.at("/evidence/occurrences"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+                                [{"location":"lib/security/cacerts","line":3,"offset":9,
+                                  "additionalContext":"JKS trustedCertEntry: root"}]
+                                """));
+        assertThat(emitted.required("properties"))
+                .isEqualTo(
+                        json.readTree(
+                                """
+                                [{"name":"cbomkit:library","value":"bcprov@[1.84,)"}]
+                                """));
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
     void mergesComponentPropertiesIndependentlyOfOccurrenceContext(Version version)
             throws Exception {
         String entry = "trustedCertEntry: globalsignr4";
