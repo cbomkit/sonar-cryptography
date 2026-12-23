@@ -328,7 +328,7 @@ class BcOAEPEncodingTest extends TestBase {
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
             assertThat(publicKeyEncryptionNode.getChildren()).hasSize(5);
-            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3-MGF1-SHA-512");
+            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3-MGF1");
 
             // Oid under PublicKeyEncryption
             INode oidNode = publicKeyEncryptionNode.getChildren().get(Oid.class);
@@ -347,7 +347,7 @@ class BcOAEPEncodingTest extends TestBase {
                     publicKeyEncryptionNode.getChildren().get(MaskGenerationFunction.class);
             assertThat(maskGenerationFunctionNode).isNotNull();
             assertThat(maskGenerationFunctionNode.getChildren()).hasSize(2);
-            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1-SHA-512");
+            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1");
 
             // Oid under MaskGenerationFunction under PublicKeyEncryption
             INode oidNode1 = maskGenerationFunctionNode.getChildren().get(Oid.class);

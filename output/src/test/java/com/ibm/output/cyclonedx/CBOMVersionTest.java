@@ -21,6 +21,7 @@ package com.ibm.output.cyclonedx;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -466,7 +467,8 @@ class CBOMVersionTest {
     }
 
     @Test
-    void dropsConflictingSingleValuesAndKeepsUnknownCurvesAsText() throws Exception {
+    void preservesDistinctEcVariantsAndKeepsUnknownCurvesAsText() throws Exception {
+        // The EC nodes share a name and a location but have different roles and curves.
         final EllipticCurveAlgorithm signer =
                 new EllipticCurveAlgorithm(Signature.class, new EllipticCurveAlgorithm(LOCATION));
         signer.put(new Secp256r1(LOCATION));
@@ -484,8 +486,15 @@ class CBOMVersionTest {
                                         new ECDSA(
                                                 new EllipticCurve("custom", LOCATION), LOCATION)));
         final JsonNode report = save(output, Version.VERSION_17);
-        assertThat(algorithm(report, "EC").has("algorithmFamily")).isFalse();
-        assertThat(algorithm(report, "EC").has("ellipticCurve")).isFalse();
+
+        // Only the duplicate signer merges. Each EC component retains its registry identifiers.
+        assertThat(report.required("components"))
+                .filteredOn(c -> "EC".equals(c.required("name").asText()))
+                .extracting(
+                        c -> c.at("/cryptoProperties/algorithmProperties/algorithmFamily").asText(),
+                        c -> c.at("/cryptoProperties/algorithmProperties/ellipticCurve").asText())
+                .containsExactlyInAnyOrder(
+                        tuple("ECDSA", "nist/P-256"), tuple("ECDH", "nist/P-384"));
         assertThat(algorithm(report, "ECDSA-custom").has("ellipticCurve")).isFalse();
         assertThat(algorithm(report, "ECDSA-custom").path("curve").asText()).isEqualTo("custom");
     }
@@ -522,7 +531,7 @@ class CBOMVersionTest {
                         factory17().createOutputFormat(List.of(signs, both, encrypts)),
                         Version.VERSION_17);
         assertThat(algorithm(report, "RSA").has("algorithmFamily")).isFalse();
-        assertThat(algorithm(report, "RSA-OAEP").has("algorithmFamily")).isFalse();
+        assertThat(algorithm(report, "RSA-OAEP-2048").has("algorithmFamily")).isFalse();
         assertThat(algorithm(report, "RSA-3072").path("algorithmFamily").asText())
                 .isEqualTo("RSAES-PKCS1");
     }

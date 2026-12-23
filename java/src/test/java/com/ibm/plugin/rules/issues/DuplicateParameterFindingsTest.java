@@ -126,7 +126,7 @@ class DuplicateParameterFindingsTest extends TestBase {
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
             assertThat(publicKeyEncryptionNode.getChildren()).hasSize(4);
-            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3-MGF1-SHA-512");
+            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3-MGF1");
 
             // Padding under PublicKeyEncryption
             INode paddingNode = publicKeyEncryptionNode.getChildren().get(Padding.class);
@@ -158,7 +158,7 @@ class DuplicateParameterFindingsTest extends TestBase {
                     publicKeyEncryptionNode.getChildren().get(MaskGenerationFunction.class);
             assertThat(maskGenerationFunctionNode).isNotNull();
             assertThat(maskGenerationFunctionNode.getChildren()).hasSize(2);
-            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1-SHA-512");
+            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1");
 
             // Oid under MaskGenerationFunction under PublicKeyEncryption
             INode oidNode1 = maskGenerationFunctionNode.getChildren().get(Oid.class);

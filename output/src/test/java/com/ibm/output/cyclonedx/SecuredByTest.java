@@ -99,6 +99,7 @@ class SecuredByTest {
         JsonNode shared = named(document, "3DES-168-CBC");
         assertThat(shared.at("/evidence/occurrences").findValuesAsText("location"))
                 .containsExactlyInAnyOrder("Example.java", "keys/legacy.pem");
+        assertThat(shared.at("/cryptoProperties/algorithmProperties").has("padding")).isFalse();
         assertThat(rcm(component(document, key)).at("/securedBy/algorithmRef").asText())
                 .isEqualTo(shared.required("bom-ref").asText());
         if (version == Version.VERSION_17) {

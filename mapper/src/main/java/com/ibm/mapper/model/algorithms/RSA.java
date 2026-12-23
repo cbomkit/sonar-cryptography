@@ -73,6 +73,8 @@ public final class RSA extends Algorithm implements KeyAgreement, Signature, Pub
                 oaep.hasChildOfType(MaskGenerationFunction.class)
                         .or(() -> hasChildOfType(MaskGenerationFunction.class))
                         .ifPresent(mask -> sb.append('-').append(mask.asString()));
+                hasChildOfType(KeyLength.class)
+                        .ifPresent(length -> sb.append('-').append(length.asString()));
                 return sb.toString();
             }
             return composeName(true, false, false);

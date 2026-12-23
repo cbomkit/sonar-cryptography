@@ -8,7 +8,7 @@ public class BcMGF1BytesGeneratorTestFile {
 
         Digest digest = new SHA256Digest(); // Noncompliant {{(MessageDigest) SHA-256}}
         MGF1BytesGenerator mgfFunction = new MGF1BytesGenerator(digest);
-        // Noncompliant@-1 {{(MaskGenerationFunction) MGF1-SHA-256}}
+        // Noncompliant@-1 {{(MaskGenerationFunction) MGF1}}
 
         // ...
     }

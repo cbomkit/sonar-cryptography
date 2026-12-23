@@ -121,9 +121,13 @@ class KeyMetadataTest {
                     new AES(KeyWrap.class, new AES(bits, new GCM(KEY_LOCATION), KEY_LOCATION));
             JsonNode report = document(version, standalone, encryptionKey, wrappingKey);
             assertThat(report.required("components").size()).isEqualTo(4);
-            String name = "AES-" + bits + "-GCM";
-            JsonNode encryption = named(report, name);
-            JsonNode wrapping = named(report, name + "-KW");
+
+            // Both names follow the AES-GCM pattern, so follow the keys' references.
+            JsonNode encryption = assertSecretKey(report, encryptionKey, bits);
+            JsonNode wrapping = assertSecretKey(report, wrappingKey, bits);
+            assertThat(encryption.required("bom-ref")).isNotEqualTo(wrapping.required("bom-ref"));
+            assertThat(encryption.required("name").asText()).isEqualTo("AES-" + bits + "-GCM");
+            assertThat(wrapping.required("name")).isEqualTo(encryption.required("name"));
             assertOccurrence(encryption, ALGORITHM_LOCATION);
             assertThat(wrapping.at("/evidence/occurrences").findValuesAsText("location"))
                     .containsExactly(KEY_LOCATION.filePath(), wrapLocation.filePath());
@@ -133,12 +137,10 @@ class KeyMetadataTest {
                     .isEqualTo("block-cipher");
             assertThat(wrapping.at("/cryptoProperties/algorithmProperties/primitive").asText())
                     .isEqualTo(version == Version.VERSION_17 ? "key-wrap" : "other");
-            assertSecretKey(report, encryptionKey, bits, encryption);
-            assertSecretKey(report, wrappingKey, bits, wrapping);
         }
     }
 
-    private void assertSecretKey(JsonNode report, SecretKey input, int bits, JsonNode algorithm) {
+    private JsonNode assertSecretKey(JsonNode report, SecretKey input, int bits) {
         // Check the key's own metadata before following its reference.
         JsonNode key = named(report, "secret-key@" + input.getUuid());
         assertOccurrence(key, KEY_LOCATION);
@@ -146,7 +148,7 @@ class KeyMetadataTest {
         assertThat(material.required("format").asText()).isEqualTo("JWK");
         assertThat(material.required("size").asInt()).isEqualTo(bits);
         assertThat(material.has("value")).isFalse();
-        assertAlgorithmReference(report, key, algorithm);
+        return keyAlgorithm(report, key);
     }
 
     @ParameterizedTest
@@ -172,28 +174,49 @@ class KeyMetadataTest {
                 document(version, sha1, sha256, sha384, sha512, mixed, repeated, partial, unknown);
 
         // A mask's own digest must stay isolated even when multiple OAEP variants share it.
-        assertOaep(report, sha1, "SHA-1", "MGF1-SHA-1");
-        assertOaep(report, sha256, "SHA-256", "MGF1-SHA-256");
-        assertOaep(report, sha384, "SHA-384", "MGF1-SHA-384");
-        assertOaep(report, sha512, "SHA-512", "MGF1-SHA-512");
-        assertOaep(report, repeated, "SHA-256", "MGF1-SHA-256");
-        assertOaep(report, mixed, "SHA-256", "MGF1-SHA-1");
-        for (String digest : List.of("SHA-1", "SHA-256", "SHA-384", "SHA-512")) {
-            assertThat(dependsOn(report, named(report, "MGF1-" + digest)))
-                    .containsExactly(named(report, digest).required("bom-ref"));
-        }
-        assertThat(
-                        named(report, "RSA-OAEP-SHA-256-MGF1-SHA-256")
-                                .at("/evidence/occurrences")
-                                .findValuesAsText("location"))
+        assertOaep(report, sha1, "SHA-1", "SHA-1");
+        JsonNode variant = assertOaep(report, sha256, "SHA-256", "SHA-256");
+        assertOaep(report, sha384, "SHA-384", "SHA-384");
+        assertOaep(report, sha512, "SHA-512", "SHA-512");
+        assertOaep(report, mixed, "SHA-256", "SHA-1");
+        assertThat(components(report).filter(c -> c.required("name").asText().equals("MGF1")))
+                .hasSize(5);
+
+        // The two layouts represent the same algorithm at two locations.
+        assertThat(assertOaep(report, repeated, "SHA-256", "SHA-256")).isEqualTo(variant);
+        assertThat(variant.at("/evidence/occurrences").findValuesAsText("location"))
                 .containsExactly(set.filePath(), ALGORITHM_LOCATION.filePath());
 
         // Neither the OAEP digest nor another occurrence supplies a missing mask digest.
-        assertOaep(report, partial, "SHA-256", "MGF1");
-        assertThat(dependencies(report, named(report, "MGF1"))).isEmpty();
+        assertOaep(report, partial, "SHA-256", null);
         JsonNode bare = named(report, "RSA-OAEP");
         assertAlgorithmReference(report, named(report, "public-key@" + unknown.getUuid()), bare);
         assertThat(dependencies(report, bare)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"VERSION_16", "VERSION_17"})
+    void oaepKeyLengthsRemainSpecificToEachAlgorithm(Version version) throws Exception {
+        // Both keys specify the same digest and mask.
+        PublicKey small = oaepKey(new OAEP(new SHA(KEY_LOCATION), new MGF1(new SHA(KEY_LOCATION))));
+        PublicKey large = oaepKey(new OAEP(new SHA(KEY_LOCATION), new MGF1(new SHA(KEY_LOCATION))));
+        small.put(new KeyLength(2048, KEY_LOCATION));
+        large.put(new KeyLength(4096, KEY_LOCATION));
+        JsonNode report = document(version, small, large);
+
+        // The key size is the last field in the registry's OAEP pattern.
+        for (PublicKey key : List.of(small, large)) {
+            String bits = key == small ? "2048" : "4096";
+            JsonNode algorithm = named(report, "RSA-OAEP-SHA-1-MGF1-" + bits);
+            assertAlgorithmReference(
+                    report, named(report, "public-key@" + key.getUuid()), algorithm);
+            assertThat(
+                            algorithm
+                                    .at(
+                                            "/cryptoProperties/algorithmProperties/parameterSetIdentifier")
+                                    .asText())
+                    .isEqualTo(bits);
+        }
     }
 
     private PublicKey oaepKey(OAEP padding) {
@@ -203,14 +226,30 @@ class KeyMetadataTest {
         return new PublicKey(location, "JWK", rsa);
     }
 
-    private void assertOaep(JsonNode report, PublicKey key, String digest, String mask) {
-        // Follow both the key reference and the direct dependencies of the selected variant.
-        JsonNode algorithm = named(report, "RSA-OAEP-" + digest + "-" + mask);
-        assertAlgorithmReference(report, named(report, "public-key@" + key.getUuid()), algorithm);
-        assertThat(dependsOn(report, algorithm))
-                .containsExactlyInAnyOrder(
-                        named(report, digest).required("bom-ref"),
-                        named(report, mask).required("bom-ref"));
+    private JsonNode assertOaep(JsonNode report, PublicKey key, String digest, String maskDigest) {
+        // The OAEP digest is a direct dependency, alongside the mask.
+        JsonNode algorithm = keyAlgorithm(report, named(report, "public-key@" + key.getUuid()));
+        assertThat(algorithm.required("name").asText()).isEqualTo("RSA-OAEP-" + digest + "-MGF1");
+        JsonNode digestRef = named(report, digest).required("bom-ref");
+        List<JsonNode> refs = dependsOn(report, algorithm);
+        assertThat(refs).hasSize(2).contains(digestRef);
+
+        // Resolve the exact mask this variant uses, even when several share the name MGF1.
+        JsonNode mask =
+                resolve(
+                        report,
+                        refs.stream()
+                                .filter(ref -> !ref.equals(digestRef))
+                                .findFirst()
+                                .orElseThrow());
+        assertThat(mask.required("name").asText()).isEqualTo("MGF1");
+        if (maskDigest == null) {
+            assertThat(dependencies(report, mask)).isEmpty();
+        } else {
+            assertThat(dependsOn(report, mask))
+                    .containsExactly(named(report, maskDigest).required("bom-ref"));
+        }
+        return algorithm;
     }
 
     @ParameterizedTest
@@ -611,11 +650,19 @@ class KeyMetadataTest {
     }
 
     private JsonNode named(JsonNode document, String name) {
+        return component(document, "name", name);
+    }
+
+    private JsonNode resolve(JsonNode document, JsonNode ref) {
+        return component(document, "bom-ref", ref.asText());
+    }
+
+    private JsonNode component(JsonNode document, String field, String value) {
         List<JsonNode> matches =
                 components(document)
-                        .filter(component -> name.equals(component.required("name").asText()))
+                        .filter(component -> value.equals(component.required(field).asText()))
                         .toList();
-        assertThat(matches).as(name).hasSize(1);
+        assertThat(matches).as(value).hasSize(1);
         return matches.getFirst();
     }
 
@@ -642,6 +689,13 @@ class KeyMetadataTest {
                 .flatMap(edge ->
                         StreamSupport.stream(edge.required("dependsOn").spliterator(), false))
                 .toList();
+    }
+
+    private JsonNode keyAlgorithm(JsonNode document, JsonNode key) {
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        JsonNode algorithm = resolve(document, material.required("algorithmRef"));
+        assertAlgorithmReference(document, key, algorithm);
+        return algorithm;
     }
 
     private void assertAlgorithmReference(JsonNode document, JsonNode key, JsonNode algorithm) {

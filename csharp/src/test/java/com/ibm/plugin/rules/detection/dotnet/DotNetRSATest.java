@@ -137,8 +137,7 @@ class DotNetRSATest extends TestBase {
             case 16 -> assertSignature(node, Verify.class, "PKCS1", "SHA-256");
             // new RSACng(3072) followed by Encrypt with OaepSHA256
             case 17 -> {
-                // The digest identifies the OAEP variant. The size stays on the key length child.
-                assertThat(node.asString()).isEqualTo("RSA-OAEP-SHA-256");
+                assertThat(node.asString()).isEqualTo("RSA-OAEP-SHA-256-3072");
                 assertChild(node, KeyLength.class, 3072);
                 assertOperation(node, Encrypt.class, "OAEP", "SHA-256");
             }

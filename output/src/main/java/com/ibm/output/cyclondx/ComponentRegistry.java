@@ -21,6 +21,7 @@ package com.ibm.output.cyclondx;
 
 import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.model.Certificate;
+import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
@@ -68,34 +69,34 @@ import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
  * retained key, and edges to a retired key are redirected when the report is written.
  */
 final class ComponentRegistry {
+    sealed interface ComponentId permits AlgorithmIdentity, NamedId {}
+
     /**
-     * How the registry finds a component. Most components are found by asset type and name, so a
-     * configuration file named after an algorithm stays a separate component. A key is found by its
-     * UUID, because distinct keys can share a name.
+     * Non-algorithm components are found by asset type and name. Keys use their UUID because
+     * distinct keys can share a name.
      */
-    private record ComponentId(@Nullable AssetType type, @Nonnull String name) {
+    private record NamedId(@Nullable AssetType type, @Nonnull String name) implements ComponentId {
         @Nonnull
-        static ComponentId of(@Nonnull Component component) {
+        static NamedId of(@Nonnull Component component) {
             final CryptoProperties crypto = component.getCryptoProperties();
-            return new ComponentId(
-                    crypto == null ? null : crypto.getAssetType(), component.getName());
+            return new NamedId(crypto == null ? null : crypto.getAssetType(), component.getName());
         }
 
         @Nonnull
-        static ComponentId ofKey(@Nonnull String uuid) {
-            return new ComponentId(AssetType.RELATED_CRYPTO_MATERIAL, uuid);
+        static NamedId ofKey(@Nonnull String uuid) {
+            return new NamedId(AssetType.RELATED_CRYPTO_MATERIAL, uuid);
         }
 
         /** The id the target's component is registered under, derived without traversing it. */
         @Nonnull
-        static ComponentId of(@Nonnull IAsset target) {
+        static NamedId of(@Nonnull IAsset target) {
             return switch (target) {
                 case Certificate certificate ->
-                        new ComponentId(
+                        new NamedId(
                                 AssetType.CERTIFICATE,
                                 CertificateComponentBuilder.nameOf(certificate));
                 case AbstractCryptographyMaterial material ->
-                        new ComponentId(
+                        new NamedId(
                                 AssetType.RELATED_CRYPTO_MATERIAL,
                                 RelatedCryptoMaterialComponentBuilder.nameOf(material));
                 case Key key -> ofKey(key.getUuid().toString());
@@ -107,7 +108,7 @@ final class ComponentRegistry {
     }
 
     /** A typed reference whose target is resolved when the report is written. */
-    private record Reference(@Nonnull ReferenceType type, @Nonnull ComponentId target) {}
+    private record Reference(@Nonnull ReferenceType type, @Nonnull NamedId target) {}
 
     /** A reference resolved to the bom-ref of the component its target merged into. */
     record ResolvedReference(@Nonnull ReferenceType type, @Nonnull String targetRef) {}
@@ -120,7 +121,7 @@ final class ComponentRegistry {
     // supplied identity, by the UUID of a key registered into another key's component, and by
     // the bom-ref of a key component retired when a later identity joined it to another.
     @Nonnull private final Map<String, String> publicKeyRefsByName = new HashMap<>();
-    @Nonnull private final Map<ComponentId, String> mergedKeyRefs = new HashMap<>();
+    @Nonnull private final Map<NamedId, String> mergedKeyRefs = new HashMap<>();
     @Nonnull private final Map<String, String> retiredKeyRefs = new HashMap<>();
 
     // Edges by the bom-ref of their source, each in order of first appearance.
@@ -131,11 +132,15 @@ final class ComponentRegistry {
     @Nonnull private final LibraryRangeProperties libraryRanges = new LibraryRangeProperties();
     @Nonnull private final Map<String, Set<String>> namedGroups = new HashMap<>();
 
-    /** Registers an occurrence under its asset type and name. */
+    /** Algorithms with the same display name can have different primitives or parameters. */
     @Nonnull
     Component register(
             @Nullable String parentRef, @Nonnull ILocatedNode source, @Nonnull Component incoming) {
-        return register(ComponentId.of(incoming), parentRef, source, incoming);
+        final ComponentId id =
+                source instanceof IAlgorithm algorithm
+                        ? AlgorithmIdentity.of(algorithm)
+                        : NamedId.of(incoming);
+        return register(id, parentRef, source, incoming);
     }
 
     /**
@@ -161,11 +166,11 @@ final class ComponentRegistry {
         }
 
         // Register under the retained UUID so a later partial certificate can reuse its reference.
-        final Component kept = register(ComponentId.ofKey(keyRef), parentRef, source, incoming);
+        final Component kept = register(NamedId.ofKey(keyRef), parentRef, source, incoming);
 
         // References to this key's own UUID resolve to the kept component, unless that UUID was
         // already found on its own, so a link never changes target.
-        final ComponentId own = ComponentId.ofKey(incoming.getBomRef());
+        final NamedId own = NamedId.ofKey(incoming.getBomRef());
         if (!kept.getBomRef().equals(incoming.getBomRef()) && find(own) == null) {
             mergedKeyRefs.put(own, kept.getBomRef());
         }
@@ -175,7 +180,7 @@ final class ComponentRegistry {
     /** A partial certificate may have established the subject's UUID before its identity. */
     private void identifySubjectKey(@Nonnull String previousRef, @Nonnull String name) {
         // Never join two different supplied identities through a certificate.
-        final ComponentId id = ComponentId.ofKey(previousRef);
+        final NamedId id = NamedId.ofKey(previousRef);
         final Component previous = components.get(id);
         if (publicKeyRefsByName.containsKey(previous.getName())) {
             return;
@@ -189,7 +194,7 @@ final class ComponentRegistry {
         }
 
         // A later certificate occurrence connects two previously separate components.
-        final Component kept = components.get(ComponentId.ofKey(known));
+        final Component kept = components.get(NamedId.ofKey(known));
         merger.merge(kept, previous);
         components.remove(id);
         libraryRanges.merge(known, previousRef);
@@ -259,7 +264,7 @@ final class ComponentRegistry {
             @Nonnull Component source, @Nonnull ReferenceType type, @Nonnull IAsset target) {
         references
                 .computeIfAbsent(source.getBomRef(), ref -> new LinkedHashSet<>())
-                .add(new Reference(type, ComponentId.of(target)));
+                .add(new Reference(type, NamedId.of(target)));
     }
 
     /** Records a TLS named group configured with the protocol component. */
@@ -273,7 +278,7 @@ final class ComponentRegistry {
      */
     @Nonnull
     String bomRefFor(@Nonnull AssetType type, @Nonnull String name, @Nonnull String proposedRef) {
-        final Component kept = find(new ComponentId(type, name));
+        final Component kept = find(new NamedId(type, name));
         return kept == null ? proposedRef : kept.getBomRef();
     }
 
@@ -380,14 +385,14 @@ final class ComponentRegistry {
      * The component an id resolves to. A key UUID registered into another key's component, or a key
      * component retired by a later identity, resolves to the key that absorbed it.
      */
-    @Nullable private Component find(@Nonnull ComponentId id) {
+    @Nullable private Component find(@Nonnull NamedId id) {
         final String mergedRef = mergedKeyRefs.get(id);
-        final ComponentId target = mergedRef == null ? id : ComponentId.ofKey(mergedRef);
+        final NamedId target = mergedRef == null ? id : NamedId.ofKey(mergedRef);
         final Component component = components.get(target);
         if (component != null || target.type() != AssetType.RELATED_CRYPTO_MATERIAL) {
             return component;
         }
         final String retainedRef = retiredKeyRefs.get(target.name());
-        return retainedRef == null ? null : components.get(ComponentId.ofKey(retainedRef));
+        return retainedRef == null ? null : components.get(NamedId.ofKey(retainedRef));
     }
 }

@@ -22,7 +22,10 @@ package com.ibm.output.cyclondx;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.CMAC;
+import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
@@ -30,6 +33,35 @@ import org.cyclonedx.model.Component;
 import org.junit.jupiter.api.Test;
 
 class AlgorithmParameterSetTest {
+
+    @Test
+    void nestedParametersAreCapturedWhenEachOccurrenceIsAdded() {
+        // Both CMAC variants display as CMAC-AES. Reuse the same input tree for a second size.
+        final DetectionLocation first = new DetectionLocation("first.java");
+        final AES cipher = new AES(128, first);
+        final CMAC mac = new CMAC(cipher);
+        final CBOMOutputFile output = new CBOMOutputFileFactory().createOutputFormat(List.of(mac));
+        cipher.put(new KeyLength(256, first));
+        output.add(List.of(mac));
+
+        // A different origin, use and location still describe the first variant.
+        final DetectionLocation other = new DetectionLocation("other.java");
+        final AES repeated = new AES(other);
+        repeated.put(KeyLength.ofDefault(128, other));
+        repeated.put(new Encrypt(other));
+        output.add(List.of(new CMAC(repeated)));
+
+        // Each parent keeps exactly its own cipher, even after the input was mutated.
+        final var bom = output.getBom();
+        assertThat(bom.getComponents())
+                .extracting(Component::getName, c -> c.getEvidence().getOccurrences().size())
+                .containsExactly(
+                        tuple("CMAC-AES", 2), tuple("AES-128", 2),
+                        tuple("CMAC-AES", 1), tuple("AES-256", 1));
+        assertThat(bom.getDependencies())
+                .hasSize(2)
+                .allSatisfy(edge -> assertThat(edge.getDependencies()).hasSize(1));
+    }
 
     @Test
     void exportsKeyLengthOnlyWhenKnown() {

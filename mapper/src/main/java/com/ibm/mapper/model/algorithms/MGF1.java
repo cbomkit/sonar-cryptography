@@ -37,11 +37,4 @@ public final class MGF1 extends Algorithm implements MaskGenerationFunction {
         this(messageDigest.getDetectionContext());
         this.put(messageDigest);
     }
-
-    @Override
-    public @Nonnull String asString() {
-        return hasChildOfType(MessageDigest.class)
-                .map(digest -> name + "-" + digest.asString())
-                .orElse(name);
-    }
 }

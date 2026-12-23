@@ -105,7 +105,7 @@ class JcaSignatureSetParameter2Test extends TestBase {
 
         INode mgf1 = node.getChildren().get(MaskGenerationFunction.class);
         assertThat(mgf1).isNotNull();
-        assertThat(mgf1.asString()).isEqualTo("MGF1-SHA-256");
+        assertThat(mgf1.asString()).isEqualTo("MGF1");
 
         INode md = mgf1.getChildren().get(MessageDigest.class);
         assertThat(md).isNotNull();

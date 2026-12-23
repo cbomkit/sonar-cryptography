@@ -125,7 +125,7 @@ class GoCryptoRSAEncryptOAEPTest extends TestBase {
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
             assertThat(publicKeyEncryptionNode.getChildren()).hasSize(4);
-            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA-256");
+            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA-256-2048");
 
             // Padding under PublicKeyEncryption
             INode paddingNode = publicKeyEncryptionNode.getChildren().get(Padding.class);
