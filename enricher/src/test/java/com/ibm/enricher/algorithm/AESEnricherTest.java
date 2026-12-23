@@ -26,6 +26,7 @@ import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.AES;
@@ -113,6 +114,18 @@ class AESEnricherTest extends TestBase {
         assertThat(enrichedAES.hasChildOfType(Oid.class)).isPresent();
         assertThat(enrichedAES.hasChildOfType(Oid.class).get().asString())
                 .isEqualTo("2.16.840.1.101.3.4.1.6");
+    }
+
+    @Test
+    void gcmKeyWrappingRetainsItsExplicitPrimitive() {
+        // The mode supplies the OID, while the caller has already identified the primitive.
+        AES wrap = new AES(KeyWrap.class, new AES(128, new GCM(LOCATION), LOCATION));
+        INode enriched = new AESEnricher().enrich(wrap);
+
+        // Enrichment must leave this distinct from authenticated content encryption.
+        assertThat(enriched.getKind()).isEqualTo(KeyWrap.class);
+        assertThat(enriched.hasChildOfType(Oid.class).map(INode::asString))
+                .contains("2.16.840.1.101.3.4.1.6");
     }
 
     @Test

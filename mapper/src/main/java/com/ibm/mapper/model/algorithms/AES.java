@@ -29,6 +29,7 @@ import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.Padding;
+import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
@@ -56,7 +57,9 @@ public final class AES extends Algorithm
 
     @Override
     public @Nonnull String asString() {
-        return composeName(true, true, true);
+        // GCM alone does not distinguish key wrapping from content encryption.
+        final String cipher = composeName(true, true, true);
+        return is(KeyWrap.class) && getMode().orElse(null) instanceof GCM ? cipher + "-KW" : cipher;
     }
 
     public AES(@Nonnull DetectionLocation detectionLocation) {

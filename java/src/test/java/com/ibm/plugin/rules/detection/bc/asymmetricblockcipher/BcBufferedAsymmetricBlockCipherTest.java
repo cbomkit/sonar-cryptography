@@ -126,7 +126,7 @@ class BcBufferedAsymmetricBlockCipherTest extends TestBase {
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
             assertThat(publicKeyEncryptionNode.getChildren()).hasSize(3);
-            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP");
+            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3");
 
             // Padding under PublicKeyEncryption
             INode paddingNode = publicKeyEncryptionNode.getChildren().get(Padding.class);
@@ -230,7 +230,7 @@ class BcBufferedAsymmetricBlockCipherTest extends TestBase {
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
             assertThat(publicKeyEncryptionNode.getChildren()).hasSize(4);
-            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP");
+            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3");
 
             // Oid under PublicKeyEncryption
             INode oidNode = publicKeyEncryptionNode.getChildren().get(Oid.class);

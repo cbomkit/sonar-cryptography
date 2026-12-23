@@ -27,6 +27,8 @@ import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
@@ -34,9 +36,14 @@ import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.Sha256Fingerprint;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.Ed25519;
+import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.SHA;
+import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.mode.GCM;
+import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
@@ -75,6 +82,136 @@ class KeyMetadataTest {
                             "302a300506032b6570032100d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a");
 
     private final ObjectMapper json = new ObjectMapper();
+
+    @ParameterizedTest
+    @EnumSource(names = {"VERSION_16", "VERSION_17"})
+    void secretKeySizeAndFormatDoNotImplyAnAlgorithm(Version version) throws Exception {
+        // A preshared key and an unrelated cipher can have the same location and key size.
+        SecretKey secret = new SecretKey(KEY_LOCATION, "WireGuard", null);
+        secret.put(new KeyLength(256, KEY_LOCATION));
+        JsonNode report = document(version, secret.deepCopy(), new AES(256, KEY_LOCATION));
+
+        // Preserve the key's evidence without disclosing a value or guessing a relationship.
+        JsonNode key = key(report, "secret-key");
+        assertOccurrence(key, KEY_LOCATION);
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(material.required("format").asText()).isEqualTo("WireGuard");
+        assertThat(material.required("size").asInt()).isEqualTo(256);
+        assertThat(material.has("value")).isFalse();
+        assertThat(material.has("algorithmRef")).isFalse();
+        assertThat(material.has("relatedCryptographicAssets")).isFalse();
+        assertThat(dependencies(report, key)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"VERSION_16", "VERSION_17"})
+    void gcmKeysReferenceSeparateContentAndWrappingAlgorithms(Version version) throws Exception {
+        for (int bits : List.of(128, 192, 256)) {
+            // Both algorithms use GCM. The key can supply the size independently of its algorithm.
+            DetectionLocation wrapLocation = new DetectionLocation("wrap.json");
+            AES content = new AES(bits, new GCM(ALGORITHM_LOCATION), ALGORITHM_LOCATION);
+            AES wrap = new AES(KeyWrap.class, new AES(new GCM(wrapLocation), wrapLocation));
+            SecretKey encryptionKey = new SecretKey(KEY_LOCATION, "JWK", content);
+            SecretKey wrappingKey = new SecretKey(KEY_LOCATION, "JWK", wrap);
+            encryptionKey.put(new KeyLength(bits, KEY_LOCATION));
+            wrappingKey.put(new KeyLength(bits, KEY_LOCATION));
+
+            // A standalone occurrence of the same wrapping algorithm must share the key's target.
+            AES standalone =
+                    new AES(KeyWrap.class, new AES(bits, new GCM(KEY_LOCATION), KEY_LOCATION));
+            JsonNode report = document(version, standalone, encryptionKey, wrappingKey);
+            assertThat(report.required("components").size()).isEqualTo(4);
+            String name = "AES-" + bits + "-GCM";
+            JsonNode encryption = named(report, name);
+            JsonNode wrapping = named(report, name + "-KW");
+            assertOccurrence(encryption, ALGORITHM_LOCATION);
+            assertThat(wrapping.at("/evidence/occurrences").findValuesAsText("location"))
+                    .containsExactly(KEY_LOCATION.filePath(), wrapLocation.filePath());
+
+            // The schema versions have different primitives for wrapping.
+            assertThat(encryption.at("/cryptoProperties/algorithmProperties/primitive").asText())
+                    .isEqualTo("block-cipher");
+            assertThat(wrapping.at("/cryptoProperties/algorithmProperties/primitive").asText())
+                    .isEqualTo(version == Version.VERSION_17 ? "key-wrap" : "other");
+            assertSecretKey(report, encryptionKey, bits, encryption);
+            assertSecretKey(report, wrappingKey, bits, wrapping);
+        }
+    }
+
+    private void assertSecretKey(JsonNode report, SecretKey input, int bits, JsonNode algorithm) {
+        // Check the key's own metadata before following its reference.
+        JsonNode key = named(report, "secret-key@" + input.getUuid());
+        assertOccurrence(key, KEY_LOCATION);
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(material.required("format").asText()).isEqualTo("JWK");
+        assertThat(material.required("size").asInt()).isEqualTo(bits);
+        assertThat(material.has("value")).isFalse();
+        assertAlgorithmReference(report, key, algorithm);
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"VERSION_16", "VERSION_17"})
+    void oaepKeysKeepTheirOwnDigestAndMaskDependencies(Version version) throws Exception {
+        // Include all four JWK variants, a different mask digest and incomplete detections.
+        DetectionLocation set = new DetectionLocation("keys.jwks");
+        PublicKey sha1 = oaepKey(new OAEP(new SHA(set), new MGF1(new SHA(set))));
+        PublicKey sha256 = oaepKey(new OAEP(new SHA2(256, set), new MGF1(new SHA2(256, set))));
+        PublicKey sha384 = oaepKey(new OAEP(new SHA2(384, set), new MGF1(new SHA2(384, set))));
+        PublicKey sha512 = oaepKey(new OAEP(new SHA2(512, set), new MGF1(new SHA2(512, set))));
+        PublicKey mixed = oaepKey(new OAEP(new SHA2(256, set), new MGF1(new SHA(set))));
+        PublicKey partial = oaepKey(new OAEP(new SHA2(256, set), new MGF1(set)));
+        PublicKey unknown = oaepKey(new OAEP(set));
+
+        // A scanner can also attach the same parameters directly to RSA.
+        RSA rsa = new RSA(ALGORITHM_LOCATION);
+        rsa.put(new OAEP(ALGORITHM_LOCATION));
+        rsa.put(new SHA2(256, ALGORITHM_LOCATION));
+        rsa.put(new MGF1(new SHA2(256, ALGORITHM_LOCATION)));
+        PublicKey repeated = new PublicKey(ALGORITHM_LOCATION, "JWK", rsa);
+        JsonNode report =
+                document(version, sha1, sha256, sha384, sha512, mixed, repeated, partial, unknown);
+
+        // A mask's own digest must stay isolated even when multiple OAEP variants share it.
+        assertOaep(report, sha1, "SHA-1", "MGF1-SHA-1");
+        assertOaep(report, sha256, "SHA-256", "MGF1-SHA-256");
+        assertOaep(report, sha384, "SHA-384", "MGF1-SHA-384");
+        assertOaep(report, sha512, "SHA-512", "MGF1-SHA-512");
+        assertOaep(report, repeated, "SHA-256", "MGF1-SHA-256");
+        assertOaep(report, mixed, "SHA-256", "MGF1-SHA-1");
+        for (String digest : List.of("SHA-1", "SHA-256", "SHA-384", "SHA-512")) {
+            assertThat(dependsOn(report, named(report, "MGF1-" + digest)))
+                    .containsExactly(named(report, digest).required("bom-ref"));
+        }
+        assertThat(
+                        named(report, "RSA-OAEP-SHA-256-MGF1-SHA-256")
+                                .at("/evidence/occurrences")
+                                .findValuesAsText("location"))
+                .containsExactly(set.filePath(), ALGORITHM_LOCATION.filePath());
+
+        // Neither the OAEP digest nor another occurrence supplies a missing mask digest.
+        assertOaep(report, partial, "SHA-256", "MGF1");
+        assertThat(dependencies(report, named(report, "MGF1"))).isEmpty();
+        JsonNode bare = named(report, "RSA-OAEP");
+        assertAlgorithmReference(report, named(report, "public-key@" + unknown.getUuid()), bare);
+        assertThat(dependencies(report, bare)).isEmpty();
+    }
+
+    private PublicKey oaepKey(OAEP padding) {
+        DetectionLocation location = padding.getDetectionContext();
+        RSA rsa = new RSA(location);
+        rsa.put(padding);
+        return new PublicKey(location, "JWK", rsa);
+    }
+
+    private void assertOaep(JsonNode report, PublicKey key, String digest, String mask) {
+        // Follow both the key reference and the direct dependencies of the selected variant.
+        JsonNode algorithm = named(report, "RSA-OAEP-" + digest + "-" + mask);
+        assertAlgorithmReference(report, named(report, "public-key@" + key.getUuid()), algorithm);
+        assertThat(dependsOn(report, algorithm))
+                .containsExactlyInAnyOrder(
+                        named(report, digest).required("bom-ref"),
+                        named(report, mask).required("bom-ref"));
+    }
 
     @ParameterizedTest
     @NullSource
@@ -453,9 +590,12 @@ class KeyMetadataTest {
     }
 
     private JsonNode document(INode... nodes) throws Exception {
-        CBOMOutputFile output = new CBOMOutputFile();
-        output.add(List.of(nodes));
-        return document(output);
+        return document(CBOMOptions.DEFAULT.specVersion(), nodes);
+    }
+
+    private JsonNode document(Version version, INode... nodes) throws Exception {
+        CBOMOptions options = CBOMOptions.builder().specVersion(version).build();
+        return document(new CBOMOutputFileFactory(options).createOutputFormat(List.of(nodes)));
     }
 
     private JsonNode document(CBOMOutputFile output) throws Exception {
@@ -468,6 +608,15 @@ class KeyMetadataTest {
 
     private Stream<JsonNode> components(JsonNode document) {
         return StreamSupport.stream(document.required("components").spliterator(), false);
+    }
+
+    private JsonNode named(JsonNode document, String name) {
+        List<JsonNode> matches =
+                components(document)
+                        .filter(component -> name.equals(component.required("name").asText()))
+                        .toList();
+        assertThat(matches).as(name).hasSize(1);
+        return matches.getFirst();
     }
 
     private JsonNode key(JsonNode document, String type) {
@@ -488,17 +637,32 @@ class KeyMetadataTest {
                 .toList();
     }
 
+    private List<JsonNode> dependsOn(JsonNode document, JsonNode component) {
+        return dependencies(document, component).stream()
+                .flatMap(edge ->
+                        StreamSupport.stream(edge.required("dependsOn").spliterator(), false))
+                .toList();
+    }
+
     private void assertAlgorithmReference(JsonNode document, JsonNode key, JsonNode algorithm) {
-        // Both reference paths must resolve to the same component that actually appears in the BOM.
+        // All reference paths must resolve to the algorithm retained after merging.
         String ref = algorithm.required("bom-ref").asText();
-        assertThat(
-                        key.at("/cryptoProperties/relatedCryptoMaterialProperties/algorithmRef")
-                                .asText())
-                .isEqualTo(ref);
+        JsonNode material = key.at("/cryptoProperties/relatedCryptoMaterialProperties");
+        assertThat(material.required("algorithmRef").asText()).isEqualTo(ref);
         List<JsonNode> dependencies = dependencies(document, key);
         assertThat(dependencies).hasSize(1);
         assertThat(dependencies.getFirst().required("dependsOn"))
                 .isEqualTo(json.createArrayNode().add(ref));
+
+        // CycloneDX 1.7 also records a typed link to the algorithm.
+        if (document.required("specVersion").asText().equals("1.7")) {
+            assertThat(material.required("relatedCryptographicAssets").elements())
+                    .toIterable()
+                    .containsExactly(
+                            json.createObjectNode().put("type", "algorithm").put("ref", ref));
+        } else {
+            assertThat(material.has("relatedCryptographicAssets")).isFalse();
+        }
     }
 
     private void assertOccurrence(JsonNode component, DetectionLocation location) {

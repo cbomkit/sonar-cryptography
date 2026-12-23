@@ -24,6 +24,7 @@ import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.BlockSize;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.AES;
@@ -42,7 +43,8 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * Adds the OID of an AES cipher and marks GCM and CCM as authenticated encryption.
+ * Adds the OID of an AES cipher and marks GCM and CCM as authenticated encryption unless the
+ * scanner identified key wrapping.
  *
  * <p>Only a key length and a mode that are registered together have an OID of their own: those of
  * the NIST arc {@code 2.16.840.1.101.3.4.1} (ECB, CBC, OFB, CFB, key wrap with and without padding,
@@ -89,8 +91,8 @@ public class AESEnricher implements IEnricher {
         final Oid oid = new Oid(buildOid(keyLength, mode), aes.getDetectionContext());
         aes.put(oid);
 
-        // authenticated encryption
-        if (mode instanceof GCM || mode instanceof CCM) {
+        // An explicit key-wrapping use takes precedence over the mode's default primitive.
+        if (!aes.is(KeyWrap.class) && (mode instanceof GCM || mode instanceof CCM)) {
             return new AES(AuthenticatedEncryption.class, aes);
         }
         return aes;

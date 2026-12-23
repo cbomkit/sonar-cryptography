@@ -70,7 +70,7 @@ import org.junit.jupiter.api.Test;
  * 10 TestRsaPkcs1KeyExchangeFormatterCreateKeyExchange2  → RSA + Encrypt + Padding(PKCS1)
  * 11 TestRsaPkcs1KeyExchangeDeformatterDecryptKeyExchange → RSA + Decrypt + Padding(PKCS1)
  * 12 TestPkcs1MaskGenerationMethodCreate                → MGF1
- * 13 TestPkcs1MaskGenerationMethodSetHashName           → MGF1 + MessageDigest(SHA-256)
+ * 13 TestPkcs1MaskGenerationMethodSetHashName           → MGF1-SHA-256 + MessageDigest(SHA-256)
  * </pre>
  *
  * These node-string / OID values were captured by first running this test with a no-op {@code
@@ -185,7 +185,7 @@ class DotNetLegacyFormattersTest extends TestBase {
             case 13 -> {
                 assertThat(primary.asString()).isEqualTo("MGF1");
                 assertThat(node.getKind()).isEqualTo(MaskGenerationFunction.class);
-                assertThat(node.asString()).isEqualTo("MGF1");
+                assertThat(node.asString()).isEqualTo("MGF1-SHA-256");
                 assertOid(node, "1.2.840.113549.1.1.8");
                 assertDigest(node, "SHA-256");
             }

@@ -20,10 +20,10 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.MaskGenerationFunction;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Padding;
@@ -31,7 +31,6 @@ import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
@@ -65,12 +64,18 @@ public final class RSA extends Algorithm implements KeyAgreement, Signature, Pub
                     .ifPresent(node -> sb.append("-").append(node.asString()));
             return sb.toString();
         } else if (this.is(PublicKeyEncryption.class)) {
-            Optional<INode> keyLength = this.hasChildOfType(KeyLength.class);
-            if (this.hasChildOfType(Padding.class).map(OAEP.class::isInstance).orElse(false)) {
-                return this.name + "-OAEP";
-            } else if (keyLength.isPresent()) {
-                return this.name + "-" + keyLength.get().asString();
+            // Some translators (e.g. Bouncy Castle) put OAEP parameters directly on RSA.
+            if (hasChildOfType(Padding.class).orElse(null) instanceof OAEP oaep) {
+                final StringBuilder sb = new StringBuilder(name).append("-OAEP");
+                oaep.hasChildOfType(MessageDigest.class)
+                        .or(() -> hasChildOfType(MessageDigest.class))
+                        .ifPresent(digest -> sb.append('-').append(digest.asString()));
+                oaep.hasChildOfType(MaskGenerationFunction.class)
+                        .or(() -> hasChildOfType(MaskGenerationFunction.class))
+                        .ifPresent(mask -> sb.append('-').append(mask.asString()));
+                return sb.toString();
             }
+            return composeName(true, false, false);
         }
         return this.name;
     }

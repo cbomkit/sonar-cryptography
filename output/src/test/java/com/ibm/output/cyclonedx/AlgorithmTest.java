@@ -264,7 +264,11 @@ class AlgorithmTest extends TestBase {
                 bom -> {
                     assertThat(bom.getComponents()).hasSize(5);
                     assertThat(bom.getComponents().stream().map(Component::getName))
-                            .contains("RSA-OAEP", "SHA-256", "MGF1", "SHA-384");
+                            .contains(
+                                    "RSA-OAEP-SHA-256-MGF1-SHA-384",
+                                    "SHA-256",
+                                    "MGF1-SHA-384",
+                                    "SHA-384");
 
                     for (Component component : bom.getComponents()) {
                         asserts(component.getEvidence());
@@ -286,7 +290,8 @@ class AlgorithmTest extends TestBase {
                             final AlgorithmProperties algorithmProperties =
                                     cryptoProperties.getAlgorithmProperties();
                             if (algorithmProperties.getPrimitive().equals(Primitive.PKE)) {
-                                assertThat(component.getName()).isEqualTo("RSA-OAEP");
+                                assertThat(component.getName())
+                                        .isEqualTo("RSA-OAEP-SHA-256-MGF1-SHA-384");
                                 assertThat(cryptoProperties.getOid())
                                         .isEqualTo("1.2.840.113549.1.1.7");
                                 assertThat(algorithmProperties.getPadding())
@@ -299,7 +304,7 @@ class AlgorithmTest extends TestBase {
                                                 s -> assertThat(s).isEqualTo("SHA-256"),
                                                 s -> assertThat(s).isEqualTo("SHA-384"));
                             } else if (algorithmProperties.getPrimitive().equals(Primitive.OTHER)) {
-                                assertThat(component.getName()).isEqualTo("MGF1");
+                                assertThat(component.getName()).isEqualTo("MGF1-SHA-384");
                                 assertThat(cryptoProperties.getOid())
                                         .isEqualTo("1.2.840.113549.1.1.8");
                             } else {
@@ -333,7 +338,7 @@ class AlgorithmTest extends TestBase {
                 bom -> {
                     assertThat(bom.getComponents()).hasSize(5);
                     assertThat(bom.getComponents().stream().map(Component::getName))
-                            .contains("RSA-PSS-2048", "SHA-256", "MGF1", "SHA-384");
+                            .contains("RSA-PSS-2048", "SHA-256", "MGF1-SHA-256", "SHA-384");
 
                     for (Component component : bom.getComponents()) {
                         asserts(component.getEvidence());
@@ -366,7 +371,7 @@ class AlgorithmTest extends TestBase {
                                                 s -> assertThat(s).isEqualTo("SHA-256"),
                                                 s -> assertThat(s).isEqualTo("SHA-384"));
                             } else if (algorithmProperties.getPrimitive().equals(Primitive.OTHER)) {
-                                assertThat(component.getName()).isEqualTo("MGF1");
+                                assertThat(component.getName()).isEqualTo("MGF1-SHA-256");
                                 assertThat(cryptoProperties.getOid())
                                         .isEqualTo("1.2.840.113549.1.1.8");
                             } else {

@@ -144,7 +144,7 @@ class PycaRSASign1Test extends TestBase {
                 probabilisticSignatureSchemeNode.getChildren().get(MaskGenerationFunction.class);
         assertThat(maskGenerationFunctionNode).isNotNull();
         assertThat(maskGenerationFunctionNode.getChildren()).hasSize(2);
-        assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1");
+        assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1-SHA-256");
 
         // MessageDigest under MaskGenerationFunction under ProbabilisticSignatureScheme under
         // PrivateKey

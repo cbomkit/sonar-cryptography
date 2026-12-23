@@ -22,6 +22,7 @@ package com.ibm.mapper.model.algorithms;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mac;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.Padding;
@@ -34,6 +35,10 @@ import com.ibm.mapper.model.algorithms.blake.BLAKE2s;
 import com.ibm.mapper.model.algorithms.cast.CAST128;
 import com.ibm.mapper.model.algorithms.cast.CAST256;
 import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.mode.GCM;
+import com.ibm.mapper.model.mode.KW;
+import com.ibm.mapper.model.mode.KWP;
+import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS5;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
@@ -49,6 +54,20 @@ class AlgorithmNameCompositionTest {
         Mode cbc = new CBC(TEST);
         AES aes = new AES(256, cbc, TEST);
         assertThat(aes.asString()).isEqualTo("AES-256-CBC");
+    }
+
+    @Test
+    void onlyGcmKeyWrappingNeedsAnExtraSuffix() {
+        // The same GCM mode can encrypt content or wrap a key.
+        AES content = new AES(128, new GCM(TEST), TEST);
+        assertThat(content.asString()).isEqualTo("AES-128-GCM");
+        assertThat(new AES(KeyWrap.class, content).asString()).isEqualTo("AES-128-GCM-KW");
+
+        // Dedicated wrapping modes already have distinct names.
+        assertThat(new AES(KeyWrap.class, new AES(128, new KW(TEST), TEST)).asString())
+                .isEqualTo("AES-128-WRAP");
+        assertThat(new AES(KeyWrap.class, new AES(128, new KWP(TEST), TEST)).asString())
+                .isEqualTo("AES-128-WRAP-PAD");
     }
 
     @Test
@@ -163,6 +182,30 @@ class AlgorithmNameCompositionTest {
     @Test
     void rsaEncryptionKeyLengthUnchanged() {
         assertThat(new RSA(2048, TEST).asString()).isEqualTo("RSA-2048");
+    }
+
+    @Test
+    void oaepNamesOnlyTheParametersThatWereDetected() {
+        // The OAEP digest and MGF1 digest can be discovered independently.
+        RSA rsa = new RSA(TEST);
+        OAEP padding = new OAEP(TEST);
+        rsa.put(padding);
+        assertThat(rsa.asString()).isEqualTo("RSA-OAEP");
+        padding.put(new SHA2(256, TEST));
+        assertThat(rsa.asString()).isEqualTo("RSA-OAEP-SHA-256");
+
+        // Naming MGF1 alone does not establish which digest it uses.
+        MGF1 mask = new MGF1(TEST);
+        padding.put(mask);
+        assertThat(rsa.asString()).isEqualTo("RSA-OAEP-SHA-256-MGF1");
+        mask.put(new SHA(TEST));
+        assertThat(rsa.asString()).isEqualTo("RSA-OAEP-SHA-256-MGF1-SHA-1");
+
+        // A mask digest alone never supplies the OAEP digest.
+        OAEP maskOnly = new OAEP(TEST);
+        maskOnly.put(mask);
+        rsa.put(maskOnly);
+        assertThat(rsa.asString()).isEqualTo("RSA-OAEP-MGF1-SHA-1");
     }
 
     @Test

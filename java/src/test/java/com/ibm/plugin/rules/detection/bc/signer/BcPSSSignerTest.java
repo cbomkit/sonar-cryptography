@@ -232,7 +232,7 @@ class BcPSSSignerTest extends TestBase {
                             .get(MaskGenerationFunction.class);
             assertThat(maskGenerationFunctionNode).isNotNull();
             assertThat(maskGenerationFunctionNode.getChildren()).hasSize(2);
-            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1");
+            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1-SHA-512");
 
             // Oid under MaskGenerationFunction under ProbabilisticSignatureScheme
             INode oidNode = maskGenerationFunctionNode.getChildren().get(Oid.class);

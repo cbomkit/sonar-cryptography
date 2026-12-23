@@ -19,7 +19,9 @@
  */
 package com.ibm.mapper.model;
 
+import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 public final class SecretKey extends Key {
     public SecretKey(@Nonnull Key key) {
@@ -28,5 +30,13 @@ public final class SecretKey extends Key {
 
     public SecretKey(@Nonnull Algorithm algorithm) {
         super(algorithm, SecretKey.class);
+    }
+
+    /** The key's format and size can be known even when its algorithm is unspecified. */
+    public SecretKey(
+            @Nonnull DetectionLocation detectionLocation,
+            @Nullable String keyFormat,
+            @Nullable IAlgorithm algorithm) {
+        super(detectionLocation, keyFormat, algorithm, SecretKey.class);
     }
 }

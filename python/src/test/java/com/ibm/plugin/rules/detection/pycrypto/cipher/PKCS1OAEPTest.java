@@ -97,7 +97,7 @@ public class PKCS1OAEPTest extends TestBase {
         INode cipher = nodes.get(0);
         assertThat(cipher.getKind()).isEqualTo(PublicKeyEncryption.class);
         assertThat(cipher.getChildren()).hasSize(4);
-        assertThat(cipher.asString()).isEqualTo("RSA-OAEP");
+        assertThat(cipher.asString()).isEqualTo("RSA-OAEP-SHA-256");
 
         INode oid = cipher.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();

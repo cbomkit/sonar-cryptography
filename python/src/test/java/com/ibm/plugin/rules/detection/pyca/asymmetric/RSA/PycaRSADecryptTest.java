@@ -144,7 +144,7 @@ class PycaRSADecryptTest extends TestBase {
             INode pke = privateKeyNode.getChildren().get(PublicKeyEncryption.class);
             assertThat(pke).isNotNull();
             assertThat(pke.getChildren()).hasSize(2);
-            assertThat(pke.asString()).isEqualTo("RSA-OAEP");
+            assertThat(pke.asString()).isEqualTo("RSA-OAEP-SHA-256-MGF1-SHA-384");
 
             // Oid under Signature under PrivateKey
             INode oidNode = pke.getChildren().get(Oid.class);
@@ -193,7 +193,7 @@ class PycaRSADecryptTest extends TestBase {
                     paddingNode.getChildren().get(MaskGenerationFunction.class);
             assertThat(maskGenerationFunctionNode).isNotNull();
             assertThat(maskGenerationFunctionNode.getChildren()).hasSize(2);
-            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1");
+            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1-SHA-384");
 
             // Oid under MaskGenerationFunction under Padding under Signature under PrivateKey
             INode oidNode2 = maskGenerationFunctionNode.getChildren().get(Oid.class);

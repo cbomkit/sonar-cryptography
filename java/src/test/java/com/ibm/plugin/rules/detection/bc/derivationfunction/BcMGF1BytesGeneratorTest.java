@@ -135,7 +135,7 @@ class BcMGF1BytesGeneratorTest extends TestBase {
             assertThat(maskGenerationFunctionNode.getKind())
                     .isEqualTo(MaskGenerationFunction.class);
             assertThat(maskGenerationFunctionNode.getChildren()).hasSize(2);
-            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1");
+            assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1-SHA-256");
 
             // MessageDigest under MaskGenerationFunction
             INode messageDigestNode =
