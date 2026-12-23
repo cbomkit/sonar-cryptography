@@ -35,6 +35,9 @@ import javax.annotation.Nullable;
  * {@code @LibraryVersions}; enrichers dispatch on it. {@code libraryRange} is that set's range, if
  * it is a library's. The range takes no part in {@link #equals}, so nodes found at the same place
  * still merge.
+ *
+ * @param keywords ordered evidence for this location. The first keyword, if present, becomes the
+ *     CycloneDX occurrence's {@code additionalContext}. A TLS named group takes precedence.
  */
 public record DetectionLocation(
         @Nonnull String filePath,
@@ -102,6 +105,19 @@ public record DetectionLocation(
     @Nonnull
     public DetectionLocation withLibraryRange(@Nonnull LibraryRange range) {
         return new DetectionLocation(filePath, lineNumber, offSet, keywords, library, range);
+    }
+
+    /** Returns the same location with an immutable copy of the supplied keywords. */
+    @Nonnull
+    public DetectionLocation withKeywords(@Nonnull List<String> keywords) {
+        return new DetectionLocation(
+                filePath, lineNumber, offSet, List.copyOf(keywords), library, libraryRange);
+    }
+
+    /** Replaces all keywords with the occurrence's CycloneDX {@code additionalContext}. */
+    @Nonnull
+    public DetectionLocation withAdditionalContext(@Nonnull String context) {
+        return withKeywords(List.of(context));
     }
 
     private static String scanRelativePath(@Nonnull String relativePath) {

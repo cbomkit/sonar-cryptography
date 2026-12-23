@@ -32,6 +32,7 @@ Use a namespace followed by a colon and a name, following the
 Each colon-separated segment must be nonblank and may contain ASCII letters, digits,
 spaces, hyphens and underscores. `addProperty` rejects unqualified names.
 
-For a fact about just one occurrence, such as a key store entry alias, put it in the first
-keyword of that occurrence's `DetectionLocation`. It appears as `additionalContext` on
-the occurrence, even when the same certificate also appears in a PEM file.
+For a fact about just one occurrence, use `location.withAdditionalContext("JKS trustedCertEntry: root")`.
+This copies the `DetectionLocation` and replaces its keywords with the label. The first
+keyword appears as `additionalContext` on the occurrence, even when the same certificate
+also appears in a PEM file.
