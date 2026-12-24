@@ -181,20 +181,22 @@ class NodeComparisonTest {
     }
 
     @Test
-    void includesArgon2CostsStoredOutsideTheChildMap() {
-        // Each occurrence has the same variant in its child map.
+    void comparesArgon2CostsAsChildParameters() {
+        // The variant is the same across all occurrences.
         final Argon2 first = new Argon2("id", new Argon2.Cost(65536, 3, 4), FIRST);
         final Argon2 same = new Argon2("id", new Argon2.Cost(65536, 3, 4), SECOND);
         final Argon2 morePasses = new Argon2("id", new Argon2.Cost(65536, 4, 4), FIRST);
 
-        // The cost tuple is compared by value.
+        // Both a different cost and an unknown cost change the definition.
         assertThat(first.hasSameStructureAs(same)).isTrue();
         assertThat(first.hasSameStructureAs(morePasses)).isFalse();
+        assertThat(first.hasSameStructureAs(new Argon2("id", FIRST))).isFalse();
 
-        // Recasting as a plain algorithm keeps the children but loses the cost tuple.
+        // Recasting as a plain algorithm keeps all defining parameters.
         final Algorithm generic = new Algorithm(first, PasswordBasedKeyDerivationFunction.class);
-        assertThat(first.hasSameStructureAs(generic)).isFalse();
-        assertThat(generic.hasSameStructureAs(first)).isFalse();
+        assertThat(first.hasSameStructureAs(generic)).isTrue();
+        assertThat(generic.hasSameStructureAs(first)).isTrue();
+        assertThat(generic.hasSameStructureAs(morePasses)).isFalse();
     }
 
     @Test

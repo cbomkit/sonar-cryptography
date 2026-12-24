@@ -20,6 +20,7 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.Argon2Cost;
 import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PasswordBasedKeyDerivationFunction;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -31,8 +32,8 @@ import javax.annotation.Nullable;
  * <h2>{@value #NAME}</h2>
  *
  * <p>The variant ({@code d}, {@code i} or {@code id}) is held as the {@link ParameterSetIdentifier}
- * and appended to the name, so that {@link #asString()} yields e.g. {@code Argon2id}. Known costs
- * follow in CycloneDX order: memory in KiB, passes, parallelism.
+ * and appended to the name, so that {@link #asString()} yields e.g. {@code Argon2id}. When known,
+ * the {@link Argon2Cost} child follows in CycloneDX order: memory in KiB, passes, parallelism.
  *
  * <h3>Specification</h3>
  *
@@ -49,46 +50,46 @@ import javax.annotation.Nullable;
  */
 public final class Argon2 extends Algorithm implements PasswordBasedKeyDerivationFunction {
     private static final String NAME = "Argon2";
-    @Nullable private final Cost cost;
 
     public record Cost(long memoryKiB, int passes, int parallelism) {}
 
     @Override
     public @Nonnull String asString() {
+        // The variant suffix attaches directly to the family name.
         final String variant =
                 hasChildOfType(ParameterSetIdentifier.class)
                         .map(id -> name + id.asString())
                         .orElse(name);
-        return cost == null
-                ? variant
-                : variant + "-" + cost.memoryKiB() + "-" + cost.passes() + "-" + cost.parallelism();
+
+        // A detection can identify the variant without reporting costs.
+        return hasChildOfType(Argon2Cost.class)
+                .map(cost -> variant + "-" + cost.asString())
+                .orElse(variant);
     }
 
     @Nonnull
     public Optional<Cost> getCost() {
-        return Optional.ofNullable(cost);
-    }
-
-    @Nullable @Override
-    protected Cost additionalParameters() {
-        return cost;
+        return hasChildOfType(Argon2Cost.class)
+                .map(Argon2Cost.class::cast)
+                .map(Argon2Cost::getValue);
     }
 
     public Argon2(@Nonnull DetectionLocation detectionLocation) {
         super(NAME, PasswordBasedKeyDerivationFunction.class, detectionLocation);
-        this.cost = null;
     }
 
     public Argon2(@Nonnull String variant, @Nonnull DetectionLocation detectionLocation) {
-        this(variant, null, detectionLocation);
+        this(detectionLocation);
+        put(new ParameterSetIdentifier(variant, detectionLocation));
     }
 
     public Argon2(
             @Nonnull String variant,
             @Nullable Cost cost,
             @Nonnull DetectionLocation detectionLocation) {
-        super(NAME, PasswordBasedKeyDerivationFunction.class, detectionLocation);
-        this.cost = cost;
-        this.put(new ParameterSetIdentifier(variant, detectionLocation));
+        this(variant, detectionLocation);
+        if (cost != null) {
+            put(new Argon2Cost(cost, detectionLocation));
+        }
     }
 }

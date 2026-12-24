@@ -27,7 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
-import javax.annotation.Nullable;
 
 public class Algorithm implements IAlgorithm, Cloneable {
     @Nonnull protected Map<Class<? extends INode>, INode> children;
@@ -78,24 +77,12 @@ public class Algorithm implements IAlgorithm, Cloneable {
         return Objects.hash(kind, detectionLocation, name);
     }
 
-    /** Defining parameters stored outside the child map, if any. */
-    @Nullable protected Object additionalParameters() {
-        return null;
-    }
-
     /** Whether the padding name distinguishes variants of this algorithm. */
     protected boolean includesPadding() {
         return true;
     }
 
     static boolean hasSameParameters(@Nonnull INode first, @Nonnull INode second) {
-        // Consult both nodes so a specialized algorithm and a generic one compare symmetrically.
-        final Object left = first instanceof Algorithm a ? a.additionalParameters() : null;
-        final Object right = second instanceof Algorithm a ? a.additionalParameters() : null;
-        if (!Objects.equals(left, right)) {
-            return false;
-        }
-
         // Only padding parameters can occur at two levels of the same definition.
         final List<INode> parameters = parametersOf(first);
         final List<INode> remaining = parametersOf(second);
