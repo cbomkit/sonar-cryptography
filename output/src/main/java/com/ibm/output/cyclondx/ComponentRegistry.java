@@ -19,6 +19,7 @@
  */
 package com.ibm.output.cyclondx;
 
+import com.ibm.mapper.model.AlgorithmStructure;
 import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.IAlgorithm;
@@ -69,7 +70,9 @@ import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
  * retained key, and edges to a retired key are redirected when the report is written.
  */
 final class ComponentRegistry {
-    sealed interface ComponentId permits AlgorithmIdentity, NamedId {}
+    private sealed interface ComponentId permits AlgorithmId, NamedId {}
+
+    private record AlgorithmId(@Nonnull AlgorithmStructure structure) implements ComponentId {}
 
     /**
      * Non-algorithm components are found by asset type and name. Keys use their UUID because
@@ -138,7 +141,7 @@ final class ComponentRegistry {
             @Nullable String parentRef, @Nonnull ILocatedNode source, @Nonnull Component incoming) {
         final ComponentId id =
                 source instanceof IAlgorithm algorithm
-                        ? AlgorithmIdentity.of(algorithm)
+                        ? new AlgorithmId(algorithm.structure())
                         : NamedId.of(incoming);
         return register(id, parentRef, source, incoming);
     }

@@ -23,7 +23,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public class EllipticCurve extends Property {
+public class EllipticCurve extends Property implements IScalarParameter<String> {
     @Nonnull private final String value;
 
     public EllipticCurve(@Nonnull String value, @Nonnull DetectionLocation detectionLocation) {
@@ -37,6 +37,7 @@ public class EllipticCurve extends Property {
     }
 
     @Nonnull
+    @Override
     public String getValue() {
         return value;
     }

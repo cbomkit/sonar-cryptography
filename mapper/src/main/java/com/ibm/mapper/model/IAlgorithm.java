@@ -25,4 +25,18 @@ public interface IAlgorithm extends IAsset {
 
     @Nonnull
     String getName();
+
+    /**
+     * Compares the primitive, base name and defining parameters recursively. Detection locations,
+     * origins, functions and other facts about individual uses are ignored.
+     */
+    default boolean hasSameStructureAs(@Nonnull IAlgorithm other) {
+        return structure().equals(other.structure());
+    }
+
+    /** Captures the current structure as a stable key, even if this algorithm is later modified. */
+    @Nonnull
+    default AlgorithmStructure structure() {
+        return new AlgorithmStructure(this);
+    }
 }

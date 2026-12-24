@@ -22,7 +22,7 @@ package com.ibm.mapper.model;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
 
-public final class Version extends Property {
+public final class Version extends Property implements IScalarParameter<String> {
     @Nonnull private final String value;
 
     public Version(@Nonnull String value, @Nonnull DetectionLocation detectionLocation) {
@@ -36,6 +36,7 @@ public final class Version extends Property {
     }
 
     @Nonnull
+    @Override
     public String getValue() {
         return value;
     }
