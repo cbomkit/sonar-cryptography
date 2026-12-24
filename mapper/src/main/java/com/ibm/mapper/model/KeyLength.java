@@ -23,7 +23,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public final class KeyLength extends Property implements IScalarParameter<Integer> {
+public final class KeyLength extends Property implements IValueParameter<Integer> {
 
     @Nonnull private final Integer value; // in bit
 

@@ -38,11 +38,49 @@ import com.ibm.mapper.model.padding.PKCS5;
 import com.ibm.mapper.model.padding.PKCS7;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
+import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
 class NodeComparisonTest {
     private static final DetectionLocation FIRST = new DetectionLocation("first.java");
     private static final DetectionLocation SECOND = new DetectionLocation("second.java");
+
+    /** A composite parameter known only to this test. */
+    private static final class ParameterGroup extends Property implements IAlgorithmParameter {
+        private ParameterGroup(@Nonnull DetectionLocation location) {
+            super(ParameterGroup.class, location);
+        }
+
+        @Override
+        public @Nonnull String asString() {
+            return "group";
+        }
+
+        @Override
+        public @Nonnull ParameterGroup deepCopy() {
+            final ParameterGroup copy = new ParameterGroup(detectionLocation);
+            children.values().forEach(child -> copy.put(child.deepCopy()));
+            return copy;
+        }
+    }
+
+    @Test
+    void includesNewParameterTypesThroughTheMarker() {
+        // A marked group contributes to identity even though Algorithm has never seen its type.
+        final Algorithm first = new Algorithm("Example", BlockCipher.class, FIRST);
+        final Algorithm second = new Algorithm("Example", BlockCipher.class, SECOND);
+        final ParameterGroup group = new ParameterGroup(FIRST);
+        group.put(new KeyLength(128, FIRST));
+        first.put(group);
+        assertThat(first.hasSameStructureAs(second)).isFalse();
+
+        // The group delegates comparison of its children to the existing node implementations.
+        final ParameterGroup copy = group.deepCopy();
+        second.put(copy);
+        assertThat(first.hasSameStructureAs(second)).isTrue();
+        copy.put(new KeyLength(256, SECOND));
+        assertThat(first.hasSameStructureAs(second)).isFalse();
+    }
 
     @Test
     void ignoresOccurrenceMetadataAtEveryLevel() {

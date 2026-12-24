@@ -79,9 +79,9 @@ public class Algorithm implements IAlgorithm, Cloneable {
 
     static boolean hasSameParameters(@Nonnull INode first, @Nonnull INode second) {
         // Only padding parameters can occur at two levels of the same definition.
-        final List<INode> parameters = parametersOf(first);
-        final List<INode> remaining = parametersOf(second);
-        for (INode parameter : parameters) {
+        final List<IAlgorithmParameter> parameters = parametersOf(first);
+        final List<IAlgorithmParameter> remaining = parametersOf(second);
+        for (IAlgorithmParameter parameter : parameters) {
             if (!remaining.removeIf(candidate -> sameParameter(parameter, candidate))) {
                 return false;
             }
@@ -90,19 +90,18 @@ public class Algorithm implements IAlgorithm, Cloneable {
     }
 
     @Nonnull
-    private static List<INode> parametersOf(@Nonnull INode node) {
-        // Keep references to this level's defining nodes. Ignore occurrence and usage metadata.
-        final List<INode> parameters = new ArrayList<>();
+    private static List<IAlgorithmParameter> parametersOf(@Nonnull INode node) {
+        // Only marked children define the algorithm. Occurrence and usage metadata stay out.
+        final List<IAlgorithmParameter> parameters = new ArrayList<>();
         for (INode child : node.getChildren().values()) {
-            if (child instanceof IAlgorithm
-                    || child instanceof Mode
-                    || child instanceof IScalarParameter<?>) {
-                parameters.add(child);
-            } else if (child instanceof Padding padding) {
-                parameters.add(padding);
+            if (!(child instanceof IAlgorithmParameter parameter)) {
+                continue;
+            }
+            parameters.add(parameter);
 
-                // Translators can place the same digest or mask on the cipher or its padding.
-                for (INode nested : parametersOf(padding)) {
+            // Translators can place the same digest or mask on the cipher or its padding.
+            if (parameter instanceof Padding padding) {
+                for (IAlgorithmParameter nested : parametersOf(padding)) {
                     final INode direct = node.getChildren().get(nested.getKind());
                     if (direct == null || !direct.hasSameStructureAs(nested)) {
                         parameters.add(nested);
@@ -113,7 +112,8 @@ public class Algorithm implements IAlgorithm, Cloneable {
         return parameters;
     }
 
-    private static boolean sameParameter(@Nonnull INode first, @Nonnull INode second) {
+    private static boolean sameParameter(
+            @Nonnull IAlgorithmParameter first, @Nonnull IAlgorithmParameter second) {
         // The enclosing algorithm already compares the padding's children alongside its own.
         if (first instanceof Padding padding && second instanceof Padding other) {
             return padding.getName().equals(other.getName());

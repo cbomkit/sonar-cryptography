@@ -23,7 +23,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public final class NonceLength extends Property implements IScalarParameter<Integer> {
+public final class NonceLength extends Property implements IValueParameter<Integer> {
     @Nonnull private final Integer value; // in bit
 
     public NonceLength(@Nonnull Integer value, @Nonnull DetectionLocation detectionLocation) {

@@ -23,7 +23,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public final class ParameterSetIdentifier extends Property implements IScalarParameter<String> {
+public final class ParameterSetIdentifier extends Property implements IValueParameter<String> {
     @Nonnull private final String value;
 
     public ParameterSetIdentifier(

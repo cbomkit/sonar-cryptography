@@ -24,7 +24,7 @@ import java.util.HashMap;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public class Padding extends Property {
+public class Padding extends Property implements IAlgorithmParameter {
     @Nonnull private final String name;
 
     public Padding(@Nonnull String name, @Nonnull DetectionLocation detectionLocation) {

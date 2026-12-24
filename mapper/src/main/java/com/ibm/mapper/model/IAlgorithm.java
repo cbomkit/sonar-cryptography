@@ -21,7 +21,7 @@ package com.ibm.mapper.model;
 
 import javax.annotation.Nonnull;
 
-public interface IAlgorithm extends IAsset {
+public interface IAlgorithm extends IAsset, IAlgorithmParameter {
 
     @Nonnull
     String getName();

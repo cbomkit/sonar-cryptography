@@ -25,7 +25,7 @@ import java.util.Objects;
 import javax.annotation.Nonnull;
 
 /** Argon2 memory, passes and parallelism form a single cost parameter. */
-public final class Argon2Cost extends Property implements IScalarParameter<Argon2.Cost> {
+public final class Argon2Cost extends Property implements IValueParameter<Argon2.Cost> {
     @Nonnull private final Argon2.Cost value;
 
     public Argon2Cost(@Nonnull Argon2.Cost value, @Nonnull DetectionLocation detectionLocation) {

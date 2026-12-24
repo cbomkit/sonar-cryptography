@@ -21,14 +21,16 @@ package com.ibm.mapper.model;
 
 import javax.annotation.Nonnull;
 
-/** A property whose kind and immutable value are part of an algorithm's definition. */
-interface IScalarParameter<T> extends IProperty {
+/**
+ * An algorithm parameter defined by its kind and immutable value, such as a length or cost tuple.
+ */
+interface IValueParameter<T> extends IProperty, IAlgorithmParameter {
     @Nonnull
     T getValue();
 
     @Override
     default boolean hasSameStructureAs(@Nonnull INode other) {
-        return other instanceof IScalarParameter<?> parameter
+        return other instanceof IValueParameter<?> parameter
                 && getKind() == parameter.getKind()
                 && getValue().equals(parameter.getValue());
     }
