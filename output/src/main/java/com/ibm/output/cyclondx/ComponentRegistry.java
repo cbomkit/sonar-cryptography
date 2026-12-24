@@ -25,8 +25,13 @@ import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.IAsset;
 import com.ibm.mapper.model.ILocatedNode;
 import com.ibm.mapper.model.Key;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.algorithms.TripleDES;
 import com.ibm.mapper.model.material.AbstractCryptographyMaterial;
+import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.padding.PKCS5;
 import com.ibm.output.cyclondx.builder.CertificateComponentBuilder;
 import com.ibm.output.cyclondx.builder.RelatedCryptoMaterialComponentBuilder;
 import java.util.ArrayList;
@@ -76,6 +81,23 @@ final class ComponentRegistry {
         private AlgorithmId {
             // The caller can reuse and modify the tree after this occurrence is registered.
             algorithm = (IAlgorithm) algorithm.deepCopy();
+
+            // JCA reports PKCS5 where PEM names just the 3DES key length and CBC mode (#719).
+            // Match that exact structure on the lookup copy, keeping the reported padding intact.
+            if (algorithm.getName().equals("3DES")
+                    && algorithm.getChildren().containsKey(Padding.class)
+                    && algorithm.getChildren().get(KeyLength.class) instanceof KeyLength length) {
+                final var location = algorithm.getDetectionContext();
+                final TripleDES jca =
+                        new TripleDES(
+                                length.getValue(),
+                                new CBC(location),
+                                new PKCS5(location),
+                                location);
+                if (algorithm.hasSameStructureAs(jca)) {
+                    algorithm.removeChildOfType(Padding.class);
+                }
+            }
         }
 
         @Override

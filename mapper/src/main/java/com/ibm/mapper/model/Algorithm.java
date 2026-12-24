@@ -77,11 +77,6 @@ public class Algorithm implements IAlgorithm, Cloneable {
         return Objects.hash(kind, detectionLocation, name);
     }
 
-    /** Whether the padding name distinguishes variants of this algorithm. */
-    protected boolean includesPadding() {
-        return true;
-    }
-
     static boolean hasSameParameters(@Nonnull INode first, @Nonnull INode second) {
         // Only padding parameters can occur at two levels of the same definition.
         final List<INode> parameters = parametersOf(first);
@@ -104,9 +99,7 @@ public class Algorithm implements IAlgorithm, Cloneable {
                     || child instanceof IScalarParameter<?>) {
                 parameters.add(child);
             } else if (child instanceof Padding padding) {
-                if (!(node instanceof Algorithm algorithm) || algorithm.includesPadding()) {
-                    parameters.add(padding);
-                }
+                parameters.add(padding);
 
                 // Translators can place the same digest or mask on the cipher or its padding.
                 for (INode nested : parametersOf(padding)) {

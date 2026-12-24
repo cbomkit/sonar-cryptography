@@ -35,6 +35,7 @@ import com.ibm.mapper.model.mode.CCM;
 import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS5;
+import com.ibm.mapper.model.padding.PKCS7;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -200,16 +201,23 @@ class NodeComparisonTest {
     }
 
     @Test
-    void onlyTripleDesIgnoresProviderPadding() {
-        // A provider can report padding that is absent from the key's encoding.
-        final TripleDES tripleDes = new TripleDES(192, new CBC(FIRST), FIRST);
-        final AES aes = new AES(192, new CBC(FIRST), FIRST);
-        final TripleDES paddedTripleDes =
-                new TripleDES(192, new CBC(SECOND), new PKCS5(SECOND), SECOND);
-        final AES paddedAes = new AES(192, new CBC(SECOND), new PKCS5(SECOND), SECOND);
+    void comparesPaddingEvenWhenTheAlgorithmNameOmitsIt() {
+        // All three ciphers have the same CycloneDX name.
+        final TripleDES unknown = new TripleDES(168, new CBC(FIRST), FIRST);
+        final TripleDES pkcs5 = new TripleDES(168, new CBC(FIRST), new PKCS5(FIRST), FIRST);
+        final TripleDES pkcs7 = new TripleDES(168, new CBC(SECOND), new PKCS7(SECOND), SECOND);
+        assertThat(pkcs5.asString()).isEqualTo(unknown.asString()).isEqualTo(pkcs7.asString());
 
-        // Other block ciphers still distinguish padding variants.
-        assertThat(tripleDes.hasSameStructureAs(paddedTripleDes)).isTrue();
-        assertThat(aes.hasSameStructureAs(paddedAes)).isFalse();
+        // Missing padding and the two explicit values give three distinct structures.
+        assertThat(unknown.hasSameStructureAs(pkcs5)).isFalse();
+        assertThat(pkcs5.hasSameStructureAs(unknown)).isFalse();
+        assertThat(pkcs5.hasSameStructureAs(pkcs7)).isFalse();
+        assertThat(pkcs7.hasSameStructureAs(unknown)).isFalse();
+
+        // A generic algorithm with the same children compares equally in both directions.
+        final Algorithm recast = new Algorithm(pkcs5, BlockCipher.class);
+        assertThat(pkcs5.hasSameStructureAs(recast)).isTrue();
+        assertThat(recast.hasSameStructureAs(pkcs5)).isTrue();
+        assertThat(recast.hasSameStructureAs(pkcs7)).isFalse();
     }
 }
