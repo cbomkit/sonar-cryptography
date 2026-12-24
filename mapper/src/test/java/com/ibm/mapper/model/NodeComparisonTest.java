@@ -165,21 +165,67 @@ class NodeComparisonTest {
     }
 
     @Test
-    void acceptsBothOaepLayoutsAndKeepsTheMaskDigestSeparate() {
-        // Translators put the OAEP arguments on the padding or directly on RSA.
+    void groupsOaepParametersDuringConstructionInAnyOrder() {
+        // A scanner can supply the padding before, between or after its parameters.
         final RSA nested = new RSA(FIRST);
         nested.put(new OAEP(new SHA2(256, FIRST), new MGF1(new SHA2(384, FIRST))));
-        final RSA direct = new RSA(SECOND);
-        direct.put(new OAEP(SECOND));
-        direct.put(new SHA2(256, SECOND));
-        direct.put(new MGF1(new SHA2(384, SECOND)));
-        assertThat(nested.hasSameStructureAs(direct)).isTrue();
-        assertThat(direct.hasSameStructureAs(nested)).isTrue();
+        final OAEP padding = new OAEP(SECOND);
+        final SHA2 digest = new SHA2(256, SECOND);
+        final MGF1 mask = new MGF1(new SHA2(384, SECOND));
+        final List<List<INode>> orders =
+                List.of(
+                        List.of(padding, digest, mask),
+                        List.of(mask, padding, digest),
+                        List.of(digest, mask, padding));
+
+        // Both the tree and the name are canonical before comparison or output.
+        for (List<INode> inputs : orders) {
+            final RSA rsa = new RSA(SECOND);
+            inputs.forEach(rsa::put);
+            assertThat(rsa.getChildren())
+                    .doesNotContainKeys(MessageDigest.class, MaskGenerationFunction.class);
+            final OAEP oaep = (OAEP) rsa.hasChildOfType(Padding.class).orElseThrow();
+            assertThat(oaep.getDigest().orElseThrow()).isSameAs(digest);
+            assertThat(oaep.getMGF().orElseThrow()).isSameAs(mask);
+            assertThat(rsa.asString()).isEqualTo(nested.asString());
+            assertThat(nested.hasSameStructureAs(rsa)).isTrue();
+            assertThat(rsa.hasSameStructureAs(nested)).isTrue();
+        }
+
+        // An OAEP node reused for another key must still have unknown parameters.
+        assertThat(padding.getChildren()).isEmpty();
+    }
+
+    @Test
+    void keepsEachDigestWithItsParent() {
+        // The same two digests play different roles in these definitions.
+        final RSA first = new RSA(FIRST);
+        first.put(new OAEP(new SHA2(256, FIRST), new MGF1(new SHA2(384, FIRST))));
+        final RSA swapped = new RSA(SECOND);
+        swapped.put(new OAEP(new SHA2(384, SECOND), new MGF1(new SHA2(256, SECOND))));
+        assertThat(first.hasSameStructureAs(swapped)).isFalse();
 
         // The mask digest is absent from both display names.
-        direct.put(new MGF1(new SHA2(512, SECOND)));
-        assertThat(nested.asString()).isEqualTo(direct.asString());
+        final RSA differentMask = new RSA(SECOND);
+        differentMask.put(new OAEP(new SHA2(256, SECOND), new MGF1(new SHA2(512, SECOND))));
+        assertThat(first.asString()).isEqualTo(differentMask.asString());
+        assertThat(first.hasSameStructureAs(differentMask)).isFalse();
+    }
+
+    @Test
+    void comparesPaddingChildrenAtTheirOwnLevel() {
+        // An ordinary padding keeps its own parameters, just like a mode.
+        final Padding padding = new Padding("Example", FIRST);
+        padding.put(new SaltLength(32, FIRST));
+        final Algorithm nested = new Algorithm("Example", BlockCipher.class, FIRST);
+        nested.put(padding);
+
+        // Moving the same value to the parent changes the structure.
+        final Algorithm direct = new Algorithm("Example", BlockCipher.class, SECOND);
+        direct.put(new Padding("Example", SECOND));
+        direct.put(new SaltLength(32, SECOND));
         assertThat(nested.hasSameStructureAs(direct)).isFalse();
+        assertThat(direct.hasSameStructureAs(nested)).isFalse();
     }
 
     @Test
@@ -197,9 +243,14 @@ class NodeComparisonTest {
         final RSA both = new RSA(SECOND);
         both.put(same);
         both.put(new SHA2(256, SECOND));
+        assertThat(both.hasChildOfType(MessageDigest.class)).isEmpty();
         assertThat(nested.hasSameStructureAs(both)).isTrue();
         assertThat(both.hasSameStructureAs(nested)).isTrue();
         both.put(new SHA2(512, SECOND));
+        assertThat(both.hasChildOfType(MessageDigest.class).map(INode::asString))
+                .contains("SHA-512");
+        assertThat(same.hasChildOfType(MessageDigest.class).map(INode::asString))
+                .contains("SHA-256");
         assertThat(nested.hasSameStructureAs(both)).isFalse();
         assertThat(both.hasSameStructureAs(nested)).isFalse();
     }

@@ -125,13 +125,14 @@ class BcBufferedAsymmetricBlockCipherTest extends TestBase {
             // PublicKeyEncryption
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
-            assertThat(publicKeyEncryptionNode.getChildren()).hasSize(3);
+            assertThat(publicKeyEncryptionNode.getChildren())
+                    .containsOnlyKeys(Oid.class, Padding.class);
             assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3");
 
             // Padding under PublicKeyEncryption
             INode paddingNode = publicKeyEncryptionNode.getChildren().get(Padding.class);
             assertThat(paddingNode).isNotNull();
-            assertThat(paddingNode.getChildren()).isEmpty();
+            assertThat(paddingNode.getChildren()).containsOnlyKeys(MessageDigest.class);
             assertThat(paddingNode.asString()).isEqualTo("OAEP");
 
             // Oid under PublicKeyEncryption
@@ -140,14 +141,13 @@ class BcBufferedAsymmetricBlockCipherTest extends TestBase {
             assertThat(oidNode.getChildren()).isEmpty();
             assertThat(oidNode.asString()).isEqualTo("1.2.840.113549.1.1.7");
 
-            // MessageDigest under PublicKeyEncryption
-            INode messageDigestNode =
-                    publicKeyEncryptionNode.getChildren().get(MessageDigest.class);
+            // MessageDigest under OAEP
+            INode messageDigestNode = paddingNode.getChildren().get(MessageDigest.class);
             assertThat(messageDigestNode).isNotNull();
             assertThat(messageDigestNode.getChildren()).hasSize(1);
             assertThat(messageDigestNode.asString()).isEqualTo("SHA3");
 
-            // Digest under MessageDigest under PublicKeyEncryption
+            // Digest under MessageDigest under OAEP
             INode digestNode = messageDigestNode.getChildren().get(Digest.class);
             assertThat(digestNode).isNotNull();
             assertThat(digestNode.getChildren()).isEmpty();
@@ -229,7 +229,8 @@ class BcBufferedAsymmetricBlockCipherTest extends TestBase {
             // PublicKeyEncryption
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
-            assertThat(publicKeyEncryptionNode.getChildren()).hasSize(4);
+            assertThat(publicKeyEncryptionNode.getChildren())
+                    .containsOnlyKeys(Oid.class, Encrypt.class, Padding.class);
             assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3");
 
             // Oid under PublicKeyEncryption
@@ -241,17 +242,16 @@ class BcBufferedAsymmetricBlockCipherTest extends TestBase {
             // Padding under PublicKeyEncryption
             INode paddingNode = publicKeyEncryptionNode.getChildren().get(Padding.class);
             assertThat(paddingNode).isNotNull();
-            assertThat(paddingNode.getChildren()).isEmpty();
+            assertThat(paddingNode.getChildren()).containsOnlyKeys(MessageDigest.class);
             assertThat(paddingNode.asString()).isEqualTo("OAEP");
 
-            // MessageDigest under PublicKeyEncryption
-            INode messageDigestNode =
-                    publicKeyEncryptionNode.getChildren().get(MessageDigest.class);
+            // MessageDigest under OAEP
+            INode messageDigestNode = paddingNode.getChildren().get(MessageDigest.class);
             assertThat(messageDigestNode).isNotNull();
             assertThat(messageDigestNode.getChildren()).hasSize(1);
             assertThat(messageDigestNode.asString()).isEqualTo("SHA3");
 
-            // Digest under MessageDigest under PublicKeyEncryption
+            // Digest under MessageDigest under OAEP
             INode digestNode = messageDigestNode.getChildren().get(Digest.class);
             assertThat(digestNode).isNotNull();
             assertThat(digestNode.getChildren()).isEmpty();

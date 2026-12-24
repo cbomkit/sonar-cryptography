@@ -20,9 +20,7 @@
 package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -78,47 +76,24 @@ public class Algorithm implements IAlgorithm, Cloneable {
     }
 
     static boolean hasSameParameters(@Nonnull INode first, @Nonnull INode second) {
-        // Only padding parameters can occur at two levels of the same definition.
-        final List<IAlgorithmParameter> parameters = parametersOf(first);
-        final List<IAlgorithmParameter> remaining = parametersOf(second);
-        for (IAlgorithmParameter parameter : parameters) {
-            if (!remaining.removeIf(candidate -> sameParameter(parameter, candidate))) {
-                return false;
-            }
-        }
-        return remaining.isEmpty();
-    }
-
-    @Nonnull
-    private static List<IAlgorithmParameter> parametersOf(@Nonnull INode node) {
-        // Only marked children define the algorithm. Occurrence and usage metadata stay out.
-        final List<IAlgorithmParameter> parameters = new ArrayList<>();
-        for (INode child : node.getChildren().values()) {
+        // Each parent has at most one parameter of each kind, regardless of insertion order.
+        int matched = 0;
+        for (INode child : first.getChildren().values()) {
             if (!(child instanceof IAlgorithmParameter parameter)) {
                 continue;
             }
-            parameters.add(parameter);
-
-            // Translators can place the same digest or mask on the cipher or its padding.
-            if (parameter instanceof Padding padding) {
-                for (IAlgorithmParameter nested : parametersOf(padding)) {
-                    final INode direct = node.getChildren().get(nested.getKind());
-                    if (direct == null || !direct.hasSameStructureAs(nested)) {
-                        parameters.add(nested);
-                    }
-                }
+            final INode other = second.getChildren().get(parameter.getKind());
+            if (!(other instanceof IAlgorithmParameter) || !parameter.hasSameStructureAs(other)) {
+                return false;
             }
+            matched++;
         }
-        return parameters;
-    }
 
-    private static boolean sameParameter(
-            @Nonnull IAlgorithmParameter first, @Nonnull IAlgorithmParameter second) {
-        // The enclosing algorithm already compares the padding's children alongside its own.
-        if (first instanceof Padding padding && second instanceof Padding other) {
-            return padding.getName().equals(other.getName());
-        }
-        return first.hasSameStructureAs(second);
+        // Reject extra parameters on the second node while ignoring usage metadata.
+        return matched
+                == second.getChildren().values().stream()
+                        .filter(IAlgorithmParameter.class::isInstance)
+                        .count();
     }
 
     @Nonnull

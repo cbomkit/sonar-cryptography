@@ -38,16 +38,25 @@ import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.engine.rule.version.LibraryVersions;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.NodeOrigin;
+import com.ibm.mapper.model.Padding;
 import com.ibm.mapper.model.Unknown;
+import com.ibm.mapper.model.algorithms.MGF1;
+import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.junit.jupiter.api.Test;
 
 class ITranslatorTest {
+    private static final DetectionLocation LOCATION = new DetectionLocation("Test.java");
 
     @LibraryVersions(library = "translator-test-lib", since = "2.0", note = "test")
     static final class LibrarySet extends DetectionRuleSet<String> {
@@ -115,6 +124,87 @@ class ITranslatorTest {
                         tuple("root", "translator-test-platform", null),
                         tuple("child", "translator-test-lib", "translator-test-lib@[2.0,)"),
                         tuple("sibling", "translator-test-platform", null));
+    }
+
+    @Test
+    void keepsAlternativeOaepDigestsInSeparateTrees() {
+        // Two detected argument values describe two possible uses of the same RSA call.
+        final List<INode> nodes =
+                translateOaep(new OAEP(LOCATION), new SHA2(256, LOCATION), new SHA2(384, LOCATION));
+
+        // The translator must still find the first digest after RSA puts it under OAEP.
+        assertThat(nodes)
+                .extracting(INode::asString)
+                .containsExactlyInAnyOrder("RSA-OAEP-SHA-256", "RSA-OAEP-SHA-384");
+        assertThat(nodes)
+                .allSatisfy(node -> {
+                    assertThat(node.hasChildOfType(MessageDigest.class)).isEmpty();
+                    assertThat(node.hasChildOfType(Padding.class).orElseThrow().getChildren())
+                            .containsOnlyKeys(MessageDigest.class);
+                });
+    }
+
+    @Test
+    void distinguishesMaskAlternativesWithTheSameName() {
+        // Only the digest under the mask varies across candidates.
+        final List<INode> nodes =
+                translateOaep(
+                        new OAEP(new SHA2(256, LOCATION), LOCATION),
+                        new MGF1(new SHA2(256, LOCATION)),
+                        new MGF1(new SHA2(384, LOCATION)));
+
+        // The common name must not hide either variant.
+        assertThat(nodes)
+                .extracting(INode::asString)
+                .containsExactly("RSA-OAEP-SHA-256-MGF1", "RSA-OAEP-SHA-256-MGF1");
+        assertThat(nodes)
+                .extracting(node ->
+                        ((OAEP) node.getChildren().get(Padding.class))
+                                .getMGF()
+                                .orElseThrow()
+                                .hasChildOfType(MessageDigest.class)
+                                .orElseThrow()
+                                .asString())
+                .containsExactlyInAnyOrder("SHA-256", "SHA-384");
+    }
+
+    @Test
+    void replacesOnlyTheDefaultOfTheCurrentOaepOccurrence() {
+        // The second candidate is inferred, so the detected value takes precedence.
+        final OAEP shared = new OAEP(new SHA2(256, LOCATION, NodeOrigin.DEFAULT), LOCATION);
+        final List<INode> nodes =
+                translateOaep(
+                        shared,
+                        new SHA2(384, LOCATION),
+                        new SHA2(512, LOCATION, NodeOrigin.ENRICHED));
+
+        // A caller can use the original padding for another occurrence.
+        assertThat(nodes).extracting(INode::asString).containsExactly("RSA-OAEP-SHA-384");
+        assertThat(shared.getDigest().map(INode::asString)).contains("SHA-256");
+    }
+
+    @Nonnull
+    private static List<INode> translateOaep(
+            @Nonnull OAEP padding, @Nonnull INode first, @Nonnull INode second) {
+        // Give the traverser two candidates for the same parameter.
+        final var rule = rule("test.RSA");
+        final var left = store(rule, "first", List.of());
+        final var right = store(rule, "second", List.of());
+        final var root = store(rule, "root", List.of(left, right));
+
+        // Each candidate belongs to the RSA call being translated.
+        final RSA rsa = new RSA(LOCATION);
+        rsa.put(padding);
+        final var traverser =
+                new ITranslator.Traverser<>(
+                        root,
+                        store -> {
+                            if (store == root) {
+                                return Map.of(-1, List.of(rsa));
+                            }
+                            return Map.of(-1, List.of(store == left ? first : second));
+                        });
+        return traverser.translate();
     }
 
     @Test

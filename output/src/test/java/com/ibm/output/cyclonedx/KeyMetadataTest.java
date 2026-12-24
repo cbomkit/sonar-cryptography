@@ -161,28 +161,34 @@ class KeyMetadataTest {
         PublicKey sha384 = oaepKey(new OAEP(new SHA2(384, set), new MGF1(new SHA2(384, set))));
         PublicKey sha512 = oaepKey(new OAEP(new SHA2(512, set), new MGF1(new SHA2(512, set))));
         PublicKey mixed = oaepKey(new OAEP(new SHA2(256, set), new MGF1(new SHA(set))));
+        PublicKey swapped = oaepKey(new OAEP(new SHA(set), new MGF1(new SHA2(256, set))));
         PublicKey partial = oaepKey(new OAEP(new SHA2(256, set), new MGF1(set)));
         PublicKey unknown = oaepKey(new OAEP(set));
 
-        // A scanner can also attach the same parameters directly to RSA.
+        // A scanner can supply the digest and mask before it identifies the padding.
         RSA rsa = new RSA(ALGORITHM_LOCATION);
-        rsa.put(new OAEP(ALGORITHM_LOCATION));
         rsa.put(new SHA2(256, ALGORITHM_LOCATION));
         rsa.put(new MGF1(new SHA2(256, ALGORITHM_LOCATION)));
+        rsa.put(new OAEP(ALGORITHM_LOCATION));
         PublicKey repeated = new PublicKey(ALGORITHM_LOCATION, "JWK", rsa);
         JsonNode report =
-                document(version, sha1, sha256, sha384, sha512, mixed, repeated, partial, unknown);
+                document(
+                        version, sha1, sha256, sha384, sha512, mixed, swapped, repeated, partial,
+                        unknown);
 
         // A mask's own digest must stay isolated even when multiple OAEP variants share it.
         assertOaep(report, sha1, "SHA-1", "SHA-1");
         JsonNode variant = assertOaep(report, sha256, "SHA-256", "SHA-256");
         assertOaep(report, sha384, "SHA-384", "SHA-384");
         assertOaep(report, sha512, "SHA-512", "SHA-512");
-        assertOaep(report, mixed, "SHA-256", "SHA-1");
+        JsonNode mixedAlgorithm = assertOaep(report, mixed, "SHA-256", "SHA-1");
+        JsonNode swappedAlgorithm = assertOaep(report, swapped, "SHA-1", "SHA-256");
+        assertThat(mixedAlgorithm.required("bom-ref"))
+                .isNotEqualTo(swappedAlgorithm.required("bom-ref"));
         assertThat(components(report).filter(c -> c.required("name").asText().equals("MGF1")))
                 .hasSize(5);
 
-        // The two layouts represent the same algorithm at two locations.
+        // Both construction paths identify the same algorithm at two locations.
         assertThat(assertOaep(report, repeated, "SHA-256", "SHA-256")).isEqualTo(variant);
         assertThat(variant.at("/evidence/occurrences").findValuesAsText("location"))
                 .containsExactly(set.filePath(), ALGORITHM_LOCATION.filePath());
