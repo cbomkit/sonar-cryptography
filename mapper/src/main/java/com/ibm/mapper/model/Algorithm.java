@@ -76,6 +76,7 @@ public class Algorithm implements IAlgorithm, Cloneable {
     }
 
     @Nonnull
+    @Override
     public String getName() {
         return name;
     }

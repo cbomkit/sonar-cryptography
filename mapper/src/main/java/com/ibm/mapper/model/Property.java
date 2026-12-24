@@ -61,10 +61,10 @@ public abstract class Property implements IProperty {
             @Nonnull DetectionLocation detectionLocation,
             @Nonnull Map<Class<? extends INode>, INode> children,
             @Nonnull NodeOrigin origin) {
-        this.type = type;
-        this.children = children;
-        this.detectionLocation = detectionLocation;
-        this.origin = origin;
+        this(type, detectionLocation, origin);
+
+        // A deep copy replaces each child in its own map without modifying the source.
+        this.children.putAll(children);
     }
 
     @Override

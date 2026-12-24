@@ -76,7 +76,7 @@ class PycaRSAMixedUseTest extends TestBase {
         final CBOMOutputFile output = new CBOMOutputFile();
         output.add(List.of(key.deepCopy()));
         assertThat(output.getBom().getComponents())
-                .filteredOn("name", findingId == 0 ? "RSA-2048" : "RSA-OAEP")
+                .filteredOn("name", findingId == 0 ? "RSA-2048" : "RSA-OAEP-SHA-256-MGF1-3072")
                 .singleElement()
                 .satisfies(component -> {
                     final var properties = component.getCryptoProperties().getAlgorithmProperties();

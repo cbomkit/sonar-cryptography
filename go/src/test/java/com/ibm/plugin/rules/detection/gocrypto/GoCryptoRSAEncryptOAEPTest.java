@@ -124,13 +124,14 @@ class GoCryptoRSAEncryptOAEPTest extends TestBase {
             // PublicKeyEncryption
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
-            assertThat(publicKeyEncryptionNode.getChildren()).hasSize(4);
-            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP");
+            assertThat(publicKeyEncryptionNode.getChildren())
+                    .containsOnlyKeys(Oid.class, KeyLength.class, Padding.class);
+            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA-256-2048");
 
             // Padding under PublicKeyEncryption
             INode paddingNode = publicKeyEncryptionNode.getChildren().get(Padding.class);
             assertThat(paddingNode).isNotNull();
-            assertThat(paddingNode.getChildren()).isEmpty();
+            assertThat(paddingNode.getChildren()).containsOnlyKeys(MessageDigest.class);
             assertThat(paddingNode.asString()).isEqualTo("OAEP");
 
             // KeyLength under PublicKeyEncryption
@@ -145,32 +146,31 @@ class GoCryptoRSAEncryptOAEPTest extends TestBase {
             assertThat(oidNode.getChildren()).isEmpty();
             assertThat(oidNode.asString()).isEqualTo("1.2.840.113549.1.1.7");
 
-            // MessageDigest under PublicKeyEncryption
-            INode messageDigestNode =
-                    publicKeyEncryptionNode.getChildren().get(MessageDigest.class);
+            // OAEP owns the digest. The key length stays on RSA.
+            INode messageDigestNode = paddingNode.getChildren().get(MessageDigest.class);
             assertThat(messageDigestNode).isNotNull();
             assertThat(messageDigestNode.getChildren()).hasSize(4);
             assertThat(messageDigestNode.asString()).isEqualTo("SHA-256");
 
-            // BlockSize under MessageDigest under PublicKeyEncryption
+            // BlockSize under MessageDigest
             INode blockSizeNode = messageDigestNode.getChildren().get(BlockSize.class);
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("512");
 
-            // DigestSize under MessageDigest under PublicKeyEncryption
+            // DigestSize under MessageDigest
             INode digestSizeNode = messageDigestNode.getChildren().get(DigestSize.class);
             assertThat(digestSizeNode).isNotNull();
             assertThat(digestSizeNode.getChildren()).isEmpty();
             assertThat(digestSizeNode.asString()).isEqualTo("256");
 
-            // Oid under MessageDigest under PublicKeyEncryption
+            // Oid under MessageDigest
             INode oidNode1 = messageDigestNode.getChildren().get(Oid.class);
             assertThat(oidNode1).isNotNull();
             assertThat(oidNode1.getChildren()).isEmpty();
             assertThat(oidNode1.asString()).isEqualTo("2.16.840.1.101.3.4.2.1");
 
-            // Digest under MessageDigest under PublicKeyEncryption
+            // Digest under MessageDigest
             INode digestNode = messageDigestNode.getChildren().get(Digest.class);
             assertThat(digestNode).isNotNull();
             assertThat(digestNode.getChildren()).isEmpty();

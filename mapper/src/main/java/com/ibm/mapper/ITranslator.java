@@ -25,6 +25,8 @@ import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.engine.rule.version.RuleSetVersions;
+import com.ibm.mapper.model.IAlgorithmParameter;
+import com.ibm.mapper.model.INamedParameter;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.collections.AbstractAssetCollection;
@@ -212,14 +214,39 @@ public abstract class ITranslator<R, T, S, P> {
             travers(child, nodes);
         }
 
+        private void appendAlternative(
+                @Nonnull INode parent, @Nonnull INode existing, @Nonnull INode candidate) {
+            // Only a detected value can replace an existing value or start a new tree.
+            if (candidate.getOrigin() != NodeOrigin.DETECTED) {
+                return;
+            }
+
+            // Algorithm parameters can share a display name while defining different variants.
+            final boolean same =
+                    existing instanceof IAlgorithmParameter
+                            ? existing.hasSameStructureAs(candidate)
+                            : existing.asString().equals(candidate.asString());
+
+            // Keep an explicit algorithm choice even when it confirms a default. Equal scalar
+            // defaults retain their original meaning, such as a cipher's full block width.
+            if (existing.getOrigin() != NodeOrigin.DETECTED) {
+                if (!same || existing instanceof INamedParameter) {
+                    parent.replaceChild(candidate);
+                }
+            } else if (!same) {
+                final INode alternative = parent.deepCopy();
+                alternative.replaceChild(candidate);
+                newRoots.add(alternative);
+            }
+        }
+
         private void append(
                 @Nonnull List<INode> parentNodes, @Nonnull List<INode> newNodesCollection) {
 
             final List<INode> copyParentNodes = List.copyOf(parentNodes); // copy of references
             for (INode parentNode : copyParentNodes) {
                 newNodesCollection.forEach(childNode -> {
-                    Optional<INode> existingNodeOpt =
-                            parentNode.hasChildOfType(childNode.getKind());
+                    Optional<INode> existingNodeOpt = parentNode.findChildFor(childNode);
                     if (existingNodeOpt.isPresent()) {
                         INode existingNode = existingNodeOpt.get();
                         /* Special case of multiple mergeable asset collections of the same type: we merge them */
@@ -250,29 +277,8 @@ public abstract class ITranslator<R, T, S, P> {
                             existingColl.getChildren().values().forEach(mergedCollectionNode::put);
 
                             parentNode.put(mergedCollectionNode);
-                        } else if (existingNode.is(childNode.getKind())
-                                && !existingNode.asString().equals(childNode.asString())) {
-                            // Handle based on origin:
-                            // - DETECTED values override DEFAULT/ENRICHED values
-                            // - Only create new roots when both are DETECTED with different
-                            // values
-                            if (existingNode.getOrigin() == NodeOrigin.DEFAULT
-                                    || existingNode.getOrigin() == NodeOrigin.ENRICHED) {
-                                // Replace default/enriched with detected value
-                                if (childNode.getOrigin() == NodeOrigin.DETECTED) {
-                                    parentNode.put(childNode);
-                                }
-                                // If child is also DEFAULT/ENRICHED, keep existing
-                            } else if (childNode.getOrigin() == NodeOrigin.DEFAULT
-                                    || childNode.getOrigin() == NodeOrigin.ENRICHED) {
-                                // Keep existing DETECTED value, ignore default/enriched
-                                // child
-                            } else {
-                                // Both are DETECTED with different values: create new roots
-                                final INode newParent = parentNode.deepCopy();
-                                newParent.put(childNode);
-                                newRoots.add(newParent);
-                            }
+                        } else if (existingNode.is(childNode.getKind())) {
+                            appendAlternative(parentNode, existingNode, childNode);
                         }
                     } else {
                         parentNode.put(childNode);

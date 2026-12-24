@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
-public class Mode extends Property implements Cloneable {
+public class Mode extends Property implements INamedParameter, Cloneable {
     @Nonnull private final String name;
 
     public Mode(@Nonnull String name, @Nonnull DetectionLocation detectionLocation) {
@@ -43,6 +43,7 @@ public class Mode extends Property implements Cloneable {
     }
 
     @Nonnull
+    @Override
     public String getName() {
         return name;
     }

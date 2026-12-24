@@ -23,7 +23,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public final class ClassicalBitSecurityLevel extends Property {
+public final class ClassicalBitSecurityLevel extends Property implements IValueParameter<Integer> {
 
     @Nonnull private final Integer bitSecurityLevel; // in bit
 
@@ -43,6 +43,7 @@ public final class ClassicalBitSecurityLevel extends Property {
     }
 
     @Nonnull
+    @Override
     public Integer getValue() {
         return bitSecurityLevel;
     }

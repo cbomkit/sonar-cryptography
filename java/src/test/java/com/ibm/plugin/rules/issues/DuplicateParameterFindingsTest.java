@@ -125,13 +125,15 @@ class DuplicateParameterFindingsTest extends TestBase {
             // PublicKeyEncryption
             INode publicKeyEncryptionNode = nodes.get(0);
             assertThat(publicKeyEncryptionNode.getKind()).isEqualTo(PublicKeyEncryption.class);
-            assertThat(publicKeyEncryptionNode.getChildren()).hasSize(4);
-            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP");
+            assertThat(publicKeyEncryptionNode.getChildren())
+                    .containsOnlyKeys(Oid.class, Padding.class);
+            assertThat(publicKeyEncryptionNode.asString()).isEqualTo("RSA-OAEP-SHA3-MGF1");
 
             // Padding under PublicKeyEncryption
             INode paddingNode = publicKeyEncryptionNode.getChildren().get(Padding.class);
             assertThat(paddingNode).isNotNull();
-            assertThat(paddingNode.getChildren()).isEmpty();
+            assertThat(paddingNode.getChildren())
+                    .containsOnlyKeys(MessageDigest.class, MaskGenerationFunction.class);
             assertThat(paddingNode.asString()).isEqualTo("OAEP");
 
             // Oid under PublicKeyEncryption
@@ -140,58 +142,57 @@ class DuplicateParameterFindingsTest extends TestBase {
             assertThat(oidNode.getChildren()).isEmpty();
             assertThat(oidNode.asString()).isEqualTo("1.2.840.113549.1.1.7");
 
-            // MessageDigest under PublicKeyEncryption
-            INode messageDigestNode =
-                    publicKeyEncryptionNode.getChildren().get(MessageDigest.class);
+            // MessageDigest under OAEP
+            INode messageDigestNode = paddingNode.getChildren().get(MessageDigest.class);
             assertThat(messageDigestNode).isNotNull();
             assertThat(messageDigestNode.getChildren()).hasSize(1);
             assertThat(messageDigestNode.asString()).isEqualTo("SHA3");
 
-            // Digest under MessageDigest under PublicKeyEncryption
+            // Digest under MessageDigest under OAEP
             INode digestNode = messageDigestNode.getChildren().get(Digest.class);
             assertThat(digestNode).isNotNull();
             assertThat(digestNode.getChildren()).isEmpty();
             assertThat(digestNode.asString()).isEqualTo("DIGEST");
 
-            // MaskGenerationFunction under PublicKeyEncryption
+            // MaskGenerationFunction under OAEP
             INode maskGenerationFunctionNode =
-                    publicKeyEncryptionNode.getChildren().get(MaskGenerationFunction.class);
+                    paddingNode.getChildren().get(MaskGenerationFunction.class);
             assertThat(maskGenerationFunctionNode).isNotNull();
             assertThat(maskGenerationFunctionNode.getChildren()).hasSize(2);
             assertThat(maskGenerationFunctionNode.asString()).isEqualTo("MGF1");
 
-            // Oid under MaskGenerationFunction under PublicKeyEncryption
+            // Oid under MaskGenerationFunction
             INode oidNode1 = maskGenerationFunctionNode.getChildren().get(Oid.class);
             assertThat(oidNode1).isNotNull();
             assertThat(oidNode1.getChildren()).isEmpty();
             assertThat(oidNode1.asString()).isEqualTo("1.2.840.113549.1.1.8");
 
-            // MessageDigest under MaskGenerationFunction under PublicKeyEncryption
+            // MessageDigest under MaskGenerationFunction
             INode messageDigestNode1 =
                     maskGenerationFunctionNode.getChildren().get(MessageDigest.class);
             assertThat(messageDigestNode1).isNotNull();
             assertThat(messageDigestNode1.getChildren()).hasSize(4);
             assertThat(messageDigestNode1.asString()).isEqualTo("SHA-512");
 
-            // BlockSize under MessageDigest under MaskGenerationFunction under PublicKeyEncryption
+            // BlockSize under MessageDigest under MaskGenerationFunction
             INode blockSizeNode = messageDigestNode1.getChildren().get(BlockSize.class);
             assertThat(blockSizeNode).isNotNull();
             assertThat(blockSizeNode.getChildren()).isEmpty();
             assertThat(blockSizeNode.asString()).isEqualTo("1024");
 
-            // Digest under MessageDigest under MaskGenerationFunction under PublicKeyEncryption
+            // Digest under MessageDigest under MaskGenerationFunction
             INode digestNode1 = messageDigestNode1.getChildren().get(Digest.class);
             assertThat(digestNode1).isNotNull();
             assertThat(digestNode1.getChildren()).isEmpty();
             assertThat(digestNode1.asString()).isEqualTo("DIGEST");
 
-            // DigestSize under MessageDigest under MaskGenerationFunction under PublicKeyEncryption
+            // DigestSize under MessageDigest under MaskGenerationFunction
             INode digestSizeNode = messageDigestNode1.getChildren().get(DigestSize.class);
             assertThat(digestSizeNode).isNotNull();
             assertThat(digestSizeNode.getChildren()).isEmpty();
             assertThat(digestSizeNode.asString()).isEqualTo("512");
 
-            // Oid under MessageDigest under MaskGenerationFunction under PublicKeyEncryption
+            // Oid under MessageDigest under MaskGenerationFunction
             INode oidNode2 = messageDigestNode1.getChildren().get(Oid.class);
             assertThat(oidNode2).isNotNull();
             assertThat(oidNode2.getChildren()).isEmpty();

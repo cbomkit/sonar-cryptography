@@ -30,6 +30,7 @@ import com.ibm.mapper.mapper.openssh.OpenSshCipherMapper;
 import com.ibm.mapper.mapper.openssl.OpenSslCipherMapper;
 import com.ibm.mapper.mapper.pkcs.Pkcs8PbeMapper;
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
@@ -43,7 +44,11 @@ import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.TripleDES;
+import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CTR;
+import com.ibm.mapper.model.padding.PKCS5;
+import com.ibm.mapper.model.padding.PKCS7;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
@@ -99,6 +104,7 @@ class SecuredByTest {
         JsonNode shared = named(document, "3DES-168-CBC");
         assertThat(shared.at("/evidence/occurrences").findValuesAsText("location"))
                 .containsExactlyInAnyOrder("Example.java", "keys/legacy.pem");
+        assertThat(shared.at("/cryptoProperties/algorithmProperties").has("padding")).isFalse();
         assertThat(rcm(component(document, key)).at("/securedBy/algorithmRef").asText())
                 .isEqualTo(shared.required("bom-ref").asText());
         if (version == Version.VERSION_17) {
@@ -106,6 +112,60 @@ class SecuredByTest {
                     .isEqualTo("3DES");
         }
         assertReferencesResolve(document);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void keepsExplicitTripleDesPaddingsSeparateWhenPemOmitsPadding(Version version)
+            throws Exception {
+        // Each key must keep its own protection reference despite the identical cipher names.
+        final DetectionLocation a = new DetectionLocation("a.java");
+        final DetectionLocation b = new DetectionLocation("b.cs");
+        final DetectionLocation pem = new DetectionLocation("legacy.pem");
+        final TripleDES pkcs5 = new TripleDES(168, new CBC(a), new PKCS5(a), a);
+        final TripleDES pkcs7 = new TripleDES(168, new CBC(b), new PKCS7(b), b);
+        final PrivateKey first = new PrivateKey(a, null, null, new SecuredBy(pkcs5));
+        final PrivateKey second = new PrivateKey(b, null, null, new SecuredBy(pkcs7));
+        final PrivateKey legacy =
+                new PrivateKey(
+                        pem, "PEM", null, new SecuredBy(new TripleDES(168, new CBC(pem), pem)));
+
+        // A generic copy of the same Java cipher must resolve to the same component.
+        final Algorithm recast = new Algorithm(pkcs5, BlockCipher.class);
+        final JsonNode explicit = document(version, first, second, recast);
+        assertThat(explicit.required("components").size()).isEqualTo(4);
+        assertThat(explicit.required("components").findValuesAsText("padding"))
+                .containsExactlyInAnyOrder("pkcs5", "pkcs7");
+
+        // Report the PEM key first, last and between the two explicit variants.
+        for (JsonNode report :
+                List.of(
+                        document(version, legacy, second, first),
+                        document(version, second, first, legacy),
+                        document(version, first, legacy, second))) {
+            final JsonNode javaKey = component(report, first);
+            final JsonNode dotNetKey = component(report, second);
+            final JsonNode pemKey = component(report, legacy);
+
+            // Only the Java and PEM keys share the protection cipher (#719).
+            assertThat(report.required("components").size()).isEqualTo(5);
+            final String shared = rcm(javaKey).at("/securedBy/algorithmRef").asText();
+            final String separate = rcm(dotNetKey).at("/securedBy/algorithmRef").asText();
+            assertThat(separate).isNotEqualTo(shared);
+            assertThat(rcm(pemKey).at("/securedBy/algorithmRef").asText()).isEqualTo(shared);
+            assertThat(dependsOn(report, javaKey)).containsExactly(shared);
+            assertThat(dependsOn(report, pemKey)).containsExactly(shared);
+            assertThat(dependsOn(report, dotNetKey)).containsExactly(separate);
+            assertThat(report.required("components").findValuesAsText("padding"))
+                    .containsExactly("pkcs7");
+            assertReferencesResolve(report);
+        }
+
+        // Registration leaves the caller's nodes untouched.
+        assertThat(pkcs5.getPadding()).containsInstanceOf(PKCS5.class);
+        assertThat(pkcs7.getPadding()).containsInstanceOf(PKCS7.class);
     }
 
     @Test

@@ -144,7 +144,7 @@ class PycaRSADecryptTest extends TestBase {
             INode pke = privateKeyNode.getChildren().get(PublicKeyEncryption.class);
             assertThat(pke).isNotNull();
             assertThat(pke.getChildren()).hasSize(2);
-            assertThat(pke.asString()).isEqualTo("RSA-OAEP");
+            assertThat(pke.asString()).isEqualTo("RSA-OAEP-SHA-256-MGF1");
 
             // Oid under Signature under PrivateKey
             INode oidNode = pke.getChildren().get(Oid.class);

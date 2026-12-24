@@ -26,6 +26,17 @@ import javax.annotation.Nonnull;
 public interface INode {
     void put(@Nonnull INode child);
 
+    /** Finds the existing value at the candidate's position after normalization. */
+    @Nonnull
+    default Optional<INode> findChildFor(@Nonnull INode candidate) {
+        return hasChildOfType(candidate.getKind());
+    }
+
+    /** Replaces the value returned by {@link #findChildFor} at its original position. */
+    default void replaceChild(@Nonnull INode candidate) {
+        put(candidate);
+    }
+
     /**
      * Returns the origin of this node's value.
      *
@@ -60,6 +71,26 @@ public interface INode {
 
     @Nonnull
     INode deepCopy();
+
+    /**
+     * Compares node kinds and their children recursively, independent of detection locations,
+     * origins and child order. Nodes with defining values refine this comparison.
+     */
+    default boolean hasSameStructureAs(@Nonnull INode other) {
+        // A node has at most one child of each kind.
+        if (getKind() != other.getKind() || getChildren().size() != other.getChildren().size()) {
+            return false;
+        }
+
+        // Compare corresponding children without invoking their location-sensitive equality.
+        for (INode child : getChildren().values()) {
+            final INode counterpart = other.getChildren().get(child.getKind());
+            if (counterpart == null || !child.hasSameStructureAs(counterpart)) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     @Nonnull
     default Optional<INode> find(@Nonnull INode node) {
