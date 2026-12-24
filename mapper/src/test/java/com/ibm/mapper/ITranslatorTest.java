@@ -169,6 +169,40 @@ class ITranslatorTest {
     }
 
     @Test
+    void distinguishesMaskAlternativesAttachedDirectlyToPadding() {
+        // A translator can also receive the padding itself as the parent of both masks.
+        final List<INode> nodes =
+                translateCandidates(
+                        new OAEP(LOCATION),
+                        new MGF1(new SHA2(256, LOCATION)),
+                        new MGF1(new SHA2(384, LOCATION)));
+
+        // Both candidates are named MGF1, but their child digests differ.
+        assertThat(nodes)
+                .extracting(node ->
+                        ((OAEP) node)
+                                .getMGF()
+                                .orElseThrow()
+                                .hasChildOfType(MessageDigest.class)
+                                .orElseThrow()
+                                .asString())
+                .containsExactlyInAnyOrder("SHA-256", "SHA-384");
+    }
+
+    @Test
+    void keepsADetectionThatMatchesTheDefaultWhenAnotherValueFollows() {
+        // The first detection confirms the default before a second alternative arrives.
+        final OAEP padding = new OAEP(new SHA2(256, LOCATION, NodeOrigin.DEFAULT), LOCATION);
+        final List<INode> nodes =
+                translateOaep(padding, new SHA2(256, LOCATION), new SHA2(384, LOCATION));
+
+        // Both argument values were observed in the source.
+        assertThat(nodes)
+                .extracting(INode::asString)
+                .containsExactlyInAnyOrder("RSA-OAEP-SHA-256", "RSA-OAEP-SHA-384");
+    }
+
+    @Test
     void replacesOnlyTheDefaultOfTheCurrentOaepOccurrence() {
         // The second candidate is inferred, so the detected value takes precedence.
         final OAEP shared = new OAEP(new SHA2(256, LOCATION, NodeOrigin.DEFAULT), LOCATION);
@@ -186,21 +220,27 @@ class ITranslatorTest {
     @Nonnull
     private static List<INode> translateOaep(
             @Nonnull OAEP padding, @Nonnull INode first, @Nonnull INode second) {
+        final RSA rsa = new RSA(LOCATION);
+        rsa.put(padding);
+        return translateCandidates(rsa, first, second);
+    }
+
+    @Nonnull
+    private static List<INode> translateCandidates(
+            @Nonnull INode parent, @Nonnull INode first, @Nonnull INode second) {
         // Give the traverser two candidates for the same parameter.
-        final var rule = rule("test.RSA");
+        final var rule = rule("test.Parent");
         final var left = store(rule, "first", List.of());
         final var right = store(rule, "second", List.of());
         final var root = store(rule, "root", List.of(left, right));
 
-        // Each candidate belongs to the RSA call being translated.
-        final RSA rsa = new RSA(LOCATION);
-        rsa.put(padding);
+        // Each candidate belongs to the same parent.
         final var traverser =
                 new ITranslator.Traverser<>(
                         root,
                         store -> {
                             if (store == root) {
-                                return Map.of(-1, List.of(rsa));
+                                return Map.of(-1, List.of(parent));
                             }
                             return Map.of(-1, List.of(store == left ? first : second));
                         });

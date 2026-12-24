@@ -25,13 +25,11 @@ import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.engine.rule.version.RuleSetVersions;
+import com.ibm.mapper.model.IAlgorithmParameter;
+import com.ibm.mapper.model.INamedParameter;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.NodeOrigin;
-import com.ibm.mapper.model.Padding;
-import com.ibm.mapper.model.PublicKeyEncryption;
-import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.collections.AbstractAssetCollection;
-import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -216,52 +214,29 @@ public abstract class ITranslator<R, T, S, P> {
             travers(child, nodes);
         }
 
-        /** RSA can already have placed an earlier candidate under its OAEP padding. */
-        @Nonnull
-        private static INode existingChildOwner(@Nonnull INode parent, @Nonnull INode child) {
-            if (parent instanceof RSA
-                    && parent.is(PublicKeyEncryption.class)
-                    && parent.getChildren().get(Padding.class) instanceof OAEP padding
-                    && padding.getChildren().containsKey(child.getKind())) {
-                return padding;
-            }
-            return parent;
-        }
-
         private void appendAlternative(
-                @Nonnull INode parent,
-                @Nonnull INode owner,
-                @Nonnull INode existing,
-                @Nonnull INode candidate) {
+                @Nonnull INode parent, @Nonnull INode existing, @Nonnull INode candidate) {
             // Only a detected value can replace an existing value or start a new tree.
             if (candidate.getOrigin() != NodeOrigin.DETECTED) {
                 return;
             }
 
-            // Nested OAEP parameters can have the same name but different digests.
+            // Algorithm parameters can share a display name while defining different variants.
             final boolean same =
-                    owner == parent
-                            ? existing.asString().equals(candidate.asString())
-                            : existing.hasSameStructureAs(candidate);
-            if (same) {
-                return;
-            }
+                    existing instanceof IAlgorithmParameter
+                            ? existing.hasSameStructureAs(candidate)
+                            : existing.asString().equals(candidate.asString());
 
-            // Keep both detections, replacing the parameter at its original depth in the copy.
-            if (existing.getOrigin() == NodeOrigin.DETECTED) {
+            // Keep an explicit algorithm choice even when it confirms a default. Equal scalar
+            // defaults retain their original meaning, such as a cipher's full block width.
+            if (existing.getOrigin() != NodeOrigin.DETECTED) {
+                if (!same || existing instanceof INamedParameter) {
+                    parent.replaceChild(candidate);
+                }
+            } else if (!same) {
                 final INode alternative = parent.deepCopy();
-                existingChildOwner(alternative, candidate).put(candidate);
+                alternative.replaceChild(candidate);
                 newRoots.add(alternative);
-                return;
-            }
-
-            // Override a default or enriched value without changing a shared padding.
-            if (owner == parent) {
-                parent.put(candidate);
-            } else {
-                final INode copy = owner.deepCopy();
-                copy.put(candidate);
-                parent.put(copy);
             }
         }
 
@@ -271,8 +246,7 @@ public abstract class ITranslator<R, T, S, P> {
             final List<INode> copyParentNodes = List.copyOf(parentNodes); // copy of references
             for (INode parentNode : copyParentNodes) {
                 newNodesCollection.forEach(childNode -> {
-                    final INode owner = existingChildOwner(parentNode, childNode);
-                    Optional<INode> existingNodeOpt = owner.hasChildOfType(childNode.getKind());
+                    Optional<INode> existingNodeOpt = parentNode.findChildFor(childNode);
                     if (existingNodeOpt.isPresent()) {
                         INode existingNode = existingNodeOpt.get();
                         /* Special case of multiple mergeable asset collections of the same type: we merge them */
@@ -304,7 +278,7 @@ public abstract class ITranslator<R, T, S, P> {
 
                             parentNode.put(mergedCollectionNode);
                         } else if (existingNode.is(childNode.getKind())) {
-                            appendAlternative(parentNode, owner, existingNode, childNode);
+                            appendAlternative(parentNode, existingNode, childNode);
                         }
                     } else {
                         parentNode.put(childNode);

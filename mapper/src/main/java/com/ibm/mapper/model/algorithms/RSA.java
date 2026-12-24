@@ -33,7 +33,9 @@ import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
+import java.util.Optional;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
  * <h2>{@value #NAME}</h2>
@@ -69,10 +71,48 @@ public final class RSA extends Algorithm implements KeyAgreement, Signature, Pub
         }
     }
 
+    @Nonnull
+    @Override
+    public Optional<INode> findChildFor(@Nonnull INode candidate) {
+        final OAEP padding = oaepFor(candidate.getKind());
+        return padding == null ? super.findChildFor(candidate) : padding.findChildFor(candidate);
+    }
+
+    @Override
+    public void replaceChild(@Nonnull INode candidate) {
+        // Explicit replacement selects one alternative. An ordinary put preserves conflicts.
+        final OAEP padding = oaepFor(candidate.getKind());
+        if (padding == null) {
+            put(candidate);
+            return;
+        }
+
+        // The same padding may be attached to another RSA occurrence.
+        copyPaddingForUpdate(padding).put(candidate);
+    }
+
+    @Nullable private OAEP oaepFor(@Nonnull Class<? extends INode> kind) {
+        return OAEP_PARAMETERS.contains(kind) ? oaepPadding() : null;
+    }
+
+    @Nullable private OAEP oaepPadding() {
+        return is(PublicKeyEncryption.class) && children.get(Padding.class) instanceof OAEP padding
+                ? padding
+                : null;
+    }
+
+    @Nonnull
+    private OAEP copyPaddingForUpdate(@Nonnull OAEP padding) {
+        final OAEP copy = new OAEP(padding.getDetectionContext());
+        padding.getChildren().values().forEach(copy::put);
+        super.put(copy);
+        return copy;
+    }
+
     private void normalizeOaepParameters() {
         // A signature digest belongs directly to RSA.
-        if (!is(PublicKeyEncryption.class)
-                || !(children.get(Padding.class) instanceof OAEP padding)) {
+        final OAEP padding = oaepPadding();
+        if (padding == null) {
             return;
         }
 
@@ -91,11 +131,9 @@ public final class RSA extends Algorithm implements KeyAgreement, Signature, Pub
                 continue;
             }
 
-            // A caller can share the padding across keys. Copy its map before adding parameters.
+            // Copy the padding only once when both parameters arrive before it.
             if (target == padding) {
-                target = new OAEP(padding.getDetectionContext());
-                padding.getChildren().values().forEach(target::put);
-                super.put(target);
+                target = copyPaddingForUpdate(padding);
             }
             target.put(direct);
             children.remove(kind);

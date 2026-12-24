@@ -26,6 +26,17 @@ import javax.annotation.Nonnull;
 public interface INode {
     void put(@Nonnull INode child);
 
+    /** Finds the existing value at the candidate's position after normalization. */
+    @Nonnull
+    default Optional<INode> findChildFor(@Nonnull INode candidate) {
+        return hasChildOfType(candidate.getKind());
+    }
+
+    /** Replaces the value returned by {@link #findChildFor} at its original position. */
+    default void replaceChild(@Nonnull INode candidate) {
+        put(candidate);
+    }
+
     /**
      * Returns the origin of this node's value.
      *
