@@ -21,14 +21,17 @@ package com.ibm.engine.language.python;
 
 import com.ibm.engine.detection.IType;
 import com.ibm.engine.detection.ResolvedValue;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.apache.commons.lang3.tuple.Pair;
@@ -231,6 +234,10 @@ public final class PythonSemantic {
                 typesList.add("int"::equals);
                 continue;
             }
+            if (result.value() instanceof String && result.tree() instanceof BinaryExpression) {
+                typesList.add("str"::equals);
+                continue;
+            }
             Tree resultTree = result.tree();
             switch (resultTree.getKind()) {
                 case NAME:
@@ -394,7 +401,6 @@ public final class PythonSemantic {
 
         // Case disjunction depending on the type of Tree
         if (tree.is(Tree.Kind.NAME)) {
-
             LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
             Name nameTree = (Name) tree;
 
@@ -939,6 +945,17 @@ public final class PythonSemantic {
                     isResolvingType,
                     detectionEngine,
                     alreadyResolvedTrees);
+        } else if (tree instanceof BinaryExpression binary
+                && PythonInteger.evaluate(binary).isEmpty()) {
+            return resolveOperands(
+                    clazz,
+                    binary,
+                    argsMappingList,
+                    subscriptionIndex,
+                    returnEnclosingParam,
+                    isResolvingType,
+                    detectionEngine,
+                    alreadyResolvedTrees);
         } else {
             // When this case is reached, the Tree *must* be a value. If a non-value tree goes
             // through this case, it will *not* recursively resolve this tree.
@@ -946,6 +963,69 @@ public final class PythonSemantic {
             return value.map(t -> List.of(new ResolvedValue<>(t, tree)))
                     .orElse(Collections.emptyList());
         }
+    }
+
+    @Nonnull
+    private static <O> List<ResolvedValue<O, Tree>> resolveOperands(
+            @Nonnull Class<O> clazz,
+            @Nonnull BinaryExpression binary,
+            @Nonnull
+                    LinkedList<Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>
+                            argsMappingList,
+            @Nullable Object subscriptionIndex,
+            boolean returnEnclosingParam,
+            boolean isResolvingType,
+            @Nullable PythonDetectionEngine detectionEngine,
+            @Nonnull
+                    List<Pair<Tree, Map<org.sonar.plugins.python.api.tree.Parameter, Argument>>>
+                            alreadyResolvedTrees) {
+        final String operator = binary.operator().value();
+        if (operator.equals("+")) {
+            return Optional.of(binary)
+                    .filter(expression -> subscriptionIndex == null)
+                    .flatMap(PythonString::evaluate)
+                    .filter(clazz::isInstance)
+                    .map(text -> List.of(new ResolvedValue<O, Tree>(clazz.cast(text), binary)))
+                    .orElseGet(List::of);
+        }
+        if (!List.of("or", "and", "|").contains(operator)) {
+            return List.of();
+        }
+
+        final boolean isResolvingValue = !isResolvingType && !returnEnclosingParam;
+        final List<ResolvedValue<Object, Tree>> values = new ArrayList<>();
+        for (Expression operand : List.of(binary.leftOperand(), binary.rightOperand())) {
+            final List<ResolvedValue<Object, Tree>> resolved =
+                    resolveValues(
+                            Object.class,
+                            operand,
+                            new LinkedList<>(argsMappingList),
+                            subscriptionIndex,
+                            returnEnclosingParam,
+                            isResolvingType,
+                            detectionEngine,
+                            new ArrayList<>(alreadyResolvedTrees));
+            if (operator.equals("|") && isResolvingValue && resolved.isEmpty()) {
+                return List.of();
+            }
+            values.addAll(resolved);
+        }
+
+        final boolean hasInteger = values.stream().anyMatch(v -> v.value() instanceof Integer);
+        if (operator.equals("|") && hasInteger) {
+            return List.of();
+        }
+
+        values.removeIf(v -> v.tree() instanceof NoneExpression);
+        if (isResolvingValue) {
+            final Set<Object> seen = new HashSet<>();
+            values.removeIf(
+                    v -> (hasInteger && v.value() instanceof String) || !seen.add(v.value()));
+        }
+        return values.stream()
+                .filter(v -> clazz.isInstance(v.value()))
+                .map(v -> new ResolvedValue<>(clazz.cast(v.value()), v.tree()))
+                .toList();
     }
 
     /**
