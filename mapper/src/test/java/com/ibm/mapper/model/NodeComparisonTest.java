@@ -28,6 +28,7 @@ import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.TripleDES;
+import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CCM;
@@ -35,11 +36,10 @@ import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.model.padding.PKCS5;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
-class AlgorithmStructureTest {
+class NodeComparisonTest {
     private static final DetectionLocation FIRST = new DetectionLocation("first.java");
     private static final DetectionLocation SECOND = new DetectionLocation("second.java");
 
@@ -59,7 +59,39 @@ class AlgorithmStructureTest {
         assertThat(detected).isNotEqualTo(enriched);
         assertThat(detected.hasSameStructureAs(enriched)).isTrue();
         assertThat(enriched.hasSameStructureAs(detected)).isTrue();
-        assertThat(detected.structure()).hasSameHashCodeAs(enriched.structure());
+    }
+
+    @Test
+    void comparesChildrenByKindAndValueThroughTheNodeInterface() {
+        // The parent uses the default comparison and delegates to its algorithm and properties.
+        final INode first = new SecretKey(new AES(128, FIRST));
+        final INode second = new SecretKey(new AES(128, SECOND));
+        assertThat(first.hasSameStructureAs(second)).isTrue();
+        second.put(new AES(256, SECOND));
+        assertThat(first.hasSameStructureAs(second)).isFalse();
+
+        // Equal numbers have different meanings on different parameter kinds.
+        final INode length = new KeyLength(128, FIRST);
+        assertThat(length.hasSameStructureAs(KeyLength.ofDefault(128, SECOND))).isTrue();
+        assertThat(length.hasSameStructureAs(new KeyLength(256, FIRST))).isFalse();
+        assertThat(length.hasSameStructureAs(new BlockSize(128, FIRST))).isFalse();
+    }
+
+    @Test
+    void comparesCollectionMembersInOrderEvenWhenTheyHaveTheSameKind() {
+        // The two members have identical names but use different digests.
+        final INode collection =
+                new AssetCollection(
+                        List.of(new MGF1(new SHA2(256, FIRST)), new MGF1(new SHA2(384, FIRST))));
+        final MGF1 first = new MGF1(new SHA2(256, SECOND));
+        final MGF1 second = new MGF1(new SHA2(384, SECOND));
+
+        // A missing or reordered member changes the structure.
+        assertThat(collection.hasSameStructureAs(new AssetCollection(List.of(first, second))))
+                .isTrue();
+        assertThat(collection.hasSameStructureAs(new AssetCollection(List.of(second, first))))
+                .isFalse();
+        assertThat(collection.hasSameStructureAs(new AssetCollection(List.of(first)))).isFalse();
     }
 
     @Test
@@ -103,6 +135,7 @@ class AlgorithmStructureTest {
         direct.put(new SHA2(256, SECOND));
         direct.put(new MGF1(new SHA2(384, SECOND)));
         assertThat(nested.hasSameStructureAs(direct)).isTrue();
+        assertThat(direct.hasSameStructureAs(nested)).isTrue();
 
         // The mask digest is absent from both display names.
         direct.put(new MGF1(new SHA2(512, SECOND)));
@@ -111,19 +144,40 @@ class AlgorithmStructureTest {
     }
 
     @Test
-    void aStoredStructureSurvivesChangesToNestedNodes() {
-        // Register the original definition before the caller reuses the tree.
+    void comparesPaddingOnItsOwnAndAsPartOfAnAlgorithm() {
+        // Standalone padding owns its parameters, including the mask's own digest.
+        final Padding padding = new OAEP(new SHA2(256, FIRST), new MGF1(new SHA2(384, FIRST)));
+        final Padding same = new OAEP(new SHA2(256, SECOND), new MGF1(new SHA2(384, SECOND)));
+        assertThat(padding.hasSameStructureAs(same)).isTrue();
+        assertThat(padding.hasSameStructureAs(new OAEP(SECOND))).isFalse();
+        assertThat(padding.hasSameStructureAs(new PKCS5(SECOND))).isFalse();
+
+        // Repeating a parameter on the cipher adds no information. A conflict must be preserved.
+        final RSA nested = new RSA(FIRST);
+        nested.put(padding);
+        final RSA both = new RSA(SECOND);
+        both.put(same);
+        both.put(new SHA2(256, SECOND));
+        assertThat(nested.hasSameStructureAs(both)).isTrue();
+        assertThat(both.hasSameStructureAs(nested)).isTrue();
+        both.put(new SHA2(512, SECOND));
+        assertThat(nested.hasSameStructureAs(both)).isFalse();
+        assertThat(both.hasSameStructureAs(nested)).isFalse();
+    }
+
+    @Test
+    void comparesNestedAlgorithmsAfterTheSourceChanges() {
+        // The copy keeps the original parameter even when the caller reuses the tree.
         final AES cipher = new AES(128, FIRST);
         final CMAC mac = new CMAC(cipher);
-        final Map<AlgorithmStructure, String> registered = new HashMap<>();
-        registered.put(mac.structure(), "original");
+        final INode copy = mac.deepCopy();
 
-        // A fresh equivalent tree must still find the original entry.
+        // The display name of both variants is CMAC-AES.
         cipher.put(new KeyLength(256, FIRST));
         final CMAC original = new CMAC(new AES(128, SECOND));
         assertThat(mac.hasSameStructureAs(original)).isFalse();
-        assertThat(registered.get(original.structure())).isEqualTo("original");
-        assertThat(registered).doesNotContainKey(mac.structure());
+        assertThat(copy.hasSameStructureAs(original)).isTrue();
+        assertThat(copy.hasSameStructureAs(mac)).isFalse();
     }
 
     @Test
@@ -136,6 +190,11 @@ class AlgorithmStructureTest {
         // The cost tuple is compared by value.
         assertThat(first.hasSameStructureAs(same)).isTrue();
         assertThat(first.hasSameStructureAs(morePasses)).isFalse();
+
+        // Recasting as a plain algorithm keeps the children but loses the cost tuple.
+        final Algorithm generic = new Algorithm(first, PasswordBasedKeyDerivationFunction.class);
+        assertThat(first.hasSameStructureAs(generic)).isFalse();
+        assertThat(generic.hasSameStructureAs(first)).isFalse();
     }
 
     @Test

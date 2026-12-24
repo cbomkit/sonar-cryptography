@@ -69,6 +69,11 @@ public final class Argon2 extends Algorithm implements PasswordBasedKeyDerivatio
         return Optional.ofNullable(cost);
     }
 
+    @Nullable @Override
+    protected Cost additionalParameters() {
+        return cost;
+    }
+
     public Argon2(@Nonnull DetectionLocation detectionLocation) {
         super(NAME, PasswordBasedKeyDerivationFunction.class, detectionLocation);
         this.cost = null;

@@ -19,7 +19,6 @@
  */
 package com.ibm.output.cyclondx;
 
-import com.ibm.mapper.model.AlgorithmStructure;
 import com.ibm.mapper.model.AssetProperty;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.IAlgorithm;
@@ -36,6 +35,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
@@ -72,7 +72,23 @@ import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
 final class ComponentRegistry {
     private sealed interface ComponentId permits AlgorithmId, NamedId {}
 
-    private record AlgorithmId(@Nonnull AlgorithmStructure structure) implements ComponentId {}
+    private record AlgorithmId(@Nonnull IAlgorithm algorithm) implements ComponentId {
+        private AlgorithmId {
+            // The caller can reuse and modify the tree after this occurrence is registered.
+            algorithm = (IAlgorithm) algorithm.deepCopy();
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof AlgorithmId id && algorithm.hasSameStructureAs(id.algorithm);
+        }
+
+        @Override
+        public int hashCode() {
+            // Variants share a bucket. The mapper compares their defining parameters.
+            return Objects.hash(algorithm.getKind(), algorithm.getName());
+        }
+    }
 
     /**
      * Non-algorithm components are found by asset type and name. Keys use their UUID because
@@ -141,7 +157,7 @@ final class ComponentRegistry {
             @Nullable String parentRef, @Nonnull ILocatedNode source, @Nonnull Component incoming) {
         final ComponentId id =
                 source instanceof IAlgorithm algorithm
-                        ? new AlgorithmId(algorithm.structure())
+                        ? new AlgorithmId(algorithm)
                         : NamedId.of(incoming);
         return register(id, parentRef, source, incoming);
     }

@@ -25,4 +25,11 @@ import javax.annotation.Nonnull;
 interface IScalarParameter<T> extends IProperty {
     @Nonnull
     T getValue();
+
+    @Override
+    default boolean hasSameStructureAs(@Nonnull INode other) {
+        return other instanceof IScalarParameter<?> parameter
+                && getKind() == parameter.getKind()
+                && getValue().equals(parameter.getValue());
+    }
 }

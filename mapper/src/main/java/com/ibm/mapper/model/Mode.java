@@ -47,6 +47,13 @@ public class Mode extends Property implements Cloneable {
         return name;
     }
 
+    @Override
+    public boolean hasSameStructureAs(@Nonnull INode other) {
+        return other instanceof Mode mode
+                && name.equals(mode.name)
+                && Algorithm.hasSameParameters(this, mode);
+    }
+
     @Nonnull
     public Optional<BlockSize> getBlockSize() {
         INode node = this.getChildren().get(BlockSize.class);

@@ -43,6 +43,12 @@ public final class TripleDES extends Algorithm implements BlockCipher, KeyWrap, 
         return composeName(true, true, false);
     }
 
+    /** Providers can report different padding for the same key length and mode (#719). */
+    @Override
+    protected boolean includesPadding() {
+        return false;
+    }
+
     public TripleDES(@Nonnull DetectionLocation detectionLocation) {
         this(BlockCipher.class, detectionLocation);
     }

@@ -23,8 +23,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.Padding;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.CMAC;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -61,6 +64,35 @@ class AlgorithmParameterSetTest {
         assertThat(bom.getDependencies())
                 .hasSize(2)
                 .allSatisfy(edge -> assertThat(edge.getDependencies()).hasSize(1));
+    }
+
+    @Test
+    void changingTheOriginalPaddingDoesNotChangeTheRegisteredAlgorithm() {
+        // Both variants have the same kind and name, so equality must inspect the padding.
+        final DetectionLocation first = new DetectionLocation("first.java");
+        final Padding padding = new Padding("PSS", first);
+        final SaltLength salt = new SaltLength(256, first);
+        padding.put(salt);
+        final RSAssaPSS rsa = new RSAssaPSS(first);
+        rsa.put(padding);
+        final CBOMOutputFile output = new CBOMOutputFileFactory().createOutputFormat(List.of(rsa));
+        assertThat(padding.getChildren().get(SaltLength.class)).isSameAs(salt);
+
+        // Reuse the original node, then supply the first salt length from a different location.
+        padding.put(new SaltLength(384, first));
+        output.add(List.of(rsa));
+        final DetectionLocation other = new DetectionLocation("other.java");
+        final RSAssaPSS repeated = new RSAssaPSS(other);
+        final Padding repeatedPadding = new Padding("PSS", other);
+        repeatedPadding.put(new SaltLength(256, other));
+        repeated.put(repeatedPadding);
+        output.add(List.of(repeated));
+
+        // Only the original component receives the third occurrence.
+        assertThat(output.getBom().getComponents())
+                .filteredOn(component -> component.getName().equals("RSA-PSS"))
+                .extracting(component -> component.getEvidence().getOccurrences().size())
+                .containsExactly(2, 1);
     }
 
     @Test

@@ -27,4 +27,22 @@ public interface IAssetCollection<K extends INode> extends INode {
 
     @Nonnull
     List<K> getCollection();
+
+    @Override
+    default boolean hasSameStructureAs(@Nonnull INode other) {
+        // Collections hold ordered members separately from the children indexed by kind.
+        if (!(other instanceof IAssetCollection<?> collection)
+                || !INode.super.hasSameStructureAs(other)) {
+            return false;
+        }
+
+        // Multiple members can have the same kind, so compare them in sequence.
+        final var counterparts = collection.getCollection().iterator();
+        for (K member : getCollection()) {
+            if (!counterparts.hasNext() || !member.hasSameStructureAs(counterparts.next())) {
+                return false;
+            }
+        }
+        return !counterparts.hasNext();
+    }
 }

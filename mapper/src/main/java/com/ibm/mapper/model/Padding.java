@@ -51,6 +51,13 @@ public class Padding extends Property {
     }
 
     @Override
+    public boolean hasSameStructureAs(@Nonnull INode other) {
+        return other instanceof Padding padding
+                && name.equals(padding.name)
+                && Algorithm.hasSameParameters(this, padding);
+    }
+
+    @Override
     public String toString() {
         return this.name;
     }
