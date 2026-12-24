@@ -19,22 +19,4 @@
  */
 package com.ibm.mapper.model;
 
-import javax.annotation.Nonnull;
-
-public interface IAlgorithm extends IAsset, IAlgorithmParameter {
-
-    @Nonnull
-    String getName();
-
-    /**
-     * Compares the primitive, base name and defining parameters recursively. Detection locations,
-     * origins, functions and other facts about individual uses are ignored.
-     */
-    @Override
-    default boolean hasSameStructureAs(@Nonnull INode other) {
-        return other instanceof IAlgorithm algorithm
-                && getKind() == algorithm.getKind()
-                && getName().equals(algorithm.getName())
-                && Algorithm.hasSameParameters(this, algorithm);
-    }
-}
+public interface IAlgorithm extends IAsset, INamedParameter {}

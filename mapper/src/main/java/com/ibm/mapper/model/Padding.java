@@ -24,7 +24,7 @@ import java.util.HashMap;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public class Padding extends Property implements IAlgorithmParameter {
+public class Padding extends Property implements INamedParameter {
     @Nonnull private final String name;
 
     public Padding(@Nonnull String name, @Nonnull DetectionLocation detectionLocation) {
@@ -46,15 +46,9 @@ public class Padding extends Property implements IAlgorithmParameter {
     }
 
     @Nonnull
+    @Override
     public String getName() {
         return name;
-    }
-
-    @Override
-    public boolean hasSameStructureAs(@Nonnull INode other) {
-        return other instanceof Padding padding
-                && name.equals(padding.name)
-                && Algorithm.hasSameParameters(this, padding);
     }
 
     @Override

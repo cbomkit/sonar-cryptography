@@ -149,6 +149,21 @@ class NodeComparisonTest {
     }
 
     @Test
+    void comparesNamedParametersByBothKindAndName() {
+        // All modes share the same kind, even when they have no children.
+        final INamedParameter mode = new GCM(FIRST);
+        assertThat(mode.hasSameStructureAs(new Mode("GCM", SECOND))).isTrue();
+        assertThat(mode.hasSameStructureAs(new CBC(FIRST))).isFalse();
+
+        // A shared name cannot make different kinds interchangeable.
+        final INamedParameter padding = new Padding("GCM", FIRST);
+        final INamedParameter algorithm = new Algorithm("GCM", BlockCipher.class, FIRST);
+        assertThat(mode.hasSameStructureAs(padding)).isFalse();
+        assertThat(padding.hasSameStructureAs(algorithm)).isFalse();
+        assertThat(algorithm.hasSameStructureAs(mode)).isFalse();
+    }
+
+    @Test
     void keepsModeParametersScopedToTheirMode() {
         // A generic mode and a specialized mode can render the same parameters differently.
         final AES specialized = new AES(new CCM(96, FIRST), FIRST);

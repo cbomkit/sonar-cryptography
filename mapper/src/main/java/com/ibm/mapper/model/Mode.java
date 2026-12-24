@@ -25,7 +25,7 @@ import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 
-public class Mode extends Property implements IAlgorithmParameter, Cloneable {
+public class Mode extends Property implements INamedParameter, Cloneable {
     @Nonnull private final String name;
 
     public Mode(@Nonnull String name, @Nonnull DetectionLocation detectionLocation) {
@@ -43,15 +43,9 @@ public class Mode extends Property implements IAlgorithmParameter, Cloneable {
     }
 
     @Nonnull
+    @Override
     public String getName() {
         return name;
-    }
-
-    @Override
-    public boolean hasSameStructureAs(@Nonnull INode other) {
-        return other instanceof Mode mode
-                && name.equals(mode.name)
-                && Algorithm.hasSameParameters(this, mode);
     }
 
     @Nonnull

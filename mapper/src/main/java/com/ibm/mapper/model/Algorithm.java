@@ -75,28 +75,8 @@ public class Algorithm implements IAlgorithm, Cloneable {
         return Objects.hash(kind, detectionLocation, name);
     }
 
-    static boolean hasSameParameters(@Nonnull INode first, @Nonnull INode second) {
-        // Each parent has at most one parameter of each kind, regardless of insertion order.
-        int matched = 0;
-        for (INode child : first.getChildren().values()) {
-            if (!(child instanceof IAlgorithmParameter parameter)) {
-                continue;
-            }
-            final INode other = second.getChildren().get(parameter.getKind());
-            if (!(other instanceof IAlgorithmParameter) || !parameter.hasSameStructureAs(other)) {
-                return false;
-            }
-            matched++;
-        }
-
-        // Reject extra parameters on the second node while ignoring usage metadata.
-        return matched
-                == second.getChildren().values().stream()
-                        .filter(IAlgorithmParameter.class::isInstance)
-                        .count();
-    }
-
     @Nonnull
+    @Override
     public String getName() {
         return name;
     }
