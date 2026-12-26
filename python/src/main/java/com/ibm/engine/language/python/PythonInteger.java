@@ -79,6 +79,9 @@ final class PythonInteger {
             case "*" -> Math.multiplyExact(left, right);
             case "//" -> Math.toIntExact(Math.floorDiv((long) left, right));
             case "%" -> Math.floorMod(left, right);
+            case "&" -> left & right;
+            case "|" -> left | right;
+            case "^" -> left ^ right;
             case ">>" -> right >= 0 && right < 32 ? left >> right : null;
             case "<<" -> right >= 0 && right < 32 ? Math.toIntExact((long) left << right) : null;
             case "**" -> {

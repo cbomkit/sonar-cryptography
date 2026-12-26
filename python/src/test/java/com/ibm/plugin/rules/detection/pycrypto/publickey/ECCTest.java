@@ -47,7 +47,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
 public class ECCTest extends TestBase {
-
     public ECCTest() {
         super(RuleSets.rulesOf(PythonCryptoECC.class));
     }
@@ -127,6 +126,12 @@ public class ECCTest extends TestBase {
                                         .get(Oid.class)
                                         .asString())
                         .isEqualTo("1.2.840.10045.2.1");
+            }
+            case 3 -> {
+                assertThat(detectionStore.getDetectionValues())
+                        .extracting(IValue::asString)
+                        .containsExactly("Ed25519");
+                assertThat(nodes).extracting(INode::asString).containsExactly("Ed25519");
             }
             default -> throw new AssertionError("Unexpected findingId: " + findingId);
         }
