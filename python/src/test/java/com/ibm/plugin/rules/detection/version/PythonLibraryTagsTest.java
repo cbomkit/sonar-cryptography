@@ -44,19 +44,17 @@ import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 
-/**
- * Every rule set names the library its rules are for, so a selection that does not list a library
- * skips all of its rules. Python has no platform rules yet; a standard-library module would be one.
- */
+/** A library selection skips unlisted libraries but keeps the standard library's platform rules. */
 class PythonLibraryTagsTest {
 
     private static final Map<String, String> LIBRARY_BY_PACKAGE =
             Map.of(
                     "cryptography.", "cryptography",
+                    "pydicom.", "pydicom",
+                    "pynetdicom.", "pynetdicom",
+                    "ssl.", "python",
                     "Crypto.", "pycryptodome",
                     "Cryptodome.", "pycryptodome");
-
-    private static final List<String> PLATFORM_PACKAGES = List.of();
 
     @Test
     void everyRuleSetNamesTheLibraryOfItsTypes() {
@@ -70,7 +68,7 @@ class PythonLibraryTagsTest {
                 final Optional<String> library = libraryOf(type);
                 if (library.isPresent()) {
                     libraries.add(library.get());
-                } else if (PLATFORM_PACKAGES.stream().noneMatch(type::startsWith)) {
+                } else {
                     unknown.add(type);
                 }
             }
@@ -84,8 +82,8 @@ class PythonLibraryTagsTest {
             final String declared = RuleSets.versionsOf(ruleSet).library();
             if (libraries.size() > 1) {
                 problems.put(name(ruleSet), "mixes " + libraries + "; split it per library");
-            } else if (RuleSets.versionsOf(ruleSet).platform()) {
-                problems.put(name(ruleSet), "is marked as a platform, which Python has none of");
+            } else if (RuleSets.versionsOf(ruleSet).platform() != libraries.contains("python")) {
+                problems.put(name(ruleSet), "only the standard library is a platform");
             } else if (!Objects.equals(libraries.stream().findFirst().orElse(null), declared)) {
                 problems.put(
                         name(ruleSet),
@@ -101,7 +99,7 @@ class PythonLibraryTagsTest {
     @Nonnull
     private static Optional<String> libraryOf(@Nonnull String type) {
         return LIBRARY_BY_PACKAGE.entrySet().stream()
-                .filter(entry -> type.startsWith(entry.getKey()))
+                .filter(entry -> (type + ".").startsWith(entry.getKey()))
                 .map(Map.Entry::getValue)
                 .findFirst();
     }
@@ -123,7 +121,7 @@ class PythonLibraryTagsTest {
         }
         return Stream.concat(owners.stream(), parameters.stream())
                 .map(type -> type.replace("[]", ""))
-                .filter(type -> type.contains("."))
+                .filter(type -> type.contains(".") || LIBRARY_BY_PACKAGE.containsKey(type + "."))
                 .toList();
     }
 
