@@ -20,7 +20,6 @@
 package com.ibm.mapper.mapper.asn1;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.algorithms.MD2;
 import com.ibm.mapper.model.algorithms.MD4;
 import com.ibm.mapper.model.algorithms.MD5;
@@ -31,69 +30,58 @@ import com.ibm.mapper.model.algorithms.SHA3;
 import com.ibm.mapper.model.algorithms.SM3;
 import com.ibm.mapper.model.algorithms.shake.SHAKE;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.Arrays;
-import java.util.Map;
-import java.util.Optional;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /** Digest identifiers, including the independent digestAlgorithm field of a CMS SignerInfo. */
 public final class Asn1DigestMapper implements Asn1Mapper<Algorithm> {
-    private static final Map<String, Digest> BY_OID =
-            Arrays.stream(Digest.values())
-                    .collect(
-                            Collectors.toUnmodifiableMap(
-                                    digest -> digest.oid, Function.identity()));
+    // Combined signature identifiers select their digest using these same OIDs.
+    static final String MD2_OID = "1.2.840.113549.2.2";
+    static final String MD4_OID = "1.2.840.113549.2.4";
+    static final String MD5_OID = "1.2.840.113549.2.5";
+    static final String SHA1_OID = "1.3.14.3.2.26";
+    static final String SHA256_OID = "2.16.840.1.101.3.4.2.1";
+    static final String SHA384_OID = "2.16.840.1.101.3.4.2.2";
+    static final String SHA512_OID = "2.16.840.1.101.3.4.2.3";
+    static final String SHA224_OID = "2.16.840.1.101.3.4.2.4";
+    static final String SHA512_224_OID = "2.16.840.1.101.3.4.2.5";
+    static final String SHA512_256_OID = "2.16.840.1.101.3.4.2.6";
+    static final String SHA3_224_OID = "2.16.840.1.101.3.4.2.7";
+    static final String SHA3_256_OID = "2.16.840.1.101.3.4.2.8";
+    static final String SHA3_384_OID = "2.16.840.1.101.3.4.2.9";
+    static final String SHA3_512_OID = "2.16.840.1.101.3.4.2.10";
+    static final String RIPEMD160_OID = "1.3.36.3.2.1";
+    static final String SM3_OID = "1.2.156.10197.1.401";
 
-    // Combined signature OIDs name these same digests.
-    enum Digest {
-        MD2("1.2.840.113549.2.2", MD2::new),
-        MD4("1.2.840.113549.2.4", MD4::new),
-        MD5("1.2.840.113549.2.5", MD5::new),
-        SHA1("1.3.14.3.2.26", SHA::new),
-        SHA256("2.16.840.1.101.3.4.2.1", location -> new SHA2(256, location)),
-        SHA384("2.16.840.1.101.3.4.2.2", location -> new SHA2(384, location)),
-        SHA512("2.16.840.1.101.3.4.2.3", location -> new SHA2(512, location)),
-        SHA224("2.16.840.1.101.3.4.2.4", location -> new SHA2(224, location)),
-        SHA512_224(
-                "2.16.840.1.101.3.4.2.5",
-                location -> new SHA2(224, new SHA2(512, location), location)),
-        SHA512_256(
-                "2.16.840.1.101.3.4.2.6",
-                location -> new SHA2(256, new SHA2(512, location), location)),
-        SHA3_224("2.16.840.1.101.3.4.2.7", location -> new SHA3(224, location)),
-        SHA3_256("2.16.840.1.101.3.4.2.8", location -> new SHA3(256, location)),
-        SHA3_384("2.16.840.1.101.3.4.2.9", location -> new SHA3(384, location)),
-        SHA3_512("2.16.840.1.101.3.4.2.10", location -> new SHA3(512, location)),
-        SHAKE128("2.16.840.1.101.3.4.2.11", location -> new SHAKE(128, location)),
-        SHAKE256("2.16.840.1.101.3.4.2.12", location -> new SHAKE(256, location)),
-        RIPEMD160("1.3.36.3.2.1", location -> new RIPEMD(160, location)),
-        SM3("1.2.156.10197.1.401", SM3::new);
-
-        @Nonnull private final String oid;
-        @Nonnull private final Function<DetectionLocation, Algorithm> factory;
-
-        Digest(@Nonnull String oid, @Nonnull Function<DetectionLocation, Algorithm> factory) {
-            this.oid = oid;
-            this.factory = factory;
-        }
-
-        @Nonnull
-        Algorithm create(@Nonnull DetectionLocation location) {
-            Algorithm digest = factory.apply(location);
-            digest.put(new Oid(oid, location));
-            return digest;
-        }
-    }
+    private static final String SHAKE128_OID = "2.16.840.1.101.3.4.2.11";
+    private static final String SHAKE256_OID = "2.16.840.1.101.3.4.2.12";
 
     @Override
     @Nonnull
     public Mapping<Algorithm> map(@Nullable String oid, @Nonnull DetectionLocation location) {
-        return new Mapping<>(
-                oid,
-                null,
-                Optional.ofNullable(oid).map(BY_OID::get).map(digest -> digest.create(location)));
+        // Match the decoded OID exactly, including the two truncated SHA-512 variants.
+        Algorithm digest =
+                switch (oid) {
+                    case MD2_OID -> new MD2(location);
+                    case MD4_OID -> new MD4(location);
+                    case MD5_OID -> new MD5(location);
+                    case SHA1_OID -> new SHA(location);
+                    case SHA256_OID -> new SHA2(256, location);
+                    case SHA384_OID -> new SHA2(384, location);
+                    case SHA512_OID -> new SHA2(512, location);
+                    case SHA224_OID -> new SHA2(224, location);
+                    case SHA512_224_OID -> new SHA2(224, new SHA2(512, location), location);
+                    case SHA512_256_OID -> new SHA2(256, new SHA2(512, location), location);
+                    case SHA3_224_OID -> new SHA3(224, location);
+                    case SHA3_256_OID -> new SHA3(256, location);
+                    case SHA3_384_OID -> new SHA3(384, location);
+                    case SHA3_512_OID -> new SHA3(512, location);
+                    case SHAKE128_OID -> new SHAKE(128, location);
+                    case SHAKE256_OID -> new SHAKE(256, location);
+                    case RIPEMD160_OID -> new RIPEMD(160, location);
+                    case SM3_OID -> new SM3(location);
+                    case null, default -> null;
+                };
+        return Mapping.of(oid, null, digest);
     }
 }

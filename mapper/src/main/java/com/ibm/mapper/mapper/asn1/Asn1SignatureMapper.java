@@ -19,7 +19,23 @@
  */
 package com.ibm.mapper.mapper.asn1;
 
-import com.ibm.mapper.mapper.asn1.Asn1DigestMapper.Digest;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.MD2_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.MD4_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.MD5_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.RIPEMD160_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA1_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA224_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA256_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA384_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA3_224_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA3_256_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA3_384_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA3_512_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA512_224_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA512_256_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SHA512_OID;
+import static com.ibm.mapper.mapper.asn1.Asn1DigestMapper.SM3_OID;
+
 import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.NodeOrigin;
@@ -68,40 +84,40 @@ public final class Asn1SignatureMapper implements Asn1Mapper<Algorithm> {
         // Only combined signature identifiers fix a digest independently of the parameters.
         Algorithm signature =
                 switch (oid) {
-                    case "1.2.840.113549.1.1.2" -> rsa(Digest.MD2, location);
-                    case "1.2.840.113549.1.1.3" -> rsa(Digest.MD4, location);
-                    case "1.2.840.113549.1.1.4" -> rsa(Digest.MD5, location);
-                    case "1.2.840.113549.1.1.5" -> rsa(Digest.SHA1, location);
-                    case "1.2.840.113549.1.1.11" -> rsa(Digest.SHA256, location);
-                    case "1.2.840.113549.1.1.12" -> rsa(Digest.SHA384, location);
-                    case "1.2.840.113549.1.1.13" -> rsa(Digest.SHA512, location);
-                    case "1.2.840.113549.1.1.14" -> rsa(Digest.SHA224, location);
-                    case "1.2.840.113549.1.1.15" -> rsa(Digest.SHA512_224, location);
-                    case "1.2.840.113549.1.1.16" -> rsa(Digest.SHA512_256, location);
-                    case "1.3.36.3.3.1.2" -> rsa(Digest.RIPEMD160, location);
-                    case "1.2.840.10040.4.3" -> dsa(Digest.SHA1, location);
-                    case "1.2.840.10045.4.1" -> ecdsa(Digest.SHA1, location);
-                    case "1.2.840.10045.4.3.1" -> ecdsa(Digest.SHA224, location);
-                    case "1.2.840.10045.4.3.2" -> ecdsa(Digest.SHA256, location);
-                    case "1.2.840.10045.4.3.3" -> ecdsa(Digest.SHA384, location);
-                    case "1.2.840.10045.4.3.4" -> ecdsa(Digest.SHA512, location);
-                    case "2.16.840.1.101.3.4.3.1" -> dsa(Digest.SHA224, location);
-                    case "2.16.840.1.101.3.4.3.2" -> dsa(Digest.SHA256, location);
-                    case "2.16.840.1.101.3.4.3.3" -> dsa(Digest.SHA384, location);
-                    case "2.16.840.1.101.3.4.3.4" -> dsa(Digest.SHA512, location);
-                    case "2.16.840.1.101.3.4.3.5" -> dsa(Digest.SHA3_224, location);
-                    case "2.16.840.1.101.3.4.3.6" -> dsa(Digest.SHA3_256, location);
-                    case "2.16.840.1.101.3.4.3.7" -> dsa(Digest.SHA3_384, location);
-                    case "2.16.840.1.101.3.4.3.8" -> dsa(Digest.SHA3_512, location);
-                    case "2.16.840.1.101.3.4.3.9" -> ecdsa(Digest.SHA3_224, location);
-                    case "2.16.840.1.101.3.4.3.10" -> ecdsa(Digest.SHA3_256, location);
-                    case "2.16.840.1.101.3.4.3.11" -> ecdsa(Digest.SHA3_384, location);
-                    case "2.16.840.1.101.3.4.3.12" -> ecdsa(Digest.SHA3_512, location);
-                    case "2.16.840.1.101.3.4.3.13" -> rsa(Digest.SHA3_224, location);
-                    case "2.16.840.1.101.3.4.3.14" -> rsa(Digest.SHA3_256, location);
-                    case "2.16.840.1.101.3.4.3.15" -> rsa(Digest.SHA3_384, location);
-                    case "2.16.840.1.101.3.4.3.16" -> rsa(Digest.SHA3_512, location);
-                    case "1.2.156.10197.1.501" -> withDigest(new SM2(location), Digest.SM3);
+                    case "1.2.840.113549.1.1.2" -> rsa(MD2_OID, location);
+                    case "1.2.840.113549.1.1.3" -> rsa(MD4_OID, location);
+                    case "1.2.840.113549.1.1.4" -> rsa(MD5_OID, location);
+                    case "1.2.840.113549.1.1.5" -> rsa(SHA1_OID, location);
+                    case "1.2.840.113549.1.1.11" -> rsa(SHA256_OID, location);
+                    case "1.2.840.113549.1.1.12" -> rsa(SHA384_OID, location);
+                    case "1.2.840.113549.1.1.13" -> rsa(SHA512_OID, location);
+                    case "1.2.840.113549.1.1.14" -> rsa(SHA224_OID, location);
+                    case "1.2.840.113549.1.1.15" -> rsa(SHA512_224_OID, location);
+                    case "1.2.840.113549.1.1.16" -> rsa(SHA512_256_OID, location);
+                    case "1.3.36.3.3.1.2" -> rsa(RIPEMD160_OID, location);
+                    case "1.2.840.10040.4.3" -> dsa(SHA1_OID, location);
+                    case "1.2.840.10045.4.1" -> ecdsa(SHA1_OID, location);
+                    case "1.2.840.10045.4.3.1" -> ecdsa(SHA224_OID, location);
+                    case "1.2.840.10045.4.3.2" -> ecdsa(SHA256_OID, location);
+                    case "1.2.840.10045.4.3.3" -> ecdsa(SHA384_OID, location);
+                    case "1.2.840.10045.4.3.4" -> ecdsa(SHA512_OID, location);
+                    case "2.16.840.1.101.3.4.3.1" -> dsa(SHA224_OID, location);
+                    case "2.16.840.1.101.3.4.3.2" -> dsa(SHA256_OID, location);
+                    case "2.16.840.1.101.3.4.3.3" -> dsa(SHA384_OID, location);
+                    case "2.16.840.1.101.3.4.3.4" -> dsa(SHA512_OID, location);
+                    case "2.16.840.1.101.3.4.3.5" -> dsa(SHA3_224_OID, location);
+                    case "2.16.840.1.101.3.4.3.6" -> dsa(SHA3_256_OID, location);
+                    case "2.16.840.1.101.3.4.3.7" -> dsa(SHA3_384_OID, location);
+                    case "2.16.840.1.101.3.4.3.8" -> dsa(SHA3_512_OID, location);
+                    case "2.16.840.1.101.3.4.3.9" -> ecdsa(SHA3_224_OID, location);
+                    case "2.16.840.1.101.3.4.3.10" -> ecdsa(SHA3_256_OID, location);
+                    case "2.16.840.1.101.3.4.3.11" -> ecdsa(SHA3_384_OID, location);
+                    case "2.16.840.1.101.3.4.3.12" -> ecdsa(SHA3_512_OID, location);
+                    case "2.16.840.1.101.3.4.3.13" -> rsa(SHA3_224_OID, location);
+                    case "2.16.840.1.101.3.4.3.14" -> rsa(SHA3_256_OID, location);
+                    case "2.16.840.1.101.3.4.3.15" -> rsa(SHA3_384_OID, location);
+                    case "2.16.840.1.101.3.4.3.16" -> rsa(SHA3_512_OID, location);
+                    case "1.2.156.10197.1.501" -> withDigest(new SM2(location), SM3_OID);
                     case null -> null;
                     default -> sharedAlgorithm(oid, pssHashOid, location);
                 };
@@ -160,23 +176,24 @@ public final class Asn1SignatureMapper implements Asn1Mapper<Algorithm> {
     }
 
     @Nonnull
-    private static Algorithm rsa(@Nonnull Digest digest, @Nonnull DetectionLocation location) {
-        return withDigest(new RSA(Signature.class, location), digest);
+    private static Algorithm rsa(@Nonnull String digestOid, @Nonnull DetectionLocation location) {
+        return withDigest(new RSA(Signature.class, location), digestOid);
     }
 
     @Nonnull
-    private static Algorithm dsa(@Nonnull Digest digest, @Nonnull DetectionLocation location) {
-        return withDigest(new DSA(location), digest);
+    private static Algorithm dsa(@Nonnull String digestOid, @Nonnull DetectionLocation location) {
+        return withDigest(new DSA(location), digestOid);
     }
 
     @Nonnull
-    private static Algorithm ecdsa(@Nonnull Digest digest, @Nonnull DetectionLocation location) {
-        return withDigest(new ECDSA(location), digest);
+    private static Algorithm ecdsa(@Nonnull String digestOid, @Nonnull DetectionLocation location) {
+        return withDigest(new ECDSA(location), digestOid);
     }
 
     @Nonnull
-    private static Algorithm withDigest(@Nonnull Algorithm signature, @Nonnull Digest digest) {
-        signature.put(digest.create(signature.getDetectionContext()));
+    private static Algorithm withDigest(@Nonnull Algorithm signature, @Nonnull String digestOid) {
+        // Combined signatures always supply a known digest OID from the cases above.
+        signature.put(DIGESTS.parse(digestOid, signature.getDetectionContext()).orElseThrow());
         return signature;
     }
 }
