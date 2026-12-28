@@ -37,7 +37,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 import javax.annotation.Nonnull;
@@ -62,7 +61,9 @@ class JcaTripleDESSecretKeySpecTest extends TestBase {
     @EnumSource(
             value = Version.class,
             names = {"VERSION_16", "VERSION_17"})
-    void reportsKeyBitsWithoutParityAndMergesWithOpenSsl(Version version) throws Exception {
+    void reportsKeyBitsWithoutParityAndKeepsUnknownPaddingSeparate(Version version)
+            throws Exception {
+        // The key bytes include parity bits that do not count toward the Triple DES key length.
         CheckVerifier.newVerifier().onFile(SOURCE).withChecks(this).verifyIssues();
 
         assertThat(findings).hasSize(9);
@@ -79,6 +80,7 @@ class JcaTripleDESSecretKeySpecTest extends TestBase {
         assertThat(findings.get(8).asString()).isEqualTo("3DES-CBC");
         assertThat(findings.get(8).hasChildOfType(KeyLength.class)).isEmpty();
 
+        // The OpenSSL cipher shares the Java cipher's name but has no known padding.
         findings.add(
                 new OpenSslCipherMapper()
                         .parseByName("DES-EDE3-CBC", new DetectionLocation("keys/legacy.pem"))
@@ -89,22 +91,43 @@ class JcaTripleDESSecretKeySpecTest extends TestBase {
         final String json = BomGeneratorFactory.createJson(version, bom).toJsonString();
         assertThat(new JsonParser().validate(json, version)).isEmpty();
         final JsonNode components = new ObjectMapper().readTree(json).required("components");
-        final Map<String, JsonNode> byName =
+        final Map<String, List<JsonNode>> byName =
                 StreamSupport.stream(components.spliterator(), false)
-                        .collect(
-                                Collectors.toMap(
-                                        c -> c.required("name").asText(), Function.identity()));
+                        .collect(Collectors.groupingBy(c -> c.required("name").asText()));
         assertThat(byName)
                 .containsKeys("3DES-168", "3DES-112", "3DES-168-CBC", "3DES-112-CBC", "3DES-CBC")
                 .doesNotContainKeys("3DES-192", "3DES-128", "3DES-192-CBC", "3DES-128-CBC");
-        final JsonNode shared = byName.get("3DES-168-CBC");
-        assertThat(shared.at("/evidence/occurrences").findValuesAsText("location"))
-                .containsExactlyInAnyOrder(SOURCE, "keys/legacy.pem");
-        assertCipher(components, shared, 168);
-        assertCipher(components, byName.get("3DES-112-CBC"), 112);
-        assertCipher(components, byName.get("3DES-168"), 168);
-        assertCipher(components, byName.get("3DES-112"), 112);
-        assertThat(byName.get("3DES-CBC").findValue("parameterSetIdentifier")).isNull();
+
+        // Only the PKCS5 variant belongs to the Java key.
+        final List<JsonNode> variants = byName.get("3DES-168-CBC");
+        assertThat(variants)
+                .hasSize(2)
+                .extracting(c -> c.required("bom-ref"))
+                .doesNotHaveDuplicates();
+        final String padding = "/cryptoProperties/algorithmProperties/padding";
+        final JsonNode javaCipher =
+                only(
+                        variants.stream()
+                                .filter(c -> "pkcs5".equals(c.at(padding).asText()))
+                                .toList());
+        final JsonNode pemCipher =
+                only(variants.stream().filter(c -> c.at(padding).isMissingNode()).toList());
+        assertThat(javaCipher.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactly(SOURCE);
+        assertThat(pemCipher.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactly("keys/legacy.pem");
+        assertCipher(components, javaCipher, 168);
+
+        // Equivalent Java detections still share one component for each configuration.
+        assertCipher(components, only(byName.get("3DES-112-CBC")), 112);
+        assertCipher(components, only(byName.get("3DES-168")), 168);
+        assertCipher(components, only(byName.get("3DES-112")), 112);
+        assertThat(only(byName.get("3DES-CBC")).findValue("parameterSetIdentifier")).isNull();
+    }
+
+    private static JsonNode only(List<JsonNode> matches) {
+        assertThat(matches).hasSize(1);
+        return matches.getFirst();
     }
 
     private static void assertKey(INode key, String name, int bits) {
