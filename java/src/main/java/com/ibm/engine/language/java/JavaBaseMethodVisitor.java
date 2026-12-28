@@ -46,20 +46,24 @@ public class JavaBaseMethodVisitor extends BaseTreeVisitor implements IBaseMetho
 
     @Override
     public void visitReceiverCalls(@Nonnull Tree method, @Nonnull Tree receiver) {
+        // Assigned receivers are matched against their variable by the detection engine.
         if (!traceSymbol.is(TraceSymbol.State.NO_SYMBOL)) {
             visitMethodDefinition(method);
             return;
         }
 
+        // A lookup of the stored value starts another chain on the same object.
+        visitCallChain(receiver);
+        JavaMapReceiverTrace.visitLookups(receiver, this::visitCallChain);
+    }
+
+    private void visitCallChain(@Nonnull Tree receiver) {
         // Follow only receiver edges: in a().b(other()).c(), a() reaches b() and c(), but
         // other() reaches neither. The result of the last call may itself be assigned.
-        Tree current = JavaTreeUtils.skipEnclosingCastsAndParentheses(receiver);
-        while (current.parent() instanceof MemberSelectExpressionTree select
-                && select.expression() == current
-                && select.parent() instanceof MethodInvocationTree invocation
-                && invocation.methodSelect() == select) {
+        MethodInvocationTree invocation = JavaTreeUtils.invocationOn(receiver);
+        while (invocation != null) {
             detectionEngine.run(invocation);
-            current = JavaTreeUtils.skipEnclosingCastsAndParentheses(invocation);
+            invocation = JavaTreeUtils.invocationOn(invocation);
         }
     }
 
