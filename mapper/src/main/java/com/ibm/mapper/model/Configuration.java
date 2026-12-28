@@ -21,7 +21,7 @@ package com.ibm.mapper.model;
 
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -121,7 +121,7 @@ public final class Configuration implements ILocatedNode {
     @Nonnull private final String format;
     @Nonnull private final DetectionLocation detectionLocation;
     @Nonnull private final List<Setting> settings;
-    @Nonnull private final Map<Class<? extends INode>, INode> children = new HashMap<>();
+    @Nonnull private final Map<Class<? extends INode>, INode> children = new LinkedHashMap<>();
 
     /**
      * @param format the file's format, defined by the scanner and never read from the file, e.g.

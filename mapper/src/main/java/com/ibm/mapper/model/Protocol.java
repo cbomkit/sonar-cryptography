@@ -22,7 +22,7 @@ package com.ibm.mapper.model;
 import com.ibm.mapper.model.collections.CertificateChain;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -40,7 +40,7 @@ public class Protocol implements IAsset {
     public Protocol(@Nonnull Protocol protocol, @Nonnull final Class<? extends Protocol> asKind) {
         this.type = protocol.type;
         this.identity = protocol.identity;
-        this.children = new HashMap<>(protocol.getChildren());
+        this.children = new LinkedHashMap<>(protocol.getChildren());
         this.detectionLocation = protocol.detectionLocation;
         this.kind = asKind;
     }
@@ -61,13 +61,13 @@ public class Protocol implements IAsset {
             @Nullable String identity) {
         this.type = type;
         this.identity = identity == null || identity.isBlank() ? null : identity;
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.detectionLocation = detectionLocation;
         this.kind = Protocol.class;
     }
 
     private Protocol(@Nonnull Protocol protocol) {
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.kind = protocol.kind;
         this.detectionLocation = protocol.detectionLocation;
         this.type = protocol.type;

@@ -22,7 +22,7 @@ package com.ibm.mapper.model.collections;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.NodeOrigin;
 import java.util.Collections;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,7 +36,7 @@ public abstract class AbstractAssetCollection<K extends INode> implements IAsset
     protected AbstractAssetCollection(
             @Nonnull List<K> collection, @Nonnull Class<? extends IAssetCollection<K>> kind) {
         this.collection = collection;
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.kind = kind;
     }
 

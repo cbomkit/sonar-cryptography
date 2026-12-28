@@ -20,7 +20,7 @@
 package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -44,7 +44,7 @@ public abstract class Property implements IProperty {
             @Nonnull DetectionLocation detectionLocation,
             @Nonnull NodeOrigin origin) {
         this.type = type;
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.detectionLocation = detectionLocation;
         this.origin = origin;
     }

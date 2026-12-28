@@ -20,7 +20,7 @@
 package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -59,7 +59,7 @@ public class Key implements IAsset, ICryptographyMaterial, Cloneable {
         }
 
         // Retain the original key's metadata and independently copy the child map.
-        this.children = new HashMap<>(key.getChildren());
+        this.children = new LinkedHashMap<>(key.getChildren());
         this.detectionLocation = detectionLocation;
         this.kind = asKind;
         this.keyFormat = key.keyFormat;
@@ -92,7 +92,7 @@ public class Key implements IAsset, ICryptographyMaterial, Cloneable {
         }
 
         // Record the key's type and occurrence independently of the algorithm.
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.kind = asKind;
         this.detectionLocation = detectionLocation;
         this.keyFormat = keyFormat;
@@ -189,7 +189,7 @@ public class Key implements IAsset, ICryptographyMaterial, Cloneable {
         try {
             // Preserve the concrete key type and immutable metadata while isolating its children.
             Key copy = (Key) super.clone();
-            copy.children = new HashMap<>();
+            copy.children = new LinkedHashMap<>();
             for (INode child : this.children.values()) {
                 copy.children.put(child.getKind(), child.deepCopy());
             }
