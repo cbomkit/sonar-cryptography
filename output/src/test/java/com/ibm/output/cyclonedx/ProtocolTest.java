@@ -22,7 +22,6 @@ package com.ibm.output.cyclonedx;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
-import com.ibm.mapper.mapper.ssl.SSLVersionMapper;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.NamedGroup;
 import com.ibm.mapper.model.Protocol;
@@ -38,6 +37,7 @@ import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.protocol.IPSec;
+import com.ibm.mapper.model.protocol.SSL;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
@@ -142,7 +142,7 @@ class ProtocolTest extends TestBase {
     @Test
     void ssl3RetainsItsVersionWithoutClaimingTls() {
         assertsNode(
-                () -> new SSLVersionMapper().protocol("SSLv3", detectionLocation),
+                () -> new SSL(new Version("3.0", detectionLocation)),
                 bom -> {
                     assertThat(bom.getComponents())
                             .singleElement()

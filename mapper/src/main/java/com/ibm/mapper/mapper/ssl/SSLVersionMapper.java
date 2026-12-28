@@ -22,6 +22,7 @@ package com.ibm.mapper.mapper.ssl;
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.Version;
+import com.ibm.mapper.model.protocol.SSL;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
@@ -43,13 +44,8 @@ public final class SSLVersionMapper implements IMapper {
             return new TLS(location);
         }
 
-        // CycloneDX has no SSL protocol type, so use its name and an explicit version.
-        if (isSsl3(name)) {
-            final Protocol ssl = new Protocol("SSLv3", location);
-            ssl.put(version.get());
-            return ssl;
-        }
-        return new TLS(version.get());
+        // Keep the protocol family requested by the caller.
+        return isSsl3(name) ? new SSL(version.get()) : new TLS(version.get());
     }
 
     private static boolean isSsl3(@Nonnull String name) {

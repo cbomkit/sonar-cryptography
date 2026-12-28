@@ -74,7 +74,7 @@ class Dcm4cheConnectionTlsTest extends TestBase {
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_128_GCM_SHA256[AssetCollection=[RSA,"
                                 + " AES-128-GCM, RSA, SHA-256], IdentifierCollection=[0x00, 0x9C]]]",
                         "TLS=TLSv1.2[Version=1.2]",
-                        "Protocol=SSLv3[Version=3.0]",
+                        "SSL=SSLv3[Version=3.0]",
                         "TLS=TLSv1.0[Version=1.0]",
                         "TLS=TLSv1.1[Version=1.1]",
                         "TLS=TLSv1.2[Version=1.2]",

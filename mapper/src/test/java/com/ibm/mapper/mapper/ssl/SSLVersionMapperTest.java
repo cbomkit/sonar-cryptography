@@ -22,7 +22,10 @@ package com.ibm.mapper.mapper.ssl;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.Version;
+import com.ibm.mapper.model.protocol.SSL;
+import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.Optional;
@@ -34,11 +37,19 @@ public class SSLVersionMapperTest {
     public void ssl3AliasesKeepTheProtocolFamily() {
         SSLVersionMapper mapper = new SSLVersionMapper();
         DetectionLocation location = new DetectionLocation("Example.java");
+
+        // JSSE spellings share a protocol kind, a canonical name and a numeric version.
         for (String name : List.of("SSLv3", "sslv3.0", "sSlV3")) {
-            assertThat(mapper.parse(name, location)).map(Version::asString).contains("3.0");
-            assertThat(mapper.protocol(name, location).asString()).isEqualTo("SSLv3");
+            Protocol protocol = mapper.protocol(name, location);
+            assertThat(protocol).isInstanceOf(SSL.class);
+            assertThat(protocol.getKind()).isEqualTo(SSL.class);
+            assertThat(protocol.asString()).isEqualTo("SSLv3");
+            assertThat(protocol.hasChildOfType(Version.class)).map(INode::asString).contains("3.0");
         }
+
+        // A similar name does not select SSL, and the unversioned TLS fallback stays intact.
         assertThat(mapper.parse("SSLv3x", location)).isEmpty();
+        assertThat(mapper.protocol("TLS", location)).isInstanceOf(TLS.class);
         assertThat(mapper.protocol("TLS", location).asString()).isEqualTo("TLS");
     }
 

@@ -28,6 +28,7 @@ import com.ibm.engine.model.context.ProtocolContext;
 import com.ibm.engine.rule.RuleSets;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Version;
+import com.ibm.mapper.model.protocol.SSL;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.plugin.TestBase;
 import java.util.List;
@@ -73,8 +74,7 @@ class SSLContextGetInstanceTest extends TestBase {
          */
         assertThat(nodes).hasSize(1);
         INode protocol = nodes.getFirst();
-        assertThat(protocol.getKind())
-                .isEqualTo(ssl ? com.ibm.mapper.model.Protocol.class : TLS.class);
+        assertThat(protocol.getKind()).isEqualTo(ssl ? SSL.class : TLS.class);
         assertThat(protocol.getChildren()).hasSize(1);
         assertThat(protocol.asString()).isEqualTo(value0.asString());
         INode versionNode = protocol.getChildren().get(Version.class);
