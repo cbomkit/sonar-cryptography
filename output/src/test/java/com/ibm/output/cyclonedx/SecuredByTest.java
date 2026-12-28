@@ -30,6 +30,7 @@ import com.ibm.mapper.mapper.openssh.OpenSshCipherMapper;
 import com.ibm.mapper.mapper.openssl.OpenSslCipherMapper;
 import com.ibm.mapper.mapper.pkcs.Pkcs8PbeMapper;
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
@@ -43,7 +44,11 @@ import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.algorithms.BCryptPBKDF;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.TripleDES;
+import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CTR;
+import com.ibm.mapper.model.padding.PKCS5;
+import com.ibm.mapper.model.padding.PKCS7;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.output.cyclondx.CBOMOptions;
 import com.ibm.output.cyclondx.CBOMOutputFile;
@@ -73,6 +78,7 @@ class SecuredByTest {
             new DetectionLocation("algorithms.txt");
     private static final String PBES2_NAME = "PBES2-AES-256-CBC";
     private static final String PBES2_OID = "1.2.840.113549.1.5.13";
+    private static final String PADDING = "/cryptoProperties/algorithmProperties/padding";
 
     private final ObjectMapper json = new ObjectMapper();
 
@@ -80,32 +86,88 @@ class SecuredByTest {
     @EnumSource(
             value = Version.class,
             names = {"VERSION_16", "VERSION_17"})
-    void mergesJavaAndPemUsesOfTheSameTripleDesCipher(Version version) throws Exception {
+    void keepsJavaTripleDesPaddingSeparateFromUnspecifiedPemPadding(Version version)
+            throws Exception {
+        // The transformation names the mode and padding. The key supplies the length.
         DetectionLocation java = new DetectionLocation("Example.java", 12, 8);
         INode cipher = new JcaCipherMapper().parse("DESede/CBC/PKCS5Padding", java).orElseThrow();
-        // The transformation names the mode and padding. The key supplies the length.
         assertThat(cipher.hasChildOfType(KeyLength.class)).isEmpty();
         assertThat(cipher.hasChildOfType(Padding.class).map(INode::asString)).contains("PKCS5");
         cipher.put(new KeyLength(168, java));
 
+        // The PEM header supplies the same cipher, length and mode, but leaves padding unknown.
         DetectionLocation pem = new DetectionLocation("keys/legacy.pem");
         Algorithm protection =
                 (Algorithm)
                         new OpenSslCipherMapper().parseByName("DES-EDE3-CBC", pem).orElseThrow();
         PrivateKey key = new PrivateKey(pem, "PEM", null, new SecuredBy(protection));
 
+        // Both components use the registry name. Each retains its own evidence and padding.
         JsonNode document = document(version, cipher, key);
-        assertThat(document.required("components").size()).isEqualTo(2);
-        JsonNode shared = named(document, "3DES-168-CBC");
-        assertThat(shared.at("/evidence/occurrences").findValuesAsText("location"))
-                .containsExactlyInAnyOrder("Example.java", "keys/legacy.pem");
-        assertThat(rcm(component(document, key)).at("/securedBy/algorithmRef").asText())
-                .isEqualTo(shared.required("bom-ref").asText());
-        if (version == Version.VERSION_17) {
-            assertThat(shared.at("/cryptoProperties/algorithmProperties/algorithmFamily").asText())
-                    .isEqualTo("3DES");
+        assertThat(document.required("components").size()).isEqualTo(3);
+        JsonNode pemCipher = protectionCipher(document, key);
+        JsonNode javaCipher =
+                components(document)
+                        .filter(c -> "pkcs5".equals(c.at(PADDING).asText()))
+                        .findFirst()
+                        .orElseThrow();
+        assertThat(pemCipher.at(PADDING).isMissingNode()).isTrue();
+        assertThat(pemCipher.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactly("keys/legacy.pem");
+        assertThat(javaCipher.at("/evidence/occurrences").findValuesAsText("location"))
+                .containsExactly("Example.java");
+        for (JsonNode variant : List.of(javaCipher, pemCipher)) {
+            assertThat(variant.required("name").asText()).isEqualTo("3DES-168-CBC");
+            if (version == Version.VERSION_17) {
+                final JsonNode properties = variant.at("/cryptoProperties/algorithmProperties");
+                assertThat(properties.required("algorithmFamily").asText()).isEqualTo("3DES");
+            }
         }
         assertReferencesResolve(document);
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void keepsExplicitTripleDesPaddingsSeparateWhenPemOmitsPadding(Version version)
+            throws Exception {
+        // Each key must keep its own protection reference despite the identical cipher names.
+        final DetectionLocation a = new DetectionLocation("a.java");
+        final DetectionLocation b = new DetectionLocation("b.cs");
+        final DetectionLocation pem = new DetectionLocation("legacy.pem");
+        final TripleDES pkcs5 = new TripleDES(168, new CBC(a), new PKCS5(a), a);
+        final TripleDES pkcs7 = new TripleDES(168, new CBC(b), new PKCS7(b), b);
+        final PrivateKey first = new PrivateKey(a, null, null, new SecuredBy(pkcs5));
+        final PrivateKey second = new PrivateKey(b, null, null, new SecuredBy(pkcs7));
+        final PrivateKey legacy =
+                new PrivateKey(
+                        pem, "PEM", null, new SecuredBy(new TripleDES(168, new CBC(pem), pem)));
+
+        // A generic copy of the same Java cipher must resolve to the same component.
+        final Algorithm recast = new Algorithm(pkcs5, BlockCipher.class);
+        final JsonNode explicit = document(version, first, second, recast);
+        assertThat(explicit.required("components").size()).isEqualTo(4);
+        assertThat(explicit.required("components").findValuesAsText("padding"))
+                .containsExactlyInAnyOrder("pkcs5", "pkcs7");
+
+        // Report the PEM key first, last and between the two explicit variants.
+        for (JsonNode report :
+                List.of(
+                        document(version, legacy, second, first),
+                        document(version, second, first, legacy),
+                        document(version, first, legacy, second))) {
+            // Each protection reference must resolve to the padding reported for that key.
+            assertThat(report.required("components").size()).isEqualTo(6);
+            assertThat(protectionCipher(report, first).at(PADDING).asText()).isEqualTo("pkcs5");
+            assertThat(protectionCipher(report, second).at(PADDING).asText()).isEqualTo("pkcs7");
+            assertThat(protectionCipher(report, legacy).at(PADDING).isMissingNode()).isTrue();
+            assertReferencesResolve(report);
+        }
+
+        // Registration leaves the caller's nodes untouched.
+        assertThat(pkcs5.getPadding()).containsInstanceOf(PKCS5.class);
+        assertThat(pkcs7.getPadding()).containsInstanceOf(PKCS7.class);
     }
 
     @Test
@@ -562,6 +624,19 @@ class SecuredByTest {
 
     private static JsonNode rcm(JsonNode component) {
         return component.at("/cryptoProperties/relatedCryptoMaterialProperties");
+    }
+
+    private JsonNode protectionCipher(JsonNode document, Key key) {
+        // These keys depend only on their protection cipher.
+        final JsonNode emitted = component(document, key);
+        final String ref = rcm(emitted).required("securedBy").required("algorithmRef").asText();
+        assertThat(dependsOn(document, emitted)).containsExactly(ref);
+
+        // Several variants can have the same component name.
+        return components(document)
+                .filter(c -> ref.equals(c.required("bom-ref").asText()))
+                .findFirst()
+                .orElseThrow();
     }
 
     private List<JsonNode> dependencies(JsonNode document, JsonNode component) {

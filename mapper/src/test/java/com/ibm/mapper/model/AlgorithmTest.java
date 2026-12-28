@@ -23,7 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.mapper.model.EnrichmentHints.DefaultRequested;
 import com.ibm.mapper.model.algorithms.AES;
+import com.ibm.mapper.model.algorithms.Argon2;
 import com.ibm.mapper.model.algorithms.RSA;
+import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.ECB;
@@ -53,6 +55,54 @@ class AlgorithmTest {
         ecb.put(new KeyLength(256, LOCATION));
         assertThat(cbc.asString()).isEqualTo("AES-128-CBC");
         assertThat(ecb.asString()).isEqualTo("AES-256-ECB");
+    }
+
+    @Test
+    void argon2CostAndNameFollowTheChildOnEachCopy() {
+        // Copy the cost node along with the variant.
+        final Argon2.Cost cost = new Argon2.Cost(65_536, 3, 4);
+        final Argon2 original = new Argon2("id", cost, LOCATION);
+        final Argon2 copy = (Argon2) original.deepCopy();
+        assertThat(copy.hasChildOfType(Argon2Cost.class).orElseThrow())
+                .isNotSameAs(original.hasChildOfType(Argon2Cost.class).orElseThrow())
+                .isEqualTo(new Argon2Cost(cost, LOCATION));
+
+        // Removing the cost leaves a variant-only detection.
+        copy.removeChildOfType(Argon2Cost.class);
+        assertThat(copy.getCost()).isEmpty();
+        assertThat(copy.asString()).isEqualTo("Argon2id");
+        assertThat(copy.hasSameStructureAs(new Argon2("id", LOCATION))).isTrue();
+
+        // Supplying a new cost on the copy leaves the original definition intact.
+        final Argon2.Cost replacement = new Argon2.Cost(65_536, 3, 2);
+        copy.put(new Argon2Cost(replacement, LOCATION));
+        assertThat(copy.getCost()).contains(replacement);
+        assertThat(copy.asString()).isEqualTo("Argon2id-65536-3-2");
+        assertThat(original.getCost()).contains(cost);
+        assertThat(original.asString()).isEqualTo("Argon2id-65536-3-4");
+        assertThat(copy.hasSameStructureAs(original)).isFalse();
+    }
+
+    @Test
+    void copyingNestedPropertiesLeavesTheOriginalTreeIntact() {
+        // Property copy constructors receive the source's child map.
+        final Padding padding = new Padding("PSS", LOCATION);
+        final SaltLength length = new SaltLength(32, LOCATION);
+        padding.put(length);
+        final RSAssaPSS rsa = new RSAssaPSS(LOCATION);
+        rsa.put(padding);
+
+        // Copying must neither replace the original child nor share its mutable map.
+        final INode copy = rsa.deepCopy();
+        final INode copiedPadding = copy.hasChildOfType(Padding.class).orElseThrow();
+        final INode copiedLength = copiedPadding.hasChildOfType(SaltLength.class).orElseThrow();
+        assertThat(padding.getChildren().get(SaltLength.class)).isSameAs(length);
+        assertThat(copiedLength).isNotSameAs(length);
+        assertThat(copiedLength.getChildren()).isNotSameAs(length.getChildren());
+
+        // Removing a parameter from one branch leaves the other branch untouched.
+        padding.removeChildOfType(SaltLength.class);
+        assertThat(copiedPadding.getChildren().get(SaltLength.class)).isSameAs(copiedLength);
     }
 
     @Test

@@ -137,10 +137,7 @@ class DotNetRSATest extends TestBase {
             case 16 -> assertSignature(node, Verify.class, "PKCS1", "SHA-256");
             // new RSACng(3072) followed by Encrypt with OaepSHA256
             case 17 -> {
-                // With an OAEP padding on the algorithm the model names the node after the
-                // padding, so the key size no longer appears in the name — it stays a child and
-                // still reaches the CBOM as the parameter set identifier.
-                assertThat(node.asString()).isEqualTo("RSA-OAEP");
+                assertThat(node.asString()).isEqualTo("RSA-OAEP-SHA-256-3072");
                 assertChild(node, KeyLength.class, 3072);
                 assertOperation(node, Encrypt.class, "OAEP", "SHA-256");
             }

@@ -16,7 +16,7 @@ func main() {
 	var pub = &privateKey.PublicKey
 
 	// Encrypt with RSA-OAEP using SHA-256
-	ciphertext, err2 := rsa.EncryptOAEP(sha256.New(), rand.Reader, pub, []byte("hello"), nil) // Noncompliant {{(PublicKeyEncryption) RSA-OAEP}}
+	ciphertext, err2 := rsa.EncryptOAEP(sha256.New(), rand.Reader, pub, []byte("hello"), nil) // Noncompliant {{(PublicKeyEncryption) RSA-OAEP-SHA-256-2048}}
 	if err2 != nil {
 		panic(err2)
 	}

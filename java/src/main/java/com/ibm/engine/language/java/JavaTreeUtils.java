@@ -56,6 +56,18 @@ final class JavaTreeUtils {
         return (IdentifierTree) select;
     }
 
+    /** The call made directly on this receiver, ignoring casts and parentheses. */
+    @Nullable static MethodInvocationTree invocationOn(@Nonnull Tree receiver) {
+        Tree current = skipEnclosingCastsAndParentheses(receiver);
+        if (current.parent() instanceof MemberSelectExpressionTree select
+                && select.expression() == current
+                && select.parent() instanceof MethodInvocationTree invocation
+                && invocation.methodSelect() == select) {
+            return invocation;
+        }
+        return null;
+    }
+
     /** Returns the closest enclosing method or constructor, or {@code null} if there is none. */
     @Nullable static MethodTree getEnclosingMethod(@Nonnull Tree tree) {
         Tree current = tree.parent();

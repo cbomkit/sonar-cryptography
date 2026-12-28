@@ -24,6 +24,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.IPrimitive;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.MaskGenerationFunction;
 import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Padding;
@@ -31,7 +32,7 @@ import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.padding.OAEP;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.Optional;
+import java.util.List;
 import javax.annotation.Nonnull;
 
 /**
@@ -53,6 +54,53 @@ import javax.annotation.Nonnull;
 public final class RSA extends Algorithm implements KeyAgreement, Signature, PublicKeyEncryption {
     private static final String NAME = "RSA";
     public static final String OID = "1.2.840.113549.1.1.1";
+    private static final List<Class<? extends INode>> OAEP_PARAMETERS =
+            List.of(MessageDigest.class, MaskGenerationFunction.class);
+
+    /**
+     * RSA encryption stores the digest and mask under OAEP, even when a translator supplies them
+     * separately or before the padding. The mask keeps its own digest.
+     */
+    @Override
+    public void put(@Nonnull INode child) {
+        super.put(child);
+        if (child instanceof OAEP || OAEP_PARAMETERS.contains(child.getKind())) {
+            normalizeOaepParameters();
+        }
+    }
+
+    private void normalizeOaepParameters() {
+        // A signature digest belongs directly to RSA.
+        if (!is(PublicKeyEncryption.class)
+                || !(children.get(Padding.class) instanceof OAEP padding)) {
+            return;
+        }
+
+        // Move only unambiguous parameters. Keep conflicting evidence at its original level.
+        OAEP target = padding;
+        for (Class<? extends INode> kind : OAEP_PARAMETERS) {
+            final INode direct = children.get(kind);
+            if (direct == null) {
+                continue;
+            }
+            final INode nested = padding.getChildren().get(kind);
+            if (nested != null) {
+                if (nested.hasSameStructureAs(direct)) {
+                    children.remove(kind);
+                }
+                continue;
+            }
+
+            // A caller can share the padding across keys. Copy its map before adding parameters.
+            if (target == padding) {
+                target = new OAEP(padding.getDetectionContext());
+                padding.getChildren().values().forEach(target::put);
+                super.put(target);
+            }
+            target.put(direct);
+            children.remove(kind);
+        }
+    }
 
     @Override
     public @Nonnull String asString() {
@@ -65,12 +113,17 @@ public final class RSA extends Algorithm implements KeyAgreement, Signature, Pub
                     .ifPresent(node -> sb.append("-").append(node.asString()));
             return sb.toString();
         } else if (this.is(PublicKeyEncryption.class)) {
-            Optional<INode> keyLength = this.hasChildOfType(KeyLength.class);
-            if (this.hasChildOfType(Padding.class).map(OAEP.class::isInstance).orElse(false)) {
-                return this.name + "-OAEP";
-            } else if (keyLength.isPresent()) {
-                return this.name + "-" + keyLength.get().asString();
+            if (hasChildOfType(Padding.class).orElse(null) instanceof OAEP oaep) {
+                final StringBuilder sb = new StringBuilder(name).append("-OAEP");
+                oaep.hasChildOfType(MessageDigest.class)
+                        .ifPresent(digest -> sb.append('-').append(digest.asString()));
+                oaep.hasChildOfType(MaskGenerationFunction.class)
+                        .ifPresent(mask -> sb.append('-').append(mask.asString()));
+                hasChildOfType(KeyLength.class)
+                        .ifPresent(length -> sb.append('-').append(length.asString()));
+                return sb.toString();
             }
+            return composeName(true, false, false);
         }
         return this.name;
     }
@@ -95,5 +148,6 @@ public final class RSA extends Algorithm implements KeyAgreement, Signature, Pub
 
     public RSA(@Nonnull final Class<? extends IPrimitive> asKind, @Nonnull RSA rsa) {
         super(rsa, asKind);
+        normalizeOaepParameters();
     }
 }

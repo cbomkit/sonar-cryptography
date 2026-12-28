@@ -23,7 +23,7 @@ import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Objects;
 import javax.annotation.Nonnull;
 
-public final class DigestSize extends Property {
+public final class DigestSize extends Property implements IValueParameter<Integer> {
     @Nonnull private final Integer value; // bit
 
     public DigestSize(@Nonnull Integer value, @Nonnull DetectionLocation detectionLocation) {
@@ -49,6 +49,7 @@ public final class DigestSize extends Property {
     }
 
     @Nonnull
+    @Override
     public Integer getValue() {
         return value;
     }
