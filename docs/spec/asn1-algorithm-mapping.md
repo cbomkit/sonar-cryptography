@@ -44,6 +44,5 @@ separately, even when the PSS hash is unknown.
 Existing source scanners keep their JCA mappers. Source and file scans use
 the same PSS names, so findings with known parameters may now have more
 specific names and form separate components in CycloneDX 1.6 and 1.7.
-File scanners can then replace provider name lookups one field at a time,
-as shown in the [library examples](../../sonar-cryptography-lib/README.md#decoded-asn1-identifiers).
+File scanners can replace provider name lookups one field at a time.
 Adoption in CBOMkit is a separate change.
