@@ -24,6 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.ibm.mapper.mapper.asn1.Asn1DigestMapper;
+import com.ibm.mapper.mapper.asn1.Asn1SignatureMapper;
 import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.Credential;
 import com.ibm.mapper.model.INode;
@@ -65,6 +67,43 @@ class CryptographyMaterialTest {
     private static final String MATERIAL = "/cryptoProperties/relatedCryptoMaterialProperties";
     private final ObjectMapper json = new ObjectMapper();
     @TempDir Path directory;
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void keepsTheCmsContentDigestSeparateFromPssParameters(Version version) throws Exception {
+        // Deliberately supply different declarations to catch substitution between the fields.
+        var hash = new Asn1DigestMapper().parse("2.16.840.1.101.3.4.2.3", DOC).orElseThrow();
+        var content = DigestMaterial.builder(DOC).identity("doc").algorithm(hash).build();
+        var signatures = new Asn1SignatureMapper();
+        String pss = "1.2.840.113549.1.1.10";
+        var declared = signatures.mapCms(pss, "2.16.840.1.101.3.4.2.1", DOC);
+        var missing = signatures.mapCms(pss, null, DOC);
+
+        // Only one signer supplied a readable hash parameter.
+        var first =
+                SignatureMaterial.builder(DOC)
+                        .identity("first")
+                        .algorithm(declared.node().orElseThrow())
+                        .build();
+        var second =
+                SignatureMaterial.builder(DOC)
+                        .identity("second")
+                        .algorithm(missing.node().orElseThrow())
+                        .build();
+        first.addDigest(content);
+        second.addDigest(content);
+
+        // Both signers reference the content digest independently of the PSS hash dependency.
+        JsonNode report = document(output(version, first, second, content));
+        assertMaterial(report, "digest@id:doc", "SHA-512");
+        assertMaterial(
+                report, "signature@id:first", "RSA-PSS-SHA-256", link("digest", "digest@id:doc"));
+        assertMaterial(report, "signature@id:second", "RSA-PSS", link("digest", "digest@id:doc"));
+        assertDependencies(report, "RSA-PSS-SHA-256", List.of(ref(report, "SHA-256")));
+        assertDependencies(report, "RSA-PSS", List.of());
+    }
 
     @ParameterizedTest
     @EnumSource(

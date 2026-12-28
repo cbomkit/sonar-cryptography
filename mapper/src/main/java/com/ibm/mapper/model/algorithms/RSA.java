@@ -52,7 +52,7 @@ import javax.annotation.Nonnull;
  */
 public final class RSA extends Algorithm implements KeyAgreement, Signature, PublicKeyEncryption {
     private static final String NAME = "RSA";
-    private static final String OID = "1.2.840.113549.1.1.1";
+    public static final String OID = "1.2.840.113549.1.1.1";
 
     @Override
     public @Nonnull String asString() {

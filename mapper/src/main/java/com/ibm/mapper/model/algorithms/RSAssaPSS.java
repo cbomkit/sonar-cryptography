@@ -20,9 +20,13 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.utils.DetectionLocation;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 
 /**
  * <h2>RSA-PSS (RSA Probabilistic Signature Scheme)</h2>
@@ -44,13 +48,34 @@ import javax.annotation.Nonnull;
  */
 public final class RSAssaPSS extends Algorithm implements ProbabilisticSignatureScheme {
     public static final String OID = "1.2.840.113549.1.1.10";
+    @Nullable private final Class<? extends INode> hashParameterKind;
 
     @Override
     public @Nonnull String asString() {
-        return composeName(true, false, false);
+        // The registry places the declared hash before the optional signing key length.
+        final StringBuilder name = new StringBuilder(getName());
+        if (hashParameterKind != null) {
+            hasChildOfType(hashParameterKind)
+                    .ifPresent(hash -> name.append("-").append(hash.asString()));
+        }
+        hasChildOfType(KeyLength.class).ifPresent(bits -> name.append("-").append(bits.asString()));
+        return name.toString();
     }
 
     public RSAssaPSS(@Nonnull DetectionLocation detectionLocation) {
+        this(detectionLocation, null);
+    }
+
+    /**
+     * A hash declared by the PSS parameters identifies the scheme. A digest observed alongside a
+     * signing operation alone does not establish that parameter.
+     */
+    public RSAssaPSS(
+            @Nonnull DetectionLocation detectionLocation, @Nullable MessageDigest hashAlgorithm) {
         super("RSA-PSS", ProbabilisticSignatureScheme.class, detectionLocation);
+        hashParameterKind = hashAlgorithm == null ? null : hashAlgorithm.getKind();
+        if (hashAlgorithm != null) {
+            put(hashAlgorithm);
+        }
     }
 }

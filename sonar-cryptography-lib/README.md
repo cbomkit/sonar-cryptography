@@ -211,6 +211,36 @@ Use `LifecycleChoice.Phase.OPERATIONS` for configuration read from a running
 system. To configure the CBOM returned by a `ScannerService`, call
 `scanner.setOptions(options)` before the first scan.
 
+## Decoded ASN.1 identifiers
+
+Choose a mapper by the field you decoded. Pass dotted OIDs directly. For
+example, an EC subject key on P-256 and an RSA-PSS issuer signature with
+SHA-256 have separate identifiers and parameters:
+
+```java
+import com.ibm.mapper.mapper.asn1.Asn1KeyMapper;
+import com.ibm.mapper.mapper.asn1.Asn1SignatureMapper;
+
+var subject = new Asn1KeyMapper()
+        .map("1.2.840.10045.2.1", "1.2.840.10045.3.1.7", location);
+var issuer = new Asn1SignatureMapper()
+        .map("1.2.840.113549.1.1.10", "2.16.840.1.101.3.4.2.1", location);
+```
+
+`node()` returns an optional model node, here `EC-secp256r1` and
+`RSA-PSS-SHA-256`. The result keeps `oid()` and `parameterOid()` even when
+the mapper cannot identify them. Use `parse(oid, location)` when you only
+need the node and have no parameters. `Asn1CurveMapper` also resolves a
+named curve on its own.
+
+Decode the container and any explicit curve parameters in your scanner.
+Pass `null` for missing or unreadable parameters. An unresolved curve or
+hash leaves the algorithm as `EC` or `RSA-PSS`. For a valid PSS parameter
+sequence that omits `hashAlgorithm`, pass the decoded default SHA-1
+(`1.3.14.3.2.26`, [RFC 4055 §3.1](https://www.rfc-editor.org/rfc/rfc4055#section-3.1)).
+Only `hashAlgorithm` supplies the PSS hash. The mask generation function
+and CMS content digest have their own declarations.
+
 ## Decoded X.509 certificates
 
 Use `Certificate.builder(location)` to supply the fields your scanner decoded.
@@ -284,23 +314,28 @@ to select an exact kind. Algorithm parameters such as `SaltLength` stay outside
 the interface even when CycloneDX reports them as material.
 
 When a scanner decodes a CMS `SignerInfo` and matches it to `certificate`,
-it can report the signature and the digest it covers:
+map `signatureAlgorithm` and `digestAlgorithm` separately. For example,
+this signer declares ECDSA with SHA-512 and a SHA-512 content digest:
 
 ```java
-import com.ibm.mapper.model.algorithms.ECDSA;
-import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.mapper.asn1.Asn1DigestMapper;
+import com.ibm.mapper.mapper.asn1.Asn1SignatureMapper;
 import com.ibm.mapper.model.material.DigestMaterial;
 import com.ibm.mapper.model.material.SignatureMaterial;
 import java.util.List;
 
-var ecdsa = new ECDSA(location);
-ecdsa.put(new SHA2(512, location));
-var digest = DigestMaterial.builder(location).algorithm(new SHA2(512, location)).build();
-var signature = SignatureMaterial.builder(location).format("CMS").algorithm(ecdsa).build();
+var hash = new Asn1DigestMapper().map("2.16.840.1.101.3.4.2.3", location);
+var scheme = new Asn1SignatureMapper().mapCms("1.2.840.10045.4.3.4", null, location);
+var digest = DigestMaterial.builder(location).algorithm(hash.node().orElse(null)).build();
+var signature = SignatureMaterial.builder(location)
+        .format("CMS").algorithm(scheme.node().orElse(null)).build();
 signature.addDigest(digest);
 signature.addSigner(certificate);
 output.add(List.of(signature, digest, certificate));
 ```
+
+`mapCms` also accepts `rsaEncryption` as a CMS signature without inferring
+a hash. The X.509 issuer mapper rejects that key identifier.
 
 A signature's algorithm needs a `Signature` kind, and a digest's algorithm a
 `MessageDigest` kind; the builder rejects anything else. RSA defaults to

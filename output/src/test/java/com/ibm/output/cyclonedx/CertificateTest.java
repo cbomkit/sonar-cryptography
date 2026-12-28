@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
 import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.engine.rule.version.VersionRange;
+import com.ibm.mapper.mapper.asn1.Asn1SignatureMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaSignatureMapper;
 import com.ibm.mapper.model.Algorithm;
@@ -153,13 +154,60 @@ class CertificateTest {
         return new Certificate(location, null, null, null, null, null, "PEM", null, signature);
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void distinguishesPssIssuerSignaturesByDeclaredHash(Version version) throws Exception {
+        // Both certificates have the same signature OID and issuer key size.
+        Certificate first = pssCertificate("first.pem", "2.16.840.1.101.3.4.2.1");
+        Certificate second = pssCertificate("second.pem", "2.16.840.1.101.3.4.2.3");
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(first.deepCopy(), second.deepCopy()));
+
+        // Follow the references in a schema-validated report, including each hash dependency.
+        JsonNode report = document(output);
+        assertPssSignature(report, first, "SHA-256");
+        assertPssSignature(report, second, "SHA-512");
+    }
+
+    private Certificate pssCertificate(String file, String hashOid) {
+        // Add the issuer key size after decoding the signature, as a file scanner does.
+        DetectionLocation location = new DetectionLocation(file);
+        Algorithm signature =
+                new Asn1SignatureMapper()
+                        .map("1.2.840.113549.1.1.10", hashOid, location)
+                        .node()
+                        .orElseThrow();
+        signature.put(new KeyLength(3072, location));
+        return Certificate.builder(location).signatureAlgorithm(signature).build();
+    }
+
+    private void assertPssSignature(JsonNode report, Certificate certificate, String digest) {
+        // The hash distinguishes schemes within the same family and OID.
+        JsonNode signature =
+                assertIssuerSignature(
+                        report, certificate, "RSA-PSS-" + digest + "-3072", "3072", "RSASSA-PSS");
+        assertThat(signature.at("/cryptoProperties/oid").asText())
+                .isEqualTo("1.2.840.113549.1.1.10");
+
+        // Each scheme must depend on its own hash alone.
+        JsonNode hash =
+                components(report)
+                        .filter(component -> digest.equals(component.required("name").asText()))
+                        .findFirst()
+                        .orElseThrow();
+        assertDependencies(report, signature, hash);
+    }
+
     private JsonNode issuerSignature(JsonNode report, Certificate certificate) {
         JsonNode emitted = resolve(report, certificate.getUuid().toString());
         JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
         return resolve(report, properties.required("signatureAlgorithmRef").asText());
     }
 
-    private void assertIssuerSignature(
+    private JsonNode assertIssuerSignature(
             JsonNode report, Certificate certificate, String name, String bits, String family) {
         JsonNode signature = issuerSignature(report, certificate);
         assertThat(signature.required("name").asText()).isEqualTo(name);
@@ -168,6 +216,7 @@ class CertificateTest {
         if (report.required("specVersion").asText().equals("1.7")) {
             assertThat(properties.required("algorithmFamily").asText()).isEqualTo(family);
         }
+        return signature;
     }
 
     @Test
