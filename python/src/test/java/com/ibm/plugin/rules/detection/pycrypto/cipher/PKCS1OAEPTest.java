@@ -96,8 +96,8 @@ public class PKCS1OAEPTest extends TestBase {
         assertThat(nodes).hasSize(1);
         INode cipher = nodes.get(0);
         assertThat(cipher.getKind()).isEqualTo(PublicKeyEncryption.class);
-        assertThat(cipher.getChildren()).hasSize(4);
-        assertThat(cipher.asString()).isEqualTo("RSA-OAEP");
+        assertThat(cipher.getChildren()).containsOnlyKeys(Oid.class, Padding.class, Key.class);
+        assertThat(cipher.asString()).isEqualTo("RSA-OAEP-SHA-256");
 
         INode oid = cipher.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();
@@ -106,10 +106,10 @@ public class PKCS1OAEPTest extends TestBase {
 
         INode padding = cipher.getChildren().get(Padding.class);
         assertThat(padding).isNotNull();
-        assertThat(padding.getChildren()).isEmpty();
+        assertThat(padding.getChildren()).containsOnlyKeys(MessageDigest.class);
         assertThat(padding.asString()).isEqualTo("OAEP");
 
-        INode messageDigest = cipher.getChildren().get(MessageDigest.class);
+        INode messageDigest = padding.getChildren().get(MessageDigest.class);
         assertThat(messageDigest).isNotNull();
         assertThat(messageDigest.getChildren()).hasSize(4);
         assertThat(messageDigest.asString()).isEqualTo("SHA-256");

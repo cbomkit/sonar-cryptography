@@ -61,6 +61,26 @@ public interface INode {
     @Nonnull
     INode deepCopy();
 
+    /**
+     * Compares node kinds and their children recursively, independent of detection locations,
+     * origins and child order. Nodes with defining values refine this comparison.
+     */
+    default boolean hasSameStructureAs(@Nonnull INode other) {
+        // A node has at most one child of each kind.
+        if (getKind() != other.getKind() || getChildren().size() != other.getChildren().size()) {
+            return false;
+        }
+
+        // Compare corresponding children without invoking their location-sensitive equality.
+        for (INode child : getChildren().values()) {
+            final INode counterpart = other.getChildren().get(child.getKind());
+            if (counterpart == null || !child.hasSameStructureAs(counterpart)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @Nonnull
     default Optional<INode> find(@Nonnull INode node) {
         if (this.equals(node)) {

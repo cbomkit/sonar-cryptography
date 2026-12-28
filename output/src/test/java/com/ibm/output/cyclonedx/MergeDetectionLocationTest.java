@@ -20,6 +20,7 @@
 package com.ibm.output.cyclonedx;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.AES;
@@ -90,10 +91,7 @@ class MergeDetectionLocationTest extends TestBase {
                 });
     }
 
-    /**
-     * A cipher created twice from the same string, once to decrypt and once to encrypt, is one
-     * component, because the direction is not part of the name. Both directions must survive.
-     */
+    /** Encryption and decryption are two uses of the same cipher. Both directions must survive. */
     @Test
     void keepsBothDirectionsOfACipherUsedTwice() {
         this.assertsNodes(
@@ -109,13 +107,8 @@ class MergeDetectionLocationTest extends TestBase {
                 });
     }
 
-    /**
-     * {@code RSA.asString()} names only an OAEP padding, so an RSA with PKCS#1 and one without a
-     * padding are one component. The padding is stated by only one of them, so it is cleared, in
-     * either order.
-     */
     @Test
-    void clearsPaddingStatedByOnlyOneCallSite() {
+    void keepsUnknownPaddingSeparateFromKnownPadding() {
         for (List<Function<DetectionLocation, INode>> order :
                 List.of(
                         List.<Function<DetectionLocation, INode>>of(this::rsa, this::rsaPkcs1),
@@ -123,22 +116,24 @@ class MergeDetectionLocationTest extends TestBase {
             this.assertsNodes(
                     () -> build(order),
                     bom -> {
-                        assertThat(bom.getComponents()).hasSize(1);
-                        final Component component = bom.getComponents().get(0);
-                        assertThat(component.getName()).isEqualTo("RSA");
-                        assertThat(component.getEvidence().getOccurrences()).hasSize(2);
-                        assertThat(algorithmProperties(component).getPadding())
-                                .as("a padding stated by only one of the two call sites")
-                                .isNull();
-                        assertThat(component.getCryptoProperties().getOid())
-                                .as("the OID both state")
-                                .isEqualTo("1.2.840.113549.1.1.1");
+                        assertThat(bom.getComponents())
+                                .extracting(
+                                        Component::getName,
+                                        c -> algorithmProperties(c).getPadding())
+                                .containsExactlyInAnyOrder(
+                                        tuple("RSA", null), tuple("RSA", Padding.PKCS1V15));
+                        assertThat(bom.getComponents())
+                                .allSatisfy(component -> {
+                                    assertThat(component.getEvidence().getOccurrences()).hasSize(1);
+                                    assertThat(component.getCryptoProperties().getOid())
+                                            .isEqualTo("1.2.840.113549.1.1.1");
+                                });
                     });
         }
     }
 
     @Test
-    void clearsPaddingTheCallSitesDisagreeOn() {
+    void preservesBothPaddingsWhenNamesMatch() {
         for (List<Function<DetectionLocation, INode>> order :
                 List.of(
                         List.<Function<DetectionLocation, INode>>of(
@@ -147,11 +142,10 @@ class MergeDetectionLocationTest extends TestBase {
                                 this::rsaIso9796, this::rsaPkcs1))) {
             this.assertsNodes(
                     () -> build(order),
-                    bom -> {
-                        assertThat(bom.getComponents()).hasSize(1);
-                        assertThat(algorithmProperties(bom.getComponents().get(0)).getPadding())
-                                .isNull();
-                    });
+                    bom ->
+                            assertThat(bom.getComponents())
+                                    .extracting(c -> algorithmProperties(c).getPadding())
+                                    .containsExactlyInAnyOrder(Padding.PKCS1V15, Padding.OTHER));
         }
     }
 
@@ -168,12 +162,8 @@ class MergeDetectionLocationTest extends TestBase {
                 });
     }
 
-    /**
-     * Merging is pairwise, so a padding cleared by the second detection must stay cleared when a
-     * third one states it again, whatever the order.
-     */
     @Test
-    void clearedPaddingStaysClearedAcrossThreeCallSites() {
+    void mergesOnlyMatchingPaddingAcrossThreeCallSites() {
         final Function<DetectionLocation, INode> pkcs1 = this::rsaPkcs1;
         final Function<DetectionLocation, INode> none = this::rsa;
         for (List<Function<DetectionLocation, INode>> order :
@@ -183,12 +173,13 @@ class MergeDetectionLocationTest extends TestBase {
                         List.of(pkcs1, pkcs1, none))) {
             this.assertsNodes(
                     () -> build(order),
-                    bom -> {
-                        assertThat(bom.getComponents()).hasSize(1);
-                        final Component component = bom.getComponents().get(0);
-                        assertThat(component.getEvidence().getOccurrences()).hasSize(3);
-                        assertThat(algorithmProperties(component).getPadding()).isNull();
-                    });
+                    bom ->
+                            assertThat(bom.getComponents())
+                                    .extracting(
+                                            c -> algorithmProperties(c).getPadding(),
+                                            c -> c.getEvidence().getOccurrences().size())
+                                    .containsExactlyInAnyOrder(
+                                            tuple(null, 1), tuple(Padding.PKCS1V15, 2)));
         }
     }
 

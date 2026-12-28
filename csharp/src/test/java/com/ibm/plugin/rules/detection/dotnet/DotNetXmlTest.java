@@ -94,7 +94,7 @@ class DotNetXmlTest extends TestBase {
             // rsa-oaep-mgf1p is OAEP with SHA-1, fixed by the identifier
             case 8 -> {
                 assertThat(node.getKind()).isEqualTo(PublicKeyEncryption.class);
-                assertThat(node.asString()).isEqualTo("RSA-OAEP");
+                assertThat(node.asString()).isEqualTo("RSA-OAEP-SHA-1");
                 assertChild(node.getChildren().get(Padding.class), MessageDigest.class, "SHA-1");
             }
             // encryptionMethod.KeyAlgorithm = EncryptedXml.XmlEncTripleDESUrl: no key length stated

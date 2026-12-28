@@ -35,6 +35,7 @@ public interface IPrimitive extends IAlgorithm {
                 KeyAgreement.class,
                 KeyDerivationFunction.class,
                 KeyEncapsulationMechanism.class,
+                KeyWrap.class,
                 Mac.class,
                 MaskGenerationFunction.class,
                 MessageDigest.class,
