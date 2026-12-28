@@ -220,26 +220,36 @@ SHA-256 have separate identifiers and parameters:
 ```java
 import com.ibm.mapper.mapper.asn1.Asn1KeyMapper;
 import com.ibm.mapper.mapper.asn1.Asn1SignatureMapper;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.SaltLength;
 
-var subject = new Asn1KeyMapper()
-        .map("1.2.840.10045.2.1", "1.2.840.10045.3.1.7", location);
-var issuer = new Asn1SignatureMapper()
-        .map("1.2.840.113549.1.1.10", "2.16.840.1.101.3.4.2.1", location);
+var subject = new Asn1KeyMapper().map("1.2.840.10045.2.1", "1.2.840.10045.3.1.7", location);
+var signatures = new Asn1SignatureMapper();
+var issuer = signatures.map("1.2.840.113549.1.1.10", "2.16.840.1.101.3.4.2.1", location);
+
+// The scanner also decoded MGF1 with SHA-384 and a 32-octet salt.
+var mask = signatures.mapMaskGenAlgorithm(
+        "1.2.840.113549.1.1.8", "2.16.840.1.101.3.4.2.2", location);
+var pss = issuer.node().orElseThrow();
+mask.node().ifPresent(pss::put);
+pss.put(new SaltLength(32 * Byte.SIZE, location));
+pss.put(new KeyLength(3072, location)); // Known issuer key size.
 ```
 
 `node()` returns an optional model node, here `EC-secp256r1` and
-`RSA-PSS-SHA-256`. The result keeps `oid()` and `parameterOid()` even when
+`RSA-PSS-SHA-256-MGF1-256-3072`. The mask's SHA-384 digest stays under
+MGF1. The result keeps `oid()` and `parameterOid()` even when
 the mapper cannot identify them. Use `parse(oid, location)` when you only
 need the node and have no parameters. `Asn1CurveMapper` also resolves a
 named curve on its own.
 
 Decode the container and any explicit curve parameters in your scanner.
-Pass `null` for missing or unreadable parameters. An unresolved curve or
-hash leaves the algorithm as `EC` or `RSA-PSS`. For a valid PSS parameter
-sequence that omits `hashAlgorithm`, pass the decoded default SHA-1
-(`1.3.14.3.2.26`, [RFC 4055 §3.1](https://www.rfc-editor.org/rfc/rfc4055#section-3.1)).
-Only `hashAlgorithm` supplies the PSS hash. The mask generation function
-and CMS content digest have their own declarations.
+Pass `null` for missing or unreadable identifiers and omit unknown lengths.
+For a valid PSS parameter sequence, apply the [RFC 4055 §3.1 defaults](https://www.rfc-editor.org/rfc/rfc4055#section-3.1)
+to omitted fields: SHA-1 (`1.3.14.3.2.26`), MGF1 with SHA-1 and a 20-octet
+salt. `SaltLength` takes bits. An absent or unreadable sequence leaves PSS
+generic. Only `hashAlgorithm` supplies the signing hash. The mask and CMS
+content digest have their own declarations.
 
 ## Decoded X.509 certificates
 

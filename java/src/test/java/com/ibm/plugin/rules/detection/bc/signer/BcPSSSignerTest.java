@@ -217,7 +217,8 @@ class BcPSSSignerTest extends TestBase {
             assertThat(probabilisticSignatureSchemeNode.getKind())
                     .isEqualTo(ProbabilisticSignatureScheme.class);
             assertThat(probabilisticSignatureSchemeNode.getChildren()).hasSize(5);
-            assertThat(probabilisticSignatureSchemeNode.asString()).isEqualTo("RSA-PSS");
+            assertThat(probabilisticSignatureSchemeNode.asString())
+                    .isEqualTo("RSA-PSS-SHA-256-MGF1");
 
             // Sign under ProbabilisticSignatureScheme
             INode signNode = probabilisticSignatureSchemeNode.getChildren().get(Sign.class);

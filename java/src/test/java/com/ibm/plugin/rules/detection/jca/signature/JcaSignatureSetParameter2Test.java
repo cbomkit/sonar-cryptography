@@ -97,7 +97,7 @@ class JcaSignatureSetParameter2Test extends TestBase {
         INode node = nodes.get(0);
         assertThat(node).isInstanceOf(Signature.class);
         assertThat(node.is(ProbabilisticSignatureScheme.class)).isTrue();
-        assertThat(node.asString()).isEqualTo("RSA-PSS");
+        assertThat(node.asString()).isEqualTo("RSA-PSS-SHA3-256-MGF1-160");
 
         INode oid = node.getChildren().get(Oid.class);
         assertThat(oid).isNotNull();

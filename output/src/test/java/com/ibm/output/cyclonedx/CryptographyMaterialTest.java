@@ -78,15 +78,15 @@ class CryptographyMaterialTest {
         var content = DigestMaterial.builder(DOC).identity("doc").algorithm(hash).build();
         var signatures = new Asn1SignatureMapper();
         String pss = "1.2.840.113549.1.1.10";
-        var declared = signatures.mapCms(pss, "2.16.840.1.101.3.4.2.1", DOC);
+        var declared = signatures.mapCms(pss, "2.16.840.1.101.3.4.2.1", DOC).node().orElseThrow();
+        var mask =
+                signatures.mapMaskGenAlgorithm(
+                        "1.2.840.113549.1.1.8", "2.16.840.1.101.3.4.2.2", DOC);
+        declared.put(mask.node().orElseThrow());
         var missing = signatures.mapCms(pss, null, DOC);
 
         // Only one signer supplied a readable hash parameter.
-        var first =
-                SignatureMaterial.builder(DOC)
-                        .identity("first")
-                        .algorithm(declared.node().orElseThrow())
-                        .build();
+        var first = SignatureMaterial.builder(DOC).identity("first").algorithm(declared).build();
         var second =
                 SignatureMaterial.builder(DOC)
                         .identity("second")
@@ -99,9 +99,16 @@ class CryptographyMaterialTest {
         JsonNode report = document(output(version, first, second, content));
         assertMaterial(report, "digest@id:doc", "SHA-512");
         assertMaterial(
-                report, "signature@id:first", "RSA-PSS-SHA-256", link("digest", "digest@id:doc"));
+                report,
+                "signature@id:first",
+                "RSA-PSS-SHA-256-MGF1",
+                link("digest", "digest@id:doc"));
         assertMaterial(report, "signature@id:second", "RSA-PSS", link("digest", "digest@id:doc"));
-        assertDependencies(report, "RSA-PSS-SHA-256", List.of(ref(report, "SHA-256")));
+        assertDependencies(
+                report,
+                "RSA-PSS-SHA-256-MGF1",
+                List.of(ref(report, "SHA-256"), ref(report, "MGF1")));
+        assertDependencies(report, "MGF1", List.of(ref(report, "SHA-384")));
         assertDependencies(report, "RSA-PSS", List.of());
     }
 

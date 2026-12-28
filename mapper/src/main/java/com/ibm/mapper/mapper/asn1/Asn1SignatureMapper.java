@@ -20,7 +20,7 @@
 package com.ibm.mapper.mapper.asn1;
 
 import com.ibm.mapper.model.Algorithm;
-import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.MaskGenerationFunction;
 import com.ibm.mapper.model.NodeOrigin;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.DSA;
@@ -29,6 +29,7 @@ import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.Ed448;
 import com.ibm.mapper.model.algorithms.HashMLDSA;
 import com.ibm.mapper.model.algorithms.HashSLHDSA;
+import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
@@ -58,6 +59,8 @@ public final class Asn1SignatureMapper implements Asn1Mapper<Algorithm> {
      * For RSASSA-PSS supply the decoded hashAlgorithm OID, including the RFC 4055 default SHA-1
      * when a valid parameter sequence omits that field. Pass null for absent or unreadable
      * parameters. Neither the mask generation hash nor a CMS content digest supplies this value.
+     * Attach the result of {@link #mapMaskGenAlgorithm} and the salt length in bits to the PSS node
+     * when known.
      */
     @Nonnull
     public Mapping<Algorithm> map(
@@ -119,16 +122,32 @@ public final class Asn1SignatureMapper implements Asn1Mapper<Algorithm> {
                 : map(oid, pssHashOid, location);
     }
 
+    /** Maps the PSS maskGenAlgorithm field, including the hash declared inside MGF1. */
+    @Nonnull
+    public Mapping<MaskGenerationFunction> mapMaskGenAlgorithm(
+            @Nullable String oid, @Nullable String hashOid, @Nonnull DetectionLocation location) {
+        // Only MGF1's parameters identify a nested digest.
+        MaskGenerationFunction mask =
+                switch (oid) {
+                    case "1.2.840.113549.1.1.8" -> {
+                        MGF1 mgf = new MGF1(location);
+                        DIGESTS.parse(hashOid, location).ifPresent(mgf::put);
+                        yield mgf;
+                    }
+                    case null, default -> null;
+                };
+        return Mapping.of(oid, hashOid, mask);
+    }
+
     /** Identifiers that can also occur in a key's AlgorithmIdentifier. */
     @Nullable static Algorithm sharedAlgorithm(
             @Nonnull String oid, @Nullable String pssHashOid, @Nonnull DetectionLocation location) {
         return switch (oid) {
-            case "1.2.840.113549.1.1.10" ->
-                    new RSAssaPSS(
-                            location,
-                            DIGESTS.parse(pssHashOid, location)
-                                    .map(MessageDigest.class::cast)
-                                    .orElse(null));
+            case "1.2.840.113549.1.1.10" -> {
+                RSAssaPSS pss = new RSAssaPSS(location);
+                DIGESTS.parse(pssHashOid, location).ifPresent(pss::put);
+                yield pss;
+            }
             case "1.3.101.112" -> new Ed25519(location);
             case "1.3.101.113" -> new Ed448(location);
             default -> {

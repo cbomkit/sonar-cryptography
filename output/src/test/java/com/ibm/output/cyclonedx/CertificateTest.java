@@ -37,6 +37,7 @@ import com.ibm.mapper.model.CertificateExtensions.KeyUsage;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Sha256Fingerprint;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ECDSA;
@@ -172,14 +173,51 @@ class CertificateTest {
         assertPssSignature(report, second, "SHA-512");
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void distinguishesPssIssuerSignaturesByMaskAndSaltLength(Version version) throws Exception {
+        // Keep the signing hash and key size fixed across all three certificates.
+        String sha256 = "2.16.840.1.101.3.4.2.1";
+        String mgf1 = "1.2.840.113549.1.1.8";
+        Certificate unknownMask = pssCertificate("unknown.pem", sha256, null, 160);
+        Certificate first = pssCertificate("first.pem", sha256, mgf1, 160);
+        Certificate second = pssCertificate("second.pem", sha256, mgf1, 256);
+
+        // Each certificate must still resolve to its own variant after copying and merging.
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(
+                                List.of(
+                                        unknownMask.deepCopy(),
+                                        first.deepCopy(),
+                                        second.deepCopy()));
+        JsonNode report = document(output);
+        assertIssuerSignature(
+                report, unknownMask, "RSA-PSS-SHA-256-160-3072", "3072", "RSASSA-PSS");
+        assertIssuerSignature(report, first, "RSA-PSS-SHA-256-MGF1-160-3072", "3072", "RSASSA-PSS");
+        assertIssuerSignature(
+                report, second, "RSA-PSS-SHA-256-MGF1-256-3072", "3072", "RSASSA-PSS");
+    }
+
     private Certificate pssCertificate(String file, String hashOid) {
-        // Add the issuer key size after decoding the signature, as a file scanner does.
+        return pssCertificate(file, hashOid, null, null);
+    }
+
+    private Certificate pssCertificate(
+            String file, String hashOid, String maskOid, Integer saltBits) {
+        // Decode the mask independently of the signing hash.
         DetectionLocation location = new DetectionLocation(file);
+        Asn1SignatureMapper mapper = new Asn1SignatureMapper();
         Algorithm signature =
-                new Asn1SignatureMapper()
-                        .map("1.2.840.113549.1.1.10", hashOid, location)
-                        .node()
-                        .orElseThrow();
+                mapper.map("1.2.840.113549.1.1.10", hashOid, location).node().orElseThrow();
+        mapper.mapMaskGenAlgorithm(maskOid, null, location).node().ifPresent(signature::put);
+
+        // Add the decoded salt size and known issuer key size in bits.
+        if (saltBits != null) {
+            signature.put(new SaltLength(saltBits, location));
+        }
         signature.put(new KeyLength(3072, location));
         return Certificate.builder(location).signatureAlgorithm(signature).build();
     }

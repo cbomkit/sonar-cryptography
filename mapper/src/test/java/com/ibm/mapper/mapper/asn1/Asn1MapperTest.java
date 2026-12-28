@@ -32,6 +32,7 @@ import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
+import com.ibm.mapper.model.algorithms.MGF1;
 import com.ibm.mapper.model.algorithms.RIPEMD;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
@@ -53,6 +54,7 @@ class Asn1MapperTest {
     private static final String SHA256 = "2.16.840.1.101.3.4.2.1";
     private static final String SHA512 = "2.16.840.1.101.3.4.2.3";
     private static final String PSS = "1.2.840.113549.1.1.10";
+    private static final String MGF1_OID = "1.2.840.113549.1.1.8";
     private static final String EC = "1.2.840.10045.2.1";
     private static final String P256 = "1.2.840.10045.3.1.7";
     private final Asn1KeyMapper keys = new Asn1KeyMapper();
@@ -206,7 +208,8 @@ class Asn1MapperTest {
     @CsvSource({
         "1.3.14.3.2.26, SHA-1",
         "2.16.840.1.101.3.4.2.1, SHA-256",
-        "2.16.840.1.101.3.4.2.3, SHA-512"
+        "2.16.840.1.101.3.4.2.3, SHA-512",
+        "2.16.840.1.101.3.4.2.12, SHAKE256"
     })
     void pssParametersIdentifyTheHashForSignaturesAndRestrictedKeys(String oid, String name) {
         for (var mapping :
@@ -218,6 +221,40 @@ class Asn1MapperTest {
             assertIdentifier(pss, PSS);
             assertIdentifier(((RSAssaPSS) pss).getDigest().orElseThrow(), oid);
         }
+    }
+
+    @Test
+    void keepsTheMaskHashUnderMgf1EvenWhenThePssHashIsMissing() {
+        // Each identifier belongs to its own node.
+        var mask = signatures.mapMaskGenAlgorithm(MGF1_OID, SHA512, LOCATION).node().orElseThrow();
+        assertThat(mask).isInstanceOf(MGF1.class);
+        assertIdentifier(mask, MGF1_OID);
+        assertIdentifier(
+                (MessageDigest) mask.hasChildOfType(MessageDigest.class).orElseThrow(), SHA512);
+
+        // The nested digest cannot fill in the missing signature hash.
+        var pss = keys.parse(PSS, LOCATION).orElseThrow();
+        pss.put(mask);
+        assertThat(pss.asString()).isEqualTo("RSA-PSS-MGF1");
+        assertThat(pss.hasChildOfType(MessageDigest.class)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @NullAndEmptySource
+    @ValueSource(strings = {"1.2.3.999", "1..2", "MGF1"})
+    void preservesUnknownMaskIdentifiersWithoutGuessing(String oid) {
+        // A digest alone cannot identify the mask generation function.
+        var unknown = signatures.mapMaskGenAlgorithm(oid, SHA512, LOCATION);
+        assertThat(unknown.oid()).isEqualTo(oid);
+        assertThat(unknown.parameterOid()).isEqualTo(SHA512);
+        assertThat(unknown.node()).isEmpty();
+
+        // A recognized mask remains useful with an unreadable digest.
+        var known = signatures.mapMaskGenAlgorithm(MGF1_OID, oid, LOCATION);
+        assertThat(known.parameterOid()).isEqualTo(oid);
+        var mask = known.node().orElseThrow();
+        assertThat(mask.asString()).isEqualTo("MGF1");
+        assertThat(mask.getChildren().keySet()).containsExactly(Oid.class);
     }
 
     @ParameterizedTest
