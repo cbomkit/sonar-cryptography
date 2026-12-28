@@ -20,7 +20,10 @@
 package com.ibm.mapper.mapper.ssl;
 
 import com.ibm.mapper.mapper.IMapper;
+import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.Version;
+import com.ibm.mapper.model.protocol.SSL;
+import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import java.util.regex.Matcher;
@@ -28,24 +31,33 @@ import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public final class SSLVersionMapper implements IMapper {
+/** Maps versioned SSL and TLS names to their respective protocol nodes. */
+public final class SSLProtocolMapper implements IMapper {
+    private static final Pattern TLS_VERSION =
+            Pattern.compile("tlsv(\\d+(?:\\.\\d+)?)", Pattern.CASE_INSENSITIVE);
+
     @Nonnull
     @Override
-    public Optional<Version> parse(
-            @Nullable String str, @Nonnull DetectionLocation detectionLocation) {
-        if (str == null) {
+    public Optional<Protocol> parse(
+            @Nullable String name, @Nonnull DetectionLocation detectionLocation) {
+        if (name == null) {
             return Optional.empty();
         }
 
-        Pattern pattern = Pattern.compile("tlsv(\\d+(\\.\\d+)?)");
-        Matcher matcher = pattern.matcher(str.toLowerCase());
-        if (matcher.find()) {
-            String number = matcher.group(1);
-            if (number.equals("1")) {
-                number = "1.0";
-            }
-            return Optional.of(new Version(number, detectionLocation));
+        // Both spellings refer to SSL 3.0.
+        if ("SSLv3".equalsIgnoreCase(name) || "SSLv3.0".equalsIgnoreCase(name)) {
+            return Optional.of(new SSL(new Version("3.0", detectionLocation)));
         }
-        return Optional.empty();
+
+        // Match the whole name so that DTLSv1.2 cannot become TLSv1.2.
+        final Matcher matcher = TLS_VERSION.matcher(name);
+        if (!matcher.matches()) {
+            return Optional.empty();
+        }
+
+        // JSSE's TLSv1 denotes TLS 1.0.
+        final String number = matcher.group(1);
+        return Optional.of(
+                new TLS(new Version("1".equals(number) ? "1.0" : number, detectionLocation)));
     }
 }

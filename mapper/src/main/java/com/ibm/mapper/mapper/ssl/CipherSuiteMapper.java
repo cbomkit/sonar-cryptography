@@ -22,12 +22,23 @@ package com.ibm.mapper.mapper.ssl;
 import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.mapper.ssl.json.JsonCipherSuite;
 import com.ibm.mapper.mapper.ssl.json.JsonCipherSuites;
+import com.ibm.mapper.model.AuthenticatedEncryption;
+import com.ibm.mapper.model.Cipher;
 import com.ibm.mapper.model.CipherSuite;
+import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Identifier;
-import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.Mode;
+import com.ibm.mapper.model.algorithms.DES;
+import com.ibm.mapper.model.algorithms.HMAC;
+import com.ibm.mapper.model.algorithms.RC4;
+import com.ibm.mapper.model.algorithms.gost.GOST28147;
+import com.ibm.mapper.model.algorithms.gost.GOSTR34122015;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.collections.IdentifierCollection;
+import com.ibm.mapper.model.mode.CBC;
+import com.ibm.mapper.model.mode.CCM;
+import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -81,8 +92,44 @@ public final class CipherSuiteMapper implements IMapper {
                 .map(suite -> toCipherSuite(suite, location));
     }
 
+    enum HashRole {
+        RECORD_HMAC,
+        DIGEST,
+        UNKNOWN
+    }
+
+    /** The role of a resolved hash in a TLS suite. */
     @Nonnull
-    private static CipherSuite toCipherSuite(
+    static HashRole hashRole(@Nonnull JsonCipherSuite suite, @Nullable IAlgorithm encryption) {
+        // NULL explicitly disables encryption. An unrecognized cipher has no such meaning.
+        if (encryption == null) {
+            return suite.getEncAlgorithm().filter("NULL"::equals).isPresent()
+                    ? HashRole.RECORD_HMAC
+                    : HashRole.UNKNOWN;
+        }
+
+        // TLS uses DES in CBC mode, including export variants whose nodes omit the mode.
+        final Mode mode =
+                encryption instanceof Cipher cipher ? cipher.getMode().orElse(null) : null;
+        if (mode instanceof CBC
+                || encryption instanceof RC4
+                || (mode == null && encryption instanceof DES)) {
+            return HashRole.RECORD_HMAC;
+        }
+
+        // AEAD and GOST suites (including IMIT and OMAC) keep the digest separate.
+        if (mode instanceof GCM
+                || mode instanceof CCM
+                || encryption.is(AuthenticatedEncryption.class)
+                || encryption instanceof GOST28147
+                || encryption instanceof GOSTR34122015) {
+            return HashRole.DIGEST;
+        }
+        return HashRole.UNKNOWN;
+    }
+
+    @Nonnull
+    static CipherSuite toCipherSuite(
             @Nonnull JsonCipherSuite jsonCipherSuite,
             @Nonnull DetectionLocation detectionLocation) {
         List<INode> assets = new ArrayList<>();
@@ -95,38 +142,28 @@ public final class CipherSuiteMapper implements IMapper {
                     return keyExchangeAlgorithmMapper.parse(algoStr, detectionLocation);
                 })
                 .ifPresent(assets::add);
-        // encryption algorithm
-        jsonCipherSuite
-                .getEncAlgorithm()
-                .flatMap(algoStr -> {
-                    final EncryptionAlgorithmMapper encryptionAlgorithmMapper =
-                            new EncryptionAlgorithmMapper();
-                    return encryptionAlgorithmMapper.parse(algoStr, detectionLocation);
-                })
-                .ifPresent(assets::add);
-        // hash algorithm
-        final Optional<MessageDigest> hash =
+
+        // Keep the resolved cipher for the TLS record protection decision below.
+        final Optional<? extends IAlgorithm> encryption =
                 jsonCipherSuite
-                        .getHashAlgorithm()
-                        .flatMap(algoStr -> {
-                            final HashAlgorithmMapper hashAlgorithmMapper =
-                                    new HashAlgorithmMapper();
-                            return hashAlgorithmMapper.parse(algoStr, detectionLocation);
-                        });
-        // authentication agreement
+                        .getEncAlgorithm()
+                        .flatMap(name ->
+                                new EncryptionAlgorithmMapper().parse(name, detectionLocation));
+        encryption.ifPresent(assets::add);
+
+        // The handshake signature hash is negotiated independently of the suite's hash.
         jsonCipherSuite
                 .getAuthAlgorithm()
-                .flatMap(algoStr -> {
-                    final AuthenticationAlgorithmMapper authenticationAlgorithmMapper =
-                            new AuthenticationAlgorithmMapper();
-                    return authenticationAlgorithmMapper.parse(algoStr, detectionLocation);
-                })
-                .ifPresentOrElse(
-                        sign -> {
-                            hash.ifPresent(sign::put);
-                            assets.add(sign);
-                        },
-                        () -> hash.ifPresent(assets::add));
+                .flatMap(name -> new AuthenticationAlgorithmMapper().parse(name, detectionLocation))
+                .ifPresent(assets::add);
+
+        // Keep the digest itself when the suite does not establish a record HMAC.
+        final HashRole role = hashRole(jsonCipherSuite, encryption.orElse(null));
+        jsonCipherSuite
+                .getHashAlgorithm()
+                .flatMap(name -> new HashAlgorithmMapper().parse(name, detectionLocation))
+                .ifPresent(
+                        hash -> assets.add(role == HashRole.RECORD_HMAC ? new HMAC(hash) : hash));
 
         final CipherSuite cipherSuite =
                 new CipherSuite(

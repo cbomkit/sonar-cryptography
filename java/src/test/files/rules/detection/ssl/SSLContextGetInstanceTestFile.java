@@ -10,6 +10,8 @@ public class SSLContextGetInstanceTestFile {
         SSLContext sslContext = SSLContext.getInstance("TLSv1.2");
         sslContext.init(null, null, new SecureRandom());
         SSLSocketFactory socketFactory = sslContext.getSocketFactory();
+        SSLContext.getInstance("SSLv3"); // Noncompliant {{(SSL) SSLv3}}
+        SSLContext.getInstance("TLS"); // Noncompliant {{(TLS) TLS}}
     }
 
 }
