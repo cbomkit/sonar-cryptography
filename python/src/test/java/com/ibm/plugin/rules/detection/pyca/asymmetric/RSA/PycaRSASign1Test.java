@@ -137,7 +137,7 @@ class PycaRSASign1Test extends TestBase {
                 privateKeyNode.getChildren().get(ProbabilisticSignatureScheme.class);
         assertThat(probabilisticSignatureSchemeNode).isNotNull();
         assertThat(probabilisticSignatureSchemeNode.getChildren()).hasSize(3);
-        assertThat(probabilisticSignatureSchemeNode.asString()).isEqualTo("RSA-PSS");
+        assertThat(probabilisticSignatureSchemeNode.asString()).isEqualTo("RSA-PSS-SHA-384-MGF1");
 
         // MaskGenerationFunction under ProbabilisticSignatureScheme under PrivateKey
         INode maskGenerationFunctionNode =
@@ -235,6 +235,6 @@ class PycaRSASign1Test extends TestBase {
         output.add(List.of(privateKeyNode.deepCopy()));
         assertThat(output.getBom().getComponents())
                 .extracting(Component::getName)
-                .contains("RSA-PSS-2048");
+                .contains("RSA-PSS-SHA-384-MGF1-2048");
     }
 }

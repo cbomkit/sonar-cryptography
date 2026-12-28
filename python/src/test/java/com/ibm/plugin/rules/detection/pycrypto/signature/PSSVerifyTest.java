@@ -82,7 +82,7 @@ public class PSSVerifyTest extends SignatureTestBase {
             INode pss = nodes.get(0);
             assertThat(pss.getKind()).isEqualTo(ProbabilisticSignatureScheme.class);
             assertThat(pss.getChildren()).hasSize(4);
-            assertThat(pss.asString()).isEqualTo("RSA-PSS");
+            assertThat(pss.asString()).isEqualTo("RSA-PSS-SHA-256");
 
             INode oid = pss.getChildren().get(Oid.class);
             assertThat(oid).isNotNull();

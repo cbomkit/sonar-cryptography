@@ -130,7 +130,7 @@ class CSharpProductionShapeTest extends TestBase {
             // across its branches. Before the parse fallback this produced nothing at all, because
             // the broken region cost the rest of the file.
             case 5 -> {
-                assertThat(node.asString()).isEqualTo("RSA-PSS-4096");
+                assertThat(node.asString()).isEqualTo("RSA-PSS-SHA-512-4096");
                 assertThat(node).isInstanceOf(RSAssaPSS.class);
                 assertChild(node, KeyLength.class, 4096);
                 INode sign = node.getChildren().get(Sign.class);

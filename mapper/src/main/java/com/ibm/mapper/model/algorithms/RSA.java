@@ -53,7 +53,7 @@ import javax.annotation.Nonnull;
  */
 public final class RSA extends Algorithm implements KeyAgreement, Signature, PublicKeyEncryption {
     private static final String NAME = "RSA";
-    private static final String OID = "1.2.840.113549.1.1.1";
+    public static final String OID = "1.2.840.113549.1.1.1";
     private static final List<Class<? extends INode>> OAEP_PARAMETERS =
             List.of(MessageDigest.class, MaskGenerationFunction.class);
 
