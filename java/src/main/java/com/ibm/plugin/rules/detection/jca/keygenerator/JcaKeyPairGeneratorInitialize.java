@@ -19,8 +19,10 @@
  */
 package com.ibm.plugin.rules.detection.jca.keygenerator;
 
+import com.ibm.engine.model.AlgorithmParameter;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.KeyContext;
+import com.ibm.engine.model.factory.AlgorithmParameterFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
@@ -78,9 +80,39 @@ public final class JcaKeyPairGeneratorInitialize extends DetectionRuleSet<Tree> 
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
                     .withoutDependingDetectionRules();
 
+    // The constants of NamedParameterSpec are not calls, so the argument itself is resolved.
+    private static final IDetectionRule<Tree> KEY_PAIR_INIT_5 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("java.security.KeyPairGenerator")
+                    .forMethods("initialize")
+                    .withMethodParameterMatchExactType("java.security.spec.NamedParameterSpec")
+                    .shouldBeDetectedAs(
+                            new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
+                    .buildForContext(new KeyContext(Map.of("kind", "NONE")))
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> KEY_PAIR_INIT_6 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("java.security.KeyPairGenerator")
+                    .forMethods("initialize")
+                    .withMethodParameterMatchExactType("java.security.spec.NamedParameterSpec")
+                    .shouldBeDetectedAs(
+                            new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
+                    .withMethodParameter("java.security.SecureRandom")
+                    .buildForContext(new KeyContext(Map.of("kind", "NONE")))
+                    .withoutDependingDetectionRules();
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return List.of(KEY_PAIR_INIT_1, KEY_PAIR_INIT_2, KEY_PAIR_INIT_3, KEY_PAIR_INIT_4);
+        return List.of(
+                KEY_PAIR_INIT_1,
+                KEY_PAIR_INIT_2,
+                KEY_PAIR_INIT_3,
+                KEY_PAIR_INIT_4,
+                KEY_PAIR_INIT_5,
+                KEY_PAIR_INIT_6);
     }
 }
