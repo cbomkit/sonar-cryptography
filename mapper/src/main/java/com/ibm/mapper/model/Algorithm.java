@@ -20,7 +20,7 @@
 package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -36,7 +36,7 @@ public class Algorithm implements IAlgorithm, Cloneable {
     public Algorithm(
             @Nonnull IAlgorithm algorithm, @Nonnull final Class<? extends IPrimitive> asKind) {
         this.name = algorithm.getName();
-        this.children = new HashMap<>(algorithm.getChildren());
+        this.children = new LinkedHashMap<>(algorithm.getChildren());
         this.detectionLocation = algorithm.getDetectionContext();
         this.kind = asKind;
         this.origin = algorithm.getOrigin();
@@ -55,7 +55,7 @@ public class Algorithm implements IAlgorithm, Cloneable {
             @Nonnull DetectionLocation detectionLocation,
             @Nonnull NodeOrigin origin) {
         this.name = name;
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.detectionLocation = detectionLocation;
         this.kind = asKind;
         this.origin = origin;
@@ -146,7 +146,7 @@ public class Algorithm implements IAlgorithm, Cloneable {
             // Subclasses keep their mutable state in children. Cloning preserves the concrete
             // algorithm type and metadata; the child tree must then be copied separately.
             Algorithm copy = (Algorithm) super.clone();
-            copy.children = new HashMap<>();
+            copy.children = new LinkedHashMap<>();
             for (INode child : this.children.values()) {
                 copy.children.put(child.getKind(), child.deepCopy());
             }

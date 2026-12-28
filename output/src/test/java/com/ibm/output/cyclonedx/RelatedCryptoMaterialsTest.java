@@ -24,6 +24,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.NonceLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PasswordLength;
 import com.ibm.mapper.model.SaltLength;
@@ -38,7 +39,9 @@ import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.padding.PKCS5;
+import java.util.List;
 import org.cyclonedx.model.Component;
+import org.cyclonedx.model.Dependency;
 import org.cyclonedx.model.component.crypto.CryptoProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
@@ -162,6 +165,32 @@ class RelatedCryptoMaterialsTest extends TestBase {
                             }
                         }
                     }
+                });
+    }
+
+    @Test
+    void componentsFollowTheOrderOfTheChildren() {
+        this.assertsNode(
+                () -> {
+                    final PBKDF2 pbkdf2 = new PBKDF2(detectionLocation);
+                    pbkdf2.put(new SaltLength(128, detectionLocation));
+                    pbkdf2.put(new SHA(detectionLocation));
+                    pbkdf2.put(new PasswordLength(32, detectionLocation));
+                    pbkdf2.put(new NonceLength(96, detectionLocation));
+                    pbkdf2.put(new InitializationVectorLength(64, detectionLocation));
+                    return pbkdf2;
+                },
+                bom -> {
+                    final List<Component> components = bom.getComponents();
+                    assertThat(
+                                    components.stream()
+                                            .map(component -> component.getName().split("@")[0]))
+                            .containsExactly(
+                                    "PBKDF2-SHA-1", "salt", "SHA-1", "password", "nonce", "iv");
+                    assertThat(bom.getDependencies().getFirst().getDependencies())
+                            .extracting(Dependency::getRef)
+                            .containsExactlyElementsOf(
+                                    components.stream().skip(1).map(Component::getBomRef).toList());
                 });
     }
 }

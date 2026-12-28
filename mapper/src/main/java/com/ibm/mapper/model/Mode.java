@@ -20,7 +20,7 @@
 package com.ibm.mapper.model;
 
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Objects;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -81,7 +81,7 @@ public class Mode extends Property implements INamedParameter, Cloneable {
         } catch (CloneNotSupportedException exception) {
             throw new AssertionError(exception);
         }
-        copy.children = new HashMap<>();
+        copy.children = new LinkedHashMap<>();
         for (INode child : this.children.values()) {
             copy.children.put(child.getKind(), child.deepCopy());
         }

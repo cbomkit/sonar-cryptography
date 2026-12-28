@@ -22,7 +22,7 @@ package com.ibm.mapper.model;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.collections.IdentifierCollection;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -35,7 +35,7 @@ public final class CipherSuite implements IAsset {
 
     public CipherSuite(@Nonnull String name, @Nonnull DetectionLocation detectionLocation) {
         this.name = name;
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.detectionLocation = detectionLocation;
         this.kind = CipherSuite.class;
     }
@@ -46,7 +46,7 @@ public final class CipherSuite implements IAsset {
             @Nonnull IdentifierCollection identifierCollection,
             @Nonnull DetectionLocation detectionLocation) {
         this.name = name;
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.put(assetCollection);
         this.put(identifierCollection);
         this.detectionLocation = detectionLocation;
@@ -58,14 +58,14 @@ public final class CipherSuite implements IAsset {
             @Nonnull AssetCollection assetCollection,
             @Nonnull DetectionLocation detectionLocation) {
         this.name = name;
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.put(assetCollection);
         this.detectionLocation = detectionLocation;
         this.kind = CipherSuite.class;
     }
 
     private CipherSuite(@Nonnull CipherSuite cipherSuite) {
-        this.children = new HashMap<>();
+        this.children = new LinkedHashMap<>();
         this.detectionLocation = cipherSuite.detectionLocation;
         this.name = cipherSuite.name;
         this.kind = cipherSuite.kind;
