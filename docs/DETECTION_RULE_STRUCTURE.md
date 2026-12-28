@@ -228,6 +228,24 @@ distinguished by arity, that band is what keeps one rule per overload from also 
 overload. A required parameter that cannot be filled rejects the call outright, since that means
 the call is a different overload than the rule describes.
 
+### Java receivers stored in a map
+
+Java follows `withDependingDetectionRules` through a local map when the producer is the
+value passed to `put` and the call is made directly on the result of `get`. For example,
+the `initialize` rule supplies the size to the `getInstance` finding here:
+
+```java
+Map<String, KeyPairGenerator> generators = new HashMap<>();
+generators.put("rsa", KeyPairGenerator.getInstance("RSA"));
+generators.get("rsa").initialize(3072);
+```
+
+The map must be created in the same block with `new HashMap`, `new LinkedHashMap` or
+`new ConcurrentHashMap`. The keys must resolve to the same constant. A later `put` on
+another known key leaves the entry intact. A possible overwrite, removal, reassignment or
+escape through another variable or method stops the trace. The original finding remains.
+See [MapReceiverTest](../java/src/test/java/com/ibm/plugin/rules/issues/MapReceiverTest.java).
+
 ### Java builder arguments
 
 A Java argument is often the result of a builder, as in
