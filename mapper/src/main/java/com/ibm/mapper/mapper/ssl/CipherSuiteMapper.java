@@ -20,12 +20,12 @@
 package com.ibm.mapper.mapper.ssl;
 
 import com.ibm.mapper.mapper.IMapper;
+import com.ibm.mapper.mapper.ssl.EncryptionAlgorithmMapper.Encryption;
 import com.ibm.mapper.mapper.ssl.json.JsonCipherSuite;
 import com.ibm.mapper.mapper.ssl.json.JsonCipherSuites;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Identifier;
-import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.collections.IdentifierCollection;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -95,32 +95,25 @@ public final class CipherSuiteMapper implements IMapper {
                     return keyExchangeAlgorithmMapper.parse(algoStr, detectionLocation);
                 })
                 .ifPresent(assets::add);
-        // encryption algorithm
-        jsonCipherSuite
-                .getEncAlgorithm()
-                .flatMap(algoStr -> {
-                    final EncryptionAlgorithmMapper encryptionAlgorithmMapper =
-                            new EncryptionAlgorithmMapper();
-                    return encryptionAlgorithmMapper.parse(algoStr, detectionLocation);
-                })
-                .ifPresent(assets::add);
+
+        // Resolve the cipher and the role of its hash from the same catalog label.
+        final Encryption encryption =
+                EncryptionAlgorithmMapper.forSuite(
+                        jsonCipherSuite.getEncAlgorithm().orElse(null), detectionLocation);
+        encryption.algorithm().ifPresent(assets::add);
+
         // The handshake signature hash is negotiated independently of the suite's hash.
         jsonCipherSuite
                 .getAuthAlgorithm()
                 .flatMap(name -> new AuthenticationAlgorithmMapper().parse(name, detectionLocation))
                 .ifPresent(assets::add);
 
-        // CBC, RC4 and NULL use a separate record MAC. AEAD suites name a digest for
-        // key derivation and have no separate record MAC.
-        final String encryption = jsonCipherSuite.getEncAlgorithm().orElse("");
-        final boolean recordMac =
-                encryption.contains(" CBC")
-                        || encryption.startsWith("RC4 ")
-                        || encryption.equals("NULL");
+        // Only a resolved hash can contribute a digest or record HMAC.
         jsonCipherSuite
                 .getHashAlgorithm()
                 .flatMap(name -> new HashAlgorithmMapper().parse(name, detectionLocation))
-                .ifPresent(hash -> assets.add(recordMac ? new HMAC(hash) : hash));
+                .map(encryption::mapHash)
+                .ifPresent(assets::add);
 
         final CipherSuite cipherSuite =
                 new CipherSuite(

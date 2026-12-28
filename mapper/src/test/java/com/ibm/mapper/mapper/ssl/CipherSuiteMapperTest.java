@@ -90,6 +90,40 @@ public class CipherSuiteMapperTest {
     }
 
     @Test
+    public void nullCipherRequiresAHashToProduceAnHmac() {
+        CipherSuiteMapper mapper = new CipherSuiteMapper();
+        DetectionLocation location = new DetectionLocation("Example.java");
+
+        // The initial null suite has neither encryption nor authentication.
+        CipherSuite empty = mapper.parseOpenSsl("TLS_NULL_WITH_NULL_NULL", location).orElseThrow();
+        assertThat(empty.getAssetCollection().orElseThrow().getCollection()).isEmpty();
+
+        // RFC 9150 uses HMAC for integrity and the same hash for key derivation.
+        CipherSuite integrity = mapper.parseOpenSsl("TLS_SHA256_SHA256", location).orElseThrow();
+        assertThat(integrity.getAssetCollection().orElseThrow().getCollection())
+                .extracting(INode::asString)
+                .containsExactly("SHA-256", "HMAC-SHA-256");
+    }
+
+    @Test
+    public void gostRecordMacsKeepTheDigestSeparate() {
+        CipherSuiteMapper mapper = new CipherSuiteMapper();
+        DetectionLocation location = new DetectionLocation("Example.java");
+
+        // The suite hash is independent of IMIT and OMAC.
+        for (String name :
+                List.of(
+                        "TLS_GOSTR341112_256_WITH_28147_CNT_IMIT",
+                        "TLS_GOSTR341112_256_WITH_MAGMA_CTR_OMAC",
+                        "TLS_GOSTR341112_256_WITH_KUZNYECHIK_CTR_OMAC")) {
+            CipherSuite suite = mapper.parseOpenSsl(name, location).orElseThrow();
+            List<INode> assets = suite.getAssetCollection().orElseThrow().getCollection();
+            assertThat(assets).extracting(INode::asString).contains("GOSTR341112");
+            assertThat(assets).noneMatch(HMAC.class::isInstance);
+        }
+    }
+
+    @Test
     public void findingTest() {
         assertThat(CipherSuiteMapper.findCipherSuite("TLS_DHE_DSS_WITH_AES_256_CBC_SHA256"))
                 .isPresent();
