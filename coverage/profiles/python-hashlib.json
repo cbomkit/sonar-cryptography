@@ -1,0 +1,35 @@
+{
+  "$schema": "urn:cbomkit:cribrate:scope-profile:1",
+  "schemaVersion": 1,
+  "name": "Python standard library hashlib",
+  "reviewedVersions": ["3.11.18", "3.12.15", "3.13.18", "3.14.11", "3.15.3"],
+  "library": "python",
+  "language": "python",
+  "artifact": {
+    "ecosystem": "cpython",
+    "coordinates": "hashlib"
+  },
+  "typeSelection": "explicit",
+  "packages": [{"name": "hashlib", "recursive": false}],
+  "families": {"Digest": ["hashlib"]},
+  "explicitTypes": {
+    "hashlib": {
+      "family": "Hashing and key derivation",
+      "methodsOnly": true,
+      "methods": [
+        "md5", "sha1", "sha224", "sha256", "sha384", "sha512",
+        "sha3_224", "sha3_256", "sha3_384", "sha3_512",
+        "shake_128", "shake_256", "blake2b", "blake2s", "new",
+        "file_digest", "pbkdf2_hmac", "scrypt"
+      ],
+      "reason": "Public constructors, digest selection, file hashing and password-based key derivation"
+    }
+  },
+  "factoryMethods": [],
+  "supportingContracts": [],
+  "excludedTypes": {},
+  "notes": [
+    "Measure CPython's standard library on builds with OpenSSL. Include scrypt even where it is omitted from __all__.",
+    "Count new once regardless of the algorithms the provider supports. Exclude sets of algorithm names and operations on already constructed hash objects."
+  ]
+}
