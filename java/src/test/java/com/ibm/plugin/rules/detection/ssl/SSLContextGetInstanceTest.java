@@ -66,17 +66,26 @@ class SSLContextGetInstanceTest extends TestBase {
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(ProtocolContext.class);
         IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
         assertThat(value0).isInstanceOf(Protocol.class);
-        boolean ssl = findingId == 1;
-        assertThat(value0.asString()).isEqualTo(ssl ? "SSLv3" : "TLSv1.2");
+        String name = List.of("TLSv1.2", "SSLv3", "TLS").get(findingId);
+        assertThat(value0.asString()).isEqualTo(name);
 
         /*
          * Translation
          */
         assertThat(nodes).hasSize(1);
         INode protocol = nodes.getFirst();
+        boolean ssl = "SSLv3".equals(name);
         assertThat(protocol.getKind()).isEqualTo(ssl ? SSL.class : TLS.class);
+        assertThat(protocol.asString()).isEqualTo(name);
+
+        // The Java translator supplies an unversioned TLS node for a bare JSSE name.
+        if ("TLS".equals(name)) {
+            assertThat(protocol.getChildren()).isEmpty();
+            return;
+        }
+
+        // Explicit protocol versions remain children of the corresponding protocol.
         assertThat(protocol.getChildren()).hasSize(1);
-        assertThat(protocol.asString()).isEqualTo(value0.asString());
         INode versionNode = protocol.getChildren().get(Version.class);
         assertThat(versionNode).isNotNull();
         assertThat(versionNode.getChildren()).isEmpty();

@@ -28,7 +28,7 @@ import com.ibm.engine.model.context.ProtocolContext;
 import com.ibm.mapper.IContextTranslation;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
 import com.ibm.mapper.mapper.ssl.NamedGroupMapper;
-import com.ibm.mapper.mapper.ssl.SSLVersionMapper;
+import com.ibm.mapper.mapper.ssl.SSLProtocolMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.Unknown;
@@ -65,10 +65,12 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
         }
         if (value instanceof com.ibm.engine.model.Protocol<Tree> protocol) {
             return switch (kind) {
+                // JSSE can request TLS without specifying a version.
                 case "TLS" ->
                         Optional.of(
-                                new SSLVersionMapper()
-                                        .protocol(protocol.asString(), detectionLocation));
+                                new SSLProtocolMapper()
+                                        .parse(protocol.asString(), detectionLocation)
+                                        .orElseGet(() -> new TLS(detectionLocation)));
                 default ->
                         Optional.of(protocol)
                                 .map(p -> new Protocol(p.asString(), detectionLocation));

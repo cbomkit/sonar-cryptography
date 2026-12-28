@@ -26,7 +26,7 @@ import com.ibm.engine.model.OperationMode;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
-import com.ibm.mapper.mapper.ssl.SSLVersionMapper;
+import com.ibm.mapper.mapper.ssl.SSLProtocolMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.protocol.TLS;
@@ -302,8 +302,6 @@ public final class CSharpProtocolContextTranslator {
     @Nonnull
     private static Optional<INode> versioned(
             @Nonnull String wireName, @Nonnull DetectionLocation detectionLocation) {
-        return new SSLVersionMapper()
-                .parse(wireName, detectionLocation)
-                .map(version -> (INode) new TLS(version));
+        return new SSLProtocolMapper().parse(wireName, detectionLocation).map(protocol -> protocol);
     }
 }
