@@ -25,8 +25,10 @@ import com.ibm.engine.model.ParameterIdentifier;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.IContextTranslation;
+import com.ibm.mapper.mapper.openssl.OpenSslMessageDigestMapper;
 import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.plugin.translation.model.Sha512Truncation;
@@ -48,15 +50,27 @@ public final class PycaDigestContextTranslator implements IContextTranslation<Tr
             return Sha512Truncation.fromOption(option.asString(), detectionLocation)
                     .map(truncation -> truncation);
         }
-        if (value instanceof ValueAction<Tree> || value instanceof Algorithm) {
-            final PycaDigestMapper pycaDigestMapper = new PycaDigestMapper();
-            return pycaDigestMapper
-                    .parse(value.asString(), detectionLocation)
-                    .map(hash -> {
-                        hash.put(new Digest(detectionLocation));
-                        return hash;
-                    });
+
+        // hashlib.new also accepts digest aliases supplied by the linked OpenSSL provider.
+        final Optional<MessageDigest> digest;
+        if (value instanceof ParameterIdentifier<Tree> name
+                && detectionContext.get("kind").filter("hashlib"::equals).isPresent()) {
+            digest =
+                    new PycaDigestMapper()
+                            .parse(name.asString(), detectionLocation)
+                            .or(() ->
+                                    new OpenSslMessageDigestMapper()
+                                            .parse(name.asString(), detectionLocation));
+        } else if (value instanceof ValueAction<Tree> || value instanceof Algorithm) {
+            digest = new PycaDigestMapper().parse(value.asString(), detectionLocation);
+        } else {
+            return Optional.empty();
         }
-        return Optional.empty();
+
+        // Both forms construct a digest at the call site.
+        return digest.map(hash -> {
+            hash.put(new Digest(detectionLocation));
+            return hash;
+        });
     }
 }

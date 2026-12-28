@@ -46,7 +46,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Every rule set names the library its rules are for, so a selection that does not list a library
- * skips all of its rules. Python has no platform rules yet; a standard-library module would be one.
+ * skips all of its rules. Standard-library modules belong to the Python platform.
  */
 class PythonLibraryTagsTest {
 
@@ -56,7 +56,7 @@ class PythonLibraryTagsTest {
                     "Crypto.", "pycryptodome",
                     "Cryptodome.", "pycryptodome");
 
-    private static final List<String> PLATFORM_PACKAGES = List.of();
+    private static final Set<String> PLATFORM_MODULES = Set.of("hashlib");
 
     @Test
     void everyRuleSetNamesTheLibraryOfItsTypes() {
@@ -70,7 +70,7 @@ class PythonLibraryTagsTest {
                 final Optional<String> library = libraryOf(type);
                 if (library.isPresent()) {
                     libraries.add(library.get());
-                } else if (PLATFORM_PACKAGES.stream().noneMatch(type::startsWith)) {
+                } else if (!PLATFORM_MODULES.contains(type)) {
                     unknown.add(type);
                 }
             }
@@ -84,9 +84,8 @@ class PythonLibraryTagsTest {
             final String declared = RuleSets.versionsOf(ruleSet).library();
             if (libraries.size() > 1) {
                 problems.put(name(ruleSet), "mixes " + libraries + "; split it per library");
-            } else if (RuleSets.versionsOf(ruleSet).platform()) {
-                problems.put(name(ruleSet), "is marked as a platform, which Python has none of");
-            } else if (!Objects.equals(libraries.stream().findFirst().orElse(null), declared)) {
+            } else if (RuleSets.versionsOf(ruleSet).platform() != libraries.isEmpty()
+                    || !Objects.equals(libraries.stream().findFirst().orElse("python"), declared)) {
                 problems.put(
                         name(ruleSet),
                         "names "
@@ -123,7 +122,7 @@ class PythonLibraryTagsTest {
         }
         return Stream.concat(owners.stream(), parameters.stream())
                 .map(type -> type.replace("[]", ""))
-                .filter(type -> type.contains("."))
+                .filter(type -> type.contains(".") || PLATFORM_MODULES.contains(type))
                 .toList();
     }
 

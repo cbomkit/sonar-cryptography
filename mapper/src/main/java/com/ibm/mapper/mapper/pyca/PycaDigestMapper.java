@@ -63,8 +63,8 @@ public final class PycaDigestMapper implements IMapper {
             case "SHA3_256" -> Optional.of(new SHA3(256, detectionLocation));
             case "SHA3_384" -> Optional.of(new SHA3(384, detectionLocation));
             case "SHA3_512" -> Optional.of(new SHA3(512, detectionLocation));
-            case "SHAKE128" -> Optional.of(new SHAKE(128, detectionLocation));
-            case "SHAKE256" -> Optional.of(new SHAKE(256, detectionLocation));
+            case "SHAKE128", "SHAKE_128" -> Optional.of(new SHAKE(128, detectionLocation));
+            case "SHAKE256", "SHAKE_256" -> Optional.of(new SHAKE(256, detectionLocation));
             case "MD2" -> Optional.of(new MD2(detectionLocation));
             case "MD4" -> Optional.of(new MD4(detectionLocation));
             case "MD5" -> Optional.of(new MD5(detectionLocation));

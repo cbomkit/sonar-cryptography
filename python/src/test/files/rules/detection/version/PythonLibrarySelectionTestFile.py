@@ -8,3 +8,7 @@ def encrypt(data):
 
 SHA256.new()
 SHA512.new()
+
+import hashlib
+hashlib.md5(b"x")
+hashlib.sha3_256()
