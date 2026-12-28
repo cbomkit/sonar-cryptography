@@ -246,14 +246,22 @@ another known key leaves the entry intact. A possible overwrite, removal, reassi
 escape through another variable or method stops the trace. The original finding remains.
 See [MapReceiverTest](../java/src/test/java/com/ibm/plugin/rules/issues/MapReceiverTest.java).
 
-### Tracing Java arguments to constructors
+### Java argument selectors and local variables
 
-When `addDependingDetectionRules` lists only constructor rules and has no explicit selector,
-Java traces a local argument back to the assignment that reaches the call. A local alias
-keeps the value it had when copied. For example, `factory.generatePrivate(spec)` gets its
-key size from the constructor assigned to `spec`. If different assignments can reach the
-call, the scanner reports the private key and its algorithm without a size. An unconditional
-assignment after the branches and before the call resolves that ambiguity.
+On an exact Java rule, `addDependingDetectionRules(rules, selector)` passes the argument
+as written to the selector. Java then traces the selected expression just as it would a
+direct argument. For example, selecting `current` from `new Pair(other, current)` lets the
+rules follow `current` to its constructor or find calls on `current`. Returning
+`Optional.empty()` skips the dependency. With `addDependingDetectionRules(rules)`, Java
+traces the whole argument.
+See [JavaArgumentSelectionTest](../java/src/test/java/com/ibm/engine/language/java/JavaArgumentSelectionTest.java).
+
+When all the dependent rules match constructors, Java traces a local variable back to the
+assignment that reaches the read. A local alias keeps the value it had when copied. For
+example, `factory.generatePrivate(spec)` gets its key size from the constructor assigned
+to `spec`. If different assignments can reach the call, the scanner reports the private key
+and its algorithm without a size. An unconditional assignment after the branches and before
+the call resolves that ambiguity.
 See [KeySpecAssignmentTest](../java/src/test/java/com/ibm/plugin/rules/issues/KeySpecAssignmentTest.java).
 
 ### Java builder arguments

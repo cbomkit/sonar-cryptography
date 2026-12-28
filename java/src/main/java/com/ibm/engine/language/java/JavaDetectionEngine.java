@@ -895,6 +895,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
     @Override
     public Optional<TraceSymbol<Symbol>> getMethodInvocationParameterSymbol(
             @Nonnull Tree methodInvocation, @Nonnull Parameter<Tree> parameter) {
+        // A selected variable can be nested inside the argument and have a different type.
+        if (methodInvocation instanceof IdentifierTree identifier) {
+            return Optional.of(TraceSymbol.createFrom(identifier.symbol()));
+        }
+
+        // For a call, look up the parameter at its declared position.
         if (methodInvocation instanceof MethodInvocationTree methodInvocationTree) {
             return getTraceSymbol(parameter, methodInvocationTree.arguments());
         }
@@ -931,11 +937,9 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                 return false;
             }
 
+            // A field and a local can share a name but receive different calls.
             Symbol symbol = symbolOptional.get();
-            if (symbol.isVariableSymbol()) {
-                return symbol.name().equals(variable.name());
-            }
-            return true;
+            return !symbol.isVariableSymbol() || symbol.equals(variable);
         }
         return false;
     }
@@ -953,11 +957,9 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                 return false;
             }
 
+            // Match the declaration that received the new object, including shadowed fields.
             Symbol symbol = symbolOptional.get();
-            if (symbol.isVariableSymbol()) {
-                return symbol.name().equals(variable.name());
-            }
-            return true;
+            return !symbol.isVariableSymbol() || symbol.equals(variable);
         }
         return false;
     }
@@ -1089,43 +1091,44 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                             .forEach(detectionStore::onReceivingNewDetection);
                 }
             } else if (!parameter.getDetectionRules().isEmpty()) {
-                followArgument(expressionTree, expression, parameter);
+                followArgument(expression, parameter);
             }
             index++;
         }
     }
 
     private void followArgument(
-            @Nonnull ExpressionTree call,
-            @Nonnull ExpressionTree argument,
-            @Nonnull Parameter<Tree> parameter) {
-        // An explicit selector takes precedence over ordinary argument tracing.
-        Optional<? extends Tree> producer;
-        if (parameter.hasArgumentSelector()) {
-            producer = parameter.selectArgument(argument);
-        } else if (argument instanceof MethodInvocationTree invocation) {
-            // A helper can also supply dependencies through its return value.
-            resolveValuesInOuterScope(invocation, parameter);
-            producer = Optional.of(invocation);
-        } else if (argument instanceof NewClassTree constructor) {
-            producer = Optional.of(constructor);
-        } else if (JavaArgumentTrace.skipParenthesesAndCasts(argument)
-                        instanceof IdentifierTree identifier
-                && identifier.symbol().isLocalVariable()
-                && parameter.getDetectionRules().stream()
-                        .allMatch(JavaDetectionEngine::isConstructorRule)) {
-            producer = JavaArgumentTrace.constructor(identifier);
-        } else {
-            // Rules for methods on the argument still need to visit its uses.
-            detectionStore.onDetectedDependingParameter(
-                    parameter, call, DetectionStore.Scope.ENCLOSED_METHOD);
+            @Nonnull ExpressionTree argument, @Nonnull Parameter<Tree> parameter) {
+        // Select once, before tracing. Without a selector the argument passes through unchanged.
+        if (!(parameter.selectArgument(argument).orElse(null) instanceof ExpressionTree selected)) {
+            return;
+        }
+        ExpressionTree expression = JavaArgumentTrace.skipParenthesesAndCasts(selected);
+
+        // Constructor rules need a unique assignment. Method rules need the variable's uses.
+        if (expression instanceof IdentifierTree identifier) {
+            if (identifier.symbol().isLocalVariable()
+                    && parameter.getDetectionRules().stream()
+                            .allMatch(JavaDetectionEngine::isConstructorRule)) {
+                JavaArgumentTrace.constructor(identifier)
+                        .ifPresent(constructor ->
+                                detectionStore.onDetectedDependingParameter(
+                                        parameter, constructor, DetectionStore.Scope.EXPRESSION));
+            } else if (identifier.symbol().isVariableSymbol()) {
+                detectionStore.onDetectedDependingParameter(
+                        parameter, identifier, DetectionStore.Scope.ENCLOSED_METHOD);
+            }
             return;
         }
 
-        // An ambiguous argument supplies no dependency. Keep the call's own finding.
-        producer.ifPresent(expression ->
-                detectionStore.onDetectedDependingParameter(
-                        parameter, expression, DetectionStore.Scope.EXPRESSION));
+        // A helper can also supply dependencies through its return value.
+        if (expression instanceof MethodInvocationTree invocation) {
+            resolveValuesInOuterScope(invocation, parameter);
+        } else if (!(expression instanceof NewClassTree)) {
+            return;
+        }
+        detectionStore.onDetectedDependingParameter(
+                parameter, expression, DetectionStore.Scope.EXPRESSION);
     }
 
     private static boolean isConstructorRule(@Nonnull IDetectionRule<Tree> rule) {
