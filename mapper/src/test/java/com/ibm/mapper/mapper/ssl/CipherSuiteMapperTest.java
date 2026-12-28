@@ -21,7 +21,11 @@ package com.ibm.mapper.mapper.ssl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.mapper.ssl.CipherSuiteMapper.HashRole;
+import com.ibm.mapper.mapper.ssl.json.JsonCipherSuite;
+import com.ibm.mapper.mapper.ssl.json.JsonCipherSuites;
 import com.ibm.mapper.model.CipherSuite;
+import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Identifier;
 import com.ibm.mapper.model.MessageDigest;
@@ -33,6 +37,37 @@ import java.util.Optional;
 import org.junit.Test;
 
 public class CipherSuiteMapperTest {
+
+    @Test
+    public void everyCatalogEntryHasAKnownHashRole() {
+        EncryptionAlgorithmMapper mapper = new EncryptionAlgorithmMapper();
+        DetectionLocation location = new DetectionLocation("Example.java");
+
+        // Flag new ciphers or modes that need a record protection decision.
+        for (JsonCipherSuite suite : JsonCipherSuites.CIPHER_SUITES.values()) {
+            String label = suite.getEncAlgorithm().orElse(null);
+            IAlgorithm encryption = mapper.parse(label, location).orElse(null);
+            assertThat(CipherSuiteMapper.hashRole(suite, encryption))
+                    .as("%s: %s", suite.getIanaName(), label)
+                    .isNotEqualTo(HashRole.UNKNOWN);
+        }
+    }
+
+    @Test
+    public void unknownLabelsPreserveTheDigestWithoutInferringHmac() {
+        DetectionLocation location = new DetectionLocation("Example.java");
+
+        // Neither a partial label match nor missing metadata establishes a record HMAC.
+        for (String label : new String[] {"UNKNOWN CBC", "RC4 UNKNOWN", "", null}) {
+            JsonCipherSuite entry =
+                    new JsonCipherSuite("example", null, null, null, null, null, label, "SHA256");
+            CipherSuite suite = CipherSuiteMapper.toCipherSuite(entry, location);
+            assertThat(suite.getAssetCollection().orElseThrow().getCollection())
+                    .as("label: %s", label)
+                    .extracting(INode::asString)
+                    .containsExactly("SHA-256");
+        }
+    }
 
     @Test
     public void separatesTheRecordMacFromDsaAuthentication() {
@@ -70,11 +105,16 @@ public class CipherSuiteMapperTest {
     }
 
     @Test
-    public void distinguishesStreamCipherMacsFromTls13Digests() {
-        // Both RC4 and a null cipher need record authentication.
+    public void distinguishesRecordMacsFromTls13Digests() {
+        // Export DES nodes omit the mode but still need the same MAC as other CBC suites.
         CipherSuiteMapper mapper = new CipherSuiteMapper();
         DetectionLocation location = new DetectionLocation("Example.java");
-        for (String name : List.of("TLS_RSA_WITH_RC4_128_SHA", "TLS_RSA_WITH_NULL_SHA")) {
+        for (String name :
+                List.of(
+                        "TLS_RSA_WITH_RC4_128_SHA",
+                        "TLS_RSA_WITH_NULL_SHA",
+                        "TLS_RSA_EXPORT_WITH_DES40_CBC_SHA",
+                        "TLS_KRB5_EXPORT_WITH_DES_CBC_40_SHA")) {
             CipherSuite suite = mapper.parseOpenSsl(name, location).orElseThrow();
             assertThat(suite.getAssetCollection().orElseThrow().getCollection())
                     .extracting(INode::asString)

@@ -21,46 +21,42 @@ package com.ibm.mapper.mapper.ssl;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.ibm.mapper.mapper.ssl.EncryptionAlgorithmMapper.Encryption;
-import com.ibm.mapper.mapper.ssl.EncryptionAlgorithmMapper.HashRole;
 import com.ibm.mapper.mapper.ssl.json.JsonCipherSuite;
 import com.ibm.mapper.mapper.ssl.json.JsonCipherSuites;
-import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Collection;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.stream.Collectors;
 import org.junit.Test;
 
 public class EncryptionAlgorithmMapperTest {
 
     @Test
-    public void everyCatalogEntryHasAnExplicitHashRole() {
-        final DetectionLocation location = new DetectionLocation("Example.java");
+    public void test() {
+        final DetectionLocation testDetectionLocation =
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
-        // Report the affected suite when a catalog refresh adds an unfamiliar label.
-        for (JsonCipherSuite suite : JsonCipherSuites.CIPHER_SUITES.values()) {
-            String label = suite.getEncAlgorithm().orElse(null);
-            Encryption encryption = EncryptionAlgorithmMapper.forSuite(label, location);
-            assertThat(encryption.hashRole())
-                    .as("%s: %s", suite.getIanaName(), label)
-                    .isNotEqualTo(HashRole.UNKNOWN);
-            if ("NULL".equals(label)) {
-                assertThat(encryption.algorithm()).as(suite.getIanaName()).isEmpty();
-            } else {
-                assertThat(encryption.algorithm()).as(suite.getIanaName()).isPresent();
+        final EncryptionAlgorithmMapper mapper = new EncryptionAlgorithmMapper();
+        final Collection<String> encCollection =
+                JsonCipherSuites.CIPHER_SUITES.values().stream()
+                        .map(JsonCipherSuite::getEncAlgorithm)
+                        .filter(Optional::isPresent)
+                        .map(Optional::get)
+                        .collect(Collectors.toSet());
+
+        for (String enc : encCollection) {
+            if (Objects.equals(enc, "NULL")) {
+                continue;
             }
-        }
-    }
 
-    @Test
-    public void unknownLabelsPreserveTheDigestWithoutInferringHmac() {
-        final DetectionLocation location = new DetectionLocation("Example.java");
-        final SHA2 digest = new SHA2(256, location);
-
-        // Neither a partial label match nor missing metadata establishes a record HMAC.
-        for (String label : new String[] {"UNKNOWN CBC", "RC4 UNKNOWN", "", null}) {
-            Encryption encryption = EncryptionAlgorithmMapper.forSuite(label, location);
-            assertThat(encryption.hashRole()).as("label: %s", label).isEqualTo(HashRole.UNKNOWN);
-            assertThat(encryption.algorithm()).isEmpty();
-            assertThat(encryption.mapHash(digest)).isSameAs(digest);
+            try {
+                assertThat(mapper.parse(enc, testDetectionLocation)).isPresent();
+            } catch (AssertionError e) {
+                System.out.println("Can't map '" + enc + "'");
+                throw e;
+            }
         }
     }
 }
