@@ -42,6 +42,7 @@ import com.ibm.engine.model.factory.IValueFactory;
 import com.ibm.engine.model.factory.SizeFactory;
 import com.ibm.engine.rule.DetectableParameter;
 import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import java.util.ArrayList;
@@ -1088,33 +1089,55 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                             .forEach(detectionStore::onReceivingNewDetection);
                 }
             } else if (!parameter.getDetectionRules().isEmpty()) {
-                if (parameter.hasArgumentSelector()) {
-                    // Only the call selected as the argument's producer supplies its dependencies.
-                    parameter
-                            .selectArgument(expression)
-                            .ifPresent(producer ->
-                                    detectionStore.onDetectedDependingParameter(
-                                            parameter, producer, DetectionStore.Scope.EXPRESSION));
-                } else if (expression instanceof MethodInvocationTree methodInvocationTree) {
-                    // methods are part of the outer scope
-                    resolveValuesInOuterScope(methodInvocationTree, parameter);
-                    // follow expression directly, do not find matching expression in the method
-                    // scope
-                    detectionStore.onDetectedDependingParameter(
-                            parameter, methodInvocationTree, DetectionStore.Scope.EXPRESSION);
-                } else if (expression instanceof NewClassTree newClassTree) {
-                    // follow expression directly, do not find matching expression in the method
-                    // scope
-                    detectionStore.onDetectedDependingParameter(
-                            parameter, newClassTree, DetectionStore.Scope.EXPRESSION);
-                } else {
-                    // handle next rules
-                    detectionStore.onDetectedDependingParameter(
-                            parameter, expressionTree, DetectionStore.Scope.ENCLOSED_METHOD);
-                }
+                followArgument(expressionTree, expression, parameter);
             }
             index++;
         }
+    }
+
+    private void followArgument(
+            @Nonnull ExpressionTree call,
+            @Nonnull ExpressionTree argument,
+            @Nonnull Parameter<Tree> parameter) {
+        // An explicit selector takes precedence over ordinary argument tracing.
+        Optional<? extends Tree> producer;
+        if (parameter.hasArgumentSelector()) {
+            producer = parameter.selectArgument(argument);
+        } else if (argument instanceof MethodInvocationTree invocation) {
+            // A helper can also supply dependencies through its return value.
+            resolveValuesInOuterScope(invocation, parameter);
+            producer = Optional.of(invocation);
+        } else if (argument instanceof NewClassTree constructor) {
+            producer = Optional.of(constructor);
+        } else if (JavaArgumentTrace.skipParenthesesAndCasts(argument)
+                        instanceof IdentifierTree identifier
+                && identifier.symbol().isLocalVariable()
+                && parameter.getDetectionRules().stream()
+                        .allMatch(JavaDetectionEngine::isConstructorRule)) {
+            producer = JavaArgumentTrace.constructor(identifier);
+        } else {
+            // Rules for methods on the argument still need to visit its uses.
+            detectionStore.onDetectedDependingParameter(
+                    parameter, call, DetectionStore.Scope.ENCLOSED_METHOD);
+            return;
+        }
+
+        // An ambiguous argument supplies no dependency. Keep the call's own finding.
+        producer.ifPresent(expression ->
+                detectionStore.onDetectedDependingParameter(
+                        parameter, expression, DetectionStore.Scope.EXPRESSION));
+    }
+
+    private static boolean isConstructorRule(@Nonnull IDetectionRule<Tree> rule) {
+        MethodMatcher<Tree> matcher =
+                switch (rule) {
+                    case DetectionRule<Tree> detection -> detection.matchers();
+                    case MethodDetectionRule<Tree> detection -> detection.matchers();
+                    default -> null;
+                };
+        return matcher != null
+                && matcher.getMethodNamesSerializable()
+                        .equals(JavaLanguageTranslation.CONSTRUCTOR_NAMES);
     }
 
     @Nonnull

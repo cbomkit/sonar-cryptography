@@ -246,6 +246,16 @@ another known key leaves the entry intact. A possible overwrite, removal, reassi
 escape through another variable or method stops the trace. The original finding remains.
 See [MapReceiverTest](../java/src/test/java/com/ibm/plugin/rules/issues/MapReceiverTest.java).
 
+### Tracing Java arguments to constructors
+
+When `addDependingDetectionRules` lists only constructor rules and has no explicit selector,
+Java traces a local argument back to the assignment that reaches the call. A local alias
+keeps the value it had when copied. For example, `factory.generatePrivate(spec)` gets its
+key size from the constructor assigned to `spec`. If different assignments can reach the
+call, the scanner reports the private key and its algorithm without a size. An unconditional
+assignment after the branches and before the call resolves that ambiguity.
+See [KeySpecAssignmentTest](../java/src/test/java/com/ibm/plugin/rules/issues/KeySpecAssignmentTest.java).
+
 ### Java builder arguments
 
 A Java argument is often the result of a builder, as in
