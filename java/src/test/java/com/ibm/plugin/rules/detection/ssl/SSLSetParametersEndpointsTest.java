@@ -64,7 +64,7 @@ class SSLSetParametersEndpointsTest extends TestBase {
                         "TLS=TLSv1.3[Version=1.3]", // SSLSocket: parameters.setProtocols
                         // SSLSocket: parameters.setCipherSuites -- dropped before this rule existed
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_128_CBC_SHA[AssetCollection=[RSA,"
-                                + " AES-128-CBC, RSA], IdentifierCollection=[0x00, 0x2F]]]",
+                                + " AES-128-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x2F]]]",
                         "TLS=TLSv1.2[Version=1.2]"); // SSLEngine: parameters.setProtocols
     }
 

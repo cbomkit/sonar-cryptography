@@ -63,27 +63,25 @@ class Dcm4cheConnectionTlsTest extends TestBase {
                 .containsExactly(
                         // The JSSE spelling resolves to the IANA name, and the suite names no
                         // encryption algorithm at all -- that is the finding.
-                        "TLS=TLS[CipherSuite=TLS_RSA_WITH_NULL_SHA[AssetCollection=[RSA, RSA],"
+                        "TLS=TLS[CipherSuite=TLS_RSA_WITH_NULL_SHA[AssetCollection=[RSA, RSA, HMAC-SHA-1],"
                                 + " IdentifierCollection=[0x00, 0x02]]]",
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_3DES_EDE_CBC_SHA[AssetCollection=[RSA,"
-                                + " 3DES-CBC, RSA], IdentifierCollection=[0x00, 0x0A]]]",
+                                + " 3DES-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x0A]]]",
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_128_CBC_SHA[AssetCollection=[RSA,"
-                                + " AES-128-CBC, RSA], IdentifierCollection=[0x00, 0x2F]]]",
+                                + " AES-128-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x2F]]]",
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_256_CBC_SHA[AssetCollection=[RSA,"
-                                + " AES-256-CBC, RSA], IdentifierCollection=[0x00, 0x35]]]",
+                                + " AES-256-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x35]]]",
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_128_GCM_SHA256[AssetCollection=[RSA,"
-                                + " AES-128-GCM, RSA], IdentifierCollection=[0x00, 0x9C]]]",
+                                + " AES-128-GCM, RSA, SHA-256], IdentifierCollection=[0x00, 0x9C]]]",
                         "TLS=TLSv1.2[Version=1.2]",
-                        // SSLv3 is offered, but the version mapper does not name it. The protocol
-                        // is recorded without a version rather than with an invented one.
-                        "TLS=TLS",
+                        "Protocol=SSLv3[Version=3.0]",
                         "TLS=TLSv1.0[Version=1.0]",
                         "TLS=TLSv1.1[Version=1.1]",
                         "TLS=TLSv1.2[Version=1.2]",
                         // Connection.TLS_RSA_WITH_3DES_EDE_CBC_SHA: the constant resolves through
                         // the field to its JSSE value and from there through the alias.
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_3DES_EDE_CBC_SHA[AssetCollection=[RSA,"
-                                + " 3DES-CBC, RSA], IdentifierCollection=[0x00, 0x0A]]]");
+                                + " 3DES-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x0A]]]");
     }
 
     /** Renders a node and its children as {@code Kind=value[children]}, children sorted. */

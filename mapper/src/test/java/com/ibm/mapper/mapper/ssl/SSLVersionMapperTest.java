@@ -31,6 +31,18 @@ import org.junit.Test;
 public class SSLVersionMapperTest {
 
     @Test
+    public void ssl3AliasesKeepTheProtocolFamily() {
+        SSLVersionMapper mapper = new SSLVersionMapper();
+        DetectionLocation location = new DetectionLocation("Example.java");
+        for (String name : List.of("SSLv3", "sslv3.0", "sSlV3")) {
+            assertThat(mapper.parse(name, location)).map(Version::asString).contains("3.0");
+            assertThat(mapper.protocol(name, location).asString()).isEqualTo("SSLv3");
+        }
+        assertThat(mapper.parse("SSLv3x", location)).isEmpty();
+        assertThat(mapper.protocol("TLS", location).asString()).isEqualTo("TLS");
+    }
+
+    @Test
     public void test1() {
         DetectionLocation testDetectionLocation =
                 new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");

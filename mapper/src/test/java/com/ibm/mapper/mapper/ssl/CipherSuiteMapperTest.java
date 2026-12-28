@@ -24,11 +24,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Identifier;
-import com.ibm.mapper.model.KeyAgreement;
-import com.ibm.mapper.model.algorithms.AES;
-import com.ibm.mapper.model.algorithms.DH;
-import com.ibm.mapper.model.algorithms.DSA;
-import com.ibm.mapper.model.algorithms.SHA2;
+import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.algorithms.HMAC;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.mapper.utils.Utils;
 import java.util.List;
@@ -38,7 +35,7 @@ import org.junit.Test;
 public class CipherSuiteMapperTest {
 
     @Test
-    public void test1() {
+    public void separatesTheRecordMacFromDsaAuthentication() {
         DetectionLocation testDetectionLocation =
                 new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
 
@@ -63,10 +60,33 @@ public class CipherSuiteMapperTest {
                 .contains("0x00", "0x6A");
 
         assertThat(assetCollection)
-                .contains(
-                        new AES(testDetectionLocation),
-                        new DSA(new SHA2(256, testDetectionLocation)),
-                        new DH(KeyAgreement.class, testDetectionLocation));
+                .extracting(INode::asString)
+                .containsExactly("FFDH", "AES-256-CBC", "DSA", "HMAC-SHA-256");
+        assertThat(assetCollection.get(2).hasChildOfType(MessageDigest.class)).isEmpty();
+        assertThat(assetCollection.get(3)).isInstanceOf(HMAC.class);
+        assertThat(assetCollection.get(3).hasChildOfType(MessageDigest.class))
+                .map(INode::asString)
+                .contains("SHA-256");
+    }
+
+    @Test
+    public void distinguishesStreamCipherMacsFromTls13Digests() {
+        // Both RC4 and a null cipher need record authentication.
+        CipherSuiteMapper mapper = new CipherSuiteMapper();
+        DetectionLocation location = new DetectionLocation("Example.java");
+        for (String name : List.of("TLS_RSA_WITH_RC4_128_SHA", "TLS_RSA_WITH_NULL_SHA")) {
+            CipherSuite suite = mapper.parseOpenSsl(name, location).orElseThrow();
+            assertThat(suite.getAssetCollection().orElseThrow().getCollection())
+                    .extracting(INode::asString)
+                    .contains("HMAC-SHA-1")
+                    .doesNotContain("SHA-1");
+        }
+
+        // A TLS 1.3 suite names the digest used for key derivation.
+        CipherSuite suite = mapper.parseOpenSsl("TLS_AES_128_GCM_SHA256", location).orElseThrow();
+        assertThat(suite.getAssetCollection().orElseThrow().getCollection())
+                .extracting(INode::asString)
+                .containsExactly("AES-128-GCM", "SHA-256");
     }
 
     @Test

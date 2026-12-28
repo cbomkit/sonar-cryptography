@@ -65,21 +65,21 @@ class SSLContextGetInstanceTest extends TestBase {
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(ProtocolContext.class);
         IValue<Tree> value0 = detectionStore.getDetectionValues().get(0);
         assertThat(value0).isInstanceOf(Protocol.class);
-        assertThat(value0.asString()).isEqualTo("TLSv1.2");
+        boolean ssl = findingId == 1;
+        assertThat(value0.asString()).isEqualTo(ssl ? "SSLv3" : "TLSv1.2");
 
         /*
          * Translation
          */
         assertThat(nodes).hasSize(1);
-        // TLSProtocol
-        INode tLSProtocolNode = nodes.get(0);
-        assertThat(tLSProtocolNode.getKind()).isEqualTo(TLS.class);
-        assertThat(tLSProtocolNode.getChildren()).hasSize(1);
-        assertThat(tLSProtocolNode.asString()).isEqualTo("TLSv1.2");
-        // Version under TLSProtocol
-        INode versionNode = tLSProtocolNode.getChildren().get(Version.class);
+        INode protocol = nodes.getFirst();
+        assertThat(protocol.getKind())
+                .isEqualTo(ssl ? com.ibm.mapper.model.Protocol.class : TLS.class);
+        assertThat(protocol.getChildren()).hasSize(1);
+        assertThat(protocol.asString()).isEqualTo(value0.asString());
+        INode versionNode = protocol.getChildren().get(Version.class);
         assertThat(versionNode).isNotNull();
         assertThat(versionNode.getChildren()).isEmpty();
-        assertThat(versionNode.asString()).isEqualTo("1.2");
+        assertThat(versionNode.asString()).isEqualTo(ssl ? "3.0" : "1.2");
     }
 }

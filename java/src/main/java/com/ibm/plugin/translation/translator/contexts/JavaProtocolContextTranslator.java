@@ -66,15 +66,9 @@ public final class JavaProtocolContextTranslator implements IContextTranslation<
         if (value instanceof com.ibm.engine.model.Protocol<Tree> protocol) {
             return switch (kind) {
                 case "TLS" ->
-                        Optional.of(protocol)
-                                .map(p -> {
-                                    final SSLVersionMapper sslVersionMapper =
-                                            new SSLVersionMapper();
-                                    return sslVersionMapper
-                                            .parse(p.asString(), detectionLocation)
-                                            .map(TLS::new)
-                                            .orElse(new TLS(detectionLocation));
-                                });
+                        Optional.of(
+                                new SSLVersionMapper()
+                                        .protocol(protocol.asString(), detectionLocation));
                 default ->
                         Optional.of(protocol)
                                 .map(p -> new Protocol(p.asString(), detectionLocation));

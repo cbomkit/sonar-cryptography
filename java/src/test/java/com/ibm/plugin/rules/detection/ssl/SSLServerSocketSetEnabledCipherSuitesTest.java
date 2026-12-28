@@ -97,6 +97,7 @@ class SSLServerSocketSetEnabledCipherSuitesTest extends TestBase {
         INode assetCollectionNode = cipherSuiteNode.getChildren().get(AssetCollection.class);
         assertThat(assetCollectionNode).isNotNull();
         assertThat(assetCollectionNode.getChildren()).isEmpty();
-        assertThat(assetCollectionNode.asString()).isEqualTo("[FFDH, AES-256-CBC, DSA-SHA-256]");
+        assertThat(assetCollectionNode.asString())
+                .isEqualTo("[FFDH, AES-256-CBC, DSA, HMAC-SHA-256]");
     }
 }
