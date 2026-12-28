@@ -52,6 +52,13 @@ import org.junit.jupiter.params.provider.ValueSource;
 class JcaAlgorithmMapperTest {
 
     @ParameterizedTest
+    @ValueSource(strings = {"", " ", "\t\n"})
+    void ignoresBlankNames(String name) {
+        assertThat(new JcaAlgorithmMapper().parse(name, new DetectionLocation("Example.java")))
+                .isEmpty();
+    }
+
+    @ParameterizedTest
     @CsvSource({
         "1.2.840.10040.4.1, DSA",
         "1.2.840.10046.2.1, FFDH",

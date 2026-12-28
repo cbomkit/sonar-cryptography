@@ -67,8 +67,10 @@ import org.sonar.plugins.java.api.tree.Arguments;
 import org.sonar.plugins.java.api.tree.ArrayDimensionTree;
 import org.sonar.plugins.java.api.tree.AssignmentExpressionTree;
 import org.sonar.plugins.java.api.tree.BaseTreeVisitor;
+import org.sonar.plugins.java.api.tree.BlockTree;
 import org.sonar.plugins.java.api.tree.ClassTree;
 import org.sonar.plugins.java.api.tree.EnumConstantTree;
+import org.sonar.plugins.java.api.tree.ExpressionStatementTree;
 import org.sonar.plugins.java.api.tree.ExpressionTree;
 import org.sonar.plugins.java.api.tree.IdentifierTree;
 import org.sonar.plugins.java.api.tree.ListTree;
@@ -336,8 +338,8 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                     }
                 }
             } else {
-                // try to convert member selection call to string.
-                if (!selections.isEmpty()) {
+                // A symbolic name can identify an algorithm but cannot supply a length.
+                if (!(valueFactory instanceof SizeFactory<?>) && !selections.isEmpty()) {
                     Tree firstSelection = selections.getLast();
                     if (firstSelection.is(Tree.Kind.MEMBER_SELECT)) {
                         MemberSelectExpressionTree memberSelectExpressionTree =
@@ -354,6 +356,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             if (value.isEmpty()) {
                 MemberSelectExpressionTree memberSelectExpressionTree =
                         (MemberSelectExpressionTree) tree;
+                // A constructor's argument does not establish the value of an instance field.
+                if (valueFactory instanceof SizeFactory<?>
+                        && isInstanceField(memberSelectExpressionTree)) {
+                    return List.of();
+                }
+
                 if (isStaticFieldInSource(memberSelectExpressionTree.identifier())
                         && !isReceiver(memberSelectExpressionTree)) {
                     // Like an unqualified use, a field declared here resolves to its value.
@@ -376,6 +384,16 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         } else if (tree.is(Tree.Kind.METHOD_INVOCATION)) {
             MethodInvocationTree methodInvocationTree = (MethodInvocationTree) tree;
             selections.addFirst(methodInvocationTree);
+            // Arrays.copyOf sets the result length even when the input array is unknown.
+            if (valueFactory instanceof SizeFactory<?> && isByteArrayCopy(methodInvocationTree)) {
+                ExpressionTree length = methodInvocationTree.arguments().get(1);
+                return JavaTreeUtils.constantValue(length)
+                        .filter(Integer.class::isInstance)
+                        .filter(clazz::isInstance)
+                        .map(n -> List.of(new ResolvedValue<>(clazz.cast(n), (Tree) length)))
+                        .orElseGet(List::of);
+            }
+
             final List<ResolvedValue<O, Tree>> resolvedValues =
                     resolveJavaProperties(
                             clazz,
@@ -470,8 +488,27 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         try {
             VariableTree variableTree = (VariableTree) symbol.declaration();
             if (variableTree == null) {
-                return resolveImportedConstant(clazz, identifierTree, selections);
+                return resolveImportedConstant(clazz, identifierTree, selections, valueFactory);
             }
+
+            // A conditional write invalidates the length until the next unconditional write.
+            if (valueFactory instanceof SizeFactory<?> && isLocalByteArray(identifierTree)) {
+                AssignmentExpressionTree write = lastArrayWrite(identifierTree);
+                ExpressionTree source = variableTree.initializer();
+                if (write != null) {
+                    if (!(write.parent() instanceof ExpressionStatementTree statement)
+                            || !(statement.parent() instanceof BlockTree block)
+                            || block != variableTree.parent()) {
+                        return List.of();
+                    }
+                    source = write.expression();
+                }
+                return source == null
+                        ? List.of()
+                        : resolveValues(
+                                clazz, source, valueFactory, selections, resolvingVariables);
+            }
+
             LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
 
             List<IdentifierTree> usages = new ArrayList<>(variableTree.symbol().usages());
@@ -509,6 +546,43 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         }
     }
 
+    private static boolean isInstanceField(MemberSelectExpressionTree select) {
+        Symbol field = select.identifier().symbol();
+        return field.isVariableSymbol()
+                && !field.isStatic()
+                && !select.expression().symbolType().isArray()
+                && !select.expression().symbolType().symbol().isEnum();
+    }
+
+    private static boolean isByteArrayCopy(MethodInvocationTree call) {
+        Symbol.TypeSymbol owner = call.methodSymbol().enclosingClass();
+        return owner != null
+                && owner.type().is("java.util.Arrays")
+                && "copyOf".equals(call.methodSymbol().name())
+                && call.arguments().size() == 2
+                && call.symbolType().is("byte[]");
+    }
+
+    private static boolean isLocalByteArray(IdentifierTree identifier) {
+        return identifier.symbol().isLocalVariable() && identifier.symbolType().is("byte[]");
+    }
+
+    @Nullable private static AssignmentExpressionTree lastArrayWrite(IdentifierTree read) {
+        // Element writes leave the array length unchanged. Only a completed assignment counts.
+        Position at = Position.startOf(read);
+        AssignmentExpressionTree last = null;
+        for (IdentifierTree use : read.symbol().usages()) {
+            Tree target = JavaTreeUtils.skipEnclosingCastsAndParentheses(use);
+            if (target.parent() instanceof AssignmentExpressionTree write
+                    && write.variable() == target
+                    && Position.endOf(write).isBefore(at)
+                    && (last == null || Position.endOf(write).isAfter(Position.endOf(last)))) {
+                last = write;
+            }
+        }
+        return last;
+    }
+
     /**
      * A statically imported constant, such as {@code ES256} after {@code import static
      * com.nimbusds.jose.JWSAlgorithm.ES256}, resolves as its qualified form {@code
@@ -519,13 +593,16 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
     private <O> List<ResolvedValue<O, Tree>> resolveImportedConstant(
             @Nonnull Class<O> clazz,
             @Nonnull IdentifierTree identifierTree,
-            @Nonnull LinkedList<Tree> selections) {
+            @Nonnull LinkedList<Tree> selections,
+            @Nullable IValueFactory<Tree> valueFactory) {
         final Symbol symbol = identifierTree.symbol();
         if (!selections.isEmpty() || !symbol.isStatic() || symbol.isEnum()) {
             return Collections.emptyList();
         }
         Optional<O> value = resolveConstant(clazz, identifierTree);
-        if (value.isEmpty() && clazz.isAssignableFrom(String.class)) {
+        if (value.isEmpty()
+                && !(valueFactory instanceof SizeFactory<?>)
+                && clazz.isAssignableFrom(String.class)) {
             value = Optional.of(clazz.cast(identifierTree.name()));
         }
         return value.map(v -> List.of(new ResolvedValue<>(v, (Tree) identifierTree)))
@@ -595,6 +672,18 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             }
             IdentifierTree identifierTree = possibleIdentifier.get().getLeft();
             Tree declaration = identifierTree.symbol().declaration();
+            // Retrying a receiver or an overwritten initializer would supply an unrelated size.
+            if (parameter instanceof DetectableParameter<Tree> detectable
+                    && detectable.getiValueFactory() instanceof SizeFactory<?>) {
+                if (expressionTree instanceof MemberSelectExpressionTree
+                        && !identifierTree.symbol().isEnum()) {
+                    return;
+                }
+                if (isLocalByteArray(identifierTree) && lastArrayWrite(identifierTree) != null) {
+                    return;
+                }
+            }
+
             // is variable
             if (identifierTree.symbol().isVariableSymbol() && declaration != null) {
                 VariableTree variableTree = (VariableTree) declaration;

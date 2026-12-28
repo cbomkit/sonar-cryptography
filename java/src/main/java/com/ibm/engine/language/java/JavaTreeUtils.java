@@ -46,6 +46,20 @@ final class JavaTreeUtils {
         // utility class
     }
 
+    /** SonarJava resolves static constants but leaves local initializers to the caller. */
+    @Nonnull
+    static Optional<Object> constantValue(@Nonnull ExpressionTree expression) {
+        if (expression instanceof IdentifierTree identifier
+                && identifier.symbol() instanceof Symbol.VariableSymbol variable
+                && variable.isLocalVariable()
+                && (variable.isFinal() || variable.isEffectivelyFinal())) {
+            return Optional.ofNullable(variable.declaration())
+                    .map(VariableTree::initializer)
+                    .flatMap(ExpressionTree::asConstant);
+        }
+        return expression.asConstant();
+    }
+
     /** Returns the identifier naming the invoked method, e.g. {@code foo} in {@code a.b.foo()}. */
     @Nonnull
     static IdentifierTree methodName(@Nonnull MethodInvocationTree invocation) {

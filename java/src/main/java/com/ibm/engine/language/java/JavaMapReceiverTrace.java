@@ -140,23 +140,10 @@ final class JavaMapReceiverTrace {
     }
 
     private static Optional<Object> constantKey(ExpressionTree key) {
-        // SonarJava resolves static constants but leaves local constants to the caller.
-        Optional<Object> constant;
-        if (key instanceof IdentifierTree identifier
-                && identifier.symbol() instanceof Symbol.VariableSymbol variable
-                && variable.isLocalVariable()
-                && (variable.isFinal() || variable.isEffectivelyFinal())) {
-            constant =
-                    Optional.ofNullable(variable.declaration())
-                            .map(VariableTree::initializer)
-                            .flatMap(ExpressionTree::asConstant);
-        } else {
-            constant = key.asConstant();
-        }
-
         // In "long key = 1", the initializer is an Integer but the map receives a Long.
         Type type = key.symbolType();
         Type boxed = type.isPrimitive() ? type.primitiveWrapperType() : type;
-        return constant.filter(value -> boxed != null && boxed.is(value.getClass().getName()));
+        return JavaTreeUtils.constantValue(key)
+                .filter(value -> boxed != null && boxed.is(value.getClass().getName()));
     }
 }
