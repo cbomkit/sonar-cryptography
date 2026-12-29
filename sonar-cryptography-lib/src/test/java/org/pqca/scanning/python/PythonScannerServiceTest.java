@@ -106,6 +106,23 @@ class PythonScannerServiceTest {
     }
 
     @Test
+    void skipsAFileThatCannotBeParsed(@TempDir Path root) throws Exception {
+        // The broken file comes first, in the same module as a valid file.
+        Path broken = Files.writeString(root.resolve("broken.py"), "def broken(:\n    pass\n");
+        Path valid =
+                Files.copy(
+                        Path.of(PY_TEST_BASE_DIR, "generate_key.py"),
+                        root.resolve("generate_key.py"));
+        List<SourceModule> modules = List.of(new SourceModule(root, List.of(broken, valid)));
+
+        // The valid file is still scanned in full.
+        ScanResultDTO result = new PythonScannerService(root.toFile()).scan(modules);
+        AssertableCBOM cbom = new AssertableCBOM(result.cbom());
+        cbom.hasNumberOfDetections(5);
+        assertThat(cbom.hasDetectionWithNameAt("Fernet", "generate_key.py", 4)).isTrue();
+    }
+
+    @Test
     void reportsPycaAesCbcKeySizesAtTheirCipherCalls() throws Exception {
         // Scan the three Cipher calls from the issue fixture.
         final File directory = new File("src/test/files/python/pyca-aes-key-size");
