@@ -32,9 +32,13 @@ import com.ibm.mapper.mapper.gocrypto.GoCryptoCurveMapper;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoDSAParameterMapper;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoKEMMapper;
 import com.ibm.mapper.mapper.gocrypto.GoCryptoKeyDerivationFunctionMapper;
+import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.NumberOfIterations;
+import com.ibm.mapper.model.PrivateKey;
+import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.algorithms.DSA;
@@ -69,6 +73,8 @@ public final class GoKeyContextTranslator implements IContextTranslation<Tree> {
 
             String kind = detectionContext.get("kind").orElse("");
             switch (kind) {
+                case "X509":
+                    return translateX509(detectionContext, detectionLocation);
                 case "RSA":
                     return Optional.of(new RSA(PublicKeyEncryption.class, detectionLocation));
                 case "ECDSA":
@@ -130,5 +136,27 @@ public final class GoKeyContextTranslator implements IContextTranslation<Tree> {
                     new NumberOfIterations(iterationCount.getValue(), detectionLocation));
         }
         return Optional.empty();
+    }
+
+    /** A certificate or key of {@code crypto/x509}, holding only what the call shows. */
+    @Nonnull
+    private Optional<INode> translateX509(
+            @Nonnull DetectionContext context, @Nonnull DetectionLocation location) {
+        final Algorithm algorithm =
+                switch (context.get("algorithm").orElse("")) {
+                    case "RSA" -> new RSA(PublicKeyEncryption.class, location);
+                    case "ECDSA" -> new ECDSA(location);
+                    case "Ed25519" -> new Ed25519(location);
+                    default -> null;
+                };
+        final String format = context.get("format").orElse(null);
+        return switch (context.get("asset").orElse("")) {
+            case "CERTIFICATE" ->
+                    Optional.of(Certificate.builder(location).certificateFormat("X.509").build());
+            case "PUBLIC_KEY", "SUBJECT_KEY" ->
+                    Optional.of(new PublicKey(location, format, algorithm));
+            case "PRIVATE_KEY" -> Optional.of(new PrivateKey(location, format, algorithm));
+            default -> Optional.empty();
+        };
     }
 }

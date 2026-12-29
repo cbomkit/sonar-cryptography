@@ -53,7 +53,7 @@ public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
 
     // ed25519.GenerateKey(rand io.Reader) (PublicKey, PrivateKey, error)
     // Generates a public/private key pair using entropy from rand
-    private static final IDetectionRule<Tree> GENERATE_KEY =
+    static final IDetectionRule<Tree> GENERATE_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectTypes("crypto/ed25519")

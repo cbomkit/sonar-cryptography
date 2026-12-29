@@ -51,7 +51,7 @@ public final class GoCryptoECDSA extends DetectionRuleSet<Tree> {
 
     // ecdsa.GenerateKey(c elliptic.Curve, rand io.Reader) (*PrivateKey, error)
     // Generates a public and private key pair using the specified elliptic curve
-    private static final IDetectionRule<Tree> GENERATE_KEY =
+    static final IDetectionRule<Tree> GENERATE_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectTypes("crypto/ecdsa")
