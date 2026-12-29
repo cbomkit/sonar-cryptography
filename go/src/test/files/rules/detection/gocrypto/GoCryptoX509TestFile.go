@@ -61,6 +61,12 @@ func marshalEC(priv *ecdsa.PrivateKey) {
 	_ = der
 }
 
+func marshalSeedKey(seed []byte) {
+	priv := ed25519.NewKeyFromSeed(seed)
+	der, _ := x509.MarshalPKCS8PrivateKey(priv) // Noncompliant
+	_ = der
+}
+
 func certificateRequest(template *x509.CertificateRequest, priv any) {
 	csr, _ := x509.CreateCertificateRequest(rand.Reader, template, priv)
 	parsed, _ := x509.ParseCertificateRequest(csr)

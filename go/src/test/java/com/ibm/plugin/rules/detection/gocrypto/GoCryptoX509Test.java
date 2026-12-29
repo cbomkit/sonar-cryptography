@@ -98,7 +98,8 @@ class GoCryptoX509Test extends TestBase {
                             return byRef.get(material.getAlgorithmRef()).getName();
                         })
                         .toList();
-        assertThat(subjectAlgorithms).containsExactlyInAnyOrder("RSA-2048", "ECDSA", "Ed25519");
+        assertThat(subjectAlgorithms)
+                .containsExactlyInAnyOrder("RSA-2048", "ECDSA-secp256r1", "Ed25519");
 
         final List<RelatedCryptoMaterialType> keyTypes =
                 components.stream()
@@ -106,13 +107,13 @@ class GoCryptoX509Test extends TestBase {
                         .filter(material -> material != null)
                         .map(material -> material.getType())
                         .toList();
-        // Ten Parse and Marshal calls, plus the three subject keys above.
+        // Eleven Parse and Marshal calls, plus the three subject keys above.
         assertThat(keyTypes)
                 .filteredOn(type -> type == RelatedCryptoMaterialType.PUBLIC_KEY)
                 .hasSize(7);
         assertThat(keyTypes)
                 .filteredOn(type -> type == RelatedCryptoMaterialType.PRIVATE_KEY)
-                .hasSize(6);
+                .hasSize(7);
     }
 
     @Override

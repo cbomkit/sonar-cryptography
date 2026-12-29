@@ -20,7 +20,9 @@
 package com.ibm.plugin.translation.reorganizer;
 
 import com.ibm.mapper.model.BlockCipher;
+import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.MessageDigest;
+import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.PublicKeyEncryption;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.functionality.Sign;
@@ -53,6 +55,23 @@ public final class GoReorganizerRules {
                             UsualPerformActions.performMergeParentAndChildOfSameKind(
                                     PublicKeyEncryption.class));
 
+    // A curve detected for a standalone public key belongs to the key's ECDSA algorithm.
+    private static final IReorganizerRule MOVE_CURVE_UNDER_SIGNATURE_OF_PUBLIC_KEY =
+            new ReorganizerRuleBuilder()
+                    .createReorganizerRule("MOVE_CURVE_UNDER_SIGNATURE_OF_PUBLIC_KEY")
+                    .forNodeKind(PublicKey.class)
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(EllipticCurve.class).isPresent()
+                                    && node.hasChildOfType(Signature.class).isPresent())
+                    .perform((node, parent, roots) -> {
+                        node.hasChildOfType(EllipticCurve.class)
+                                .ifPresent(curve ->
+                                        node.hasChildOfType(Signature.class)
+                                                .ifPresent(signature -> signature.put(curve)));
+                        node.removeChildOfType(EllipticCurve.class);
+                        return roots;
+                    });
+
     @Nonnull
     public static List<IReorganizerRule> rules() {
         return Stream.of(
@@ -73,7 +92,8 @@ public final class GoReorganizerRules {
                         KeyDerivationReorganizer.moveModeFromParentToNode(MessageDigest.class),
                         KeyAgreementReorganizer.MERGE_KEYAGREEMENT_WITH_PKE_UNDER_PRIVATE_KEY,
                         CipherSuiteReorganizer.REPLACE_TLS_WITH_VERSIONED_CHILD,
-                        PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM)
+                        PaddingReorganizer.MOVE_OAEP_UNDER_ALGORITHM,
+                        MOVE_CURVE_UNDER_SIGNATURE_OF_PUBLIC_KEY)
                 .toList();
     }
 }

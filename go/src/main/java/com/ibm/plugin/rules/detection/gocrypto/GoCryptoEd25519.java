@@ -66,7 +66,7 @@ public final class GoCryptoEd25519 extends DetectionRuleSet<Tree> {
 
     // ed25519.NewKeyFromSeed(seed []byte) PrivateKey
     // Calculates a private key from a seed
-    private static final IDetectionRule<Tree> NEW_KEY_FROM_SEED =
+    static final IDetectionRule<Tree> NEW_KEY_FROM_SEED =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectTypes("crypto/ed25519")

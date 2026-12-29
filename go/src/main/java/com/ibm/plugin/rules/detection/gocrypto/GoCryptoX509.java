@@ -25,6 +25,7 @@ import com.ibm.engine.model.factory.KeySizeFactory;
 import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
+import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
@@ -68,6 +69,7 @@ public final class GoCryptoX509 extends DetectionRuleSet<Tree> {
                     .forMethods("GenerateKey")
                     .shouldBeDetectedAs(new ValueActionFactory<>("GenerateKey"))
                     .withMethodParameter("*")
+                    .addDependingDetectionRules(RuleSets.rulesOf(GoCryptoElliptic.class))
                     .withMethodParameter("*")
                     .buildForContext(
                             new KeyContext(
@@ -93,15 +95,36 @@ public final class GoCryptoX509 extends DetectionRuleSet<Tree> {
                                             "algorithm", "Ed25519")))
                     .withoutDependingDetectionRules();
 
+    // ed25519.NewKeyFromSeed(seed []byte) PrivateKey
+    private static final IDetectionRule<Tree> ED25519_SEED_SUBJECT_KEY =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectTypes("crypto/ed25519")
+                    .forMethods("NewKeyFromSeed")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("NewKeyFromSeed"))
+                    .withMethodParameter("*")
+                    .buildForContext(
+                            new KeyContext(
+                                    Map.of(
+                                            "kind", "X509",
+                                            "asset", "SUBJECT_KEY",
+                                            "algorithm", "Ed25519")))
+                    .withoutDependingDetectionRules();
+
     private static final List<IDetectionRule<Tree>> SUBJECT_KEYS =
-            List.of(RSA_SUBJECT_KEY, ECDSA_SUBJECT_KEY, ED25519_SUBJECT_KEY);
+            List.of(
+                    RSA_SUBJECT_KEY,
+                    ECDSA_SUBJECT_KEY,
+                    ED25519_SUBJECT_KEY,
+                    ED25519_SEED_SUBJECT_KEY);
 
     // Producers that identify the algorithm of a key passed to a format-neutral Marshal call.
     private static final List<IDetectionRule<Tree>> KEY_GENERATORS =
             List.of(
                     GoCryptoRSA.GENERATE_KEY,
                     GoCryptoECDSA.GENERATE_KEY,
-                    GoCryptoEd25519.GENERATE_KEY);
+                    GoCryptoEd25519.GENERATE_KEY,
+                    GoCryptoEd25519.NEW_KEY_FROM_SEED);
 
     // x509.ParseCertificate(der []byte) (*Certificate, error)
     private static final IDetectionRule<Tree> PARSE_CERTIFICATE =
