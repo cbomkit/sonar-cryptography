@@ -29,9 +29,14 @@ import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Unknown;
 import com.ibm.mapper.model.functionality.Decapsulate;
 import com.ibm.mapper.model.functionality.Encapsulate;
+import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
+import org.cyclonedx.model.component.crypto.AlgorithmProperties;
+import org.cyclonedx.model.component.crypto.enums.AssetType;
+import org.cyclonedx.model.component.crypto.enums.Primitive;
+import org.cyclonedx.model.component.evidence.Occurrence;
 import org.junit.jupiter.api.Test;
 import org.sonar.java.checks.verifier.CheckVerifier;
 import org.sonar.plugins.java.api.JavaCheck;
@@ -41,12 +46,29 @@ import org.sonar.plugins.java.api.tree.Tree;
 
 class JcaXWingTest extends TestBase {
 
+    private final CBOMOutputFile output = new CBOMOutputFile();
+
     @Test
     void reportsXWingUnderEachBouncyCastleName() {
         CheckVerifier.newVerifier()
                 .onFile("src/test/files/rules/detection/jca/kem/JcaXWingTestFile.java")
                 .withChecks(this)
                 .verifyIssues();
+
+        // Every name leads to the same algorithm, and the size of a generator does not split it.
+        assertThat(output.getBom().getComponents())
+                .filteredOn(c -> c.getCryptoProperties().getAssetType() == AssetType.ALGORITHM)
+                .singleElement()
+                .satisfies(xWing -> {
+                    final AlgorithmProperties properties =
+                            xWing.getCryptoProperties().getAlgorithmProperties();
+                    assertThat(xWing.getName()).isEqualTo("X-Wing");
+                    assertThat(properties.getPrimitive()).isEqualTo(Primitive.KEM);
+                    assertThat(properties.getParameterSetIdentifier()).isNull();
+                    assertThat(xWing.getEvidence().getOccurrences())
+                            .extracting(Occurrence::getLine)
+                            .containsExactlyInAnyOrder(11, 16, 21, 26, 31);
+                });
     }
 
     @Override
@@ -67,7 +89,7 @@ class JcaXWingTest extends TestBase {
                 assertThat(node.hasChildOfType(Decapsulate.class).isPresent())
                         .isEqualTo(findingId == 1);
             }
-            case 2, 3 -> {
+            case 2, 3, 4 -> {
                 assertThat(node.is(Key.class)).isTrue();
                 kem = node.hasChildOfType(KeyEncapsulationMechanism.class).orElseThrow();
             }
@@ -78,5 +100,6 @@ class JcaXWingTest extends TestBase {
         assertThat(kem.hasChildOfType(Oid.class))
                 .map(INode::asString)
                 .contains("1.3.6.1.4.1.62253.25722");
+        output.add(nodes);
     }
 }

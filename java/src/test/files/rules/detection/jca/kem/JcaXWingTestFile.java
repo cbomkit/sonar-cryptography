@@ -26,4 +26,10 @@ public class JcaXWingTestFile {
         return KeyPairGenerator.getInstance("1.3.6.1.4.1.62253.25722", "BC") // Noncompliant {{(Key) X-Wing}}
                 .generateKeyPair();
     }
+
+    public KeyPair generateWithSize() throws Exception {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("X-Wing", "BC"); // Noncompliant {{(Key) X-Wing}}
+        generator.initialize(256); // Bouncy Castle ignores the size
+        return generator.generateKeyPair();
+    }
 }
