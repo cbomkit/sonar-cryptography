@@ -23,15 +23,18 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import org.sonar.plugins.java.api.semantic.Symbol;
+import org.sonar.plugins.java.api.semantic.Type;
 import org.sonar.plugins.java.api.tree.AssignmentExpressionTree;
 import org.sonar.plugins.java.api.tree.ExpressionTree;
 import org.sonar.plugins.java.api.tree.IdentifierTree;
 import org.sonar.plugins.java.api.tree.MemberSelectExpressionTree;
 import org.sonar.plugins.java.api.tree.MethodInvocationTree;
+import org.sonar.plugins.java.api.tree.MethodReferenceTree;
 import org.sonar.plugins.java.api.tree.MethodTree;
 import org.sonar.plugins.java.api.tree.ParenthesizedTree;
 import org.sonar.plugins.java.api.tree.Tree;
 import org.sonar.plugins.java.api.tree.TypeCastTree;
+import org.sonar.plugins.java.api.tree.TypeTree;
 import org.sonar.plugins.java.api.tree.VariableTree;
 
 /**
@@ -80,6 +83,21 @@ final class JavaTreeUtils {
             return invocation;
         }
         return null;
+    }
+
+    /** {@code Type::new}, but not {@code Type::method}. */
+    static boolean isConstructorReference(@Nonnull Tree tree) {
+        return tree instanceof MethodReferenceTree reference
+                && "new".equals(reference.method().name());
+    }
+
+    /** The type a constructor reference names, as an expression or, if generic, as a type. */
+    @Nonnull
+    static Optional<Type> typeOf(@Nonnull Tree tree) {
+        if (tree instanceof ExpressionTree expression) {
+            return Optional.of(expression.symbolType());
+        }
+        return tree instanceof TypeTree type ? Optional.of(type.symbolType()) : Optional.empty();
     }
 
     /** Returns the closest enclosing method or constructor, or {@code null} if there is none. */

@@ -75,6 +75,7 @@ import org.sonar.plugins.java.api.tree.IdentifierTree;
 import org.sonar.plugins.java.api.tree.ListTree;
 import org.sonar.plugins.java.api.tree.MemberSelectExpressionTree;
 import org.sonar.plugins.java.api.tree.MethodInvocationTree;
+import org.sonar.plugins.java.api.tree.MethodReferenceTree;
 import org.sonar.plugins.java.api.tree.MethodTree;
 import org.sonar.plugins.java.api.tree.NewArrayTree;
 import org.sonar.plugins.java.api.tree.NewClassTree;
@@ -120,6 +121,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                     .getDetectionRule()
                     .match(newClassTree, handler.getLanguageSupport().translation())) {
                 this.analyseExpression(traceSymbol, newClassTree);
+            }
+        } else if (tree instanceof MethodReferenceTree reference) {
+            if (detectionStore
+                    .getDetectionRule()
+                    .match(reference, handler.getLanguageSupport().translation())) {
+                this.analyseExpression(traceSymbol, reference);
             }
         } else if (tree.is(Tree.Kind.ENUM)) {
             ClassTree enumClass = (ClassTree) tree;
@@ -1083,6 +1090,9 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             isInvocation = isInvocationOnVariable(methodInvocationTree, traceSymbol);
         } else if (expressionTree instanceof NewClassTree newClassTree) {
             isInvocation = isInitForVariable(newClassTree, traceSymbol);
+        } else if (expressionTree instanceof MethodReferenceTree) {
+            // The variable holds a factory, not the object it creates.
+            isInvocation = false;
         } else {
             return;
         }
@@ -1119,9 +1129,11 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         Arguments arguments;
         if (expressionTree instanceof MethodInvocationTree methodInvocationTree) {
             arguments = methodInvocationTree.arguments();
-        } else {
-            NewClassTree newClassTree = (NewClassTree) expressionTree;
+        } else if (expressionTree instanceof NewClassTree newClassTree) {
             arguments = newClassTree.arguments();
+        } else {
+            // A constructor reference receives its arguments later, from unknown callers.
+            return;
         }
         /*
          * Check if the matched method does have equal or less number of arguments compared to the index

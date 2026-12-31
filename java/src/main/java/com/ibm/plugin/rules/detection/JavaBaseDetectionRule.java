@@ -69,7 +69,11 @@ public abstract class JavaBaseDetectionRule extends IssuableSubscriptionVisitor
      */
     @Override
     public List<Tree.Kind> nodesToVisit() {
-        return List.of(Tree.Kind.METHOD_INVOCATION, Tree.Kind.NEW_CLASS, Tree.Kind.ENUM);
+        return List.of(
+                Tree.Kind.METHOD_INVOCATION,
+                Tree.Kind.NEW_CLASS,
+                Tree.Kind.METHOD_REFERENCE,
+                Tree.Kind.ENUM);
     }
 
     /**
