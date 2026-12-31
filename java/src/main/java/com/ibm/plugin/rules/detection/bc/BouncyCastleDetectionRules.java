@@ -42,6 +42,7 @@ import com.ibm.plugin.rules.detection.bc.blockcipher.BcBlockCipherEngine;
 import com.ibm.plugin.rules.detection.bc.bufferedblockcipher.BcBufferedBlockCipher;
 import com.ibm.plugin.rules.detection.bc.derivationfunction.BcDerivationFunction;
 import com.ibm.plugin.rules.detection.bc.digest.BcDigests;
+import com.ibm.plugin.rules.detection.bc.digest.BcProviderDigests;
 import com.ibm.plugin.rules.detection.bc.dsa.BcDSA;
 import com.ibm.plugin.rules.detection.bc.encapsulatedsecret.BcEncapsulatedSecretExtractor;
 import com.ibm.plugin.rules.detection.bc.encapsulatedsecret.BcEncapsulatedSecretGenerator;
@@ -88,6 +89,7 @@ public final class BouncyCastleDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(BcStreamCipherEngine.class).stream(),
                         // Digest
                         RuleSets.rulesOf(BcDigests.class).stream(),
+                        RuleSets.rulesOf(BcProviderDigests.class).stream(),
                         // Mac
                         RuleSets.rulesOf(BcMac.class).stream(),
                         // PBE

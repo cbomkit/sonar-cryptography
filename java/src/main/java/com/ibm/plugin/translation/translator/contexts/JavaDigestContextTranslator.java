@@ -24,6 +24,7 @@ import com.ibm.engine.model.IValue;
 import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.mapper.bc.BcDigestMapper;
+import com.ibm.mapper.mapper.bc.BcProviderDigestMapper;
 import com.ibm.mapper.mapper.jca.JcaMessageDigestMapper;
 import com.ibm.mapper.model.DigestSize;
 import com.ibm.mapper.model.INode;
@@ -76,6 +77,11 @@ public final class JavaDigestContextTranslator extends JavaAbstractLibraryTransl
                     return bcDigestsMapper
                             .parse(value.asString(), detectionLocation)
                             .map(digest -> new MergeableCollection(List.of(digest)));
+                }
+                case "PROVIDER" -> {
+                    return new BcProviderDigestMapper()
+                            .parse(value.asString(), detectionLocation)
+                            .map(f -> f);
                 }
                 default -> {
                     BcDigestMapper bcDigestsMapper = new BcDigestMapper();
