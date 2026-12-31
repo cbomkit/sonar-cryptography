@@ -63,11 +63,13 @@ artifact holds, so a measurement change appears as its own diff.
 `check-rule-coverage.sh` exports the rules of every language module and runs
 `cribrate check`. It needs JDK 21, Maven, Python 3, and cribrate on `PATH` (or
 `CRIBRATE=/path/to/cribrate`), plus JDK 17 and 25 in `JAVA_HOME_17` and
-`JAVA_HOME_25` for the JDK profiles. Its exit status is 0 when the check passes, 1
+`JAVA_HOME_25` for the JDK profiles and the [CPython releases](#hashlib)
+for `hashlib`. Its exit status is 0 when the check passes, 1
 when coverage was lost, and 2 when the check could not run.
 
 ```sh
-go install github.com/cbomkit/cribrate@v0.1.6
+version=$(awk '/^  CRIBRATE_VERSION:/ {print $2}' .github/workflows/rule-coverage.yml)
+go install "github.com/cbomkit/cribrate@$version"
 coverage/check-rule-coverage.sh                    # the pull request check
 coverage/check-rule-coverage.sh --update           # record coverage in baseline.json
 coverage/check-rule-coverage.sh --reports target/coverage-reports   # full gap reports
@@ -95,7 +97,7 @@ recognize: packages, crypto contracts, creation APIs, and reviewed exclusions. I
 names the library by its `@LibraryVersions` id, which selects the rules a scan
 runs for that library, and it declares the artifact to inspect. A profile of a
 platform, such as the JDK or the Go standard library, names its platform id
-(`jdk`, `servlet`, `jax-rs`, `go`, `dotnet`, `dotnet-framework`, `windows`), and
+(`jdk`, `servlet`, `jax-rs`, `python`, `go`, `dotnet`, `dotnet-framework`, `windows`), and
 its `--version` is the platform release, e.g. `1.24` for Go or `8` for .NET. It
 selects that platform's rule sets within their ranges, plus every other
 platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
@@ -110,6 +112,7 @@ platform's, as the engine does for `sonar.cryptoScanner.libraries=go@1.24`.
 | `jca.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `ssl.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
 | `random.json` | java | `jdk` | JDK `java.base` | 17, 21, 25 |
+| `python-hashlib.json` | python | `python` | CPython standard library `hashlib` | 3.11.18, 3.12.15, 3.13.18, 3.14.11, 3.15.3 |
 | `pyca-cryptography.json` | python | `cryptography` | PyPI `cryptography` | 46.0.0 to 51.0.0 |
 | `pycryptodome.json` | python | `pycryptodome` | PyPI `pycryptodome` | 3.2.1 to 4.8.0 |
 | `go-std-crypto.json` | go | `go` | Go standard library | 1.24.0 to 1.27.0 |
@@ -144,6 +147,25 @@ so each release is measured against its own API. The profile measures the first
 and last release of the 1.1.0 and 1.1.1 lines, because the rules are bounded at
 1.1.0, 1.1.1 and 3.0, and the first release of each 3.x line. cribrate cannot
 read OpenSSL 4.x yet ([cbomkit/cribrate#21](https://github.com/cbomkit/cribrate/issues/21)).
+
+### hashlib
+
+The [profile](profiles/python-hashlib.json) measures the public functions in
+CPython's `hashlib` on the five supported Python release lines. It counts
+each named constructor once and `new` once across all provider-specific
+algorithm names. The other three entry points are `file_digest`, `pbkdf2_hmac`
+and `scrypt`. Use CPython builds with OpenSSL so the latter two are available.
+
+Cribrate reads each interpreter's public signatures in isolated mode and
+checks the exact patch release. Set `CRIBRATE_PYTHON_3_11` through
+`CRIBRATE_PYTHON_3_15` to the matching executables for a full check. To
+review one release with an exported manifest:
+
+```sh
+CRIBRATE_PYTHON_3_15=python3.15 cribrate review --strict \
+  --rules target/rule-manifests/python.json \
+  --profile coverage/profiles/python-hashlib.json --version 3.15.3
+```
 
 ### PyCryptodome
 

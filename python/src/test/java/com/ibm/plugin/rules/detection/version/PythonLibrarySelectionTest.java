@@ -69,13 +69,15 @@ class PythonLibrarySelectionTest extends TestBase {
     @Test
     void runsTheRulesWhenCryptographyIsListed() {
         scan("cryptography@44.0.0");
-        assertThat(found).containsExactly("6:cryptography@*");
+        assertThat(found).containsExactly("6:cryptography@*", "13:none", "14:none");
     }
 
     @Test
     void selectsBothPyCryptodomeNamespacesWithoutPyca() {
         scan("pycryptodome@3.23.0");
-        assertThat(found).containsExactlyInAnyOrder("9:pycryptodome@*", "10:pycryptodome@*");
+        assertThat(found)
+                .containsExactlyInAnyOrder(
+                        "9:pycryptodome@*", "10:pycryptodome@*", "13:none", "14:none");
     }
 
     @Test
@@ -83,7 +85,13 @@ class PythonLibrarySelectionTest extends TestBase {
         // an id only this test declares stands in for a library of another language
         RuleSets.rulesOf(Other.class);
         scan("other@1.0");
-        assertThat(found).isEmpty();
+        assertThat(found).containsExactly("13:none", "14:none");
+    }
+
+    @Test
+    void skipsSha3BeforePython36() {
+        scan("python@3.5");
+        assertThat(found).containsExactly("13:none");
     }
 
     private void scan(@Nonnull String libraries) {

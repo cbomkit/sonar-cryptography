@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2024 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -19,44 +19,48 @@
  */
 package com.ibm.plugin.translation.translator.contexts;
 
-import com.ibm.engine.model.Algorithm;
 import com.ibm.engine.model.IValue;
-import com.ibm.engine.model.ParameterIdentifier;
-import com.ibm.engine.model.ValueAction;
 import com.ibm.engine.model.context.DetectionContext;
 import com.ibm.mapper.IContextTranslation;
-import com.ibm.mapper.mapper.pyca.PycaDigestMapper;
 import com.ibm.mapper.model.INode;
-import com.ibm.mapper.model.functionality.Digest;
 import com.ibm.mapper.utils.DetectionLocation;
-import com.ibm.plugin.translation.model.Sha512Truncation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
-@SuppressWarnings("java:S1301")
-public final class PycaDigestContextTranslator implements IContextTranslation<Tree> {
+/** Dispatch by the library or platform declared by the detecting rule set. */
+public abstract class PythonAbstractLibraryTranslator implements IContextTranslation<Tree> {
 
+    @Nonnull
     @Override
-    public @Nonnull Optional<INode> translate(
+    public final Optional<INode> translate(
             @Nonnull IValue<Tree> value,
             @Nonnull DetectionContext detectionContext,
             @Nonnull DetectionLocation detectionLocation) {
-        if (value instanceof ParameterIdentifier<Tree> option
-                && detectionContext.get("preHash").filter("SHA512"::equals).isPresent()) {
-            // The truncate option selects a variant; SHA-512 itself still has a 512-bit digest.
-            return Sha512Truncation.fromOption(option.asString(), detectionLocation)
-                    .map(truncation -> truncation);
-        }
-        if (value instanceof ValueAction<Tree> || value instanceof Algorithm) {
-            final PycaDigestMapper pycaDigestMapper = new PycaDigestMapper();
-            return pycaDigestMapper
-                    .parse(value.asString(), detectionLocation)
-                    .map(hash -> {
-                        hash.put(new Digest(detectionLocation));
-                        return hash;
-                    });
-        }
-        return Optional.empty();
+        return switch (detectionLocation.libraryIfAny().orElse("")) {
+            case "python" -> translateStandardLibrary(value, detectionContext, detectionLocation);
+            case "cryptography" -> translatePyca(value, detectionContext, detectionLocation);
+            case "pycryptodome" ->
+                    translatePyCryptodome(value, detectionContext, detectionLocation);
+            default -> Optional.empty();
+        };
     }
+
+    @Nonnull
+    protected abstract Optional<INode> translateStandardLibrary(
+            @Nonnull IValue<Tree> value,
+            @Nonnull DetectionContext detectionContext,
+            @Nonnull DetectionLocation detectionLocation);
+
+    @Nonnull
+    protected abstract Optional<INode> translatePyca(
+            @Nonnull IValue<Tree> value,
+            @Nonnull DetectionContext detectionContext,
+            @Nonnull DetectionLocation detectionLocation);
+
+    @Nonnull
+    protected abstract Optional<INode> translatePyCryptodome(
+            @Nonnull IValue<Tree> value,
+            @Nonnull DetectionContext detectionContext,
+            @Nonnull DetectionLocation detectionLocation);
 }

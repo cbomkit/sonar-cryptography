@@ -53,7 +53,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | | `java-jwt` | [JWT verification and algorithm factories](coverage/profiles/auth-java-jwt.json) | 4.6.0 | 7.41% |
 | | `jjwt` | [Signed and encrypted token parsing](coverage/profiles/auth-jjwt.json) | 0.13.0 | 40% |
 | | `nimbus-jose-jwt` | [JWS signing, verification and algorithm selection, JWE decryption](coverage/profiles/auth-nimbus-jose-jwt.json) | 10.11 | 34.78% |
-| Python | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
+| Python | `python` | [`hashlib` standard library](coverage/profiles/python-hashlib.json)[^hashlib] | 3.11.18 to 3.15.3 | 83.33% |
+| | `cryptography` | [Primitives and Fernet](coverage/profiles/pyca-cryptography.json) | 46.0.0 to 51.0.0 | 73.56% |
 | | `pycryptodome` | [Cryptographic primitives](coverage/profiles/pycryptodome.json)[^pycryptodome] | 3.2.1 to 4.8.0 | 64.06% |
 | Go[^go-build] | `go` | [`crypto`](coverage/profiles/go-std-crypto.json) | 1.24.0 to 1.27.0 | 62.6% |
 | | `golang.org/x/crypto` | [Cryptographic primitives](coverage/profiles/go-x-crypto.json) | v0.45.0 to v0.61.0 | 16.44% |
@@ -65,6 +66,8 @@ It is part of **the [CBOMKit](https://github.com/cbomkit) toolset**.
 | C/C++[^cpp-build] | `openssl` | [libcrypto cryptography](coverage/profiles/openssl-crypto.json)[^cpp-coverage] | 1.1.0 to 3.6.0 | 20.77% |
 
 [^coverage]: Coverage is the percentage of in-scope API entry points (such as constructors, methods, and overloads) matched by detection rules in the [committed baseline](coverage/baseline.json), at the newest measured release. Each linked scope profile defines which entry points count for each release.
+
+[^hashlib]: The rules cover 14 named digest constructors and `hashlib.new()` with a recognized algorithm name. The [profile](coverage/README.md#hashlib) also counts `file_digest`, `pbkdf2_hmac`, and `scrypt`, which are still uncovered.
 
 [^go-build]: The default plugin includes Java, Python, and C#. Go detection needs a plugin built with the `go` profile, described under [Build](#build).
 
@@ -377,6 +380,7 @@ Platforms, whose rules run unless listed with a release they do not apply to:
 | Java | JDK (JCA, JSSE, `SecureRandom`) | `jdk` | |
 | Java | Jakarta / Java EE Servlet API | `servlet` | |
 | Java | Jakarta / Java EE RESTful Web Services (JAX-RS) | `jax-rs` | |
+| Python | Standard library (`hashlib` digest constructors and `hashlib.new`) | `python` | e.g. `python@3.12`; SHA-3, SHAKE and BLAKE2 constructors require 3.6 or newer |
 | Go | Go standard library | `go` | the `go` directive in `go.mod`, e.g. `go@1.24` |
 | C# | .NET base class library | `dotnet` | the target framework's version, e.g. `dotnet@8` for `net8.0` |
 | C# | .NET Framework only APIs (RIPEMD-160, the CNG hashes, `MACTripleDES`, `ProtectedMemory`) | `dotnet-framework` | |

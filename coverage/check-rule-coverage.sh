@@ -11,7 +11,8 @@
 #
 # Needs JDK 21, Maven, Python 3, and cribrate on PATH (or CRIBRATE=/path/to/cribrate).
 # The jca, ssl, and random profiles also measure JDK 17 and 25, found through
-# JAVA_HOME_17 and JAVA_HOME_25.
+# JAVA_HOME_17 and JAVA_HOME_25. For hashlib, set CRIBRATE_PYTHON_3_11 through
+# CRIBRATE_PYTHON_3_15 to the interpreters listed in profiles/python-hashlib.json.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

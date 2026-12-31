@@ -44,6 +44,7 @@ import com.ibm.plugin.rules.detection.pycrypto.mac.PythonCryptoMac;
 import com.ibm.plugin.rules.detection.pycrypto.publickey.PythonCryptoElGamal;
 import com.ibm.plugin.rules.detection.pycrypto.random.PythonCryptoRandom;
 import com.ibm.plugin.rules.detection.pycrypto.signature.PythonCryptoSignature;
+import com.ibm.plugin.rules.detection.stdlib.PythonHashlib;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -56,6 +57,7 @@ public final class PythonDetectionRules extends DetectionRuleSet<Tree> {
     protected List<IDetectionRule<Tree>> buildRules() {
         return Stream.of(
                         // rules
+                        RuleSets.rulesOf(PythonHashlib.class).stream(),
                         RuleSets.rulesOf(PycaKeyAgreement.class).stream(),
                         RuleSets.rulesOf(PycaSign.class).stream(),
                         RuleSets.rulesOf(PycaEllipticCurve.class).stream(),
