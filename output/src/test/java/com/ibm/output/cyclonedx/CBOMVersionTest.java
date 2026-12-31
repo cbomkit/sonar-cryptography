@@ -38,6 +38,7 @@ import com.ibm.mapper.model.Certificate;
 import com.ibm.mapper.model.CipherSuite;
 import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.model.EllipticCurveAlgorithm;
+import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.KeyWrap;
@@ -52,6 +53,7 @@ import com.ibm.mapper.model.algorithms.ANSIX931;
 import com.ibm.mapper.model.algorithms.ANSIX942;
 import com.ibm.mapper.model.algorithms.ANSIX963;
 import com.ibm.mapper.model.algorithms.ClassicMcEliece;
+import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.ECDSA;
 import com.ibm.mapper.model.algorithms.Ed25519;
 import com.ibm.mapper.model.algorithms.Ed448;
@@ -63,12 +65,14 @@ import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.algorithms.X448;
+import com.ibm.mapper.model.algorithms.ies.ECIES;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
 import com.ibm.mapper.model.curves.Secp256k1;
 import com.ibm.mapper.model.curves.Secp256r1;
 import com.ibm.mapper.model.curves.Sect163k1;
 import com.ibm.mapper.model.curves.Sect571r1;
 import com.ibm.mapper.model.functionality.Encrypt;
+import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.model.functionality.Sign;
 import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.model.padding.OAEP;
@@ -173,6 +177,58 @@ class CBOMVersionTest {
         assertPublicKeyAlgorithm(report, key, "ElGamal-2048", "pke");
         assertThat(named(report, "ElGamal-2048").at("/cryptoProperties/oid").asText())
                 .isEqualTo("1.3.14.7.2.1.1");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void ecKeyWithoutKnownUseHasAnUnknownPrimitive(Version version) throws Exception {
+        final Algorithm p256 =
+                new JcaCurveMapper().parse("1.2.840.10045.3.1.7", LOCATION).orElseThrow();
+        p256.put(new KeyGeneration(LOCATION));
+        final PublicKey key = new PublicKey(LOCATION, "DER", p256);
+        final Algorithm generic =
+                (Algorithm) new JcaAlgorithmMapper().parse("EC", LOCATION).orElseThrow();
+        final CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(
+                                List.of(
+                                        key,
+                                        generic,
+                                        new ECDSA(new Secp256r1(LOCATION), LOCATION),
+                                        new ECDH(new Secp256r1(LOCATION)),
+                                        new ECIES(LOCATION)));
+
+        final JsonNode report = save(output, version);
+        assertPublicKeyAlgorithm(report, key, "EC-secp256r1", "unknown");
+        assertThat(named(report, "EC-secp256r1").at("/cryptoProperties/oid").asText())
+                .isEqualTo("1.2.840.10045.2.1");
+        final JsonNode ec = algorithm(report, "EC-secp256r1");
+        assertThat(ec.required("curve").asText()).isEqualTo("secp256r1");
+        assertThat(ec.required("cryptoFunctions")).extracting(JsonNode::asText).contains("keygen");
+        if (version == Version.VERSION_17) {
+            assertThat(ec.required("ellipticCurve").asText()).isEqualTo("nist/P-256");
+        }
+        assertThat(algorithm(report, "EC").required("primitive").asText()).isEqualTo("unknown");
+        assertThat(algorithm(report, "ECDSA-secp256r1").required("primitive").asText())
+                .isEqualTo("signature");
+        assertThat(algorithm(report, "ECDH-secp256r1").required("primitive").asText())
+                .isEqualTo("key-agree");
+        assertThat(algorithm(report, "ECIES").required("primitive").asText()).isEqualTo("pke");
+    }
+
+    @Test
+    void ecKeyThatEncryptsKeepsItsPrimitiveInAnyOrder() throws Exception {
+        final EllipticCurveAlgorithm generated = new EllipticCurveAlgorithm(LOCATION);
+        generated.put(new KeyGeneration(LOCATION));
+        final EllipticCurveAlgorithm encrypts = new EllipticCurveAlgorithm(LOCATION);
+        encrypts.put(new Encrypt(LOCATION));
+        for (List<INode> nodes :
+                List.<List<INode>>of(List.of(generated, encrypts), List.of(encrypts, generated))) {
+            final JsonNode report = save(factory17().createOutputFormat(nodes), Version.VERSION_17);
+            assertThat(algorithm(report, "EC").path("primitive").asText()).isEqualTo("pke");
+        }
     }
 
     @ParameterizedTest

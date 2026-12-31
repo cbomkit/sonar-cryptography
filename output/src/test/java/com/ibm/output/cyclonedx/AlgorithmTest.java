@@ -397,7 +397,7 @@ class AlgorithmTest extends TestBase {
 
                     final AlgorithmProperties algorithmProperties =
                             component.getCryptoProperties().getAlgorithmProperties();
-                    assertThat(algorithmProperties.getPrimitive()).isEqualTo(Primitive.PKE);
+                    assertThat(algorithmProperties.getPrimitive()).isEqualTo(Primitive.UNKNOWN);
                     assertThat(algorithmProperties.getCurve()).isEqualTo("secp256r1");
                 });
     }
