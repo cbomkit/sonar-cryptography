@@ -28,7 +28,6 @@ import com.ibm.engine.rule.RuleSets;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
 import com.ibm.engine.rule.version.LibraryVersions;
 import java.util.List;
-import java.util.Map;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
@@ -107,7 +106,7 @@ public final class PythonHashlib extends DetectionRuleSet<Tree> {
                     .forMethods("new")
                     .withNamedMethodParameter("name", "str")
                     .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
-                    .buildForContext(new DigestContext(Map.of("kind", HASHLIB)))
+                    .buildForContext(new DigestContext())
                     .withoutDependingDetectionRules();
 
     private static final IDetectionRule<Tree> SHA3_224 =

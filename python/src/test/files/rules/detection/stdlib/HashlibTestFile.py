@@ -11,6 +11,7 @@ sha256(b"x").digest()  # Noncompliant {{(MessageDigest) SHA-256}}
 hashlib.new("md5", b"x")  # Noncompliant {{(MessageDigest) MD5}}
 hashes.new(name="sha512")  # Noncompliant {{(MessageDigest) SHA-512}}
 hashlib.new("SHA-384")  # Noncompliant {{(MessageDigest) SHA-384}}
+hashlib.new("shake_256")  # Noncompliant {{(ExtendableOutputFunction) SHAKE256}}
 hashlib.sha3_256()  # Noncompliant {{(MessageDigest) SHA3-256}}
 hashlib.shake_128(b"x")  # Noncompliant {{(ExtendableOutputFunction) SHAKE128}}
 hashlib.blake2b()  # Noncompliant {{(MessageDigest) BLAKE2b}}
@@ -25,6 +26,8 @@ hashlib.shake_256()  # Noncompliant {{(ExtendableOutputFunction) SHAKE256}}
 
 md5(b"x")
 hashlib.new("unknown")
+hashlib.new("TupleHash128")
+hashlib.new("256")
 hashlib.new(b"md5")
 
 def unresolved(other, algorithm):

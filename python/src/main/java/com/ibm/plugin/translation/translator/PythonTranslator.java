@@ -36,7 +36,6 @@ import com.ibm.mapper.ITranslator;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.utils.DetectionLocation;
 import com.ibm.plugin.translation.translator.contexts.PycaCipherContextTranslator;
-import com.ibm.plugin.translation.translator.contexts.PycaDigestContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.PycaKeyAgreementContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.PycaKeyContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.PycaKeyDerivationContextTranslator;
@@ -46,6 +45,7 @@ import com.ibm.plugin.translation.translator.contexts.PycaPublicKeyContextTransl
 import com.ibm.plugin.translation.translator.contexts.PycaRandomContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.PycaSecretKeyContextTranslator;
 import com.ibm.plugin.translation.translator.contexts.PycaSignatureContextTranslator;
+import com.ibm.plugin.translation.translator.contexts.PythonDigestContextTranslator;
 import java.util.List;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -106,10 +106,8 @@ public class PythonTranslator extends ITranslator<PythonCheck, Tree, Symbol, Pyt
             return pycaKeyContextTranslator.translate(
                     value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(DigestContext.class)) {
-            final PycaDigestContextTranslator pycaDigestContextTranslator =
-                    new PycaDigestContextTranslator();
-            return pycaDigestContextTranslator.translate(
-                    value, detectionValueContext, detectionLocation);
+            return new PythonDigestContextTranslator()
+                    .translate(value, detectionValueContext, detectionLocation);
         } else if (detectionValueContext.is(SignatureContext.class)) {
             final PycaSignatureContextTranslator pycaSignatureContextTranslator =
                     new PycaSignatureContextTranslator();

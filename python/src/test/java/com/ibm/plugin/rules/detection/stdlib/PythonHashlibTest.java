@@ -52,6 +52,7 @@ class PythonHashlibTest extends TestBase {
                         "MD5",
                         "SHA-512",
                         "SHA-384",
+                        "SHAKE256",
                         "SHA3-256",
                         "SHAKE128",
                         "BLAKE2b",
@@ -71,6 +72,7 @@ class PythonHashlibTest extends TestBase {
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
         for (INode node : nodes) {
+            assertThat(node.getLibrary()).contains("python");
             assertThat(node.hasChildOfType(Digest.class)).isPresent();
             assertThat(((ILocatedNode) node).getDetectionContext().libraryRangeIfAny()).isEmpty();
             found.add(node.asString());
