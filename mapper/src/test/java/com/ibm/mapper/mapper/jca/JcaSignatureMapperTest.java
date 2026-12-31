@@ -80,6 +80,17 @@ class JcaSignatureMapperTest {
         assertThat(new JcaSignatureMapper().parse(name, LOCATION)).isEmpty();
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "RIPEMD160withRSA, RIPEMD-160",
+        "SHA512(256)withRSA, SHA-512/256",
+        "SHAKE256withECDSA, SHAKE256"
+    })
+    void mapsTheDigestOfBouncyCastleSignatures(String name, String digest) {
+        final Signature signature = new JcaSignatureMapper().parse(name, LOCATION).orElseThrow();
+        assertThat(signature.getChildren().values()).extracting(INode::asString).contains(digest);
+    }
+
     @Test
     void SHA384withDSA() {
         DetectionLocation testDetectionLocation =
