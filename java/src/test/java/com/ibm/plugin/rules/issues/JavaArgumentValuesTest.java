@@ -23,6 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.engine.detection.DetectionStore;
 import com.ibm.mapper.model.INode;
+import com.ibm.mapper.model.InitializationVectorLength;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.TestBase;
@@ -54,6 +55,43 @@ class JavaArgumentValuesTest extends TestBase {
         assertThat(algorithms)
                 .containsExactlyInAnyOrder(
                         "RSA", "RSA-3072", "AES-128", "AES-256", "AES-192", "AES");
+    }
+
+    @Test
+    void omitsUnprovenLengthsEvenWhenAnEarlierArraySizeIsKnown() {
+        // All five calls should contribute to a single unsized AES component.
+        assertThat(scan("AmbiguousArraySizeTestFile.java")).containsExactly("AES");
+
+        // Check each finding before duplicate components are merged.
+        assertThat(findings)
+                .hasSize(5)
+                .allSatisfy(node -> assertThat(node.hasChildOfType(KeyLength.class)).isEmpty());
+    }
+
+    @Test
+    void keepsTheArraySizeReachingEachRead() {
+        // The same algorithm can have several known key sizes in the output.
+        assertThat(scan("ReachingArraySizeTestFile.java"))
+                .containsExactlyInAnyOrder("AES-128", "AES-192", "AES-256");
+
+        // An alias keeps the length at the time of the copy.
+        assertThat(findings)
+                .extracting(node ->
+                        node.hasChildOfType(KeyLength.class).map(INode::asString).orElse(null))
+                .containsExactly("128", "192", "128", "256", "256", "192", "128", "256");
+    }
+
+    @Test
+    void resolvesArrayLengthAndStringBytesFromTheCaller() {
+        // The caller supplies both the string used as a key and the IV array.
+        assertThat(scan("CallerArrayLengthTestFile.java"))
+                .containsExactlyInAnyOrder("AES-GCM", "AES-128");
+
+        // The caller hook publishes the IV length separately from the cipher.
+        assertThat(findings)
+                .filteredOn(InitializationVectorLength.class::isInstance)
+                .extracting(INode::asString)
+                .containsExactly("96");
     }
 
     @Test
