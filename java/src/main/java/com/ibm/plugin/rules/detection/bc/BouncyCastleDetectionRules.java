@@ -51,6 +51,7 @@ import com.ibm.plugin.rules.detection.bc.other.BcIESEngine;
 import com.ibm.plugin.rules.detection.bc.other.BcSM2Engine;
 import com.ibm.plugin.rules.detection.bc.passwordhash.BcPasswordHash;
 import com.ibm.plugin.rules.detection.bc.pbe.BcPBEParametersGenerator;
+import com.ibm.plugin.rules.detection.bc.signer.BcEdDSA;
 import com.ibm.plugin.rules.detection.bc.signer.BcSigner;
 import com.ibm.plugin.rules.detection.bc.streamcipher.BcStreamCipherEngine;
 import com.ibm.plugin.rules.detection.bc.wrapper.BcWrapperEngine;
@@ -108,6 +109,7 @@ public final class BouncyCastleDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(BcDSA.class).stream(),
                         // Signer
                         RuleSets.rulesOf(BcSigner.class).stream(),
+                        RuleSets.rulesOf(BcEdDSA.class).stream(),
                         RuleSets.rulesOf(BcMessageSigner.class).stream(),
                         // Asymmetric Key Pair Generators
                         RuleSets.rulesOf(BcAsymmetricCipherKeyPairGenerators.class).stream(),
