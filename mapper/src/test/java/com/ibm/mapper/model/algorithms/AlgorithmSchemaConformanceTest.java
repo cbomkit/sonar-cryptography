@@ -26,6 +26,7 @@ import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.ParameterSetIdentifier;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
 import com.ibm.mapper.model.algorithms.ascon.AsconHash;
@@ -202,9 +203,16 @@ class AlgorithmSchemaConformanceTest {
         RSA rsaSig = new RSA(Signature.class, TEST);
         rsaSig.put(new SHA2(256, TEST));
         assertConforms("RSA-PKCS1-1.5[-{digestAlgorithm}][-{keyLength}]", rsaSig);
-        assertConforms(
-                "RSA-PSS[-{hashAlgorithm}][-{maskGenAlgorithm}][-{saltLength}][-{keyLength}]",
-                new RSAssaPSS(TEST));
+
+        final String pssPattern =
+                "RSA-PSS[-{hashAlgorithm}][-{maskGenAlgorithm}][-{saltLength}][-{keyLength}]";
+        RSAssaPSS pss = new RSAssaPSS(TEST);
+        assertConforms(pssPattern, pss);
+        pss.put(new SHA2(256, TEST));
+        pss.put(new MGF1(new SHA2(384, TEST)));
+        pss.put(new SaltLength(256, TEST));
+        pss.put(new KeyLength(3072, TEST));
+        assertConforms(pssPattern, pss);
 
         DSA dsa = new DSA(TEST);
         dsa.put(new KeyLength(2048, TEST));

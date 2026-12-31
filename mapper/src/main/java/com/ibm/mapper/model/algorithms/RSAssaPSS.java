@@ -20,8 +20,14 @@
 package com.ibm.mapper.model.algorithms;
 
 import com.ibm.mapper.model.Algorithm;
+import com.ibm.mapper.model.ExtendableOutputFunction;
+import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.MaskGenerationFunction;
+import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.ProbabilisticSignatureScheme;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.utils.DetectionLocation;
+import java.util.Optional;
 import javax.annotation.Nonnull;
 
 /**
@@ -45,9 +51,28 @@ import javax.annotation.Nonnull;
 public final class RSAssaPSS extends Algorithm implements ProbabilisticSignatureScheme {
     public static final String OID = "1.2.840.113549.1.1.10";
 
+    /** Only a direct child supplies the signature hash. MGF1 can have its own digest. */
+    @Override
+    public @Nonnull Optional<MessageDigest> getDigest() {
+        // Source scanners can put an unrecognized algorithm under the digest kind.
+        return hasChildOfType(MessageDigest.class)
+                .or(() -> hasChildOfType(ExtendableOutputFunction.class))
+                .filter(MessageDigest.class::isInstance)
+                .map(MessageDigest.class::cast);
+    }
+
+    /** {@code RSA-PSS[-{hashAlgorithm}][-{maskGenAlgorithm}][-{saltLength}][-{keyLength}]} */
     @Override
     public @Nonnull String asString() {
-        return composeName(true, false, false);
+        // Append known parameters in CycloneDX registry order.
+        final StringBuilder name = new StringBuilder(getName());
+        getDigest().ifPresent(hash -> name.append("-").append(hash.asString()));
+        hasChildOfType(MaskGenerationFunction.class)
+                .ifPresent(mask -> name.append("-").append(mask.asString()));
+        hasChildOfType(SaltLength.class)
+                .ifPresent(salt -> name.append("-").append(salt.asString()));
+        hasChildOfType(KeyLength.class).ifPresent(bits -> name.append("-").append(bits.asString()));
+        return name.toString();
     }
 
     public RSAssaPSS(@Nonnull DetectionLocation detectionLocation) {

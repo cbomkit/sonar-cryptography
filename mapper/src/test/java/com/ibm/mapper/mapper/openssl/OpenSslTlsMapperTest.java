@@ -67,7 +67,7 @@ class OpenSslTlsMapperTest {
                 .containsExactly("0xC0", "0x2C");
         assertThat(first.getAssetCollection().orElseThrow().getCollection())
                 .extracting(INode::asString)
-                .contains("ECDH", "AES-256-GCM", "ECDSA-SHA-384");
+                .containsExactly("ECDH", "AES-256-GCM", "ECDSA", "SHA-384");
     }
 
     @Test

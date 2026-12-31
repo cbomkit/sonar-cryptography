@@ -21,27 +21,23 @@ package com.ibm.output.cyclonedx;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.mapper.ssl.CipherSuiteMapper;
 import com.ibm.mapper.model.CipherSuite;
-import com.ibm.mapper.model.Identifier;
-import com.ibm.mapper.model.KeyAgreement;
 import com.ibm.mapper.model.NamedGroup;
-import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.Protocol;
 import com.ibm.mapper.model.Version;
 import com.ibm.mapper.model.algorithms.AES;
-import com.ibm.mapper.model.algorithms.DH;
 import com.ibm.mapper.model.algorithms.DSA;
 import com.ibm.mapper.model.algorithms.ECDH;
 import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.algorithms.RSA;
-import com.ibm.mapper.model.algorithms.SHA2;
 import com.ibm.mapper.model.algorithms.X25519;
 import com.ibm.mapper.model.collections.AssetCollection;
 import com.ibm.mapper.model.collections.CipherSuiteCollection;
-import com.ibm.mapper.model.collections.IdentifierCollection;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.GCM;
 import com.ibm.mapper.model.protocol.IPSec;
+import com.ibm.mapper.model.protocol.SSL;
 import com.ibm.mapper.model.protocol.TLS;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
@@ -144,31 +140,38 @@ class ProtocolTest extends TestBase {
     }
 
     @Test
+    void ssl3RetainsItsVersionWithoutClaimingTls() {
+        assertsNode(
+                () -> new SSL(new Version("3.0", detectionLocation)),
+                bom -> {
+                    assertThat(bom.getComponents())
+                            .singleElement()
+                            .satisfies(component -> {
+                                assertThat(component.getName()).isEqualTo("SSLv3");
+                                ProtocolProperties protocol =
+                                        component.getCryptoProperties().getProtocolProperties();
+                                assertThat(protocol.getType()).isEqualTo(ProtocolType.OTHER);
+                                assertThat(protocol.getVersion()).isEqualTo("3.0");
+                            });
+                });
+    }
+
+    private CipherSuite dsaSuite() {
+        return (CipherSuite)
+                new CipherSuiteMapper()
+                        .parse("TLS_DHE_DSS_WITH_AES_256_CBC_SHA256", detectionLocation)
+                        .orElseThrow();
+    }
+
+    @Test
     void cipherSuite() {
         this.assertsNode(
-                () -> {
-                    final CipherSuite cipherSuite =
-                            new CipherSuite(
-                                    "TLS_DHE_DSS_WITH_AES_256_CBC_SHA256", detectionLocation);
-                    final DH dh = new DH(KeyAgreement.class, detectionLocation);
-                    final AES aes = new AES(256, new CBC(detectionLocation), detectionLocation);
-                    final DSA dsa = new DSA(new SHA2(256, detectionLocation));
-                    dsa.put(new Oid("2.16.840.1.101.3.4.3.2", detectionLocation));
-                    final AssetCollection assetCollection =
-                            new AssetCollection(List.of(dh, aes, dsa));
-                    final IdentifierCollection identifierCollection =
-                            new IdentifierCollection(
-                                    List.of(
-                                            new Identifier("0x00", detectionLocation),
-                                            new Identifier("0x6A", detectionLocation)));
-                    cipherSuite.put(assetCollection);
-                    cipherSuite.put(identifierCollection);
-                    return cipherSuite;
-                },
+                this::dsaSuite,
                 bom -> {
-                    assertThat(bom.getComponents()).hasSize(5);
+                    assertThat(bom.getComponents()).hasSize(6);
                     assertThat(bom.getComponents().stream().map(Component::getName))
-                            .contains("DSA-SHA-256", "SHA-256", "AES-256-CBC", "TLS", "FFDH");
+                            .contains(
+                                    "DSA", "HMAC-SHA-256", "SHA-256", "AES-256-CBC", "TLS", "FFDH");
 
                     for (Component component : bom.getComponents()) {
                         asserts(component.getEvidence());
@@ -180,9 +183,10 @@ class ProtocolTest extends TestBase {
                             final AlgorithmProperties algorithmProperties =
                                     cryptoProperties.getAlgorithmProperties();
                             if (algorithmProperties.getPrimitive().equals(Primitive.SIGNATURE)) {
-                                assertThat(component.getName()).isEqualTo("DSA-SHA-256");
-                                assertThat(cryptoProperties.getOid())
-                                        .isEqualTo("2.16.840.1.101.3.4.3.2");
+                                assertThat(component.getName()).isEqualTo("DSA");
+                                assertThat(cryptoProperties.getOid()).isEqualTo(DSA.OID);
+                            } else if (algorithmProperties.getPrimitive().equals(Primitive.MAC)) {
+                                assertThat(component.getName()).isEqualTo("HMAC-SHA-256");
                             } else if (algorithmProperties.getPrimitive().equals(Primitive.HASH)) {
                                 assertThat(component.getName()).isEqualTo("SHA-256");
                                 assertThat(algorithmProperties.getParameterSetIdentifier())
@@ -217,7 +221,7 @@ class ProtocolTest extends TestBase {
                             assertThat(cipherSuite.getName())
                                     .isEqualTo("TLS_DHE_DSS_WITH_AES_256_CBC_SHA256");
 
-                            assertThat(cipherSuite.getAlgorithms()).hasSize(3);
+                            assertThat(cipherSuite.getAlgorithms()).hasSize(4);
                             assertThat(cipherSuite.getIdentifiers()).contains("0x00", "0x6A");
                         }
                     }
@@ -228,32 +232,20 @@ class ProtocolTest extends TestBase {
     void protocolWithCipherSuite() {
         this.assertsNode(
                 () -> {
-                    final TLS tls = new TLS(new Version("1.3", detectionLocation));
-
-                    final CipherSuite cipherSuite =
-                            new CipherSuite(
-                                    "TLS_DHE_DSS_WITH_AES_256_CBC_SHA256", detectionLocation);
-                    final DH dh = new DH(KeyAgreement.class, detectionLocation);
-                    final AES aes = new AES(256, new CBC(detectionLocation), detectionLocation);
-                    final DSA dsa = new DSA(new SHA2(256, detectionLocation));
-                    dsa.put(new Oid("2.16.840.1.101.3.4.3.2", detectionLocation));
-                    final AssetCollection assetCollection =
-                            new AssetCollection(List.of(dh, aes, dsa));
-                    final IdentifierCollection identifierCollection =
-                            new IdentifierCollection(
-                                    List.of(
-                                            new Identifier("0x00", detectionLocation),
-                                            new Identifier("0x6A", detectionLocation)));
-                    cipherSuite.put(assetCollection);
-                    cipherSuite.put(identifierCollection);
-
-                    tls.put(new CipherSuiteCollection(List.of(cipherSuite)));
+                    final TLS tls = new TLS(new Version("1.2", detectionLocation));
+                    tls.put(new CipherSuiteCollection(List.of(dsaSuite())));
                     return tls;
                 },
                 bom -> {
-                    assertThat(bom.getComponents()).hasSize(5);
+                    assertThat(bom.getComponents()).hasSize(6);
                     assertThat(bom.getComponents().stream().map(Component::getName))
-                            .contains("DSA-SHA-256", "SHA-256", "AES-256-CBC", "TLSv1.3", "FFDH");
+                            .contains(
+                                    "DSA",
+                                    "HMAC-SHA-256",
+                                    "SHA-256",
+                                    "AES-256-CBC",
+                                    "TLSv1.2",
+                                    "FFDH");
 
                     for (Component component : bom.getComponents()) {
                         asserts(component.getEvidence());
@@ -265,9 +257,10 @@ class ProtocolTest extends TestBase {
                             final AlgorithmProperties algorithmProperties =
                                     cryptoProperties.getAlgorithmProperties();
                             if (algorithmProperties.getPrimitive().equals(Primitive.SIGNATURE)) {
-                                assertThat(component.getName()).isEqualTo("DSA-SHA-256");
-                                assertThat(cryptoProperties.getOid())
-                                        .isEqualTo("2.16.840.1.101.3.4.3.2");
+                                assertThat(component.getName()).isEqualTo("DSA");
+                                assertThat(cryptoProperties.getOid()).isEqualTo(DSA.OID);
+                            } else if (algorithmProperties.getPrimitive().equals(Primitive.MAC)) {
+                                assertThat(component.getName()).isEqualTo("HMAC-SHA-256");
                             } else if (algorithmProperties.getPrimitive().equals(Primitive.HASH)) {
                                 assertThat(component.getName()).isEqualTo("SHA-256");
                                 assertThat(algorithmProperties.getParameterSetIdentifier())
@@ -293,18 +286,18 @@ class ProtocolTest extends TestBase {
                             final ProtocolProperties protocolProperties =
                                     cryptoProperties.getProtocolProperties();
                             assertThat(protocolProperties.getType()).isEqualTo(ProtocolType.TLS);
-                            assertThat(protocolProperties.getVersion()).isEqualTo("1.3");
+                            assertThat(protocolProperties.getVersion()).isEqualTo("1.2");
                             assertThat(protocolProperties.getCipherSuites()).isNotNull();
                             assertThat(protocolProperties.getCipherSuites()).hasSize(1);
                             assertThat(protocolProperties.getCryptoRefArray()).isNotNull();
-                            assertThat(protocolProperties.getCryptoRefArray()).hasSize(3);
+                            assertThat(protocolProperties.getCryptoRefArray()).hasSize(4);
 
                             final org.cyclonedx.model.component.crypto.CipherSuite cipherSuite =
                                     protocolProperties.getCipherSuites().get(0);
                             assertThat(cipherSuite.getName())
                                     .isEqualTo("TLS_DHE_DSS_WITH_AES_256_CBC_SHA256");
 
-                            assertThat(cipherSuite.getAlgorithms()).hasSize(3);
+                            assertThat(cipherSuite.getAlgorithms()).hasSize(4);
                             assertThat(cipherSuite.getIdentifiers()).contains("0x00", "0x6A");
                         }
                     }

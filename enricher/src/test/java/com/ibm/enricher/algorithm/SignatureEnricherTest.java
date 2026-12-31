@@ -22,6 +22,7 @@ package com.ibm.enricher.algorithm;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.ibm.enricher.TestBase;
+import com.ibm.mapper.mapper.asn1.Asn1SignatureMapper;
 import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.MessageDigest;
@@ -42,6 +43,8 @@ import com.ibm.mapper.model.algorithms.shake.SHAKE;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class SignatureEnricherTest extends TestBase {
 
@@ -111,6 +114,18 @@ class SignatureEnricherTest extends TestBase {
         assertThat(mldsa.hasChildOfType(Oid.class)).isPresent();
         assertThat(mldsa.hasChildOfType(Oid.class).get().asString())
                 .isEqualTo("2.16.840.1.101.3.4.3.32");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1.2.840.113549.1.1.15", "1.2.840.113549.1.1.16"})
+    void preservesTheRsaOidForEachTruncatedSha512Variant(String oid) {
+        // RFC 8017 assigns separate signature identifiers to SHA-512/224 and SHA-512/256.
+        var signature =
+                new Asn1SignatureMapper()
+                        .parse(oid, new DetectionLocation("certificate.pem"))
+                        .orElseThrow();
+        var enriched = new SignatureEnricher().enrich(signature);
+        assertThat(enriched.hasChildOfType(Oid.class)).map(INode::asString).contains(oid);
     }
 
     @Test

@@ -21,11 +21,15 @@ package com.ibm.mapper.model.algorithms;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.KeyWrap;
 import com.ibm.mapper.model.Mac;
+import com.ibm.mapper.model.MaskGenerationFunction;
+import com.ibm.mapper.model.MessageDigest;
 import com.ibm.mapper.model.Mode;
 import com.ibm.mapper.model.Padding;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ascon.Ascon128;
 import com.ibm.mapper.model.algorithms.ascon.AsconHash;
@@ -203,12 +207,35 @@ class AlgorithmNameCompositionTest {
     }
 
     @Test
-    void rsaSsaPssAppendsOnlyTheKnownKeyLength() {
+    void rsaPssNamesTheCurrentChildrenInRegistryOrder() {
+        // Add parameters in reverse order. The mask digest is independent of the signing hash.
         RSAssaPSS pss = new RSAssaPSS(TEST);
-        pss.put(new SHA2(256, TEST));
         assertThat(pss.asString()).isEqualTo("RSA-PSS");
         pss.put(new KeyLength(3072, TEST));
         assertThat(pss.asString()).isEqualTo("RSA-PSS-3072");
+        pss.put(new SaltLength(256, TEST));
+        pss.put(new MGF1(new SHA2(512, TEST)));
+        assertThat(pss.asString()).isEqualTo("RSA-PSS-MGF1-256-3072");
+        assertThat(pss.getDigest()).isEmpty();
+        pss.put(new SHA2(256, TEST));
+        assertThat(pss.asString()).isEqualTo("RSA-PSS-SHA-256-MGF1-256-3072");
+        assertThat(pss.getName()).isEqualTo("RSA-PSS");
+
+        // Editing a copy must update only its name, including an explicit zero salt length.
+        var copy = pss.deepCopy();
+        copy.removeChildOfType(MaskGenerationFunction.class);
+        copy.put(new SaltLength(0, TEST));
+        copy.put(new SHA2(384, TEST));
+        assertThat(copy.asString()).isEqualTo("RSA-PSS-SHA-384-0-3072");
+        assertThat(pss.asString()).isEqualTo("RSA-PSS-SHA-256-MGF1-256-3072");
+    }
+
+    @Test
+    void rsaPssOmitsAnUnrecognizedSourceDigest() {
+        RSAssaPSS pss = new RSAssaPSS(TEST);
+        pss.put(new Algorithm("UnknownDigest", MessageDigest.class, TEST));
+        assertThat(pss.getDigest()).isEmpty();
+        assertThat(pss.asString()).isEqualTo("RSA-PSS");
     }
 
     @Test
