@@ -56,7 +56,7 @@ public class JcaAlgorithmMapper implements IMapper {
     @Override
     public Optional<? extends INode> parse(
             @Nullable final String str, @Nonnull DetectionLocation detectionLocation) {
-        if (str == null) {
+        if (str == null || str.isBlank()) {
             return Optional.empty();
         }
 

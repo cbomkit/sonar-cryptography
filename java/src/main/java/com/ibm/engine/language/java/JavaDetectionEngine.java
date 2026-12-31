@@ -305,6 +305,30 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             @Nonnull Tree expression,
             @Nullable IValueFactory<Tree> valueFactory) {
         if (expression instanceof ExpressionTree expressionTree) {
+            // Trace byte arrays before the generic resolver can follow unrelated receivers.
+            ExpressionTree array =
+                    valueFactory instanceof SizeFactory<?>
+                            ? JavaArgumentTrace.byteArrayForSize(expressionTree)
+                            : null;
+            if (array != null) {
+                ExpressionTree source = JavaArgumentTrace.byteArraySizeSource(array);
+                if (source == null || source.symbolType().is("byte[]")) {
+                    return List.of();
+                }
+
+                // A mutable dimension's initializer may already be obsolete at allocation time.
+                if (!source.symbolType().is("java.lang.String")) {
+                    return JavaTreeUtils.constantValue(source)
+                            .filter(Integer.class::isInstance)
+                            .filter(clazz::isInstance)
+                            .map(n -> List.of(new ResolvedValue<>(clazz.cast(n), (Tree) source)))
+                            .orElseGet(List::of);
+                }
+
+                // String.getBytes uses the existing string value resolution.
+                expressionTree = source;
+            }
+
             return resolveValues(
                     clazz, expressionTree, valueFactory, new LinkedList<>(), new HashSet<>());
         }
@@ -337,8 +361,8 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                     }
                 }
             } else {
-                // try to convert member selection call to string.
-                if (!selections.isEmpty()) {
+                // A symbolic name can identify an algorithm but cannot supply a length.
+                if (!(valueFactory instanceof SizeFactory<?>) && !selections.isEmpty()) {
                     Tree firstSelection = selections.getLast();
                     if (firstSelection.is(Tree.Kind.MEMBER_SELECT)) {
                         MemberSelectExpressionTree memberSelectExpressionTree =
@@ -355,6 +379,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             if (value.isEmpty()) {
                 MemberSelectExpressionTree memberSelectExpressionTree =
                         (MemberSelectExpressionTree) tree;
+                // A constructor's argument does not establish the value of an instance field.
+                if (valueFactory instanceof SizeFactory<?>
+                        && isInstanceField(memberSelectExpressionTree)) {
+                    return List.of();
+                }
+
                 if (isStaticFieldInSource(memberSelectExpressionTree.identifier())
                         && !isReceiver(memberSelectExpressionTree)) {
                     // Like an unqualified use, a field declared here resolves to its value.
@@ -471,7 +501,7 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         try {
             VariableTree variableTree = (VariableTree) symbol.declaration();
             if (variableTree == null) {
-                return resolveImportedConstant(clazz, identifierTree, selections);
+                return resolveImportedConstant(clazz, identifierTree, selections, valueFactory);
             }
             LinkedList<ResolvedValue<O, Tree>> result = new LinkedList<>();
 
@@ -510,6 +540,14 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
         }
     }
 
+    private static boolean isInstanceField(MemberSelectExpressionTree select) {
+        Symbol field = select.identifier().symbol();
+        return field.isVariableSymbol()
+                && !field.isStatic()
+                && !select.expression().symbolType().isArray()
+                && !select.expression().symbolType().symbol().isEnum();
+    }
+
     /**
      * A statically imported constant, such as {@code ES256} after {@code import static
      * com.nimbusds.jose.JWSAlgorithm.ES256}, resolves as its qualified form {@code
@@ -520,13 +558,16 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
     private <O> List<ResolvedValue<O, Tree>> resolveImportedConstant(
             @Nonnull Class<O> clazz,
             @Nonnull IdentifierTree identifierTree,
-            @Nonnull LinkedList<Tree> selections) {
+            @Nonnull LinkedList<Tree> selections,
+            @Nullable IValueFactory<Tree> valueFactory) {
         final Symbol symbol = identifierTree.symbol();
         if (!selections.isEmpty() || !symbol.isStatic() || symbol.isEnum()) {
             return Collections.emptyList();
         }
         Optional<O> value = resolveConstant(clazz, identifierTree);
-        if (value.isEmpty() && clazz.isAssignableFrom(String.class)) {
+        if (value.isEmpty()
+                && !(valueFactory instanceof SizeFactory<?>)
+                && clazz.isAssignableFrom(String.class)) {
             value = Optional.of(clazz.cast(identifierTree.name()));
         }
         return value.map(v -> List.of(new ResolvedValue<>(v, (Tree) identifierTree)))
@@ -588,6 +629,30 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             if (methodTree == null) {
                 return;
             }
+
+            // An unresolved array can come from a caller or a helper's return value.
+            // Retrying the declaration here would revive an overwritten initializer.
+            boolean resolvingSize =
+                    parameter instanceof DetectableParameter<Tree> detectable
+                            && detectable.getiValueFactory() instanceof SizeFactory<?>;
+            ExpressionTree array =
+                    resolvingSize ? JavaArgumentTrace.byteArrayForSize(expressionTree) : null;
+            if (array != null) {
+                ExpressionTree source = JavaArgumentTrace.byteArraySizeSource(array);
+                if (source instanceof IdentifierTree input
+                        && input.symbol().declaration() instanceof VariableTree declaration
+                        && declaration.parent() == methodTree
+                        && (input.symbolType().is("byte[]")
+                                || input.symbolType().is("java.lang.String"))) {
+                    createAMethodHook(methodTree, input, parameter);
+                } else if (source instanceof MethodInvocationTree call
+                        && call.symbolType().is("byte[]")
+                        && call.methodSymbol().declaration() instanceof MethodTree helper) {
+                    createAMethodHook(helper, null, parameter);
+                }
+                return;
+            }
+
             // resolves the identifier tree related the expression 'parameterToResolveTree'
             Optional<Pair<IdentifierTree, LinkedList<ExpressionTree>>> possibleIdentifier =
                     getIdentifier(expressionTree);
@@ -596,6 +661,14 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             }
             IdentifierTree identifierTree = possibleIdentifier.get().getLeft();
             Tree declaration = identifierTree.symbol().declaration();
+
+            // A receiver does not tell us the value of an instance field.
+            if (resolvingSize
+                    && expressionTree instanceof MemberSelectExpressionTree
+                    && !identifierTree.symbol().isEnum()) {
+                return;
+            }
+
             // is variable
             if (identifierTree.symbol().isVariableSymbol() && declaration != null) {
                 VariableTree variableTree = (VariableTree) declaration;

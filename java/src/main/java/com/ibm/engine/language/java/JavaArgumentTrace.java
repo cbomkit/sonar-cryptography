@@ -23,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.AssignmentExpressionTree;
 import org.sonar.plugins.java.api.tree.ExpressionStatementTree;
@@ -30,6 +31,8 @@ import org.sonar.plugins.java.api.tree.ExpressionTree;
 import org.sonar.plugins.java.api.tree.IdentifierTree;
 import org.sonar.plugins.java.api.tree.MemberSelectExpressionTree;
 import org.sonar.plugins.java.api.tree.MethodInvocationTree;
+import org.sonar.plugins.java.api.tree.MethodTree;
+import org.sonar.plugins.java.api.tree.NewArrayTree;
 import org.sonar.plugins.java.api.tree.NewClassTree;
 import org.sonar.plugins.java.api.tree.ParenthesizedTree;
 import org.sonar.plugins.java.api.tree.Tree;
@@ -42,6 +45,98 @@ public final class JavaArgumentTrace {
     private static final int MAX_DEPTH = 64;
 
     private JavaArgumentTrace() {}
+
+    /** A size rule can take either the array itself or an explicit array.length. */
+    @Nullable static ExpressionTree byteArrayForSize(@Nonnull ExpressionTree argument) {
+        if (argument instanceof MemberSelectExpressionTree select
+                && select.identifier().name().equals("length")
+                && select.expression().symbolType().is("byte[]")) {
+            return select.expression();
+        }
+        return argument.symbolType().is("byte[]") ? argument : null;
+    }
+
+    /**
+     * Find what determines the byte count: a dimension, a string converted to bytes, or a parameter
+     * or helper call that can be resolved in another scope.
+     */
+    @Nullable static ExpressionTree byteArraySizeSource(@Nonnull ExpressionTree array) {
+        ExpressionTree current = array;
+        for (int depth = 0; depth < MAX_DEPTH; depth++) {
+            // Read each alias where it was copied, even if the same local appears again.
+            current = skipParenthesesAndCasts(current);
+            if (current instanceof MemberSelectExpressionTree field) {
+                current = field.identifier();
+            }
+            if (current instanceof IdentifierTree read) {
+                current = arrayValueAt(read);
+                if (current == null || current == read) {
+                    return current;
+                }
+                continue;
+            }
+
+            // Only a clone preserves its receiver's length. Other calls produce their own bytes.
+            if (current instanceof MethodInvocationTree call
+                    && call.methodSelect() instanceof MemberSelectExpressionTree select) {
+                ExpressionTree receiver = select.expression();
+                if (receiver.symbolType().is("byte[]")
+                        && select.identifier().name().equals("clone")) {
+                    current = receiver;
+                    continue;
+                }
+                if (receiver.symbolType().is("java.lang.String")
+                        && select.identifier().name().equals("getBytes")) {
+                    return receiver;
+                }
+            }
+
+            // Both allocations and copies may take their length from another array.
+            ExpressionTree length;
+            if (current instanceof NewArrayTree allocation && allocation.dimensions().size() == 1) {
+                length = allocation.dimensions().getFirst().expression();
+            } else if (current instanceof MethodInvocationTree call && isByteArrayCopy(call)) {
+                length = call.arguments().get(1);
+            } else {
+                return current;
+            }
+            if (length == null) {
+                return null;
+            }
+            current = byteArrayForSize(length);
+            if (current == null) {
+                return length;
+            }
+        }
+        return null;
+    }
+
+    @Nullable private static ExpressionTree arrayValueAt(IdentifierTree read) {
+        // Only a final field has a stable initializer outside this method.
+        Symbol symbol = read.symbol();
+        if (!(symbol.declaration() instanceof VariableTree declaration)
+                || !read.symbolType().is("byte[]")) {
+            return null;
+        }
+        if (!symbol.isLocalVariable()) {
+            return symbol.isFinal() ? declaration.initializer() : null;
+        }
+
+        // Preserve an incoming parameter for the caller hook unless it was reassigned.
+        if (isReassigned(symbol)) {
+            return JavaLocalAssignment.valueAt(read);
+        }
+        return declaration.parent() instanceof MethodTree ? read : declaration.initializer();
+    }
+
+    private static boolean isByteArrayCopy(MethodInvocationTree call) {
+        Symbol.TypeSymbol owner = call.methodSymbol().enclosingClass();
+        return owner != null
+                && owner.type().is("java.util.Arrays")
+                && "copyOf".equals(call.methodSymbol().name())
+                && call.arguments().size() == 2
+                && call.symbolType().is("byte[]");
+    }
 
     /** Follow each local alias at the point where its value was copied. */
     @Nonnull
