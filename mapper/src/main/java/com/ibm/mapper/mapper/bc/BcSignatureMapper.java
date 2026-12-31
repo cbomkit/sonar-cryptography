@@ -36,6 +36,8 @@ import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.RSA;
 import com.ibm.mapper.model.algorithms.RSAssaPSS;
 import com.ibm.mapper.model.algorithms.SM2;
+import com.ibm.mapper.model.functionality.Sign;
+import com.ibm.mapper.model.functionality.Verify;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Optional;
 import javax.annotation.Nonnull;
@@ -66,6 +68,15 @@ public class BcSignatureMapper implements IMapper {
             case "Ed25519ctxSigner", "Ed25519phSigner", "Ed25519Signer" ->
                     Optional.of(new Ed25519(detectionLocation));
             case "Ed448phSigner", "Ed448Signer" -> Optional.of(new Ed448(detectionLocation));
+            case "Ed25519.sign" ->
+                    Optional.of(with(new Ed25519(detectionLocation), new Sign(detectionLocation)));
+            case "Ed25519.verify" ->
+                    Optional.of(
+                            with(new Ed25519(detectionLocation), new Verify(detectionLocation)));
+            case "Ed448.sign" ->
+                    Optional.of(with(new Ed448(detectionLocation), new Sign(detectionLocation)));
+            case "Ed448.verify" ->
+                    Optional.of(with(new Ed448(detectionLocation), new Verify(detectionLocation)));
             case "ISO9796d2PSSSigner" ->
                     Optional.of(new ISO9796(ProbabilisticSignatureScheme.class, detectionLocation));
             case "ISO9796d2Signer" -> Optional.of(new ISO9796(detectionLocation));
@@ -85,5 +96,11 @@ public class BcSignatureMapper implements IMapper {
                 yield Optional.of(algorithm);
             }
         };
+    }
+
+    @Nonnull
+    private static INode with(@Nonnull INode algorithm, @Nonnull INode functionality) {
+        algorithm.put(functionality);
+        return algorithm;
     }
 }
