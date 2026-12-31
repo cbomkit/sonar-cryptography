@@ -61,6 +61,7 @@ import org.sonar.plugins.java.api.location.Range;
 import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.EnumConstantTree;
 import org.sonar.plugins.java.api.tree.MethodInvocationTree;
+import org.sonar.plugins.java.api.tree.MethodReferenceTree;
 import org.sonar.plugins.java.api.tree.NewClassTree;
 import org.sonar.plugins.java.api.tree.SyntaxToken;
 import org.sonar.plugins.java.api.tree.Tree;
@@ -214,6 +215,14 @@ public final class JavaTranslator
                             List.of(
                                     methodInvocationTree.methodSymbol().signature(),
                                     methodInvocationTree.methodSymbol().name());
+                    break;
+                case METHOD_REFERENCE:
+                    // Only constructor references are detected
+                    MethodReferenceTree reference = (MethodReferenceTree) location;
+                    keywords =
+                            reference.method().symbol() instanceof Symbol.MethodSymbol constructor
+                                    ? List.of(constructor.signature(), constructor.name())
+                                    : List.of();
                     break;
                 case ENUM_CONSTANT:
                     keywords =

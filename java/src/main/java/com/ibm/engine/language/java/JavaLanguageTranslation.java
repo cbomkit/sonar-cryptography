@@ -30,12 +30,14 @@ import java.util.Optional;
 import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.sonar.plugins.java.api.semantic.Symbol;
 import org.sonar.plugins.java.api.tree.Arguments;
 import org.sonar.plugins.java.api.tree.ClassTree;
 import org.sonar.plugins.java.api.tree.ExpressionTree;
 import org.sonar.plugins.java.api.tree.IdentifierTree;
 import org.sonar.plugins.java.api.tree.MemberSelectExpressionTree;
 import org.sonar.plugins.java.api.tree.MethodInvocationTree;
+import org.sonar.plugins.java.api.tree.MethodReferenceTree;
 import org.sonar.plugins.java.api.tree.NewClassTree;
 import org.sonar.plugins.java.api.tree.Tree;
 
@@ -51,7 +53,8 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
             @Nonnull MatchContext matchContext, @Nonnull Tree methodInvocation) {
         if (methodInvocation instanceof MethodInvocationTree methodInvocationTree) {
             return List.of(JavaTreeUtils.methodName(methodInvocationTree).name());
-        } else if (methodInvocation instanceof NewClassTree) {
+        } else if (methodInvocation instanceof NewClassTree
+                || JavaTreeUtils.isConstructorReference(methodInvocation)) {
             return CONSTRUCTOR_NAMES;
         }
         return List.of();
@@ -126,6 +129,15 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
                                 return tree.symbolType().is(string)
                                         || tree.symbolType().isSubtypeOf(string);
                             });
+        } else if (methodInvocation instanceof MethodReferenceTree reference
+                && JavaTreeUtils.isConstructorReference(reference)) {
+            return JavaTreeUtils.typeOf(reference.expression())
+                    .map(type ->
+                            string ->
+                                    type.is(string)
+                                            || !matchContext.isHookContext()
+                                                    && !matchContext.objectShouldMatchExactTypes()
+                                                    && type.isSubtypeOf(string));
         }
         return Optional.empty();
     }
@@ -158,6 +170,16 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
             arguments = methodInvocationTree.arguments();
         } else if (methodInvocation instanceof NewClassTree newClassTree) {
             arguments = newClassTree.arguments();
+        } else if (methodInvocation instanceof MethodReferenceTree reference
+                && JavaTreeUtils.isConstructorReference(reference)) {
+            if (reference.method().symbol() instanceof Symbol.MethodSymbol constructor
+                    && !constructor.isUnknown()) {
+                return constructor.parameterTypes().stream()
+                        .map(type -> (IType) string -> type.is(string) || type.isSubtypeOf(string))
+                        .toList();
+            }
+            // Which constructor is meant is unknown, so only a rule for any parameters may match.
+            return List.of(string -> false);
         } else {
             return Collections.emptyList();
         }
