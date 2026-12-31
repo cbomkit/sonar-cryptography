@@ -35,6 +35,13 @@ class JcaNamedParameterSpecConstantsTestFile {
         generator.initialize(NamedParameterSpec.ML_DSA_87);
     }
 
+    void reassigned() throws GeneralSecurityException {
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("ML-KEM"); // Noncompliant {{(Key) ML-KEM}}
+        NamedParameterSpec spec = NamedParameterSpec.ML_KEM_512;
+        spec = NamedParameterSpec.ML_KEM_768;
+        generator.initialize(spec);
+    }
+
     void staticImport() throws GeneralSecurityException {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("ML-KEM"); // Noncompliant {{(Key) ML-KEM}}
         generator.initialize(ML_KEM_1024);

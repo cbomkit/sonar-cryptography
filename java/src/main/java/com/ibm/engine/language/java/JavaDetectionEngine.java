@@ -1073,6 +1073,19 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
             if (parameter.is(DetectableParameter.class)) {
                 DetectableParameter<Tree> detectableParameter =
                         (DetectableParameter<Tree>) parameter;
+                if (detectableParameter.getiValueFactory() instanceof JavaNamedSpecFactory spec) {
+                    // An uncertain name is left out instead of searched for in the callers.
+                    spec.resolve(expression)
+                            .map(resolvedValue ->
+                                    new ValueDetection<>(
+                                            resolvedValue,
+                                            detectableParameter,
+                                            expressionTree,
+                                            expressionTree))
+                            .ifPresent(detectionStore::onReceivingNewDetection);
+                    index++;
+                    continue;
+                }
                 // try to resolve value in inner scope
                 List<ResolvedValue<Object, Tree>> resolvedValues =
                         resolveValuesInInnerScope(

@@ -51,6 +51,34 @@ class JcaNamedParameterSpecTest extends TestBase {
         verify("JcaNamedParameterSpecTestFile.java");
     }
 
+    @Test
+    void readsOnlyTheValueThatReachesTheCall() {
+        expectedAlgorithms =
+                List.of(
+                        "ML-DSA-87", // reassigned
+                        "ML-DSA-87", // reassignedWithRandom
+                        "ML-DSA-87", // reassignedAfterwards
+                        "ML-DSA", // reassignedInBranch
+                        "ML-DSA-87", // reassignedName
+                        "ML-DSA", // reassignedNameInBranch
+                        "ML-DSA", // appendedName
+                        "ML-DSA", // chosen
+                        "ML-KEM", // propertyWithFallback
+                        "ML-KEM", // propertyWithFallbackInVariable
+                        "ML-DSA-87", // alias
+                        "ML-DSA-65", // constantField
+                        "ML-DSA-65", // qualifiedConstantField
+                        "ML-DSA-65", // constantName
+                        "ML-DSA", // mutableField
+                        "ML-DSA", // reassignedInLoop
+                        "ML-DSA", // reassignedInTry
+                        "ML-DSA-87", // assignedOnce
+                        "ML-DSA", // mutableName
+                        "ML-DSA", // produced
+                        "ML-DSA"); // parameter
+        verify("JcaNamedParameterSpecValueTestFile.java");
+    }
+
     // SonarJava resolves the constants, added in JDK 24, against the JDK running the test.
     @Test
     @EnabledForJreRange(minVersion = 25)
@@ -63,6 +91,7 @@ class JcaNamedParameterSpecTest extends TestBase {
                         "ML-DSA-44",
                         "ML-DSA-65",
                         "ML-DSA-87",
+                        "ML-KEM-768",
                         "ML-KEM-1024");
         verify("JcaNamedParameterSpecConstantsTestFile.java");
     }

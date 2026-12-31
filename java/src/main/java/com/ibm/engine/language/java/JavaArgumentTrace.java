@@ -46,16 +46,18 @@ public final class JavaArgumentTrace {
     /** Follow each local alias at the point where its value was copied. */
     @Nonnull
     static Optional<NewClassTree> constructor(@Nonnull IdentifierTree read) {
-        ExpressionTree current = read;
+        return origin(read).filter(NewClassTree.class::isInstance).map(NewClassTree.class::cast);
+    }
+
+    /** Follow local aliases to the expression that produced the value, if only one can reach. */
+    @Nonnull
+    static Optional<ExpressionTree> origin(@Nonnull ExpressionTree argument) {
+        ExpressionTree current = argument;
         for (int depth = 0; depth < MAX_DEPTH; depth++) {
-            // A field or an unknown producer cannot establish a local construction.
             current = skipParenthesesAndCasts(current);
-            if (current instanceof NewClassTree constructor) {
-                return Optional.of(constructor);
-            }
             if (!(current instanceof IdentifierTree identifier)
                     || !identifier.symbol().isLocalVariable()) {
-                return Optional.empty();
+                return Optional.of(current);
             }
 
             // Avoid building a control-flow graph for the usual single initializer.

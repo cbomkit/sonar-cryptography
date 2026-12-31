@@ -19,6 +19,7 @@
  */
 package com.ibm.plugin.rules.detection.jca.keygenerator;
 
+import com.ibm.engine.language.java.JavaNamedSpecFactory;
 import com.ibm.engine.model.AlgorithmParameter;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.KeyContext;
@@ -81,14 +82,18 @@ public final class JcaKeyPairGeneratorInitialize extends DetectionRuleSet<Tree> 
                     .withoutDependingDetectionRules();
 
     // The constants of NamedParameterSpec are not calls, so the argument itself is resolved.
+    private static final JavaNamedSpecFactory NAMED_PARAMETER_SPEC =
+            new JavaNamedSpecFactory(
+                    "java.security.spec.NamedParameterSpec",
+                    new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY));
+
     private static final IDetectionRule<Tree> KEY_PAIR_INIT_5 =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectTypes("java.security.KeyPairGenerator")
                     .forMethods("initialize")
                     .withMethodParameterMatchExactType("java.security.spec.NamedParameterSpec")
-                    .shouldBeDetectedAs(
-                            new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
+                    .shouldBeDetectedAs(NAMED_PARAMETER_SPEC)
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
                     .withoutDependingDetectionRules();
 
@@ -98,8 +103,7 @@ public final class JcaKeyPairGeneratorInitialize extends DetectionRuleSet<Tree> 
                     .forObjectTypes("java.security.KeyPairGenerator")
                     .forMethods("initialize")
                     .withMethodParameterMatchExactType("java.security.spec.NamedParameterSpec")
-                    .shouldBeDetectedAs(
-                            new AlgorithmParameterFactory<>(AlgorithmParameter.Kind.ANY))
+                    .shouldBeDetectedAs(NAMED_PARAMETER_SPEC)
                     .withMethodParameter("java.security.SecureRandom")
                     .buildForContext(new KeyContext(Map.of("kind", "NONE")))
                     .withoutDependingDetectionRules();
