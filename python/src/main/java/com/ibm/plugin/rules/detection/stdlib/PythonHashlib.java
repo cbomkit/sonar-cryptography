@@ -36,19 +36,159 @@ import org.sonar.plugins.python.api.tree.Tree;
 /** Digest constructors in Python's standard library. */
 @LibraryVersions(library = "python", platform = true, since = "2.5", note = "added hashlib")
 public final class PythonHashlib extends DetectionRuleSet<Tree> {
-    @Nonnull
-    private static Stream<IDetectionRule<Tree>> constructors(String... names) {
-        return Stream.of(names)
-                .map(name ->
-                        new DetectionRuleBuilder<Tree>()
-                                .createDetectionRule()
-                                .forObjectExactTypes("hashlib")
-                                .forMethods(name)
-                                .shouldBeDetectedAs(new ValueActionFactory<>(name))
-                                .withAnyParameters()
-                                .buildForContext(new DigestContext())
-                                .withoutDependingDetectionRules());
-    }
+
+    private static final String HASHLIB = "hashlib";
+
+    private static final IDetectionRule<Tree> MD5 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("md5")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("md5"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA1 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha1")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha1"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA224 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha224")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha224"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA256 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha256")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha256"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA384 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha384")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha384"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA512 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha512")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha512"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    // Only the name argument selects the digest. The data can contain arbitrary bytes.
+    private static final IDetectionRule<Tree> NEW =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("new")
+                    .withNamedMethodParameter("name", "str")
+                    .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
+                    .buildForContext(new DigestContext(Map.of("kind", HASHLIB)))
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA3_224 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha3_224")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha3_224"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA3_256 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha3_256")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha3_256"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA3_384 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha3_384")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha3_384"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHA3_512 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("sha3_512")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("sha3_512"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHAKE_128 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("shake_128")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("shake_128"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> SHAKE_256 =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("shake_256")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("shake_256"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> BLAKE2B =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("blake2b")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("blake2b"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
+
+    private static final IDetectionRule<Tree> BLAKE2S =
+            new DetectionRuleBuilder<Tree>()
+                    .createDetectionRule()
+                    .forObjectExactTypes(HASHLIB)
+                    .forMethods("blake2s")
+                    .shouldBeDetectedAs(new ValueActionFactory<>("blake2s"))
+                    .withAnyParameters()
+                    .buildForContext(new DigestContext())
+                    .withoutDependingDetectionRules();
 
     @LibraryVersions(
             library = "python",
@@ -59,37 +199,17 @@ public final class PythonHashlib extends DetectionRuleSet<Tree> {
         @Nonnull
         @Override
         protected List<IDetectionRule<Tree>> buildRules() {
-            return constructors(
-                            "sha3_224",
-                            "sha3_256",
-                            "sha3_384",
-                            "sha3_512",
-                            "shake_128",
-                            "shake_256",
-                            "blake2b",
-                            "blake2s")
-                    .toList();
+            return List.of(
+                    SHA3_224, SHA3_256, SHA3_384, SHA3_512, SHAKE_128, SHAKE_256, BLAKE2B, BLAKE2S);
         }
     }
 
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        // Only the name argument selects the digest. The data can contain arbitrary bytes.
-        IDetectionRule<Tree> byName =
-                new DetectionRuleBuilder<Tree>()
-                        .createDetectionRule()
-                        .forObjectExactTypes("hashlib")
-                        .forMethods("new")
-                        .withNamedMethodParameter("name", "str")
-                        .shouldBeDetectedAs(new ParameterIdentifierFactory<>())
-                        .buildForContext(new DigestContext(Map.of("kind", "hashlib")))
-                        .withoutDependingDetectionRules();
-
-        // Keep the release of each named constructor on its declaring rule set.
         return Stream.concat(
-                        constructors("md5", "sha1", "sha224", "sha256", "sha384", "sha512"),
-                        Stream.concat(Stream.of(byName), RuleSets.rulesOf(Since36.class).stream()))
+                        Stream.of(MD5, SHA1, SHA224, SHA256, SHA384, SHA512, NEW),
+                        RuleSets.rulesOf(Since36.class).stream())
                 .toList();
     }
 }
