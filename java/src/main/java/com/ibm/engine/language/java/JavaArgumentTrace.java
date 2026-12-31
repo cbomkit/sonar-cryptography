@@ -43,6 +43,32 @@ public final class JavaArgumentTrace {
 
     private JavaArgumentTrace() {}
 
+    /** Follow each local alias at the point where its value was copied. */
+    @Nonnull
+    static Optional<NewClassTree> constructor(@Nonnull IdentifierTree read) {
+        ExpressionTree current = read;
+        for (int depth = 0; depth < MAX_DEPTH; depth++) {
+            // A field or an unknown producer cannot establish a local construction.
+            current = skipParenthesesAndCasts(current);
+            if (current instanceof NewClassTree constructor) {
+                return Optional.of(constructor);
+            }
+            if (!(current instanceof IdentifierTree identifier)
+                    || !identifier.symbol().isLocalVariable()) {
+                return Optional.empty();
+            }
+
+            // Avoid building a control-flow graph for the usual single initializer.
+            current =
+                    initializer(identifier.symbol())
+                            .orElseGet(() -> JavaLocalAssignment.valueAt(identifier));
+            if (current == null) {
+                return Optional.empty();
+            }
+        }
+        return Optional.empty();
+    }
+
     /**
      * Selects the call that produced an argument, following a builder of the exact {@code type}
      * from its {@code terminal} call back through the declared {@code steps} to the call that
@@ -164,7 +190,7 @@ public final class JavaArgumentTrace {
     }
 
     @Nonnull
-    private static ExpressionTree skipParenthesesAndCasts(@Nonnull ExpressionTree expression) {
+    static ExpressionTree skipParenthesesAndCasts(@Nonnull ExpressionTree expression) {
         ExpressionTree current = expression;
         while (true) {
             if (current instanceof ParenthesizedTree parenthesized) {
