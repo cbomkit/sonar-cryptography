@@ -246,23 +246,14 @@ another known key leaves the entry intact. A possible overwrite, removal, reassi
 escape through another variable or method stops the trace. The original finding remains.
 See [MapReceiverTest](../java/src/test/java/com/ibm/plugin/rules/issues/MapReceiverTest.java).
 
-### Java argument selectors and local variables
+### Java argument selectors
 
-On an exact Java rule, `addDependingDetectionRules(rules, selector)` passes the argument
-as written to the selector. Java then traces the selected expression just as it would a
-direct argument. For example, selecting `current` from `new Pair(other, current)` lets the
-rules follow `current` to its constructor or find calls on `current`. Returning
-`Optional.empty()` skips the dependency. With `addDependingDetectionRules(rules)`, Java
-traces the whole argument.
+Use `addDependingDetectionRules(rules)` to trace the whole argument, including a local
+variable. On rules declared with `forObjectExactTypes`, you can pass a selector as the
+second argument to choose which expression to trace. The selector receives the argument
+as written. Java traces the selected expression like a direct argument. Returning
+`Optional.empty()` skips the dependency.
 See [JavaArgumentSelectionTest](../java/src/test/java/com/ibm/engine/language/java/JavaArgumentSelectionTest.java).
-
-When all the dependent rules match constructors, Java traces a local variable back to the
-assignment that reaches the read. A local alias keeps the value it had when copied. For
-example, `factory.generatePrivate(spec)` gets its key size from the constructor assigned
-to `spec`. If different assignments can reach the call, the scanner reports the private key
-and its algorithm without a size. An unconditional assignment after the branches and before
-the call resolves that ambiguity.
-See [KeySpecAssignmentTest](../java/src/test/java/com/ibm/plugin/rules/issues/KeySpecAssignmentTest.java).
 
 ### Java builder arguments
 
