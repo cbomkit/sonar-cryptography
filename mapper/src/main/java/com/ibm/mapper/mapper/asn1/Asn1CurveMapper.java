@@ -1,6 +1,6 @@
 /*
  * Sonar Cryptography Plugin
- * Copyright (C) 2024 PQCA
+ * Copyright (C) 2026 PQCA
  *
  * Licensed to the Apache Software Foundation (ASF) under one or more
  * contributor license agreements.  See the NOTICE file distributed with
@@ -17,35 +17,24 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.ibm.mapper.mapper.ssl;
+package com.ibm.mapper.mapper.asn1;
 
-import com.ibm.mapper.mapper.IMapper;
-import com.ibm.mapper.model.Version;
+import com.ibm.mapper.mapper.NamedCurves;
+import com.ibm.mapper.model.EllipticCurve;
 import com.ibm.mapper.utils.DetectionLocation;
-import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
-public final class SSLVersionMapper implements IMapper {
-    @Nonnull
+/** Resolves a named curve from the parameters of an EC key. */
+public final class Asn1CurveMapper implements Asn1Mapper<EllipticCurve> {
     @Override
-    public Optional<Version> parse(
-            @Nullable String str, @Nonnull DetectionLocation detectionLocation) {
-        if (str == null) {
-            return Optional.empty();
-        }
-
-        Pattern pattern = Pattern.compile("tlsv(\\d+(\\.\\d+)?)");
-        Matcher matcher = pattern.matcher(str.toLowerCase());
-        if (matcher.find()) {
-            String number = matcher.group(1);
-            if (number.equals("1")) {
-                number = "1.0";
-            }
-            return Optional.of(new Version(number, detectionLocation));
-        }
-        return Optional.empty();
+    @Nonnull
+    public Mapping<EllipticCurve> map(@Nullable String oid, @Nonnull DetectionLocation location) {
+        // The registry also accepts curve names. Only a dotted OID is valid here.
+        EllipticCurve curve =
+                oid != null && !oid.isEmpty() && Character.isDigit(oid.charAt(0))
+                        ? NamedCurves.fromNormalizedName(oid, location).orElse(null)
+                        : null;
+        return Mapping.of(oid, null, curve);
     }
 }

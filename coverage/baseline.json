@@ -1,7 +1,7 @@
 {
   "$schema": "urn:cbomkit:cribrate:coverage-baseline:1",
   "schemaVersion": 1,
-  "toolVersion": "0.1.6",
+  "toolVersion": "0.1.7",
   "measurements": [
     {
       "profile": "auth-java-jwt",
@@ -7766,6 +7766,96 @@
         "Crypto.Signature.pkcs1_15": {"covered":["new(Crypto.PublicKey.RSA.RsaKey)"],"uncovered":[]},
         "Crypto.Signature.pss": {"covered":["MGF1(bytes, int, Crypto.Signature.pss._HashGenerator)","new(Crypto.PublicKey.RSA.RsaKey, mask_func: typing.Callable | None, salt_bytes: int | None, rand_func: typing.Callable | None)"],"uncovered":[]},
         "Crypto.Signature.slhdsa": {"covered":[],"uncovered":["new(Crypto.PublicKey.SLHDSA.SLHDSAKey, context: bytes | bytearray | memoryview | None, deterministic: bool, randfunc: typing.Callable | None, threads: int)"]}
+      }
+    },
+    {
+      "profile": "python-hashlib",
+      "version": "3.11.18",
+      "library": "python",
+      "language": "python",
+      "coveragePercent": 100,
+      "completePercent": 0,
+      "eligible": 1,
+      "recognized": 1,
+      "complete": 0,
+      "entryPoints": 18,
+      "coveredEntryPoints": 15,
+      "unclassified": 0,
+      "drift": 0,
+      "types": {
+        "hashlib": {"covered":["blake2b(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any)","blake2s(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any)","md5(typing.Any, usedforsecurity: typing.Any)","new(typing.Any, typing.Any, **kwargs)","sha1(typing.Any, usedforsecurity: typing.Any)","sha224(typing.Any, usedforsecurity: typing.Any)","sha256(typing.Any, usedforsecurity: typing.Any)","sha384(typing.Any, usedforsecurity: typing.Any)","sha3_224(typing.Any, usedforsecurity: typing.Any)","sha3_256(typing.Any, usedforsecurity: typing.Any)","sha3_384(typing.Any, usedforsecurity: typing.Any)","sha3_512(typing.Any, usedforsecurity: typing.Any)","sha512(typing.Any, usedforsecurity: typing.Any)","shake_128(typing.Any, usedforsecurity: typing.Any)","shake_256(typing.Any, usedforsecurity: typing.Any)"],"uncovered":["file_digest(typing.Any, typing.Any, _bufsize: typing.Any)","pbkdf2_hmac(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","scrypt(typing.Any, salt: typing.Any, n: typing.Any, r: typing.Any, p: typing.Any, maxmem: typing.Any, dklen: typing.Any)"]}
+      }
+    },
+    {
+      "profile": "python-hashlib",
+      "version": "3.12.15",
+      "library": "python",
+      "language": "python",
+      "coveragePercent": 100,
+      "completePercent": 0,
+      "eligible": 1,
+      "recognized": 1,
+      "complete": 0,
+      "entryPoints": 18,
+      "coveredEntryPoints": 15,
+      "unclassified": 0,
+      "drift": 0,
+      "types": {
+        "hashlib": {"covered":["blake2b(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any)","blake2s(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any)","md5(typing.Any, usedforsecurity: typing.Any)","new(typing.Any, typing.Any, **kwargs)","sha1(typing.Any, usedforsecurity: typing.Any)","sha224(typing.Any, usedforsecurity: typing.Any)","sha256(typing.Any, usedforsecurity: typing.Any)","sha384(typing.Any, usedforsecurity: typing.Any)","sha3_224(typing.Any, usedforsecurity: typing.Any)","sha3_256(typing.Any, usedforsecurity: typing.Any)","sha3_384(typing.Any, usedforsecurity: typing.Any)","sha3_512(typing.Any, usedforsecurity: typing.Any)","sha512(typing.Any, usedforsecurity: typing.Any)","shake_128(typing.Any, usedforsecurity: typing.Any)","shake_256(typing.Any, usedforsecurity: typing.Any)"],"uncovered":["file_digest(typing.Any, typing.Any, _bufsize: typing.Any)","pbkdf2_hmac(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","scrypt(typing.Any, salt: typing.Any, n: typing.Any, r: typing.Any, p: typing.Any, maxmem: typing.Any, dklen: typing.Any)"]}
+      }
+    },
+    {
+      "profile": "python-hashlib",
+      "version": "3.13.18",
+      "library": "python",
+      "language": "python",
+      "coveragePercent": 100,
+      "completePercent": 0,
+      "eligible": 1,
+      "recognized": 1,
+      "complete": 0,
+      "entryPoints": 18,
+      "coveredEntryPoints": 15,
+      "unclassified": 0,
+      "drift": 0,
+      "types": {
+        "hashlib": {"covered":["blake2b(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any, string: typing.Any)","blake2s(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any, string: typing.Any)","md5(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","new(typing.Any, **kwargs)","sha1(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha224(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha384(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_224(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_384(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_512(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha512(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","shake_128(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","shake_256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)"],"uncovered":["file_digest(typing.Any, typing.Any, _bufsize: typing.Any)","pbkdf2_hmac(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","scrypt(typing.Any, salt: typing.Any, n: typing.Any, r: typing.Any, p: typing.Any, maxmem: typing.Any, dklen: typing.Any)"]}
+      }
+    },
+    {
+      "profile": "python-hashlib",
+      "version": "3.14.11",
+      "library": "python",
+      "language": "python",
+      "coveragePercent": 100,
+      "completePercent": 0,
+      "eligible": 1,
+      "recognized": 1,
+      "complete": 0,
+      "entryPoints": 18,
+      "coveredEntryPoints": 15,
+      "unclassified": 0,
+      "drift": 0,
+      "types": {
+        "hashlib": {"covered":["blake2b(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any, string: typing.Any)","blake2s(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any, string: typing.Any)","md5(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","new(typing.Any, **kwargs)","sha1(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha224(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha384(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_224(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_384(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_512(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha512(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","shake_128(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","shake_256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)"],"uncovered":["file_digest(typing.Any, typing.Any, _bufsize: typing.Any)","pbkdf2_hmac(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","scrypt(typing.Any, salt: typing.Any, n: typing.Any, r: typing.Any, p: typing.Any, maxmem: typing.Any, dklen: typing.Any)"]}
+      }
+    },
+    {
+      "profile": "python-hashlib",
+      "version": "3.15.3",
+      "library": "python",
+      "language": "python",
+      "coveragePercent": 100,
+      "completePercent": 0,
+      "eligible": 1,
+      "recognized": 1,
+      "complete": 0,
+      "entryPoints": 18,
+      "coveredEntryPoints": 15,
+      "unclassified": 0,
+      "drift": 0,
+      "types": {
+        "hashlib": {"covered":["blake2b(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any, string: typing.Any)","blake2s(typing.Any, digest_size: typing.Any, key: typing.Any, salt: typing.Any, person: typing.Any, fanout: typing.Any, depth: typing.Any, leaf_size: typing.Any, node_offset: typing.Any, node_depth: typing.Any, inner_size: typing.Any, last_node: typing.Any, usedforsecurity: typing.Any, string: typing.Any)","md5(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","new(typing.Any, **kwargs)","sha1(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha224(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha384(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_224(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_384(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha3_512(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","sha512(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","shake_128(typing.Any, usedforsecurity: typing.Any, string: typing.Any)","shake_256(typing.Any, usedforsecurity: typing.Any, string: typing.Any)"],"uncovered":["file_digest(typing.Any, typing.Any, _bufsize: typing.Any)","pbkdf2_hmac(typing.Any, typing.Any, typing.Any, typing.Any, typing.Any)","scrypt(typing.Any, salt: typing.Any, n: typing.Any, r: typing.Any, p: typing.Any, maxmem: typing.Any, dklen: typing.Any)"]}
       }
     },
     {

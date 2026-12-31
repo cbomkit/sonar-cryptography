@@ -26,6 +26,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.github.packageurl.PackageURL;
 import com.ibm.engine.rule.version.LibraryRange;
 import com.ibm.engine.rule.version.VersionRange;
+import com.ibm.mapper.mapper.asn1.Asn1SignatureMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaSignatureMapper;
 import com.ibm.mapper.model.Algorithm;
@@ -36,6 +37,7 @@ import com.ibm.mapper.model.CertificateExtensions.KeyUsage;
 import com.ibm.mapper.model.KeyLength;
 import com.ibm.mapper.model.Oid;
 import com.ibm.mapper.model.PublicKey;
+import com.ibm.mapper.model.SaltLength;
 import com.ibm.mapper.model.Sha256Fingerprint;
 import com.ibm.mapper.model.Signature;
 import com.ibm.mapper.model.algorithms.ECDSA;
@@ -153,13 +155,97 @@ class CertificateTest {
         return new Certificate(location, null, null, null, null, null, "PEM", null, signature);
     }
 
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void distinguishesPssIssuerSignaturesByDeclaredHash(Version version) throws Exception {
+        // Both certificates have the same signature OID and issuer key size.
+        Certificate first = pssCertificate("first.pem", "2.16.840.1.101.3.4.2.1");
+        Certificate second = pssCertificate("second.pem", "2.16.840.1.101.3.4.2.3");
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(List.of(first.deepCopy(), second.deepCopy()));
+
+        // Follow the references in a schema-validated report, including each hash dependency.
+        JsonNode report = document(output);
+        assertPssSignature(report, first, "SHA-256");
+        assertPssSignature(report, second, "SHA-512");
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+            value = Version.class,
+            names = {"VERSION_16", "VERSION_17"})
+    void distinguishesPssIssuerSignaturesByMaskAndSaltLength(Version version) throws Exception {
+        // Keep the signing hash and key size fixed across all three certificates.
+        String sha256 = "2.16.840.1.101.3.4.2.1";
+        String mgf1 = "1.2.840.113549.1.1.8";
+        Certificate unknownMask = pssCertificate("unknown.pem", sha256, null, 160);
+        Certificate first = pssCertificate("first.pem", sha256, mgf1, 160);
+        Certificate second = pssCertificate("second.pem", sha256, mgf1, 256);
+
+        // Each certificate must still resolve to its own variant after copying and merging.
+        CBOMOutputFile output =
+                new CBOMOutputFileFactory(CBOMOptions.builder().specVersion(version).build())
+                        .createOutputFormat(
+                                List.of(
+                                        unknownMask.deepCopy(),
+                                        first.deepCopy(),
+                                        second.deepCopy()));
+        JsonNode report = document(output);
+        assertIssuerSignature(
+                report, unknownMask, "RSA-PSS-SHA-256-160-3072", "3072", "RSASSA-PSS");
+        assertIssuerSignature(report, first, "RSA-PSS-SHA-256-MGF1-160-3072", "3072", "RSASSA-PSS");
+        assertIssuerSignature(
+                report, second, "RSA-PSS-SHA-256-MGF1-256-3072", "3072", "RSASSA-PSS");
+    }
+
+    private Certificate pssCertificate(String file, String hashOid) {
+        return pssCertificate(file, hashOid, null, null);
+    }
+
+    private Certificate pssCertificate(
+            String file, String hashOid, String maskOid, Integer saltBits) {
+        // Decode the mask independently of the signing hash.
+        DetectionLocation location = new DetectionLocation(file);
+        Asn1SignatureMapper mapper = new Asn1SignatureMapper();
+        Algorithm signature =
+                mapper.map("1.2.840.113549.1.1.10", hashOid, location).node().orElseThrow();
+        mapper.mapMaskGenAlgorithm(maskOid, null, location).node().ifPresent(signature::put);
+
+        // Add the decoded salt size and known issuer key size in bits.
+        if (saltBits != null) {
+            signature.put(new SaltLength(saltBits, location));
+        }
+        signature.put(new KeyLength(3072, location));
+        return Certificate.builder(location).signatureAlgorithm(signature).build();
+    }
+
+    private void assertPssSignature(JsonNode report, Certificate certificate, String digest) {
+        // The hash distinguishes schemes within the same family and OID.
+        JsonNode signature =
+                assertIssuerSignature(
+                        report, certificate, "RSA-PSS-" + digest + "-3072", "3072", "RSASSA-PSS");
+        assertThat(signature.at("/cryptoProperties/oid").asText())
+                .isEqualTo("1.2.840.113549.1.1.10");
+
+        // Each scheme must depend on its own hash alone.
+        JsonNode hash =
+                components(report)
+                        .filter(component -> digest.equals(component.required("name").asText()))
+                        .findFirst()
+                        .orElseThrow();
+        assertDependencies(report, signature, hash);
+    }
+
     private JsonNode issuerSignature(JsonNode report, Certificate certificate) {
         JsonNode emitted = resolve(report, certificate.getUuid().toString());
         JsonNode properties = emitted.at("/cryptoProperties/certificateProperties");
         return resolve(report, properties.required("signatureAlgorithmRef").asText());
     }
 
-    private void assertIssuerSignature(
+    private JsonNode assertIssuerSignature(
             JsonNode report, Certificate certificate, String name, String bits, String family) {
         JsonNode signature = issuerSignature(report, certificate);
         assertThat(signature.required("name").asText()).isEqualTo(name);
@@ -168,6 +254,7 @@ class CertificateTest {
         if (report.required("specVersion").asText().equals("1.7")) {
             assertThat(properties.required("algorithmFamily").asText()).isEqualTo(family);
         }
+        return signature;
     }
 
     @Test

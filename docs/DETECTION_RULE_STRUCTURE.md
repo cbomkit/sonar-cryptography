@@ -246,6 +246,15 @@ another known key leaves the entry intact. A possible overwrite, removal, reassi
 escape through another variable or method stops the trace. The original finding remains.
 See [MapReceiverTest](../java/src/test/java/com/ibm/plugin/rules/issues/MapReceiverTest.java).
 
+### Java argument selectors
+
+Use `addDependingDetectionRules(rules)` to trace the whole argument, including a local
+variable. On rules declared with `forObjectExactTypes`, you can pass a selector as the
+second argument to choose which expression to trace. The selector receives the argument
+as written. Java traces the selected expression like a direct argument. Returning
+`Optional.empty()` skips the dependency.
+See [JavaArgumentSelectionTest](../java/src/test/java/com/ibm/engine/language/java/JavaArgumentSelectionTest.java).
+
 ### Java builder arguments
 
 A Java argument is often the result of a builder, as in

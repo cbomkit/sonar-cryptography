@@ -33,7 +33,7 @@ env:
   # bump each in a pull request of its own that commits the baseline it measured.
   # JAVA_VERSION builds the exporter and measures release 21; the other JDKs measure
   # 17 and 25, which cribrate finds through JAVA_HOME_17_X64 and JAVA_HOME_25_X64.
-  CRIBRATE_VERSION: v0.1.6
+  CRIBRATE_VERSION: v0.1.7
   GO_VERSION: '1.27.5'
   JAVA_VERSION: '21.0.13.1+2'
   JAVA_17_VERSION: '17.0.21.1+2'
@@ -46,8 +46,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Each interpreter supplies its own hashlib signatures. Keep Python 3.12
+      # last for the manifest exporter and static inspection of PyPI distributions.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: |
+            3.11.18
+            3.13.18
+            3.14.11
+            3.15.3
+            3.12.15
+
       # The last JDK listed is the default: it builds the exporter and measures 21.
-      # The runner's Python 3 runs the exporter and inspects the Python distributions.
       - uses: actions/setup-java@v6
         with:
           java-version: |
@@ -73,6 +83,12 @@ jobs:
           restore-keys: cribrate-
 
       - name: Check rule coverage
+        env:
+          CRIBRATE_PYTHON_3_11: python3.11
+          CRIBRATE_PYTHON_3_12: python3.12
+          CRIBRATE_PYTHON_3_13: python3.13
+          CRIBRATE_PYTHON_3_14: python3.14
+          CRIBRATE_PYTHON_3_15: python3.15
         run: |
           mkdir -p target/coverage
           coverage/check-rule-coverage.sh \

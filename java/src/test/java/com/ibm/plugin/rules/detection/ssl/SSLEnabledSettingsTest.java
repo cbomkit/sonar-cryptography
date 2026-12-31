@@ -65,17 +65,17 @@ class SSLEnabledSettingsTest extends TestBase {
                         "TLS=TLSv1.3[Version=1.3]",
                         // SSLSocket.setEnabledCipherSuites
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_128_CBC_SHA[AssetCollection=[RSA,"
-                                + " AES-128-CBC, RSA], IdentifierCollection=[0x00, 0x2F]]]",
+                                + " AES-128-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x2F]]]",
                         "TLS=TLSv1.3[Version=1.3]", // SSLEngine.setEnabledProtocols
                         // SSLEngine.setEnabledCipherSuites -- a suite that encrypts nothing
-                        "TLS=TLS[CipherSuite=TLS_RSA_WITH_NULL_SHA[AssetCollection=[RSA, RSA],"
+                        "TLS=TLS[CipherSuite=TLS_RSA_WITH_NULL_SHA[AssetCollection=[RSA, RSA, HMAC-SHA-1],"
                                 + " IdentifierCollection=[0x00, 0x02]]]",
                         // new SSLParameters(cipherSuites)
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_3DES_EDE_CBC_SHA[AssetCollection=[RSA,"
-                                + " 3DES-CBC, RSA], IdentifierCollection=[0x00, 0x0A]]]",
+                                + " 3DES-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x0A]]]",
                         // new SSLParameters(cipherSuites, protocols) -- both in one call
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_AES_256_CBC_SHA[AssetCollection=[RSA,"
-                                + " AES-256-CBC, RSA], IdentifierCollection=[0x00, 0x35]]]",
+                                + " AES-256-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x35]]]",
                         "TLS=TLSv1.2[Version=1.2]");
     }
 

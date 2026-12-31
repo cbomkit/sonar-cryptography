@@ -203,7 +203,7 @@ public class SignatureEnricher implements IEnricher {
                                                                     .ifPresent(size ->
                                                                             rsa.put(
                                                                                     new Oid(
-                                                                                            "1.2.840.113549.1.1.15",
+                                                                                            "1.2.840.113549.1.1.16",
                                                                                             rsa
                                                                                                     .getDetectionContext())));
                                                         }

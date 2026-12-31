@@ -42,6 +42,7 @@ import com.ibm.engine.model.factory.IValueFactory;
 import com.ibm.engine.model.factory.SizeFactory;
 import com.ibm.engine.rule.DetectableParameter;
 import com.ibm.engine.rule.DetectionRule;
+import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.MethodDetectionRule;
 import com.ibm.engine.rule.Parameter;
 import java.util.ArrayList;
@@ -983,6 +984,12 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
     @Override
     public Optional<TraceSymbol<Symbol>> getMethodInvocationParameterSymbol(
             @Nonnull Tree methodInvocation, @Nonnull Parameter<Tree> parameter) {
+        // A selected variable can be nested inside the argument and have a different type.
+        if (methodInvocation instanceof IdentifierTree identifier) {
+            return Optional.of(TraceSymbol.createFrom(identifier.symbol()));
+        }
+
+        // For a call, look up the parameter at its declared position.
         if (methodInvocation instanceof MethodInvocationTree methodInvocationTree) {
             return getTraceSymbol(parameter, methodInvocationTree.arguments());
         }
@@ -1019,11 +1026,9 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                 return false;
             }
 
+            // A field and a local can share a name but receive different calls.
             Symbol symbol = symbolOptional.get();
-            if (symbol.isVariableSymbol()) {
-                return symbol.name().equals(variable.name());
-            }
-            return true;
+            return !symbol.isVariableSymbol() || symbol.equals(variable);
         }
         return false;
     }
@@ -1041,11 +1046,9 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                 return false;
             }
 
+            // Match the declaration that received the new object, including shadowed fields.
             Symbol symbol = symbolOptional.get();
-            if (symbol.isVariableSymbol()) {
-                return symbol.name().equals(variable.name());
-            }
-            return true;
+            return !symbol.isVariableSymbol() || symbol.equals(variable);
         }
         return false;
     }
@@ -1177,33 +1180,56 @@ public final class JavaDetectionEngine implements IDetectionEngine<Tree, Symbol>
                             .forEach(detectionStore::onReceivingNewDetection);
                 }
             } else if (!parameter.getDetectionRules().isEmpty()) {
-                if (parameter.hasArgumentSelector()) {
-                    // Only the call selected as the argument's producer supplies its dependencies.
-                    parameter
-                            .selectArgument(expression)
-                            .ifPresent(producer ->
-                                    detectionStore.onDetectedDependingParameter(
-                                            parameter, producer, DetectionStore.Scope.EXPRESSION));
-                } else if (expression instanceof MethodInvocationTree methodInvocationTree) {
-                    // methods are part of the outer scope
-                    resolveValuesInOuterScope(methodInvocationTree, parameter);
-                    // follow expression directly, do not find matching expression in the method
-                    // scope
-                    detectionStore.onDetectedDependingParameter(
-                            parameter, methodInvocationTree, DetectionStore.Scope.EXPRESSION);
-                } else if (expression instanceof NewClassTree newClassTree) {
-                    // follow expression directly, do not find matching expression in the method
-                    // scope
-                    detectionStore.onDetectedDependingParameter(
-                            parameter, newClassTree, DetectionStore.Scope.EXPRESSION);
-                } else {
-                    // handle next rules
-                    detectionStore.onDetectedDependingParameter(
-                            parameter, expressionTree, DetectionStore.Scope.ENCLOSED_METHOD);
-                }
+                followArgument(expression, parameter);
             }
             index++;
         }
+    }
+
+    private void followArgument(
+            @Nonnull ExpressionTree argument, @Nonnull Parameter<Tree> parameter) {
+        // Select once, before tracing. Without a selector the argument passes through unchanged.
+        if (!(parameter.selectArgument(argument).orElse(null) instanceof ExpressionTree selected)) {
+            return;
+        }
+        ExpressionTree expression = JavaArgumentTrace.skipParenthesesAndCasts(selected);
+
+        // Constructor rules need a unique assignment. Method rules need the variable's uses.
+        if (expression instanceof IdentifierTree identifier) {
+            if (identifier.symbol().isLocalVariable()
+                    && parameter.getDetectionRules().stream()
+                            .allMatch(JavaDetectionEngine::isConstructorRule)) {
+                JavaArgumentTrace.constructor(identifier)
+                        .ifPresent(constructor ->
+                                detectionStore.onDetectedDependingParameter(
+                                        parameter, constructor, DetectionStore.Scope.EXPRESSION));
+            } else if (identifier.symbol().isVariableSymbol()) {
+                detectionStore.onDetectedDependingParameter(
+                        parameter, identifier, DetectionStore.Scope.ENCLOSED_METHOD);
+            }
+            return;
+        }
+
+        // A helper can also supply dependencies through its return value.
+        if (expression instanceof MethodInvocationTree invocation) {
+            resolveValuesInOuterScope(invocation, parameter);
+        } else if (!(expression instanceof NewClassTree)) {
+            return;
+        }
+        detectionStore.onDetectedDependingParameter(
+                parameter, expression, DetectionStore.Scope.EXPRESSION);
+    }
+
+    private static boolean isConstructorRule(@Nonnull IDetectionRule<Tree> rule) {
+        MethodMatcher<Tree> matcher =
+                switch (rule) {
+                    case DetectionRule<Tree> detection -> detection.matchers();
+                    case MethodDetectionRule<Tree> detection -> detection.matchers();
+                    default -> null;
+                };
+        return matcher != null
+                && matcher.getMethodNamesSerializable()
+                        .equals(JavaLanguageTranslation.CONSTRUCTOR_NAMES);
     }
 
     @Nonnull

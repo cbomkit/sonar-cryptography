@@ -40,6 +40,8 @@ import org.sonar.plugins.java.api.tree.NewClassTree;
 import org.sonar.plugins.java.api.tree.Tree;
 
 public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
+    static final List<String> CONSTRUCTOR_NAMES = List.of("<init>");
+
     @Nonnull
     private static final Logger LOGGER = LoggerFactory.getLogger(JavaLanguageTranslation.class);
 
@@ -50,7 +52,7 @@ public class JavaLanguageTranslation implements ILanguageTranslation<Tree> {
         if (methodInvocation instanceof MethodInvocationTree methodInvocationTree) {
             return List.of(JavaTreeUtils.methodName(methodInvocationTree).name());
         } else if (methodInvocation instanceof NewClassTree) {
-            return List.of("<init>");
+            return CONSTRUCTOR_NAMES;
         }
         return List.of();
     }

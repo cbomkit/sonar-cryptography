@@ -68,12 +68,12 @@ class DotNetCipherSuitesTest extends TestBase {
                         // object-creation path while the implicit `new[] { ... }` above reached the
                         // array path. Both forms now read their elements.
                         "TLS=TLS[CipherSuite=TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256[AssetCollection=[ECDH,"
-                                + " AES-128-GCM, RSA], IdentifierCollection=[0xC0, 0x2F]]]",
+                                + " AES-128-GCM, RSA, SHA-256], IdentifierCollection=[0xC0, 0x2F]]]",
                         "TLS=TLS[CipherSuite=TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384[AssetCollection=[ECDH,"
-                                + " AES-256-GCM, ECDSA-SHA-384], IdentifierCollection=[0xC0, 0x2C]]]",
+                                + " AES-256-GCM, ECDSA, SHA-384], IdentifierCollection=[0xC0, 0x2C]]]",
                         // A weak suite has to be visible as itself -- 3DES and its CBC mode.
                         "TLS=TLS[CipherSuite=TLS_RSA_WITH_3DES_EDE_CBC_SHA[AssetCollection=[RSA,"
-                                + " 3DES-CBC, RSA], IdentifierCollection=[0x00, 0x0A]]]",
+                                + " 3DES-CBC, RSA, HMAC-SHA-1], IdentifierCollection=[0x00, 0x0A]]]",
                         // Counter-check: the list arrives in a parameter, so no suite is knowable.
                         "TLS=TLS",
                         // Counter-check: a member of an unrelated enum. Before the registry guard

@@ -70,7 +70,7 @@ class PycaRSAMixedUseTest extends TestBase {
                 .contains(findingId == 0 ? "SHA-256" : "SHA-384");
         if (findingId == 1) {
             assertThat(sign.hasChildOfType(ProbabilisticSignatureScheme.class).map(INode::asString))
-                    .contains("RSA-PSS");
+                    .contains("RSA-PSS-MGF1");
         }
 
         final CBOMOutputFile output = new CBOMOutputFile();
