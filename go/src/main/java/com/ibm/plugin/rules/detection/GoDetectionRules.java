@@ -42,6 +42,7 @@ import com.ibm.plugin.rules.detection.gocrypto.GoCryptoSHA256;
 import com.ibm.plugin.rules.detection.gocrypto.GoCryptoSHA3;
 import com.ibm.plugin.rules.detection.gocrypto.GoCryptoSHA512;
 import com.ibm.plugin.rules.detection.gocrypto.GoCryptoTLS;
+import com.ibm.plugin.rules.detection.gocrypto.GoCryptoX509;
 import java.util.List;
 import java.util.stream.Stream;
 import javax.annotation.Nonnull;
@@ -72,8 +73,8 @@ public final class GoDetectionRules extends DetectionRuleSet<Tree> {
                         RuleSets.rulesOf(GoCryptoSHA256.class).stream(),
                         RuleSets.rulesOf(GoCryptoSHA3.class).stream(),
                         RuleSets.rulesOf(GoCryptoSHA512.class).stream(),
-                        RuleSets.rulesOf(GoCryptoTLS.class).stream())
-                // TODO: GoCryptoX509
+                        RuleSets.rulesOf(GoCryptoTLS.class).stream(),
+                        RuleSets.rulesOf(GoCryptoX509.class).stream())
                 .flatMap(i -> i)
                 .toList();
     }

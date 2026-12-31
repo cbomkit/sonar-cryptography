@@ -57,7 +57,7 @@ import org.sonar.plugins.go.api.Tree;
 public final class GoCryptoRSA extends DetectionRuleSet<Tree> {
 
     // rsa.GenerateKey(random io.Reader, bits int) (*PrivateKey, error)
-    private static final IDetectionRule<Tree> GENERATE_KEY =
+    static final IDetectionRule<Tree> GENERATE_KEY =
             new DetectionRuleBuilder<Tree>()
                     .createDetectionRule()
                     .forObjectTypes("crypto/rsa")
