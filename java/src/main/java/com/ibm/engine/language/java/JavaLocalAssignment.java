@@ -113,7 +113,8 @@ final class JavaLocalAssignment {
                     && JavaTreeUtils.extractIdentifierSymbol(assignment.variable())
                             .filter(symbol::equals)
                             .isPresent()) {
-                return assignment.expression();
+                // A compound assignment, such as +=, does not store its right-hand side.
+                return assignment.is(Tree.Kind.ASSIGNMENT) ? assignment.expression() : assignment;
             }
         }
         return null;

@@ -43,6 +43,7 @@ import com.ibm.mapper.mapper.bc.BcPasswordHashMapper;
 import com.ibm.mapper.mapper.jca.JcaAlgorithmMapper;
 import com.ibm.mapper.mapper.jca.JcaCurveMapper;
 import com.ibm.mapper.mapper.jca.JcaKemMapper;
+import com.ibm.mapper.mapper.jca.JcaParameterSetMapper;
 import com.ibm.mapper.model.IAlgorithm;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
@@ -106,6 +107,9 @@ public final class JavaKeyContextTranslator extends JavaAbstractLibraryTranslato
                         algo.put(new KeyGeneration(detectionLocation));
                         return algo;
                     });
+        } else if (value instanceof AlgorithmParameter<Tree> algorithmParameter) {
+            return new JcaParameterSetMapper()
+                    .parse(algorithmParameter.asString(), detectionLocation);
         } else if (value instanceof KeyAction<Tree> keyAction) {
             return switch (keyAction.getAction()) {
                 case PRIVATE_KEY_GENERATION ->

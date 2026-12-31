@@ -24,9 +24,12 @@ import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.Key;
 import com.ibm.mapper.model.KeyLength;
+import com.ibm.mapper.model.ParameterSetIdentifier;
 import com.ibm.mapper.model.PrivateKey;
 import com.ibm.mapper.model.PublicKey;
 import com.ibm.mapper.model.SecretKey;
+import com.ibm.mapper.model.algorithms.MLDSA;
+import com.ibm.mapper.model.algorithms.MLKEM;
 import com.ibm.mapper.model.functionality.KeyGeneration;
 import com.ibm.mapper.reorganizer.IReorganizerRule;
 import com.ibm.mapper.reorganizer.builder.ReorganizerRuleBuilder;
@@ -35,6 +38,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import javax.annotation.Nonnull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -98,6 +102,44 @@ public final class KeyReorgenizer {
 
                         return new ArrayList<>(Collections.singleton(secretKey));
                     });
+
+    /**
+     * A reorganizer rule for moving the parameter set of a key, such as the one given to {@code
+     * KeyPairGenerator.initialize}, to the ML-KEM or ML-DSA algorithm of the key. The algorithm
+     * keeps the parameter set it already has, and does not take one of another algorithm.
+     */
+    @Nonnull
+    public static final IReorganizerRule MOVE_PARAMETER_SET_UNDER_ALGORITHM =
+            new ReorganizerRuleBuilder()
+                    .createReorganizerRule("MOVE_PARAMETER_SET_UNDER_ALGORITHM")
+                    .forNodeKind(Key.class)
+                    .withDetectionCondition((node, parent, roots) ->
+                            node.hasChildOfType(ParameterSetIdentifier.class).isPresent())
+                    .perform((node, parent, roots) -> {
+                        final Optional<INode> parameterSet =
+                                node.hasChildOfType(ParameterSetIdentifier.class);
+                        if (parameterSet.isEmpty()) {
+                            return null;
+                        }
+                        node.removeChildOfType(ParameterSetIdentifier.class);
+                        node.getChildren().values().stream()
+                                .filter(algorithm ->
+                                        isParameterSetOf(algorithm, parameterSet.get().asString()))
+                                .filter(algorithm ->
+                                        algorithm
+                                                .hasChildOfType(ParameterSetIdentifier.class)
+                                                .isEmpty())
+                                .forEach(algorithm -> algorithm.put(parameterSet.get()));
+                        return roots;
+                    });
+
+    private static boolean isParameterSetOf(
+            @Nonnull INode algorithm, @Nonnull String parameterSet) {
+        if (algorithm instanceof MLKEM) {
+            return Set.of("512", "768", "1024").contains(parameterSet);
+        }
+        return algorithm instanceof MLDSA && MLDSA.ParameterSet.of(parameterSet).isPresent();
+    }
 
     @Nonnull
     public static final IReorganizerRule SPECIFY_KEY_TYPE_BY_LOOKING_AT_KEY_GENERATION =
