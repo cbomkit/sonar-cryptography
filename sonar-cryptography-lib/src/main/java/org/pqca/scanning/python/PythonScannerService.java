@@ -21,6 +21,7 @@ package org.pqca.scanning.python;
 
 import com.ibm.engine.rule.version.LibrarySelections;
 import com.ibm.plugin.PythonAggregator;
+import com.sonar.sslr.api.RecognitionException;
 import jakarta.annotation.Nonnull;
 import java.io.File;
 import java.util.List;
@@ -81,7 +82,14 @@ public final class PythonScannerService extends ScannerService {
                     index.size());
             for (InputFile inputFile : project.files()) {
                 final PythonScannableFile pythonScannableFile = new PythonScannableFile(inputFile);
-                final FileInput parsedFile = pythonScannableFile.parse();
+                final FileInput parsedFile;
+                try {
+                    parsedFile = pythonScannableFile.parse();
+                } catch (RecognitionException e) {
+                    // One file with a syntax error must not end the scan of the others.
+                    LOGGER.warn("Unable to parse file: {}", inputFile, e);
+                    continue;
+                }
                 final PythonVisitorContext context =
                         new PythonVisitorContext(
                                 parsedFile,
