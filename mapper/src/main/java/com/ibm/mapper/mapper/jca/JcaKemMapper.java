@@ -23,6 +23,7 @@ import com.ibm.mapper.mapper.IMapper;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.algorithms.DHKEM;
 import com.ibm.mapper.model.algorithms.MLKEM;
+import com.ibm.mapper.model.algorithms.XWing;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.Locale;
 import java.util.Optional;
@@ -47,6 +48,9 @@ public class JcaKemMapper implements IMapper {
                     Optional.of(new MLKEM(768, detectionLocation));
             case "ML-KEM-1024", "2.16.840.1.101.3.4.4.3", "OID.2.16.840.1.101.3.4.4.3" ->
                     Optional.of(new MLKEM(1024, detectionLocation));
+            // Bouncy Castle registers X-WING with the alias XWING and the OID of the draft.
+            case "X-WING", "XWING", "1.3.6.1.4.1.62253.25722", "OID.1.3.6.1.4.1.62253.25722" ->
+                    Optional.of(new XWing(detectionLocation));
             default -> Optional.empty();
         };
     }

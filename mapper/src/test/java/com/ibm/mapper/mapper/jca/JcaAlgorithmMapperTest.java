@@ -41,6 +41,7 @@ import com.ibm.mapper.model.algorithms.HashMLDSA;
 import com.ibm.mapper.model.algorithms.HashSLHDSA;
 import com.ibm.mapper.model.algorithms.MLDSA;
 import com.ibm.mapper.model.algorithms.SPHINCSPlus;
+import com.ibm.mapper.model.algorithms.XWing;
 import com.ibm.mapper.utils.DetectionLocation;
 import java.util.List;
 import java.util.Optional;
@@ -143,6 +144,29 @@ class JcaAlgorithmMapperTest {
                     .contains(parameterSet);
             assertSameNode(algorithm, new JcaKemMapper().parse(name, location).orElseThrow());
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "X-Wing",
+                "X-WING",
+                "XWing",
+                "XWING",
+                "1.3.6.1.4.1.62253.25722",
+                "OID.1.3.6.1.4.1.62253.25722"
+            })
+    void resolvesXWingFromItsProviderNames(String name) {
+        final DetectionLocation location =
+                new DetectionLocation("testfile", 1, 1, List.of("test"), "jdk");
+        final INode algorithm = new JcaAlgorithmMapper().parse(name, location).orElseThrow();
+        assertThat(algorithm).isInstanceOf(XWing.class);
+        assertThat(algorithm.is(KeyEncapsulationMechanism.class)).isTrue();
+        assertThat(algorithm.asString()).isEqualTo("X-Wing");
+        assertThat(algorithm.hasChildOfType(Oid.class))
+                .map(INode::asString)
+                .contains("1.3.6.1.4.1.62253.25722");
+        assertSameNode(algorithm, new JcaKemMapper().parse(name, location).orElseThrow());
     }
 
     @ParameterizedTest
