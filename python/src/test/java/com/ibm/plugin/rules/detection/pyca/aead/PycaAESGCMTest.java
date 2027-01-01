@@ -48,7 +48,6 @@ import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
 class PycaAESGCMTest extends TestBase {
-
     @Test
     void test() {
         PythonCheckVerifier.verify(
@@ -75,6 +74,16 @@ class PycaAESGCMTest extends TestBase {
                                     .hasChildOfType(AuthenticatedEncryption.class)
                                     .map(INode::asString))
                     .contains("AES-256-GCM");
+            return;
+        }
+        if (value.asString().equals("192")) {
+            assertThat(nodes)
+                    .singleElement()
+                    .satisfies(node ->
+                            assertThat(
+                                            node.hasChildOfType(AuthenticatedEncryption.class)
+                                                    .map(INode::asString))
+                                    .contains("AES-192-GCM"));
             return;
         }
         assertThat(value.asString()).isEqualTo("128");
