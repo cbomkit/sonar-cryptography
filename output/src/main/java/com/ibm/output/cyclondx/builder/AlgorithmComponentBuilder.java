@@ -19,9 +19,11 @@
  */
 package com.ibm.output.cyclondx.builder;
 
+import com.ibm.mapper.model.Algorithm;
 import com.ibm.mapper.model.AuthenticatedEncryption;
 import com.ibm.mapper.model.BlockCipher;
 import com.ibm.mapper.model.EllipticCurve;
+import com.ibm.mapper.model.EllipticCurveAlgorithm;
 import com.ibm.mapper.model.ExtendableOutputFunction;
 import com.ibm.mapper.model.INode;
 import com.ibm.mapper.model.KeyAgreement;
@@ -226,7 +228,7 @@ public class AlgorithmComponentBuilder implements IAlgorithmComponentBuilder {
         } else if (primitive.is(StreamCipher.class)) {
             primitives = Primitive.STREAM_CIPHER;
         } else if (primitive.is(PublicKeyEncryption.class)) {
-            primitives = Primitive.PKE;
+            primitives = isUnresolvedEc(primitive) ? Primitive.UNKNOWN : Primitive.PKE;
         } else if (primitive.is(KeyAgreement.class)) {
             primitives = Primitive.KEY_AGREE;
         } else if (primitive.is(KeyEncapsulationMechanism.class)) {
@@ -246,6 +248,21 @@ public class AlgorithmComponentBuilder implements IAlgorithmComponentBuilder {
                 mode,
                 padding,
                 curve);
+    }
+
+    /**
+     * The mappers use public-key encryption as the default kind of an EC key and refine it once
+     * they see a signature or key agreement. Until something encrypts or decrypts with it, that
+     * default says nothing about the use of the key.
+     */
+    private static boolean isUnresolvedEc(@Nonnull INode node) {
+        final boolean genericEc =
+                node instanceof EllipticCurveAlgorithm
+                        || (node instanceof Algorithm algorithm
+                                && "EC".equalsIgnoreCase(algorithm.getName().trim()));
+        return genericEc
+                && node.hasChildOfType(Encrypt.class).isEmpty()
+                && node.hasChildOfType(Decrypt.class).isEmpty();
     }
 
     @Override

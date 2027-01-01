@@ -46,6 +46,7 @@ import org.cyclonedx.model.component.crypto.ProtocolProperties;
 import org.cyclonedx.model.component.crypto.RelatedCryptoMaterialProperties;
 import org.cyclonedx.model.component.crypto.enums.AssetType;
 import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
+import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.cyclonedx.model.component.crypto.enums.RelatedCryptoMaterialType;
 import org.cyclonedx.model.component.data.ComponentData;
 import org.cyclonedx.model.component.data.Content;
@@ -299,7 +300,7 @@ final class ComponentMerger {
             return;
         }
         target.setCryptoFunctions(functions);
-        target.setPrimitive(agreed(target, source, AlgorithmProperties::getPrimitive));
+        target.setPrimitive(mergePrimitive(target, source));
         target.setAlgorithmFamily(agreed(target, source, AlgorithmProperties::getAlgorithmFamily));
         target.setEllipticCurve(agreed(target, source, AlgorithmProperties::getEllipticCurve));
         target.setParameterSetIdentifier(
@@ -315,6 +316,20 @@ final class ComponentMerger {
                 agreed(target, source, AlgorithmProperties::getClassicalSecurityLevel));
         target.setNistQuantumSecurityLevel(
                 agreed(target, source, AlgorithmProperties::getNistQuantumSecurityLevel));
+    }
+
+    /** An unknown primitive does not contradict one that another occurrence identified. */
+    @Nullable private static Primitive mergePrimitive(
+            @Nonnull AlgorithmProperties target, @Nullable AlgorithmProperties source) {
+        if (source != null && source.getPrimitive() != null && target.getPrimitive() != null) {
+            if (target.getPrimitive() == Primitive.UNKNOWN) {
+                return source.getPrimitive();
+            }
+            if (source.getPrimitive() == Primitive.UNKNOWN) {
+                return target.getPrimitive();
+            }
+        }
+        return agreed(target, source, AlgorithmProperties::getPrimitive);
     }
 
     /** The value both state, or {@code null} if either lacks it or they differ. */
