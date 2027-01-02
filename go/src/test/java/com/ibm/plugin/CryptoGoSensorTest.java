@@ -40,6 +40,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.sonar.api.batch.fs.InputFile;
+import org.sonar.api.batch.sensor.error.AnalysisError;
 import org.sonar.go.converter.GoConverter;
 import org.sonar.go.plugin.DurationStatistics;
 import org.sonar.go.plugin.GoChecks;
@@ -164,6 +165,41 @@ class CryptoGoSensorTest {
     }
 
     @Test
+    void failFastKeepsTheSyntaxErrorAndReportsOnlyTheOtherFiles() {
+        context.settings().setProperty(FAIL_FAST_PROPERTY, true);
+        var malformed = file("pkg/malformed.go", "broken");
+        var valid = file("pkg/valid.go", "package pkg");
+        when(converter.parse(any(), anyString()))
+                .thenReturn(
+                        Map.of(
+                                malformed.toString(),
+                                TreeOrError.of("syntax error"),
+                                valid.toString(),
+                                TreeOrError.of(mock(Tree.class))));
+        assertThatThrownBy(() ->
+                        CryptoGoSensor.analyseFiles(
+                                converter,
+                                context,
+                                List.of(malformed, valid),
+                                progress,
+                                List.of(),
+                                statistics,
+                                new GoModFileDataStore()))
+                .hasMessageContaining("stopped after Go syntax errors");
+        assertThat(context.allAnalysisErrors())
+                .satisfiesExactlyInAnyOrder(
+                        error -> {
+                            assertThat(error.inputFile()).isEqualTo(malformed);
+                            assertThat(error.message()).contains("Unable to parse file");
+                            assertThat(error.location()).isNotNull();
+                        },
+                        error -> {
+                            assertThat(error.inputFile()).isEqualTo(valid);
+                            assertThat(error.message()).contains("analysis failed for package");
+                        });
+    }
+
+    @Test
     void visitorFailureIsReportedAndOnlyApplicableVisitorsRun() throws IOException {
         // The first visitor fails and the next two differ in file applicability.
         var file = file("pkg/good.go", "package pkg");
@@ -207,6 +243,7 @@ class CryptoGoSensorTest {
         var bad = mock(InputFile.class);
         when(bad.uri()).thenReturn(directory.resolve("bad/source.go").toUri());
         when(bad.contents()).thenThrow(new IOException("unreadable"));
+        var sibling = file("bad/sibling.go", "package bad");
         var good = file("good/source.go", "package good");
         var modules = mock(GoModFileDataStore.class);
         when(modules.retrieveClosestGoModFileData(anyString()))
@@ -216,7 +253,7 @@ class CryptoGoSensorTest {
                         CryptoGoSensor.analyseFiles(
                                 converter,
                                 context,
-                                List.of(bad, good),
+                                List.of(bad, sibling, good),
                                 progress,
                                 List.of(),
                                 statistics,
@@ -224,6 +261,11 @@ class CryptoGoSensorTest {
                 .isTrue();
         verify(converter).parse(Map.of(good.toString(), good.contents()), "example.org/project");
         verify(progress, org.mockito.Mockito.times(2)).nextFolder();
+        assertThat(context.allAnalysisErrors())
+                .extracting(AnalysisError::inputFile)
+                .containsExactlyInAnyOrder(bad, sibling);
+        assertThat(context.allAnalysisErrors())
+                .allSatisfy(error -> assertThat(error.message()).contains("unreadable"));
     }
 
     @Test

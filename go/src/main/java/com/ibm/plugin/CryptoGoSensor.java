@@ -22,9 +22,11 @@ package com.ibm.plugin;
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 import java.util.regex.Pattern;
 import javax.annotation.Nonnull;
@@ -200,6 +202,7 @@ public class CryptoGoSensor implements Sensor {
         private final List<TreeVisitor<InputFileContext>> visitors;
         private final DurationStatistics statistics;
         private final GoProgressReport progress;
+        private final Set<InputFileContext> reported = new HashSet<>();
 
         private PackageAnalysis(
                 SensorContext context,
@@ -236,6 +239,14 @@ public class CryptoGoSensor implements Sensor {
                             "Cryptography analysis failed for package '{}'.",
                             folder.name(),
                             failure);
+                    final String message =
+                            "Cryptography analysis failed for package '"
+                                    + folder.name()
+                                    + "': "
+                                    + failure;
+                    folder.files().stream()
+                            .filter(file -> !reported.contains(file))
+                            .forEach(file -> file.reportAnalysisError(message, null));
                     if (GoSensor.isFailFast(context)) {
                         throw new RuntimeException(failure);
                     }
@@ -290,6 +301,7 @@ public class CryptoGoSensor implements Sensor {
                 LOG.warn("Go syntax error in '{}': {}", file.context().inputFile(), detail);
                 file.context()
                         .reportAnalysisParseError(GoScannerRuleDefinition.REPOSITORY_KEY, detail);
+                reported.add(file.context());
             });
             if (!failures.isEmpty() && GoSensor.isFailFast(context)) {
                 throw new IllegalStateException(
