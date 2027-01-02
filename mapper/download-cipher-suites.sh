@@ -26,8 +26,8 @@ trap 'rm -f "$tmp"' EXIT
 # page to disk. We download to a temp file so a bad response can never
 # overwrite the good data we already have.
 if ! curl --fail --silent --show-error --location --max-time 60 "$url" -o "$tmp"; then
-    echo "Failed to download $url - keeping the current $target" >&2
-    exit 1
+	echo "Failed to download $url - keeping the current $target" >&2
+	exit 1
 fi
 
 # The API has to give us parseable JSON with a plausible number of entries.
@@ -36,10 +36,10 @@ fi
 new_count=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["ciphersuites"]))' "$tmp")
 old_count=$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1]))["ciphersuites"]))' "$target")
 
-if [ "$new_count" -lt $(( old_count * 9 / 10 )) ]; then
-    echo "Refusing to update: $url returned $new_count entries, down from $old_count." >&2
-    echo "If this drop is real, update $target by hand." >&2
-    exit 1
+if [ "$new_count" -lt $((old_count * 9 / 10)) ]; then
+	echo "Refusing to update: $url returned $new_count entries, down from $old_count." >&2
+	echo "If this drop is real, update $target by hand." >&2
+	exit 1
 fi
 
 mv "$tmp" "$target"

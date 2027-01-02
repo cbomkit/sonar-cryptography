@@ -31,11 +31,15 @@ import com.ibm.mapper.model.algorithms.AES;
 import com.ibm.mapper.model.mode.CBC;
 import com.ibm.mapper.model.mode.CCM;
 import com.ibm.mapper.model.mode.CFB;
+import com.ibm.mapper.model.mode.EAX;
 import com.ibm.mapper.model.mode.ECB;
 import com.ibm.mapper.model.mode.GCM;
+import com.ibm.mapper.model.mode.GCMSIV;
 import com.ibm.mapper.model.mode.KW;
 import com.ibm.mapper.model.mode.KWP;
+import com.ibm.mapper.model.mode.OCB;
 import com.ibm.mapper.model.mode.OFB;
+import com.ibm.mapper.model.mode.SIV;
 import com.ibm.mapper.model.mode.XTS;
 import java.util.Map;
 import java.util.Optional;
@@ -43,8 +47,8 @@ import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 
 /**
- * Adds the OID of an AES cipher and marks GCM and CCM as authenticated encryption unless the
- * scanner identified key wrapping.
+ * Adds the OID of an AES cipher and marks its AEAD modes (GCM, CCM, GCM-SIV, OCB, SIV and EAX) as
+ * authenticated encryption unless the scanner identified key wrapping.
  *
  * <p>Only a key length and a mode that are registered together have an OID of their own: those of
  * the NIST arc {@code 2.16.840.1.101.3.4.1} (ECB, CBC, OFB, CFB, key wrap with and without padding,
@@ -59,20 +63,10 @@ public class AESEnricher implements IEnricher {
 
     private static final Map<Class<? extends Mode>, Integer> MODE_OID_MAP =
             Map.of(
-                    ECB.class, 1,
-                    CBC.class, 2,
-                    OFB.class, 3,
-                    CFB.class, 4,
-                    KW.class, 5,
-                    GCM.class, 6,
-                    CCM.class, 7,
-                    KWP.class, 8);
+                    ECB.class, 1, CBC.class, 2, OFB.class, 3, CFB.class, 4, KW.class, 5, GCM.class,
+                    6, CCM.class, 7, KWP.class, 8);
 
-    private static final Map<Integer, Integer> KEYSIZE_OID_MAP =
-            Map.of(
-                    128, 0,
-                    192, 20,
-                    256, 40);
+    private static final Map<Integer, Integer> KEYSIZE_OID_MAP = Map.of(128, 0, 192, 20, 256, 40);
 
     @Nonnull
     @Override
@@ -92,10 +86,19 @@ public class AESEnricher implements IEnricher {
         aes.put(oid);
 
         // An explicit key-wrapping use takes precedence over the mode's default primitive.
-        if (!aes.is(KeyWrap.class) && (mode instanceof GCM || mode instanceof CCM)) {
+        if (!aes.is(KeyWrap.class) && isAuthenticated(mode)) {
             return new AES(AuthenticatedEncryption.class, aes);
         }
         return aes;
+    }
+
+    private static boolean isAuthenticated(@Nullable Mode mode) {
+        return mode instanceof GCM
+                || mode instanceof CCM
+                || mode instanceof GCMSIV
+                || mode instanceof OCB
+                || mode instanceof SIV
+                || mode instanceof EAX;
     }
 
     @Nonnull

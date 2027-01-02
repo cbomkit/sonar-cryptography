@@ -14,13 +14,21 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     # Select a complete language module and an optional library filter.
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--project", type=Path, default=ROOT, help="Detector checkout to compile")
-    parser.add_argument("--module", default="java", choices=["java", "python", "go", "csharp", "cpp"])
-    parser.add_argument("--library", help="Limit module roots to this @LibraryVersions library id")
+    parser.add_argument(
+        "--project", type=Path, default=ROOT, help="Detector checkout to compile"
+    )
+    parser.add_argument(
+        "--module", default="java", choices=["java", "python", "go", "csharp", "cpp"]
+    )
+    parser.add_argument(
+        "--library", help="Limit module roots to this @LibraryVersions library id"
+    )
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     project = args.project.resolve(strict=True)
-    source = Path(__file__).with_name("rule-manifest-exporter") / "RuleManifestExporter.java"
+    source = (
+        Path(__file__).with_name("rule-manifest-exporter") / "RuleManifestExporter.java"
+    )
     output = args.output.resolve()
 
     # Maven supplies the compiled rules and classpath; the selected helper runs as Java source.
@@ -42,19 +50,30 @@ def main():
     )
     dependency_file = project / args.module / "target/rule-export-classpath.txt"
     classpath = os.pathsep.join(
-        [str(project / args.module / "target/classes"), dependency_file.read_text().strip()]
+        [
+            str(project / args.module / "target/classes"),
+            dependency_file.read_text().strip(),
+        ]
     )
-    revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=project, text=True).strip()
+    revision = subprocess.check_output(
+        ["git", "rev-parse", "HEAD"], cwd=project, text=True
+    ).strip()
     dirty = bool(
-        subprocess.check_output(["git", "status", "--porcelain"], cwd=project, text=True).strip()
+        subprocess.check_output(
+            ["git", "status", "--porcelain"], cwd=project, text=True
+        ).strip()
     )
     java = (
-        str(Path(os.environ["JAVA_HOME"]) / "bin/java") if os.environ.get("JAVA_HOME") else "java"
+        str(Path(os.environ["JAVA_HOME"]) / "bin/java")
+        if os.environ.get("JAVA_HOME")
+        else "java"
     )
 
     # Publish the completed manifest atomically so failed exports preserve the previous result.
     output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output.parent, prefix=".rule-export-") as temporary:
+    with tempfile.TemporaryDirectory(
+        dir=output.parent, prefix=".rule-export-"
+    ) as temporary:
         pending = Path(temporary) / "manifest.json"
         subprocess.run(
             [

@@ -35,12 +35,15 @@ import com.ibm.mapper.model.mode.CCM;
 import com.ibm.mapper.model.mode.CFB;
 import com.ibm.mapper.model.mode.CTR;
 import com.ibm.mapper.model.mode.CTS;
+import com.ibm.mapper.model.mode.EAX;
 import com.ibm.mapper.model.mode.ECB;
 import com.ibm.mapper.model.mode.GCM;
+import com.ibm.mapper.model.mode.GCMSIV;
 import com.ibm.mapper.model.mode.KW;
 import com.ibm.mapper.model.mode.KWP;
 import com.ibm.mapper.model.mode.OCB;
 import com.ibm.mapper.model.mode.OFB;
+import com.ibm.mapper.model.mode.SIV;
 import com.ibm.mapper.model.mode.XTS;
 import com.ibm.mapper.model.padding.PKCS1;
 import com.ibm.mapper.utils.DetectionLocation;
@@ -49,9 +52,9 @@ import javax.annotation.Nonnull;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class AESEnricherTest extends TestBase {
-
     @Test
     void copiedModeBranchesAreEnrichedIndependently() {
         DetectionLocation location =
@@ -204,6 +207,21 @@ class AESEnricherTest extends TestBase {
         assertThat(oidOf(new AES(keyLength, mode(mode), LOCATION))).isEqualTo(BASE_OID);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"GCM", "CCM", "GCM-SIV", "OCB", "SIV", "EAX"})
+    void aeadModesAreAuthenticatedEncryption(String mode) {
+        final INode enriched = new AESEnricher().enrich(new AES(mode(mode), LOCATION));
+        assertThat(enriched.getKind()).isEqualTo(AuthenticatedEncryption.class);
+        assertThat(enriched.asString()).isEqualTo("AES-" + mode);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"ECB", "CBC", "CTR", "CFB", "OFB", "CTS", "XTS", "WRAP"})
+    void otherModesStayBlockCiphers(String mode) {
+        final INode enriched = new AESEnricher().enrich(new AES(mode(mode), LOCATION));
+        assertThat(enriched.getKind()).isEqualTo(BlockCipher.class);
+    }
+
     @Test
     void aFeedbackGivenAsABlockSizeIsTheFeedbackOfTheMode() {
         // The JCA mapper reads AES/CFB8/NoPadding as CFB with a block size of 8.
@@ -251,6 +269,9 @@ class AESEnricherTest extends TestBase {
             case "XTS" -> new XTS(LOCATION);
             case "CTR" -> new CTR(LOCATION);
             case "OCB" -> new OCB(LOCATION);
+            case "GCM-SIV" -> new GCMSIV(LOCATION);
+            case "SIV" -> new SIV(LOCATION);
+            case "EAX" -> new EAX(LOCATION);
             case "CTS" -> new CTS(LOCATION);
             default -> throw new IllegalArgumentException(name);
         };

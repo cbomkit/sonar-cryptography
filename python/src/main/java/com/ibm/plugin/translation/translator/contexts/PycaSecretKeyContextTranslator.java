@@ -41,7 +41,6 @@ import javax.annotation.Nonnull;
 import org.sonar.plugins.python.api.tree.Tree;
 
 public final class PycaSecretKeyContextTranslator implements IContextTranslation<Tree> {
-
     @Override
     public @Nonnull Optional<INode> translate(
             @Nonnull IValue<Tree> value,
@@ -58,7 +57,7 @@ public final class PycaSecretKeyContextTranslator implements IContextTranslation
                                                 keySize.getValue(),
                                                 new GCM(detectionLocation),
                                                 detectionLocation);
-                                case "AESGCMIV" ->
+                                case "AESGCMSIV" ->
                                         new AES(
                                                 keySize.getValue(),
                                                 new GCMSIV(detectionLocation),
