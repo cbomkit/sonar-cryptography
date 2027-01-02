@@ -19,12 +19,15 @@
  */
 package com.ibm.plugin.rules.detection.pyca.aead;
 
+import static com.ibm.engine.detection.MethodMatcher.ANY;
+
 import com.ibm.engine.model.CipherAction;
 import com.ibm.engine.model.Size;
 import com.ibm.engine.model.context.CipherContext;
 import com.ibm.engine.model.context.SecretKeyContext;
 import com.ibm.engine.model.factory.CipherActionFactory;
 import com.ibm.engine.model.factory.KeySizeFactory;
+import com.ibm.engine.model.factory.ValueActionFactory;
 import com.ibm.engine.rule.DetectionRuleSet;
 import com.ibm.engine.rule.IDetectionRule;
 import com.ibm.engine.rule.builder.DetectionRuleBuilder;
@@ -39,9 +42,8 @@ import org.sonar.plugins.python.api.tree.Tree;
 @SuppressWarnings("java:S1192")
 @LibraryVersions(library = "cryptography", note = "every release")
 public final class PycaAES extends DetectionRuleSet<Tree> {
-
     private static final List<String> aesAlgorithms =
-            Arrays.asList("AESGCM", "AESGCMIV", "AESOCB3", "AESSIV", "AESCCM");
+            Arrays.asList("AESGCM", "AESGCMSIV", "AESOCB3", "AESSIV", "AESCCM");
 
     private static final String AEAD_TYPE_PREFIX = "cryptography.hazmat.primitives.ciphers.aead.";
 
@@ -88,9 +90,43 @@ public final class PycaAES extends DetectionRuleSet<Tree> {
         return rules;
     }
 
+    private static @Nonnull IDetectionRule<Tree> generatedKeySizeAES(String aesAlgorithm) {
+        return new DetectionRuleBuilder<Tree>()
+                .createDetectionRule()
+                .forObjectExactTypes(AEAD_TYPE_PREFIX + aesAlgorithm)
+                .forMethods("generate_key")
+                .withNamedMethodParameter("bit_length", "int")
+                .shouldBeDetectedAs(new KeySizeFactory<>(Size.UnitType.BIT))
+                .buildForContext(
+                        new CipherContext(Map.of("algorithm", aesAlgorithm, "kind", "AEAD")))
+                .withoutDependingDetectionRules();
+    }
+
+    private static @Nonnull List<IDetectionRule<Tree>> constructorRulesAES() {
+        LinkedList<IDetectionRule<Tree>> rules = new LinkedList<>();
+        for (String aesAlgorithm : aesAlgorithms) {
+            rules.add(
+                    new DetectionRuleBuilder<Tree>()
+                            .createDetectionRule()
+                            .forObjectExactTypes(AEAD_TYPE_PREFIX + aesAlgorithm)
+                            .forConstructor()
+                            .shouldBeDetectedAs(new ValueActionFactory<>(aesAlgorithm))
+                            .withOptionalNamedMethodParameter("key", ANY)
+                            .addDependingDetectionRules(List.of(generatedKeySizeAES(aesAlgorithm)))
+                            .buildForContext(
+                                    new CipherContext(
+                                            Map.of("algorithm", aesAlgorithm, "kind", "AEAD")))
+                            .withDependingDetectionRules(
+                                    List.of(decryptAES(aesAlgorithm), encryptAES(aesAlgorithm))));
+        }
+        return rules;
+    }
+
     @Nonnull
     @Override
     protected List<IDetectionRule<Tree>> buildRules() {
-        return generationRulesAES();
+        List<IDetectionRule<Tree>> rules = new LinkedList<>(generationRulesAES());
+        rules.addAll(constructorRulesAES());
+        return rules;
     }
 }

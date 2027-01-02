@@ -37,9 +37,14 @@ import com.ibm.mapper.model.SecretKey;
 import com.ibm.mapper.model.functionality.Decrypt;
 import com.ibm.mapper.model.functionality.Encrypt;
 import com.ibm.mapper.model.functionality.KeyGeneration;
+import com.ibm.output.cyclondx.CBOMOutputFile;
 import com.ibm.plugin.TestBase;
 import java.util.List;
 import javax.annotation.Nonnull;
+import org.cyclonedx.model.component.crypto.AlgorithmProperties;
+import org.cyclonedx.model.component.crypto.enums.AssetType;
+import org.cyclonedx.model.component.crypto.enums.CryptoFunction;
+import org.cyclonedx.model.component.crypto.enums.Primitive;
 import org.junit.jupiter.api.Test;
 import org.sonar.plugins.python.api.PythonCheck;
 import org.sonar.plugins.python.api.PythonVisitorContext;
@@ -48,6 +53,7 @@ import org.sonar.plugins.python.api.tree.Tree;
 import org.sonar.python.checks.utils.PythonCheckVerifier;
 
 class PycaAESGCMTest extends TestBase {
+    private final CBOMOutputFile cbom = new CBOMOutputFile();
 
     @Test
     void test() {
@@ -60,6 +66,38 @@ class PycaAESGCMTest extends TestBase {
             int findingId,
             @Nonnull DetectionStore<PythonCheck, Tree, Symbol, PythonVisitorContext> detectionStore,
             @Nonnull List<INode> nodes) {
+        if (findingId == 1) {
+            assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(CipherContext.class);
+            assertThat(detectionStore.getDetectionValues())
+                    .singleElement()
+                    .satisfies(v -> assertThat(v.asString()).isEqualTo("AESGCM"));
+            assertThat(nodes).hasSize(1);
+            final INode cipher = nodes.getFirst();
+            assertThat(cipher.asString()).isEqualTo("AES-128-GCM");
+            assertThat(cipher.getKind()).isEqualTo(AuthenticatedEncryption.class);
+            assertThat(cipher.hasChildOfType(KeyLength.class).map(INode::asString)).contains("128");
+            assertThat(cipher.hasChildOfType(Oid.class).map(INode::asString))
+                    .contains("2.16.840.1.101.3.4.1.6");
+            assertThat(cipher.getChildren()).containsKeys(Encrypt.class, Decrypt.class);
+
+            cbom.add(nodes.stream().map(INode::deepCopy).toList());
+            assertThat(cbom.getBom().getComponents())
+                    .filteredOn(c -> c.getCryptoProperties().getAssetType() == AssetType.ALGORITHM)
+                    .singleElement()
+                    .satisfies(c -> {
+                        assertThat(c.getName()).isEqualTo("AES-128-GCM");
+                        assertThat(c.getEvidence().getOccurrences()).hasSize(2);
+                        final AlgorithmProperties properties =
+                                c.getCryptoProperties().getAlgorithmProperties();
+                        assertThat(properties.getPrimitive()).isEqualTo(Primitive.AE);
+                        assertThat(properties.getCryptoFunctions())
+                                .containsExactlyInAnyOrder(
+                                        CryptoFunction.KEYGEN,
+                                        CryptoFunction.ENCRYPT,
+                                        CryptoFunction.DECRYPT);
+                    });
+            return;
+        }
         /*
          * Detection Store
          */
@@ -67,7 +105,7 @@ class PycaAESGCMTest extends TestBase {
         IValue<Tree> value = detectionStore.getDetectionValues().get(0);
         assertThat(detectionStore.getDetectionValueContext()).isInstanceOf(SecretKeyContext.class);
         assertThat(value).isInstanceOf(KeySize.class);
-        if (findingId == 1) {
+        if (findingId == 2) {
             assertThat(value.asString()).isEqualTo("256");
             assertThat(nodes).hasSize(1);
             assertThat(
@@ -78,6 +116,7 @@ class PycaAESGCMTest extends TestBase {
             return;
         }
         assertThat(value.asString()).isEqualTo("128");
+        cbom.add(nodes.stream().map(INode::deepCopy).toList());
 
         assertThat(detectionStore.getChildren()).hasSize(2);
 

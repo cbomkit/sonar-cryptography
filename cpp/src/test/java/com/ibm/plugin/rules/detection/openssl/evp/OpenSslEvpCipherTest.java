@@ -48,7 +48,6 @@ import org.sonar.cxx.squidbridge.checks.SquidCheck;
  * captured but translates to nothing.
  */
 class OpenSslEvpCipherTest extends TestBase {
-
     private final List<String> found = new ArrayList<>();
 
     @Test
@@ -57,15 +56,15 @@ class OpenSslEvpCipherTest extends TestBase {
         assertThat(found)
                 .containsExactly(
                         "4:FETCH:AES-256-GCM:AES-256-GCM",
-                        "9:FETCH:aes128:AES-128-CBC",
-                        "10:FETCH:DES3:3DES-168-CBC",
-                        "15:FETCH:ChaCha20-Poly1305:ChaCha20-Poly1305",
-                        "19:FETCH:AES-128-SIV:AES-128-SIV",
-                        "24:FETCH:AES-128-CFB128:-",
-                        "38:BY_NAME:DES-EDE3-CBC:3DES-168-CBC",
-                        "40:BY_NAME:SM4-OFB128:SM4-OFB",
-                        "45:BY_NAME:AES-128-SIV:-",
-                        "46:BY_NAME:SM4-GCM:-");
+                        "10:FETCH:aes128:AES-128-CBC",
+                        "12:FETCH:DES3:3DES-168-CBC",
+                        "18:FETCH:ChaCha20-Poly1305:ChaCha20-Poly1305",
+                        "23:FETCH:AES-128-SIV:AES-128-SIV",
+                        "30:FETCH:AES-128-CFB128:-",
+                        "45:BY_NAME:DES-EDE3-CBC:3DES-168-CBC",
+                        "49:BY_NAME:SM4-OFB128:SM4-OFB",
+                        "56:BY_NAME:AES-128-SIV:-",
+                        "57:BY_NAME:SM4-GCM:-");
     }
 
     @Override
